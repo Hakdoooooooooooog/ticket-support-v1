@@ -12,6 +12,7 @@ import { Server, Socket } from 'socket.io';
 import { AuthService } from '../auth/auth.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { RealtimeEnvelope } from './realtime.service.js';
+import { maskEmail } from '../common/interceptors/pii-logging.interceptor.js';
 
 export interface TicketViewer {
   userId: string;
@@ -96,7 +97,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       await client.join(`role:${user.role}`);
       await client.join('authenticated');
 
-      this.logger.log(`WS client connected: ${user.email} [${user.role}] (${client.id})`);
+      this.logger.log(`WS client connected: ${maskEmail(user.email)} [${user.role}] (${client.id})`);
     } catch (err) {
       this.logger.error(`Error during WS handshake authentication: ${err}`);
       client.disconnect(true);
@@ -106,7 +107,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   handleDisconnect(client: Socket) {
     const user = client.data?.user;
     if (user) {
-      this.logger.log(`WS client disconnected: ${user.email} (${client.id})`);
+      this.logger.log(`WS client disconnected: ${maskEmail(user.email)} (${client.id})`);
     }
 
     // Clean up any ticket presence tracked for this socket
