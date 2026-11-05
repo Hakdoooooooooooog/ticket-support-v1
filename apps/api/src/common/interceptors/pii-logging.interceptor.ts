@@ -29,15 +29,29 @@ const PHONE_KEYS = /^(phone|phonenumber|telephone|mobile|cellphone)$/i;
 const ADDRESS_KEYS = /^(address|street|streetaddress|postalcode|zipcode)$/i;
 const IP_KEYS = /^(ip|clientip|remoteip|ipaddress)$/i;
 
+// System identifiers, storage keys, URLs, and status enums that must not be scrubbed for inline PII
+const SYSTEM_AND_ID_KEYS =
+  /^(id|ticketid|actorid|userid|assigneeid|authorid|auditid|roleid|sessionid|socketid|cuid|uuid|key|storagekey|storagetype|downloadurl|url|path|href|uri|route|endpoint|filename|mimetype|contenttype|status|priority|role|type|createdat|updatedat|resolvedat|closedat|deletedat|expiresat|dueat|firstresponsedueat|resolutiondueat)$/i;
+
 const INLINE_EMAIL_REGEX = /([a-zA-Z0-9._%+-]+)@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g;
 const INLINE_BEARER_REGEX =
   /\bBearer\s+[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\b/gi;
 const INLINE_JWT_REGEX =
   /\beyJ[A-Za-z0-9\-_]{10,}\.eyJ[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]+\b/g;
+
+// Formatted phone numbers: requires explicit delimiters or parentheses / international prefix.
+// Strictly avoids matching raw numbers, Unix timestamps (Date.now()), or UUID segments.
 const INLINE_PHONE_REGEX =
-  /\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g;
-const INLINE_SSN_REGEX = /\b\d{3}[-.\s]\d{2}[-.\s]\d{4}\b/g;
-const INLINE_CARD_REGEX = /\b(?:\d{4}[-\s]?){3}\d{1,4}\b|\b\d{13,19}\b/g;
+  /(?:\+\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b|\+\d{1,3}[-.\s]\d{3,4}[-.\s]\d{3,4}\b|\(\d{3}\)\s*\d{3}[-.\s]?\d{4}\b/g;
+
+// SSN: strictly 3 digits - 2 digits - 4 digits bounded by non-alphanumeric characters
+const INLINE_SSN_REGEX = /(?<![0-9a-zA-Z])\d{3}[-.\s]\d{2}[-.\s]\d{4}(?![0-9a-zA-Z])/g;
+
+// Formatted credit cards (4 blocks of 4 digits separated by hyphens or spaces)
+const INLINE_FORMATTED_CARD_REGEX = /\b(?:\d{4}[-\s]){3}\d{1,4}\b/g;
+
+// Raw continuous 13-19 digit card candidates (validated via Luhn and excluding millisecond timestamps)
+const INLINE_RAW_CARD_REGEX = /\b\d{13,19}\b/g;
 const INLINE_DATA_URL_REGEX = /data:image\/[a-zA-Z+.-]+;base64,[A-Za-z0-9+/=]{40,}/g;
 
 export function maskEmail(email: string): string {
@@ -90,6 +104,22 @@ export function maskIp(value: string): string {
   return '[REDACTED_IP]';
 }
 
+export function isValidLuhn(digits: string): boolean {
+  let sum = 0;
+  let alternate = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let n = parseInt(digits.charAt(i), 10);
+    if (Number.isNaN(n)) return false;
+    if (alternate) {
+      n *= 2;
+      if (n > 9) n = (n % 10) + 1;
+    }
+    sum += n;
+    alternate = !alternate;
+  }
+  return sum % 10 === 0;
+}
+
 export function scrubInlinePii(text: string): string {
   return text
     .replace(INLINE_BEARER_REGEX, 'Bearer [REDACTED]')
@@ -100,9 +130,13 @@ export function scrubInlinePii(text: string): string {
     })
     .replace(INLINE_PHONE_REGEX, '[REDACTED_PHONE]')
     .replace(INLINE_SSN_REGEX, '[REDACTED_SSN]')
-    .replace(INLINE_CARD_REGEX, (match) => {
-      const digitsOnly = match.replace(/\D/g, '');
-      if (digitsOnly.length >= 13 && digitsOnly.length <= 19) {
+    .replace(INLINE_FORMATTED_CARD_REGEX, '[REDACTED_CARD]')
+    .replace(INLINE_RAW_CARD_REGEX, (match) => {
+      // Exclude 13-digit Unix millisecond timestamps (2020-2033)
+      if (/^1[6-9]\d{11}$/.test(match)) {
+        return match;
+      }
+      if (isValidLuhn(match)) {
         return '[REDACTED_CARD]';
       }
       return match;
@@ -182,6 +216,12 @@ export function redactPii(input: unknown, seen = new WeakSet<object>()): unknown
       redacted[key] = maskIp(value);
     } else if (ADDRESS_KEYS.test(key) && typeof value === 'string') {
       redacted[key] = '[REDACTED_ADDRESS]';
+    } else if (SYSTEM_AND_ID_KEYS.test(key)) {
+      if (typeof value === 'string' && value.length > 250) {
+        redacted[key] = `${value.slice(0, 200)}... [truncated ${value.length} chars]`;
+      } else {
+        redacted[key] = value;
+      }
     } else {
       redacted[key] = redactPii(value, seen);
     }

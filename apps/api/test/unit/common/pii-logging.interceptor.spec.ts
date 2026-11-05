@@ -59,6 +59,16 @@ describe('PiiRedactingLoggingInterceptor & PII/SPII Utilities', () => {
       expect(scrubbed).toContain('[DATA_URL: image]');
       expect(scrubbed).not.toContain('iVBORw0KGgoAAAANSUhEUg');
     });
+
+    it('should NOT mistake Unix timestamps, UUIDs, or CUIDs in URLs/filenames as phone numbers or cards', () => {
+      const text =
+        'Attachment at attachments/1762345678901-d5396b2d-111f-47af-a949-bf650e1764fb-test-crash-screenshot.png on ticket cmvt11adl00039ouro3qqaoa3';
+      const scrubbed = scrubInlinePii(text);
+      expect(scrubbed).not.toContain('[REDACTED_PHONE]');
+      expect(scrubbed).not.toContain('[REDACTED_CARD]');
+      expect(scrubbed).toContain('1762345678901-d5396b2d-111f-47af-a949-bf650e1764fb');
+      expect(scrubbed).toContain('cmvt11adl00039ouro3qqaoa3');
+    });
   });
 
   describe('redactPii & SPII Protection', () => {
@@ -121,6 +131,29 @@ describe('PiiRedactingLoggingInterceptor & PII/SPII Utilities', () => {
       expect(redacted.ciphertext).not.toContain('aaaaa');
       expect(redacted.iv).toBe('[OMITTED]');
       expect(redacted.imageHash).toBe('[HASH: e3b0c442...52b855 (64 chars)]');
+    });
+
+    it('preserves storageKey, downloadUrl, ticketId, and UUIDs in response payloads without false positive phone/card masking', () => {
+      const responsePayload = {
+        ticketId: 'cmvt11adl00039ouro3qqaoa3',
+        storageType: 'S3',
+        storageKey:
+          'attachments/1762345678901-d5396b2d-111f-47af-a949-bf650e1764fb-test-crash-screenshot.png',
+        downloadUrl:
+          'http://localhost:9000/ticketsupport-attachments/attachments/1762345678901-d5396b2d-111f-47af-a949-bf650e1764fb-test-crash-screenshot.png',
+      };
+
+      const redacted = redactPii(responsePayload) as Record<string, any>;
+
+      expect(redacted.ticketId).toBe('cmvt11adl00039ouro3qqaoa3');
+      expect(redacted.storageType).toBe('S3');
+      expect(redacted.storageKey).toBe(
+        'attachments/1762345678901-d5396b2d-111f-47af-a949-bf650e1764fb-test-crash-screenshot.png',
+      );
+      expect(redacted.storageKey).not.toContain('[REDACTED_PHONE]');
+      expect(redacted.storageKey).not.toContain('[REDACTED_CARD]');
+      expect(redacted.downloadUrl).not.toContain('[REDACTED_PHONE]');
+      expect(redacted.downloadUrl).not.toContain('[REDACTED_CARD]');
     });
 
     it('truncates excessively long text fields', () => {
