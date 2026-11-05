@@ -36,7 +36,7 @@ The TicketSupport web application is a Next.js customer support portal and IT se
 - **Proactive Ticket Deflection**: Real-time article recommendations scored while drafting ticket titles, allowing customers to self-resolve before entering the queue.
 - **Client-Side Attachment Encryption**: In-browser image compression and AES-GCM 256-bit encryption before upload to keep diagnostic files secure.
 - **Interactive CSAT Rating Widget**: 5-star customer satisfaction reviews with optional feedback text for resolved incidents.
-- **Live Notifications & SSE Sync**: In-app popover notification feed with unread counters and reactive TanStack Query cache invalidation on backend changes.
+- **Live Notifications & WebSocket Sync**: In-app popover notification feed with unread counters and reactive Socket.IO bidirectional cache synchronization on backend changes.
 - **Categorized Canned Responses**: Integrated template menu for standard troubleshooting, follow-up, and resolution notes.
 - **Server-Side Route Protection**: Next.js Edge proxy route guarding with instant redirection for unauthenticated visitors.
 - **Adaptive Appearance & Theme**: Dark, light, and system theme options with synchronous pre-paint hydration to eliminate theme flicker (FOUC).
