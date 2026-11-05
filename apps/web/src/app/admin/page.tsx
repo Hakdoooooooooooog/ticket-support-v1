@@ -5,7 +5,7 @@ import {
   useEffect,
   useMemo,
   useCallback,
-  type FormEvent,
+  type SubmitEvent,
   ChangeEvent,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -554,7 +554,7 @@ export default function AdminDashboardPage() {
 
   const handlePostResolutionNote = async (
     ticketId: string,
-    e: FormEvent,
+    e: SubmitEvent<HTMLFormElement>,
     isInternal = false,
   ) => {
     e.preventDefault();

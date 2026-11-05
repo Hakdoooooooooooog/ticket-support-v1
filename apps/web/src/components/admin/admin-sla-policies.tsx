@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
@@ -138,7 +138,7 @@ export function AdminSlaPolicies() {
     setPolicyEnabled(policy.enabled);
   };
 
-  const handleSavePolicy = (e: FormEvent) => {
+  const handleSavePolicy = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingPolicy) return;
 
@@ -154,7 +154,7 @@ export function AdminSlaPolicies() {
     });
   };
 
-  const handleAddHoliday = (e: FormEvent) => {
+  const handleAddHoliday = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!defaultCalendar || !newHolidayDate || !newHolidayName) return;
 

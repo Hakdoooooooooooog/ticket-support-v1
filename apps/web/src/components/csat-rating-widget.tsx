@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ticketsControllerSubmitCsat } from "../api/endpoints/tickets/tickets";
 import { Button } from "@ui/button";
 import { extractApiErrorMessage } from "@lib/helpers";
-import { useState, FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 interface CsatRatingWidgetProps {
   ticketId: string;
@@ -84,7 +84,7 @@ export function CsatRatingWidget({
     },
   });
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!isTicketReporter) {
       setErrorMessage(

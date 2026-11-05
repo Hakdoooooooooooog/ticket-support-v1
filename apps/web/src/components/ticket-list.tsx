@@ -22,7 +22,7 @@ import { TicketCard } from "./tickets/ticket-card";
 import { TicketLightbox } from "./tickets/ticket-lightbox";
 import { TicketDetailDrawer } from "./tickets/ticket-detail-drawer";
 import { TicketListSkeleton } from "./tickets/ticket-row-skeleton";
-import { useState, useEffect, useMemo, ChangeEvent, FormEvent } from "react";
+import { useState, useEffect, useMemo, ChangeEvent, type SubmitEvent } from "react";
 import { Search, RefreshCw } from "lucide-react";
 
 export type { Ticket, TicketComment };
@@ -213,7 +213,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     }
   };
 
-  const handleSubmitAmend = (e: FormEvent, ticket: Ticket) => {
+  const handleSubmitAmend = (e: SubmitEvent<HTMLFormElement>, ticket: Ticket) => {
     e.preventDefault();
     const trimmedNote = amendNote.trim();
     const formattedNote = trimmedNote

@@ -23,7 +23,7 @@ import {
   AuthUser,
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
-import { useState, useCallback, useEffect, type FormEvent, Suspense } from "react";
+import { useState, useCallback, useEffect, type SubmitEvent, Suspense } from "react";
 
 function AuthContainer() {
   const router = useRouter();
@@ -118,7 +118,7 @@ function AuthContainer() {
     );
   }
 
-  const handleAuthSubmit = async (e: FormEvent) => {
+  const handleAuthSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setIsSubmitting(true);

@@ -18,7 +18,7 @@ import {
   CannedResponseTemplate,
   interpolateCannedResponse,
 } from "@lib/helpers";
-import { useState, useEffect, useRef, useMemo, FormEvent } from "react";
+import { useState, useEffect, useRef, useMemo, type SubmitEvent } from "react";
 import { Sparkles, Eye, X } from "lucide-react";
 
 export interface CannedResponseModalProps {
@@ -96,7 +96,7 @@ export function CannedResponseModal({
     });
   }, [content, currentStaffName]);
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!label.trim() || !content.trim()) return;
     await onSave({

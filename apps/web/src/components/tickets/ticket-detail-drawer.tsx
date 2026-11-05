@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, FormEvent, ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type SubmitEvent, ChangeEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -307,7 +307,7 @@ export function TicketDetailDrawer({
           ? 1
           : 0;
 
-  const handleSendStaffReply = async (e: FormEvent) => {
+  const handleSendStaffReply = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!onPostStaffNote) return;
     if (!staffDraft.trim() && !staffFile) return;

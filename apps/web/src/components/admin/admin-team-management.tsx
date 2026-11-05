@@ -6,7 +6,7 @@ import { Input } from "@ui/input";
 import { Badge } from "@ui/badge";
 import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
-import { useState, FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 export interface StaffInviteRecord {
   id: string;
@@ -74,13 +74,13 @@ export function AdminTeamManagement({
     "AGENT",
   );
 
-  const handleInviteSubmit = (e: FormEvent) => {
+  const handleInviteSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!inviteEmail) return;
     onCreateInvite({ email: inviteEmail, role: inviteRole });
   };
 
-  const handleProvisionSubmit = (e: FormEvent) => {
+  const handleProvisionSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!provisionFullName || !provisionEmail || !provisionPassword) return;
     onProvisionUser({

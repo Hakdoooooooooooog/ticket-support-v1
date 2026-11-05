@@ -10,7 +10,7 @@ import {
   EncryptedAttachmentPayload,
 } from "@lib/helpers";
 import { Ticket } from "./ticket-types";
-import { Dispatch, SetStateAction, ChangeEvent, FormEvent } from "react";
+import { Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
 
 export interface TicketAmendmentFormProps {
   ticket: Ticket;
@@ -28,7 +28,7 @@ export interface TicketAmendmentFormProps {
   setAmendAttachment: (val: EncryptedAttachmentPayload | null) => void;
   onFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onCancel: () => void;
-  onSubmit: (e: FormEvent) => void;
+  onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
   isSubmitting: boolean;
   isPreparingImage: boolean;
   error?: string | null;

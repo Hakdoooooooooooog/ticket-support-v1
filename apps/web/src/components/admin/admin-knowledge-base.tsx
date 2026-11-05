@@ -17,7 +17,7 @@ import {
   CreateKnowledgeArticleInput,
 } from "@lib/knowledge-base";
 import { AuthUser, extractApiErrorMessage, formatEnumLabel } from "@lib/helpers";
-import { ChangeEvent, FormEvent, useState } from "react";
+import { ChangeEvent, type SubmitEvent, useState } from "react";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
 
 interface AdminKnowledgeBaseProps {
@@ -201,7 +201,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
     setSteps(steps.filter((_, idx) => idx !== index));
   };
 
-  const handleSave = (e: FormEvent) => {
+  const handleSave = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!title.trim() || !summary.trim()) {
       setActionError("Title and Summary are required fields.");

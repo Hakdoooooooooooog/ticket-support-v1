@@ -12,7 +12,7 @@ import {
   TicketCardHeader,
   getTicketCardBorderClasses,
 } from "./ticket-card-header";
-import { Dispatch, SetStateAction, ChangeEvent, FormEvent } from "react";
+import { Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export interface TicketCardProps {
@@ -55,7 +55,7 @@ export interface TicketCardProps {
   amendAttachment?: any;
   setAmendAttachment?: (val: any) => void;
   onAmendFileChange?: (e: ChangeEvent<HTMLInputElement>) => void;
-  onSubmitAmend?: (e: FormEvent) => void;
+  onSubmitAmend?: (e: SubmitEvent<HTMLFormElement>) => void;
   isSubmittingAmend?: boolean;
   isPreparingAmendImage?: boolean;
   amendError?: string | null;

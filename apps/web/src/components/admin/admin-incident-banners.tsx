@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, type FormEvent } from "react";
+import React, { useState, useEffect, useCallback, type SubmitEvent } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -69,7 +69,7 @@ export function AdminIncidentBanners() {
     fetchBanners();
   }, [fetchBanners]);
 
-  const handleCreate = async (e: FormEvent) => {
+  const handleCreate = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!title.trim() || !message.trim()) return;
 
