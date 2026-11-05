@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { calculateTargetDate, CalendarConfig } from '../../../src/sla/sla-calculator.util.js';
+import {
+  calculateTargetDate,
+  isWithinWorkingWindow,
+  calculateElapsedWorkingMinutes,
+  CalendarConfig,
+} from '../../../src/sla/sla-calculator.util.js';
 
 describe('SlaCalculatorUtil', () => {
   const phCalendar: CalendarConfig = {
@@ -97,5 +102,58 @@ describe('SlaCalculatorUtil', () => {
     // Exactly 120 minutes to lunch (12:00 Manila / 04:00 UTC)
     const result = calculateTargetDate(start, 120, phCalendar, false);
     expect(result.toISOString()).toBe('2026-05-04T04:00:00.000Z');
+  });
+
+  describe('isWithinWorkingWindow', () => {
+    it('returns isOpen: true during active morning business window', () => {
+      // Monday 2026-05-04 at 09:00 Manila time (01:00 UTC)
+      const date = new Date('2026-05-04T01:00:00.000Z');
+      const status = isWithinWorkingWindow(date, phCalendar, false);
+      expect(status.isOpen).toBe(true);
+      expect(status.nextWindowStart).toBeNull();
+    });
+
+    it('returns isOpen: false and calculates nextWindowStart during lunch break', () => {
+      // Monday 2026-05-04 at 12:30 Manila time (04:30 UTC)
+      const date = new Date('2026-05-04T04:30:00.000Z');
+      const status = isWithinWorkingWindow(date, phCalendar, false);
+      expect(status.isOpen).toBe(false);
+      // Next window opens at 13:00 Manila time (05:00 UTC)
+      expect(status.nextWindowStart?.toISOString()).toBe('2026-05-04T05:00:00.000Z');
+    });
+
+    it('returns isOpen: false and calculates nextWindowStart on weekends', () => {
+      // Sunday 2026-05-03 at 10:00 Manila time (02:00 UTC)
+      const date = new Date('2026-05-03T02:00:00.000Z');
+      const status = isWithinWorkingWindow(date, phCalendar, false);
+      expect(status.isOpen).toBe(false);
+      // Next window opens Monday 08:00 Manila time (00:00 UTC)
+      expect(status.nextWindowStart?.toISOString()).toBe('2026-05-04T00:00:00.000Z');
+    });
+  });
+
+  describe('calculateElapsedWorkingMinutes', () => {
+    it('returns 0 if end is before or equal to start', () => {
+      const start = new Date('2026-05-04T01:00:00.000Z');
+      expect(calculateElapsedWorkingMinutes(start, start, phCalendar, false)).toBe(0);
+    });
+
+    it('calculates working minutes while skipping lunch break', () => {
+      // 11:00 Manila (03:00 UTC) to 14:00 Manila (06:00 UTC)
+      // 11:00-12:00 (60 min) + lunch break skipped + 13:00-14:00 (60 min) = 120 working minutes
+      const start = new Date('2026-05-04T03:00:00.000Z');
+      const end = new Date('2026-05-04T06:00:00.000Z');
+      const mins = calculateElapsedWorkingMinutes(start, end, phCalendar, false);
+      expect(mins).toBe(120);
+    });
+
+    it('calculates working minutes across a weekend', () => {
+      // Friday 16:00 Manila (08:00 UTC) to Monday 09:00 Manila (01:00 UTC)
+      // Friday: 1h (60m) + Weekend (0m) + Monday: 1h (60m) = 120 working minutes
+      const start = new Date('2026-05-08T08:00:00.000Z');
+      const end = new Date('2026-05-11T01:00:00.000Z');
+      const mins = calculateElapsedWorkingMinutes(start, end, phCalendar, false);
+      expect(mins).toBe(120);
+    });
   });
 });

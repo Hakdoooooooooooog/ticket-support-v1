@@ -12,6 +12,7 @@ import {
   useSlaControllerGetAllPolicies,
   useSlaControllerGetAllCalendars,
   useSlaControllerUpdatePolicy,
+  useSlaControllerUpdateCalendar,
   useSlaControllerAddHoliday,
   useSlaControllerRemoveHoliday,
   getSlaControllerGetAllPoliciesQueryKey,
@@ -136,6 +137,48 @@ export function AdminSlaPolicies() {
       },
     },
   });
+
+  const [isEditingWindows, setIsEditingWindows] = useState(false);
+  const [morningStart, setMorningStart] = useState('08:00');
+  const [morningEnd, setMorningEnd] = useState('12:00');
+  const [afternoonStart, setAfternoonStart] = useState('13:00');
+  const [afternoonEnd, setAfternoonEnd] = useState('17:00');
+
+  const updateCalendarMutation = useSlaControllerUpdateCalendar({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getSlaControllerGetAllCalendarsQueryKey() });
+        setIsEditingWindows(false);
+      },
+    },
+  });
+
+  const handleSaveWorkingWindows = async (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!defaultCalendar) return;
+
+    const timeToMins = (t: string) => {
+      const [h, m] = t.split(':').map((v) => parseInt(v, 10));
+      return (h || 0) * 60 + (m || 0);
+    };
+
+    const mStart = timeToMins(morningStart);
+    const mEnd = timeToMins(morningEnd);
+    const aStart = timeToMins(afternoonStart);
+    const aEnd = timeToMins(afternoonEnd);
+
+    const newWindows = [1, 2, 3, 4, 5].flatMap((weekday) => [
+      { weekday, startMinute: mStart, endMinute: mEnd },
+      { weekday, startMinute: aStart, endMinute: aEnd },
+    ]);
+
+    await updateCalendarMutation.mutateAsync({
+      id: defaultCalendar.id,
+      data: {
+        workingWindows: newWindows,
+      },
+    });
+  };
 
   const handleStartEdit = (policy: SlaPolicyItem) => {
     setEditingPolicy(policy);
@@ -472,9 +515,36 @@ export function AdminSlaPolicies() {
                         Official Working Windows &middot; Timezone: {defaultCalendar.timezone}
                       </p>
                     </div>
-                    <Badge variant="outline" className="text-[10px]">
-                      Default Calendar
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-[10px]">
+                        Default Calendar
+                      </Badge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const w1 = (defaultCalendar.workingWindows || []).find(
+                            (w) => w.weekday === 1 && w.startMinute < 720,
+                          );
+                          const w2 = (defaultCalendar.workingWindows || []).find(
+                            (w) => w.weekday === 1 && w.startMinute >= 720,
+                          );
+                          if (w1) {
+                            setMorningStart(formatMinuteTime(w1.startMinute));
+                            setMorningEnd(formatMinuteTime(w1.endMinute));
+                          }
+                          if (w2) {
+                            setAfternoonStart(formatMinuteTime(w2.startMinute));
+                            setAfternoonEnd(formatMinuteTime(w2.endMinute));
+                          }
+                          setIsEditingWindows(true);
+                        }}
+                        className="h-7 text-xs font-semibold text-spruce-700 dark:text-spruce-300"
+                      >
+                        Edit working hours
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="p-4 pt-2 space-y-3">
@@ -589,6 +659,126 @@ export function AdminSlaPolicies() {
           )}
         </div>
       )}
+
+      {/* Edit Working Hours Modal */}
+      <AnimatePresence>
+        {isEditingWindows && defaultCalendar && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/60 backdrop-blur-xs cursor-pointer z-0"
+              onClick={() => setIsEditingWindows(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="relative w-full max-w-md bg-white dark:bg-spruce-900 rounded-xl border border-spruce-200 dark:border-spruce-800 shadow-2xl p-6 z-10 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-spruce-100 dark:border-spruce-800 pb-3">
+                <h3 className="text-sm font-bold text-spruce-900 dark:text-white">
+                  Edit Working Hours (Monday – Friday)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingWindows(false)}
+                  className="text-spruce-400 hover:text-spruce-600 text-sm"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveWorkingWindows} className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200 block">
+                    Morning Window
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] text-spruce-500 block mb-1">Start Time</span>
+                      <Input
+                        type="time"
+                        value={morningStart}
+                        onChange={(e) => setMorningStart(e.target.value)}
+                        className="text-xs font-mono h-8"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-spruce-500 block mb-1">End Time</span>
+                      <Input
+                        type="time"
+                        value={morningEnd}
+                        onChange={(e) => setMorningEnd(e.target.value)}
+                        className="text-xs font-mono h-8"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200 block">
+                    Afternoon Window
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] text-spruce-500 block mb-1">Start Time</span>
+                      <Input
+                        type="time"
+                        value={afternoonStart}
+                        onChange={(e) => setAfternoonStart(e.target.value)}
+                        className="text-xs font-mono h-8"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-spruce-500 block mb-1">End Time</span>
+                      <Input
+                        type="time"
+                        value={afternoonEnd}
+                        onChange={(e) => setAfternoonEnd(e.target.value)}
+                        className="text-xs font-mono h-8"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-spruce-500 dark:text-spruce-400 italic">
+                  Working windows are automatically replicated across weekdays (Monday through Friday). The interval between morning and afternoon is treated as non-working lunch break.
+                </p>
+
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-spruce-100 dark:border-spruce-800">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditingWindows(false)}
+                    disabled={updateCalendarMutation.isPending}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={updateCalendarMutation.isPending}
+                    className="bg-spruce-600 hover:bg-spruce-700 text-white font-semibold"
+                  >
+                    {updateCalendarMutation.isPending ? 'Saving...' : 'Save Hours'}
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

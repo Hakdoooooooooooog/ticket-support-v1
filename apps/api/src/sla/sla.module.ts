@@ -5,6 +5,8 @@ import { PrismaModule } from '../database/prisma.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
+import { DiscordIntegrationModule } from '../integrations/discord/discord-integration.module.js';
 
 @Module({
   imports: [
@@ -12,6 +14,8 @@ import { RealtimeModule } from '../realtime/realtime.module.js';
     NotificationsModule,
     AuditModule,
     RealtimeModule,
+    SettingsModule,
+    DiscordIntegrationModule,
   ],
   controllers: [SlaController],
   providers: [SlaService],

@@ -22,7 +22,8 @@ import {
   KnowledgeArticle,
 } from "@lib/knowledge-base";
 import { usePortalStore, PortalDepartmentFilter } from "@store/portal.store";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useDebounce } from "@hooks/use-debounce";
 
 export function PortalKnowledgeBase() {
   const {
@@ -38,6 +39,18 @@ export function PortalKnowledgeBase() {
   } = usePortalStore();
 
   const [copiedArticleId, setCopiedArticleId] = useState<string | null>(null);
+  const [localSearch, setLocalSearch] = useState(knowledgeSearchQuery);
+  const debouncedSearch = useDebounce(localSearch, 300);
+
+  useEffect(() => {
+    setLocalSearch(knowledgeSearchQuery);
+  }, [knowledgeSearchQuery]);
+
+  useEffect(() => {
+    if (debouncedSearch !== knowledgeSearchQuery) {
+      setKnowledgeSearchQuery(debouncedSearch);
+    }
+  }, [debouncedSearch, setKnowledgeSearchQuery, knowledgeSearchQuery]);
 
   const { data: serverArticles } = useQuery({
     queryKey: ["knowledge-base-articles"],
@@ -131,14 +144,17 @@ export function PortalKnowledgeBase() {
               <Input
                 type="text"
                 placeholder="Search solutions (e.g. VPN, SSO, Invoice)..."
-                value={knowledgeSearchQuery}
-                onChange={(e) => setKnowledgeSearchQuery(e.target.value)}
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
                 className="pr-8 text-xs sm:text-sm"
               />
-              {knowledgeSearchQuery && (
+              {localSearch && (
                 <button
                   type="button"
-                  onClick={() => setKnowledgeSearchQuery("")}
+                  onClick={() => {
+                    setLocalSearch("");
+                    setKnowledgeSearchQuery("");
+                  }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 text-xs"
                 >
                   ✕

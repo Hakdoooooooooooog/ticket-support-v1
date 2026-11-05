@@ -1,6 +1,7 @@
-import { Injectable, Logger, MessageEvent } from '@nestjs/common';
+import { Injectable, Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { Subject, Observable, merge, interval } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
+import { RealtimeGateway } from './realtime.gateway.js';
 
 export type RealtimeEventType =
   | 'TICKET_CREATED'
@@ -31,8 +32,14 @@ export class RealtimeService {
   private readonly logger = new Logger(RealtimeService.name);
   private readonly eventBus$ = new Subject<RealtimeEnvelope>();
 
+  constructor(
+    @Optional()
+    @Inject(forwardRef(() => RealtimeGateway))
+    private readonly realtimeGateway?: RealtimeGateway,
+  ) {}
+
   /**
-   * Broadcast a domain event across active Server-Sent Event client streams.
+   * Broadcast a domain event across active WebSocket client rooms.
    */
   emit(event: Omit<RealtimeEnvelope, 'timestamp'>): void {
     const envelope: RealtimeEnvelope = {
@@ -41,12 +48,20 @@ export class RealtimeService {
     };
 
     this.eventBus$.next(envelope);
+
+    if (this.realtimeGateway) {
+      try {
+        this.realtimeGateway.broadcastDomainEvent(envelope);
+      } catch (err) {
+        this.logger.error(`Failed to broadcast event via WebSocket gateway: ${err}`);
+      }
+    }
   }
 
   /**
-   * Generates a filtered MessageEvent stream for an authenticated user session.
+   * Generates a filtered MessageEvent stream (retained for backward test compatibility).
    */
-  getUserStream(user: StreamUserContext): Observable<MessageEvent> {
+  getUserStream(user: StreamUserContext): Observable<any> {
     const userEvents$ = this.eventBus$.pipe(
       filter((envelope) => this.shouldDeliverToUser(envelope, user)),
       map((envelope) => ({
@@ -54,7 +69,6 @@ export class RealtimeService {
       })),
     );
 
-    // Heartbeat ping every 25 seconds to keep HTTP connection alive through reverse proxies & timeouts
     const heartbeat$ = interval(25000).pipe(
       map(() => ({
         data: JSON.stringify({
@@ -74,16 +88,21 @@ export class RealtimeService {
     envelope: RealtimeEnvelope,
     user: StreamUserContext,
   ): boolean {
-    const hasUserFilter = Boolean(envelope.recipientUserIds && envelope.recipientUserIds.length > 0);
-    const hasRoleFilter = Boolean(envelope.recipientRoles && envelope.recipientRoles.length > 0);
+    const hasUserFilter = Boolean(
+      envelope.recipientUserIds && envelope.recipientUserIds.length > 0,
+    );
+    const hasRoleFilter = Boolean(
+      envelope.recipientRoles && envelope.recipientRoles.length > 0,
+    );
 
     if (hasUserFilter || hasRoleFilter) {
-      const matchUser = hasUserFilter && envelope.recipientUserIds!.includes(user.id);
-      const matchRole = hasRoleFilter && envelope.recipientRoles!.includes(user.role);
+      const matchUser =
+        hasUserFilter && envelope.recipientUserIds!.includes(user.id);
+      const matchRole =
+        hasRoleFilter && envelope.recipientRoles!.includes(user.role);
       return Boolean(matchUser || matchRole);
     }
 
-    // Default deny for untargeted domain events
     return false;
   }
 }

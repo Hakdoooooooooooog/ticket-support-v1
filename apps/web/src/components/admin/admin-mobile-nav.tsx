@@ -305,6 +305,46 @@ export function AdminMobileNav({
                   </button>
                 )}
 
+                {user?.role === "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectSection("SLA_POLICIES");
+                      onClose();
+                    }}
+                    className={`w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold ${
+                      activeSection === "SLA_POLICIES"
+                        ? "bg-spruce-100 text-spruce-950 font-bold border-l-4 border-l-spruce-700 dark:bg-spruce-300 dark:text-spruce-950 dark:border-l-0"
+                        : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
+                    }`}
+                  >
+                    <span>SLA &amp; calendars</span>
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
+                      SLA
+                    </span>
+                  </button>
+                )}
+
+                {user?.role === "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectSection("SETTINGS");
+                      onClose();
+                    }}
+                    className={`w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold ${
+                      activeSection === "SETTINGS"
+                        ? "bg-spruce-100 text-spruce-950 font-bold border-l-4 border-l-spruce-700 dark:bg-spruce-300 dark:text-spruce-950 dark:border-l-0"
+                        : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
+                    }`}
+                  >
+                    <span>System settings</span>
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
+                      Config
+                    </span>
+                  </button>
+                )}
+
                 <div className="pt-2 border-t border-spruce-200 dark:border-spruce-800">
                   <Link
                     href="/portal"

@@ -2,8 +2,9 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@store/auth.store';
-import { API_BASE_URL } from '@lib/constants';
+import { getRealtimeSocket } from '@lib/socket';
 import { useState, useRef, useEffect } from 'react';
+import type { Socket } from 'socket.io-client';
 
 export type RealtimeStatus = 'connected' | 'connecting' | 'disconnected';
 
@@ -30,141 +31,124 @@ export interface UseRealtimeEventsOptions {
 }
 
 /**
- * Hook for consuming the Server-Sent Events (SSE) live event stream.
+ * Hook for consuming the WebSocket live event stream.
  * Automatically invalidates active TanStack queries upon server-side mutations,
- * updates the real-time connectivity status, and provides fallback reconnection.
+ * updates real-time connectivity status, and handles reconnection automatically.
  */
 export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((s) => s.accessToken);
-  const [status, setStatus] =  useState<RealtimeStatus>('disconnected');
-  const [lastEvent, setLastEvent] =  useState<RealtimeMessage | null>(null);
+  const [status, setStatus] = useState<RealtimeStatus>('disconnected');
+  const [lastEvent, setLastEvent] = useState<RealtimeMessage | null>(null);
 
-  const optionsRef =  useRef(options);
-   useEffect(() => {
+  const optionsRef = useRef(options);
+  useEffect(() => {
     optionsRef.current = options;
   });
 
-   useEffect(() => {
+  useEffect(() => {
     if (!accessToken || typeof window === 'undefined') {
+      setStatus('disconnected');
       return;
     }
 
-    let eventSource: EventSource | null = null;
-    let reconnectTimer: NodeJS.Timeout | null = null;
-    let isCleanedUp = false;
-    let retryDelay = 1000;
+    setStatus('connecting');
+    const socket: Socket = getRealtimeSocket(accessToken);
 
-    function connect() {
-      if (isCleanedUp) return;
-      setStatus('connecting');
+    const onConnect = () => {
+      setStatus('connected');
+    };
 
-      const url = `${API_BASE_URL}/realtime/stream?token=${encodeURIComponent(accessToken!)}`;
-      eventSource = new EventSource(url, { withCredentials: true });
+    const onDisconnect = () => {
+      setStatus('disconnected');
+    };
 
-      eventSource.onopen = () => {
-        if (isCleanedUp) return;
-        setStatus('connected');
-        retryDelay = 1000;
-      };
+    const onConnectError = () => {
+      setStatus('disconnected');
+    };
 
-      eventSource.onmessage = (event) => {
-        if (isCleanedUp) return;
-        try {
-          const envelope: RealtimeMessage = JSON.parse(event.data);
-          setLastEvent(envelope);
+    const onEvent = (envelope: RealtimeMessage) => {
+      setLastEvent(envelope);
 
-          if (envelope.type === 'HEARTBEAT') {
-            return;
-          }
+      if (envelope.type === 'HEARTBEAT') {
+        return;
+      }
 
-          // Trigger reactive query cache invalidations
-          switch (envelope.type) {
-            case 'TICKET_CREATED': {
-              queryClient.invalidateQueries({ queryKey: ['tickets'] });
-              optionsRef.current.onTicketCreated?.(envelope.payload);
-              break;
-            }
-
-            case 'TICKET_UPDATED': {
-              queryClient.invalidateQueries({ queryKey: ['tickets'] });
-              const targetTicketId = envelope.payload?.ticketId || envelope.payload?.id;
-              if (targetTicketId) {
-                queryClient.invalidateQueries({
-                  queryKey: ['ticket', targetTicketId],
-                });
-              }
-              optionsRef.current.onTicketUpdated?.(envelope.payload);
-              break;
-            }
-
-            case 'COMMENT_ADDED': {
-              queryClient.invalidateQueries({ queryKey: ['tickets'] });
-              const targetTicketId = envelope.payload?.ticketId || envelope.payload?.id;
-              if (targetTicketId) {
-                queryClient.invalidateQueries({
-                  queryKey: ['ticket', targetTicketId],
-                });
-              }
-              optionsRef.current.onCommentAdded?.(envelope.payload);
-              break;
-            }
-
-            case 'CSAT_SUBMITTED': {
-              queryClient.invalidateQueries({ queryKey: ['tickets'] });
-              optionsRef.current.onCsatSubmitted?.(envelope.payload);
-              break;
-            }
-
-            case 'TICKET_DELETED': {
-              queryClient.invalidateQueries({ queryKey: ['tickets'] });
-              const targetTicketId = envelope.payload?.ticketId || envelope.payload?.id;
-              if (targetTicketId) {
-                queryClient.invalidateQueries({
-                  queryKey: ['ticket', targetTicketId],
-                });
-              }
-              optionsRef.current.onTicketDeleted?.(envelope.payload);
-              break;
-            }
-
-            case 'NOTIFICATION': {
-              queryClient.invalidateQueries({ queryKey: ['notifications'] });
-              optionsRef.current.onNotification?.(envelope.payload);
-              break;
-            }
-          }
-        } catch (err) {
-          console.warn('Failed to parse SSE event payload:', err);
-        }
-      };
-
-      eventSource.onerror = () => {
-        if (isCleanedUp) return;
-        setStatus('disconnected');
-        if (eventSource) {
-          eventSource.close();
-          eventSource = null;
+      // Trigger reactive query cache invalidations
+      switch (envelope.type) {
+        case 'TICKET_CREATED': {
+          queryClient.invalidateQueries({ queryKey: ['tickets'] });
+          optionsRef.current.onTicketCreated?.(envelope.payload);
+          break;
         }
 
-        // Exponential backoff capped at 10s
-        reconnectTimer = setTimeout(() => {
-          retryDelay = Math.min(retryDelay * 1.5, 10000);
-          connect();
-        }, retryDelay);
-      };
+        case 'TICKET_UPDATED': {
+          queryClient.invalidateQueries({ queryKey: ['tickets'] });
+          const targetTicketId =
+            envelope.payload?.ticketId || envelope.payload?.id;
+          if (targetTicketId) {
+            queryClient.invalidateQueries({
+              queryKey: ['ticket', targetTicketId],
+            });
+          }
+          optionsRef.current.onTicketUpdated?.(envelope.payload);
+          break;
+        }
+
+        case 'COMMENT_ADDED': {
+          queryClient.invalidateQueries({ queryKey: ['tickets'] });
+          const targetTicketId =
+            envelope.payload?.ticketId || envelope.payload?.id;
+          if (targetTicketId) {
+            queryClient.invalidateQueries({
+              queryKey: ['ticket', targetTicketId],
+            });
+          }
+          optionsRef.current.onCommentAdded?.(envelope.payload);
+          break;
+        }
+
+        case 'CSAT_SUBMITTED': {
+          queryClient.invalidateQueries({ queryKey: ['tickets'] });
+          optionsRef.current.onCsatSubmitted?.(envelope.payload);
+          break;
+        }
+
+        case 'TICKET_DELETED': {
+          queryClient.invalidateQueries({ queryKey: ['tickets'] });
+          const targetTicketId =
+            envelope.payload?.ticketId || envelope.payload?.id;
+          if (targetTicketId) {
+            queryClient.invalidateQueries({
+              queryKey: ['ticket', targetTicketId],
+            });
+          }
+          optionsRef.current.onTicketDeleted?.(envelope.payload);
+          break;
+        }
+
+        case 'NOTIFICATION': {
+          queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          optionsRef.current.onNotification?.(envelope.payload);
+          break;
+        }
+      }
+    };
+
+    if (socket.connected) {
+      setStatus('connected');
     }
 
-    connect();
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onConnectError);
+    socket.on('event', onEvent);
 
     return () => {
-      isCleanedUp = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (eventSource) {
-        eventSource.close();
-        eventSource = null;
-      }
-      setStatus('disconnected');
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onConnectError);
+      socket.off('event', onEvent);
     };
   }, [accessToken, queryClient]);
 

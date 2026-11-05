@@ -14,7 +14,8 @@ export type AdminSection =
   | 'KNOWLEDGE_BASE'
   | 'INCIDENT_BANNERS'
   | 'AUDIT_LOGS'
-  | 'SLA_POLICIES';
+  | 'SLA_POLICIES'
+  | 'SETTINGS';
 
 export interface AdminState {
   agents: AuthUser[];

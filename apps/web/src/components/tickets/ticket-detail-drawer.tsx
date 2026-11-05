@@ -35,6 +35,7 @@ import { TicketAttachmentPreview } from "./ticket-attachment-preview";
 import { TicketAmendmentForm } from "./ticket-amendment-form";
 import { CsatRatingWidget } from "@components/csat-rating-widget";
 import { CannedResponsesMenu } from "@components/canned-responses-menu";
+import { useTicketPresence } from "@hooks/use-ticket-presence";
 
 export interface TicketDetailDrawerProps {
   ticket: Ticket | null;
@@ -191,6 +192,27 @@ export function TicketDetailDrawer({
   const ticket = propTicket || cachedTicket;
   const isVisible = Boolean(isOpen && ticket);
 
+  const [isTypingStaff, setIsTypingStaff] = useState(false);
+  const typingTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const { otherViewers, typingAgents, hasCollision } = useTicketPresence({
+    ticketId: isOpen && ticket ? ticket.id : null,
+    isTyping: isTypingStaff,
+  });
+
+  const handleStaffDraftChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    setStaffDraft(e.target.value);
+    if (!isTypingStaff) {
+      setIsTypingStaff(true);
+    }
+    if (typingTimerRef.current) {
+      clearTimeout(typingTimerRef.current);
+    }
+    typingTimerRef.current = setTimeout(() => {
+      setIsTypingStaff(false);
+    }, 2500);
+  };
+
   const effectiveHistoryExpanded =
     onToggleCommentHistory !== undefined
       ? isHistoryExpanded
@@ -223,6 +245,7 @@ export function TicketDetailDrawer({
     setStaffFile(null);
     setIsFollowUpComposerOpen(false);
     setFollowUpPromptText("");
+    setIsTypingStaff(false);
   }, [ticket?.id]);
 
   // Keyboard navigation: J/K or Up/Down for next/previous ticket
@@ -330,6 +353,11 @@ export function TicketDetailDrawer({
     e.preventDefault();
     if (!onPostStaffNote || !ticket) return;
     if (!staffDraft.trim() && !staffFile) return;
+
+    setIsTypingStaff(false);
+    if (typingTimerRef.current) {
+      clearTimeout(typingTimerRef.current);
+    }
 
     await onPostStaffNote(
       ticket.id,
@@ -603,6 +631,28 @@ export function TicketDetailDrawer({
                     {ticket.escalationReason ||
                       "Incident automatically escalated to urgent due to critical outage keywords."}
                   </span>
+                </div>
+              </div>
+            )}
+
+            {/* Agent Collision Warning Banner */}
+            {hasCollision && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-xs"
+              >
+                <AlertTriangle className="size-4.5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                <div className="text-xs space-y-0.5">
+                  <p className="font-semibold text-amber-950 dark:text-amber-100">
+                    Collision Warning: Another support engineer is reviewing this ticket
+                  </p>
+                  <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                    Currently viewing:{" "}
+                    <span className="font-medium text-amber-950 dark:text-amber-100">
+                      {otherViewers.map((v) => v.fullName || v.email).join(", ")}
+                    </span>
+                    . Coordinate before applying updates or submitting replies to avoid duplicate actions.
+                  </p>
                 </div>
               </div>
             )}
@@ -934,6 +984,16 @@ export function TicketDetailDrawer({
                   </div>
                 )}
 
+                {/* Typing status indicator */}
+                {typingAgents.length > 0 && (
+                  <div className="flex items-center gap-1.5 text-xs text-spruce-500 dark:text-spruce-400 italic py-0.5">
+                    <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>
+                      {typingAgents.map((a) => a.fullName || a.email).join(", ")} is currently typing a response...
+                    </span>
+                  </div>
+                )}
+
                 {/* Standard staff reply form */}
                 <form onSubmit={handleSendStaffReply} className="space-y-2.5">
                   <Textarea
@@ -943,9 +1003,7 @@ export function TicketDetailDrawer({
                         : "Write a public reply or resolution update for the customer..."
                     }
                     value={staffDraft}
-                    onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
-                      setStaffDraft(e.target.value)
-                    }
+                    onChange={handleStaffDraftChange}
                     rows={3}
                     className={`text-xs leading-relaxed ${
                       isInternalNote

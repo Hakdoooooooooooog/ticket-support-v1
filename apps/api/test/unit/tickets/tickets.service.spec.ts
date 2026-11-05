@@ -596,6 +596,49 @@ describe('TicketsService', () => {
         service.findOne('ticket-1', { id: 'other-customer', role: 'CUSTOMER' }),
       ).rejects.toThrow(ForbiddenException);
     });
+
+    it('should scope findAll to assigned and unassigned tickets when actor is an AGENT', async () => {
+      prisma.ticket.findMany.mockResolvedValue([mockDbTicket]);
+
+      await service.findAll('ALL', {
+        actor: { id: 'agent-1', role: 'AGENT' },
+      });
+
+      expect(prisma.ticket.findMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          OR: [{ assigneeId: 'agent-1' }, { assigneeId: null }],
+        }),
+        include: expect.any(Object),
+        orderBy: { createdAt: 'desc' },
+      });
+    });
+
+    it('should prevent an AGENT from viewing another agent ticket', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        assigneeId: 'agent-2',
+      });
+
+      await expect(
+        service.findOne('ticket-1', { id: 'agent-1', role: 'AGENT' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should throw ConflictException (409) when an AGENT tries to claim an already claimed ticket', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        assigneeId: 'agent-2',
+      });
+      prisma.user.findUnique.mockResolvedValue({ id: 'agent-1', role: 'AGENT' } as any);
+
+      await expect(
+        service.update(
+          'ticket-1',
+          { assigneeId: 'agent-1' },
+          { id: 'agent-1', email: 'agent1@example.com', role: 'AGENT' },
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
   });
 
   describe('CSAT Anti-Tampering & Status Rules', () => {

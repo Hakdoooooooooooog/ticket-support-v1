@@ -9,13 +9,18 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 - **End-to-End Incident Lifecycle**: Structured triage from customer ticket submission to automated round-robin assignment, staff resolution notes, internal collaboration, and customer CSAT reviews.
 - **Proactive Ticket Deflection**: Reduces support load by matching incoming inquiries against self-service knowledge base articles in real time before submission.
 - **Zero-Knowledge Security**: Diagnostic attachments and screenshots are compressed and encrypted client-side (AES-GCM 256-bit) before transmission.
-- **Real-Time Push Updates**: Server-Sent Events (SSE) keep queue statuses, in-app notifications, and outage banners synchronized across all connected clients without polling.
+- **Real-Time WebSockets & Collision Avoidance**: Bidirectional Socket.IO events keep ticket queues, notifications, outage banners, typing indicators, and concurrent agent presence synchronized without polling.
 - **Database-Level Immutability**: Critical audit records are protected by PostgreSQL triggers that reject unauthorized updates or deletions.
 
 ---
 
 ## Key Features
 
+- **Real-Time WebSockets & Collision Avoidance**: Bidirectional Socket.IO communication replaces SSE with live queue sync, ticket typing indicators, and concurrent agent viewing alerts to prevent duplicate triage.
+- **Operational Settings & Dispatch**: Admin-configurable operating hours, next-window SLA deferrals, and least-loaded agent auto-assignment with workload capacity limits.
+- **Discord Webhook Alerts**: Outbound incident notifications and SLA breach warnings dispatched to Discord channels with thread tracking and rate-limit retry backoff.
+- **Interactive Lightbox & Debounced Search**: Full-screen attachment viewer with zoom, rotation, pan-drag, and double-click reset, paired with debounced search filters across all views.
+- **Logging Privacy Safeguards**: Automatic PII/SPII redaction and encrypted image payload truncation in API logs to eliminate log bloat and protect sensitive data.
 - **Role-Based Workspaces**: Customer Portal (`/portal`) for submitting tickets and tracking resolutions; IT Service Desk Console (`/admin`) for queue triage, workload balancing, and SLA tracking.
 - **Staff-Only Internal Notes**: Private collaboration notes on tickets exclusively visible to support engineers and administrators. Internal notes are filtered at the database query level for customers and do not reset SLA response timers.
 - **Immutable Audit Trail & Retention**: System-wide audit logging tracks ticket lifecycle events, authentication anomalies, and administrative mutations. An explicit PostgreSQL trigger (`protect_audit_logs()`) prevents unauthorized modifications or deletions, with configurable retention policies and sensitive PII/credential sanitization.
@@ -37,8 +42,8 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 
 | Layer | Technologies |
 |:---|:---|
-| **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Orval, Zustand, Radix UI, Lucide Icons |
-| **Backend** | NestJS 12 (Node.js ESM), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), AWS SDK v3, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
+| **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Socket.IO Client, Orval, Zustand, Radix UI, Lucide Icons |
+| **Backend** | NestJS 12 (Node.js ESM), Socket.IO (@nestjs/websockets), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), AWS SDK v3, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
 | **Database & Cache** | PostgreSQL 16, Redis 7 (rate limiting & cache) |
 | **Object Storage** | S3 / MinIO (`pgsty/silo`) for encrypted diagnostic attachments |
 | **Tooling & Monorepo** | Turborepo, Docker Compose, Orval OpenAPI code generator |
@@ -52,7 +57,7 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 TicketSupport/
 ├── apps/
 │   ├── web/                 # Next.js frontend (Customer Portal, Admin Console, Edge Proxy)
-│   └── api/                 # NestJS backend API (Auth, Tickets, SLA, Audit, SSE, KB, Reports)
+│   └── api/                 # NestJS backend API (Auth, Tickets, SLA, Audit, WebSockets, KB, Settings, Reports)
 ├── docker-compose.yml       # Local container services (PostgreSQL 16, Redis 7, MinIO/S3)
 ├── turbo.json               # Turborepo task pipeline configuration
 └── AGENTS.md                # Repository engineering standards & branch protection rules
@@ -79,6 +84,7 @@ TicketSupport/
 | Manage global incident & outage banners | — | — | ✓ |
 | View & filter security audit logs | — | — | ✓ |
 | Configure audit log retention policies | — | — | ✓ |
+| Configure operational settings & Discord integrations | — | — | ✓ |
 | View & configure SLA policies & business calendars | — | View | ✓ |
 | Access executive reports & export CSV data | — | ✓ | ✓ |
 
@@ -102,6 +108,7 @@ Key environment configurations include:
 | `S3_ENDPOINT` | Object storage endpoint for attachments | `http://localhost:9000` (MinIO) |
 | `NEXT_PUBLIC_API_URL` | Backend API URL for frontend client | `http://localhost:3001` |
 | `NEXT_PUBLIC_ATTACHMENT_KEY` | Client transit encryption key for files | 32-character AES key |
+| `DISCORD_WEBHOOK_URL` | Optional fallback webhook URL for outbound alerts | `https://discord.com/api/webhooks/...` |
 
 ---
 

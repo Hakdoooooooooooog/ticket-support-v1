@@ -23,7 +23,8 @@ import { TicketLightbox } from "./tickets/ticket-lightbox";
 import { TicketDetailDrawer } from "./tickets/ticket-detail-drawer";
 import { TicketListSkeleton } from "./tickets/ticket-row-skeleton";
 import { useState, useEffect, useMemo, ChangeEvent, type SubmitEvent } from "react";
-import { Search, RefreshCw } from "lucide-react";
+import { Search, RefreshCw, X } from "lucide-react";
+import { useDebounce } from "@hooks/use-debounce";
 
 export type { Ticket, TicketComment };
 
@@ -65,6 +66,18 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   } = useTicketsStore();
 
   const [activeDrawerTicketId, setActiveDrawerTicketId] = useState<string | null>(null);
+  const [localSearch, setLocalSearch] = useState(portalSearchQuery);
+  const debouncedSearch = useDebounce(localSearch, 300);
+
+  useEffect(() => {
+    setLocalSearch(portalSearchQuery);
+  }, [portalSearchQuery]);
+
+  useEffect(() => {
+    if (debouncedSearch !== portalSearchQuery) {
+      setPortalSearchQuery(debouncedSearch);
+    }
+  }, [debouncedSearch, setPortalSearchQuery, portalSearchQuery]);
   const [amendingTicketId, setAmendingTicketId] = useState<string | null>(null);
   const [showFieldEdit, setShowFieldEdit] = useState(false);
   const [amendTitle, setAmendTitle] = useState("");
@@ -321,10 +334,23 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-spruce-400" />
         <Input
           placeholder="Search tickets by #ID, title, or description..."
-          value={portalSearchQuery}
-          onChange={(e) => setPortalSearchQuery(e.target.value)}
-          className="ts-input pl-9 text-xs h-9"
+          value={localSearch}
+          onChange={(e) => setLocalSearch(e.target.value)}
+          className="ts-input pl-9 pr-8 text-xs h-9"
         />
+        {localSearch && (
+          <button
+            type="button"
+            onClick={() => {
+              setLocalSearch('');
+              setPortalSearchQuery('');
+            }}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 transition-colors"
+            title="Clear search query"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
       </div>
 
       {showInitialSkeleton && <TicketListSkeleton count={4} />}

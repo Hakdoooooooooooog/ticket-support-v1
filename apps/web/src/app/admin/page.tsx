@@ -45,6 +45,7 @@ import {
 import type { Ticket } from "@components/ticket-list";
 import { useRealtimeEvents } from "@hooks/use-realtime-events";
 import { useMounted } from "@hooks/use-mounted";
+import { useDebounce } from "@hooks/use-debounce";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
 import { useAdminStore } from "@store/admin.store";
@@ -62,6 +63,7 @@ import {
   AdminIncidentBanners,
   AdminAuditLogs,
   AdminSlaPolicies,
+  AdminOperationalSettings,
   type StaffInviteRecord,
 } from "@components/admin";
 import { TicketCard } from "@components/tickets/ticket-card";
@@ -161,6 +163,19 @@ export default function AdminDashboardPage() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
+
+  const [quickSearchInput, setQuickSearchInput] = useState(searchQuery);
+  const debouncedQuickSearch = useDebounce(quickSearchInput, 300);
+
+  useEffect(() => {
+    setQuickSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (debouncedQuickSearch !== searchQuery) {
+      setSearchQuery(debouncedQuickSearch);
+    }
+  }, [debouncedQuickSearch, setSearchQuery, searchQuery]);
 
   // Direct provisioning local state
   const [provisionSuccessMessage, setProvisionSuccessMessage] = useState<
@@ -1044,9 +1059,9 @@ export default function AdminDashboardPage() {
                     )}
                     <Input
                       placeholder="Quick search triage queue..."
-                      value={searchQuery}
+                      value={quickSearchInput}
                       onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                        setSearchQuery(e.target.value)
+                        setQuickSearchInput(e.target.value)
                       }
                       className="w-full sm:w-56 text-xs h-8"
                     />
@@ -1164,14 +1179,13 @@ export default function AdminDashboardPage() {
 
           {/* SECTION 10: SLA POLICIES & CALENDARS */}
           {activeSection === "SLA_POLICIES" && user?.role === "ADMIN" && <AdminSlaPolicies />}
+
+          {/* SECTION 11: OPERATIONAL SYSTEM SETTINGS */}
+          {activeSection === "SETTINGS" && user?.role === "ADMIN" && (
+            <AdminOperationalSettings />
+          )}
         </main>
       </div>
-
-      {/* Full-Screen Image Lightbox Modal */}
-      <TicketLightbox
-        image={lightboxImage}
-        onClose={() => setLightboxImage(null)}
-      />
 
       {/* 4. Slide-over Ticket Detail Drawer for Staff Triage */}
       <TicketDetailDrawer
@@ -1284,6 +1298,12 @@ export default function AdminDashboardPage() {
           });
         }}
         isSendingFollowUp={updateTicketMutation.isPending}
+      />
+
+      {/* Full-Screen Image Lightbox Modal with Zoom & Pan */}
+      <TicketLightbox
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
       />
 
       {/* 5. Mobile Bottom Navigation Bar */}

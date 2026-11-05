@@ -1,0 +1,232 @@
+import {
+  WebSocketGateway,
+  WebSocketServer,
+  SubscribeMessage,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  MessageBody,
+  ConnectedSocket,
+} from '@nestjs/websockets';
+import { Logger } from '@nestjs/common';
+import { Server, Socket } from 'socket.io';
+import { AuthService } from '../auth/auth.service.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { RealtimeEnvelope } from './realtime.service.js';
+import { maskEmail } from '../common/interceptors/pii-logging.interceptor.js';
+
+export interface TicketViewer {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
+  joinedAt: string;
+}
+
+@WebSocketGateway({
+  namespace: '/realtime',
+  cors: {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin) return callback(null, true);
+      const configuredCors = process.env.CORS_ORIGIN
+        ? process.env.CORS_ORIGIN.split(',')
+            .map((o) => o.trim())
+            .filter(Boolean)
+        : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+      if (configuredCors.includes(origin) || configuredCors.includes('*')) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+  },
+})
+export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  private readonly logger = new Logger(RealtimeGateway.name);
+
+  @WebSocketServer()
+  server!: Server;
+
+  // Map of ticketId -> Map<socketId, TicketViewer>
+  private readonly ticketViewers = new Map<string, Map<string, TicketViewer>>();
+
+  constructor(
+    private readonly authService: AuthService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async handleConnection(client: Socket) {
+    try {
+      const rawToken =
+        (client.handshake.auth?.token as string | undefined) ||
+        (client.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '') as
+          | string
+          | undefined) ||
+        (client.handshake.query?.token as string | undefined);
+
+      if (!rawToken) {
+        this.logger.warn(`WS connection rejected: Missing authorization token (${client.id})`);
+        client.disconnect(true);
+        return;
+      }
+
+      const decoded = this.authService.verifyJwtToken(rawToken);
+      if (!decoded) {
+        this.logger.warn(`WS connection rejected: Invalid or expired token (${client.id})`);
+        client.disconnect(true);
+        return;
+      }
+
+      const user = await this.prisma.user.findUnique({
+        where: { id: decoded.sub },
+        select: { id: true, email: true, fullName: true, role: true },
+      });
+
+      if (!user) {
+        this.logger.warn(`WS connection rejected: User not found in DB (${client.id})`);
+        client.disconnect(true);
+        return;
+      }
+
+      client.data.user = user;
+
+      // Join user-specific and role-specific rooms
+      await client.join(`user:${user.id}`);
+      await client.join(`role:${user.role}`);
+      await client.join('authenticated');
+
+      this.logger.log(`WS client connected: ${maskEmail(user.email)} [${user.role}] (${client.id})`);
+    } catch (err) {
+      this.logger.error(`Error during WS handshake authentication: ${err}`);
+      client.disconnect(true);
+    }
+  }
+
+  handleDisconnect(client: Socket) {
+    const user = client.data?.user;
+    if (user) {
+      this.logger.log(`WS client disconnected: ${maskEmail(user.email)} (${client.id})`);
+    }
+
+    // Clean up any ticket presence tracked for this socket
+    for (const [ticketId, viewersMap] of this.ticketViewers.entries()) {
+      if (viewersMap.has(client.id)) {
+        viewersMap.delete(client.id);
+        if (viewersMap.size === 0) {
+          this.ticketViewers.delete(ticketId);
+        }
+        this.broadcastPresence(ticketId);
+      }
+    }
+  }
+
+  @SubscribeMessage('ticket:view')
+  async handleTicketView(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { ticketId: string },
+  ) {
+    const user = client.data?.user;
+    if (!user || !data?.ticketId) return;
+
+    const ticketId = data.ticketId;
+    await client.join(`ticket:${ticketId}`);
+
+    if (!this.ticketViewers.has(ticketId)) {
+      this.ticketViewers.set(ticketId, new Map());
+    }
+
+    const viewersMap = this.ticketViewers.get(ticketId)!;
+    viewersMap.set(client.id, {
+      userId: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      joinedAt: new Date().toISOString(),
+    });
+
+    this.broadcastPresence(ticketId);
+  }
+
+  @SubscribeMessage('ticket:leave')
+  async handleTicketLeave(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { ticketId: string },
+  ) {
+    const ticketId = data?.ticketId;
+    if (!ticketId) return;
+
+    await client.leave(`ticket:${ticketId}`);
+
+    const viewersMap = this.ticketViewers.get(ticketId);
+    if (viewersMap && viewersMap.has(client.id)) {
+      viewersMap.delete(client.id);
+      if (viewersMap.size === 0) {
+        this.ticketViewers.delete(ticketId);
+      }
+      this.broadcastPresence(ticketId);
+    }
+  }
+
+  @SubscribeMessage('ticket:typing')
+  handleTicketTyping(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { ticketId: string; isTyping: boolean },
+  ) {
+    const user = client.data?.user;
+    if (!user || !data?.ticketId) return;
+
+    client.to(`ticket:${data.ticketId}`).emit('ticket:typing', {
+      ticketId: data.ticketId,
+      userId: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      isTyping: Boolean(data.isTyping),
+    });
+  }
+
+  private broadcastPresence(ticketId: string) {
+    const viewersMap = this.ticketViewers.get(ticketId);
+    const viewers = viewersMap ? Array.from(viewersMap.values()) : [];
+
+    // Deduplicate by userId so multiple tabs from the same agent don't duplicate names
+    const uniqueViewers = Array.from(
+      new Map(viewers.map((v) => [v.userId, v])).values(),
+    );
+
+    if (this.server) {
+      this.server.to(`ticket:${ticketId}`).emit('ticket:presence', {
+        ticketId,
+        viewers: uniqueViewers,
+      });
+    }
+  }
+
+  broadcastDomainEvent(envelope: RealtimeEnvelope) {
+    if (!this.server) return;
+
+    const hasUserFilter = Boolean(
+      envelope.recipientUserIds && envelope.recipientUserIds.length > 0,
+    );
+    const hasRoleFilter = Boolean(
+      envelope.recipientRoles && envelope.recipientRoles.length > 0,
+    );
+
+    if (hasUserFilter) {
+      for (const userId of envelope.recipientUserIds!) {
+        this.server.to(`user:${userId}`).emit('event', envelope);
+      }
+    }
+
+    if (hasRoleFilter) {
+      for (const role of envelope.recipientRoles!) {
+        this.server.to(`role:${role}`).emit('event', envelope);
+      }
+    }
+
+    if (!hasUserFilter && !hasRoleFilter) {
+      this.server.to('authenticated').emit('event', envelope);
+    }
+  }
+}

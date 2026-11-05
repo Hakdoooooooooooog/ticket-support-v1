@@ -12,6 +12,7 @@ import {
   auditControllerUpdateSettings,
 } from "@api/endpoints/audit/audit";
 import { formatCommentTime, formatEnumLabel } from "@lib/helpers";
+import { useDebounce } from "@hooks/use-debounce";
 
 export interface AuditRecord {
   id: string;
@@ -49,16 +50,17 @@ export function AdminAuditLogs() {
   const [page, setPage] = useState(1);
   const [actionFilter, setActionFilter] = useState("");
   const [emailSearch, setEmailSearch] = useState("");
+  const debouncedEmailSearch = useDebounce(emailSearch, 300);
   const [retentionDaysInput, setRetentionDaysInput] = useState("");
 
   const { data: logsDataRaw, isLoading: isLoadingLogs } = useQuery({
-    queryKey: ["auditLogs", page, actionFilter, emailSearch],
+    queryKey: ["auditLogs", page, actionFilter, debouncedEmailSearch],
     queryFn: async () => {
       const res = await auditControllerFindAll({
         page,
         limit: 15,
         action: actionFilter || undefined,
-        actorEmail: emailSearch || undefined,
+        actorEmail: debouncedEmailSearch.trim() || undefined,
       });
       return res as unknown as AuditLogsResponse;
     },

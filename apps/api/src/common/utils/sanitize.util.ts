@@ -33,9 +33,9 @@ export function sanitizeString(value: string, fieldKey?: string): string {
 
 /**
  * Recursively sanitizes all strings within an arbitrary payload (objects, arrays, primitives)
- * while preserving Date instances and opaque cryptographic fields.
+ * while preserving Date instances, Buffers, circular structures, and opaque cryptographic fields.
  */
-export function sanitizeDeep<T>(value: T, fieldKey?: string): T {
+export function sanitizeDeep<T>(value: T, fieldKey?: string, seen = new WeakSet<object>()): T {
   if (value === null || value === undefined) {
     return value;
   }
@@ -44,21 +44,33 @@ export function sanitizeDeep<T>(value: T, fieldKey?: string): T {
     return sanitizeString(value, fieldKey) as unknown as T;
   }
 
-  if (value instanceof Date) {
+  if (typeof value !== 'object') {
     return value;
   }
 
+  if (value instanceof Date || Buffer.isBuffer(value)) {
+    return value;
+  }
+
+  // Prevent infinite recursion on circular object references
+  if (seen.has(value)) {
+    return value;
+  }
+  seen.add(value);
+
   if (Array.isArray(value)) {
-    return value.map((item) => sanitizeDeep(item, fieldKey)) as unknown as T;
+    return value.map((item) => sanitizeDeep(item, fieldKey, seen)) as unknown as T;
   }
 
-  if (typeof value === 'object') {
-    const sanitizedObj: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-      sanitizedObj[key] = sanitizeDeep(val, key);
-    }
-    return sanitizedObj as T;
+  // Only traverse plain object literals; leave complex class instances (e.g. Socket, Stream) untouched
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== null && proto !== Object.prototype) {
+    return value;
   }
 
-  return value;
+  const sanitizedObj: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    sanitizedObj[key] = sanitizeDeep(val, key, seen);
+  }
+  return sanitizedObj as T;
 }

@@ -15,6 +15,11 @@ export interface CalendarConfig {
   holidays: HolidayConfig[];
 }
 
+export interface WorkingWindowStatus {
+  isOpen: boolean;
+  nextWindowStart: Date | null;
+}
+
 interface LocalTimeInfo {
   dateStr: string; // YYYY-MM-DD
   weekday: number; // 0-6
@@ -24,7 +29,6 @@ interface LocalTimeInfo {
 }
 
 function getLocalTimeInfo(date: Date, timezone: string): LocalTimeInfo {
-  // Extract parts in the target timezone
   const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone: timezone,
     year: 'numeric',
@@ -54,8 +58,6 @@ function getLocalTimeInfo(date: Date, timezone: string): LocalTimeInfo {
   }
 
   const dateStr = `${year}-${month}-${day}`;
-  // Day of week in target timezone
-  // In UTC year-month-day
   const localDateObj = new Date(`${dateStr}T00:00:00Z`);
   const weekday = localDateObj.getUTCDay();
 
@@ -66,6 +68,200 @@ function getLocalTimeInfo(date: Date, timezone: string): LocalTimeInfo {
     secondOfMinute: second,
     millisecond: date.getMilliseconds(),
   };
+}
+
+/**
+ * Checks whether a given timestamp is inside an active business window,
+ * and if not, finds the opening timestamp of the next window.
+ */
+export function isWithinWorkingWindow(
+  date: Date,
+  calendar?: CalendarConfig,
+  is24x7 = false,
+): WorkingWindowStatus {
+  if (is24x7 || !calendar || !calendar.workingWindows || calendar.workingWindows.length === 0) {
+    return { isOpen: true, nextWindowStart: null };
+  }
+
+  const timezone = calendar.timezone || 'Asia/Manila';
+  const holidaySet = new Set(calendar.holidays.map((h) => h.date));
+  const windowsByWeekday = new Map<number, WorkingWindowConfig[]>();
+  for (const win of calendar.workingWindows) {
+    const list = windowsByWeekday.get(win.weekday) || [];
+    list.push(win);
+    windowsByWeekday.set(win.weekday, list);
+  }
+  for (const list of windowsByWeekday.values()) {
+    list.sort((a, b) => a.startMinute - b.startMinute);
+  }
+
+  const initialInfo = getLocalTimeInfo(date, timezone);
+  const isHoliday = holidaySet.has(initialInfo.dateStr);
+  const dailyWindows = windowsByWeekday.get(initialInfo.weekday) || [];
+
+  if (!isHoliday && dailyWindows.length > 0) {
+    for (const win of dailyWindows) {
+      if (initialInfo.minuteOfDay >= win.startMinute && initialInfo.minuteOfDay < win.endMinute) {
+        return { isOpen: true, nextWindowStart: null };
+      }
+    }
+  }
+
+  let current = new Date(date);
+  let maxLoops = 2000;
+  while (maxLoops-- > 0) {
+    const info = getLocalTimeInfo(current, timezone);
+
+    if (holidaySet.has(info.dateStr)) {
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      current = new Date(current.getTime() + msUntilMidnight);
+      continue;
+    }
+
+    const todayWindows = windowsByWeekday.get(info.weekday) || [];
+    if (todayWindows.length === 0) {
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      current = new Date(current.getTime() + msUntilMidnight);
+      continue;
+    }
+
+    let nextWin: WorkingWindowConfig | null = null;
+    for (const win of todayWindows) {
+      if (info.minuteOfDay < win.startMinute) {
+        nextWin = win;
+        break;
+      }
+    }
+
+    if (nextWin) {
+      const minutesToWait = nextWin.startMinute - info.minuteOfDay;
+      const msToAdvance =
+        minutesToWait * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      return { isOpen: false, nextWindowStart: new Date(current.getTime() + msToAdvance) };
+    }
+
+    const msUntilMidnight =
+      (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+      info.secondOfMinute * 1000 -
+      info.millisecond;
+    current = new Date(current.getTime() + msUntilMidnight);
+  }
+
+  return { isOpen: false, nextWindowStart: null };
+}
+
+/**
+ * Calculates total elapsed working minutes between two dates.
+ */
+export function calculateElapsedWorkingMinutes(
+  startDate: Date,
+  endDate: Date,
+  calendar?: CalendarConfig,
+  is24x7 = false,
+): number {
+  if (endDate <= startDate) return 0;
+  if (is24x7 || !calendar || !calendar.workingWindows || calendar.workingWindows.length === 0) {
+    return Math.floor((endDate.getTime() - startDate.getTime()) / 60000);
+  }
+
+  const timezone = calendar.timezone || 'Asia/Manila';
+  const holidaySet = new Set(calendar.holidays.map((h) => h.date));
+  const windowsByWeekday = new Map<number, WorkingWindowConfig[]>();
+  for (const win of calendar.workingWindows) {
+    const list = windowsByWeekday.get(win.weekday) || [];
+    list.push(win);
+    windowsByWeekday.set(win.weekday, list);
+  }
+  for (const list of windowsByWeekday.values()) {
+    list.sort((a, b) => a.startMinute - b.startMinute);
+  }
+
+  let current = new Date(startDate);
+  let totalWorkingMinutes = 0;
+  let maxLoops = 10000;
+
+  while (current < endDate && maxLoops-- > 0) {
+    const info = getLocalTimeInfo(current, timezone);
+
+    if (holidaySet.has(info.dateStr)) {
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      current = new Date(current.getTime() + msUntilMidnight);
+      continue;
+    }
+
+    const dailyWindows = windowsByWeekday.get(info.weekday) || [];
+    if (dailyWindows.length === 0) {
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      current = new Date(current.getTime() + msUntilMidnight);
+      continue;
+    }
+
+    let activeWindow: WorkingWindowConfig | null = null;
+    let nextWindow: WorkingWindowConfig | null = null;
+    for (const win of dailyWindows) {
+      if (info.minuteOfDay >= win.startMinute && info.minuteOfDay < win.endMinute) {
+        activeWindow = win;
+        break;
+      } else if (info.minuteOfDay < win.startMinute) {
+        nextWindow = win;
+        break;
+      }
+    }
+
+    if (!activeWindow && nextWindow) {
+      const minutesToWait = nextWindow.startMinute - info.minuteOfDay;
+      const msToAdvance =
+        minutesToWait * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      current = new Date(current.getTime() + msToAdvance);
+      continue;
+    }
+
+    if (!activeWindow && !nextWindow) {
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      current = new Date(current.getTime() + msUntilMidnight);
+      continue;
+    }
+
+    if (activeWindow) {
+      const windowEndMinute = activeWindow.endMinute;
+      const minutesLeftInWindow = windowEndMinute - info.minuteOfDay;
+      const msToEndOfWindow =
+        minutesLeftInWindow * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
+      const windowEndDate = new Date(current.getTime() + msToEndOfWindow);
+
+      if (endDate <= windowEndDate) {
+        const minutes = Math.floor((endDate.getTime() - current.getTime()) / 60000);
+        totalWorkingMinutes += Math.max(0, minutes);
+        break;
+      } else {
+        totalWorkingMinutes += minutesLeftInWindow;
+        current = windowEndDate;
+      }
+    }
+  }
+
+  return totalWorkingMinutes;
 }
 
 /**
@@ -81,7 +277,6 @@ export function calculateTargetDate(
     return new Date(startDate);
   }
 
-  // If 24/7 or no calendar configuration provided, calculate purely linear minutes
   if (is24x7 || !calendar || !calendar.workingWindows || calendar.workingWindows.length === 0) {
     return new Date(startDate.getTime() + targetMinutes * 60 * 1000);
   }
@@ -89,7 +284,6 @@ export function calculateTargetDate(
   const timezone = calendar.timezone || 'Asia/Manila';
   const holidaySet = new Set(calendar.holidays.map((h) => h.date));
 
-  // Sort windows by weekday then startMinute
   const windowsByWeekday = new Map<number, WorkingWindowConfig[]>();
   for (const win of calendar.workingWindows) {
     const list = windowsByWeekday.get(win.weekday) || [];
@@ -102,31 +296,30 @@ export function calculateTargetDate(
 
   let current = new Date(startDate);
   let remainingMinutes = targetMinutes;
-  let maxSafetyLoops = 10000; // Prevent infinite loops
+  let maxSafetyLoops = 10000;
 
   while (remainingMinutes > 0 && maxSafetyLoops-- > 0) {
     const info = getLocalTimeInfo(current, timezone);
 
-    // Check if current day is a holiday
     if (holidaySet.has(info.dateStr)) {
-      // Advance to 00:00:00 of the next day
-      const nextDayDate = new Date(`${info.dateStr}T00:00:00Z`);
-      nextDayDate.setUTCDate(nextDayDate.getUTCDate() + 1);
-      // Advance 'current' by the remaining time until next day in milliseconds
-      const msUntilMidnight = (24 * 60 - info.minuteOfDay) * 60 * 1000 - info.secondOfMinute * 1000 - info.millisecond;
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
       current = new Date(current.getTime() + msUntilMidnight);
       continue;
     }
 
     const dailyWindows = windowsByWeekday.get(info.weekday) || [];
     if (dailyWindows.length === 0) {
-      // Weekend or non-working day, advance to midnight of next day
-      const msUntilMidnight = (24 * 60 - info.minuteOfDay) * 60 * 1000 - info.secondOfMinute * 1000 - info.millisecond;
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
       current = new Date(current.getTime() + msUntilMidnight);
       continue;
     }
 
-    // Find the current or next window for today
     let activeWindow: WorkingWindowConfig | null = null;
     let nextWindow: WorkingWindowConfig | null = null;
 
@@ -141,30 +334,34 @@ export function calculateTargetDate(
     }
 
     if (!activeWindow && nextWindow) {
-      // Advance current time to the start of the next window today
       const minutesToWait = nextWindow.startMinute - info.minuteOfDay;
-      const msToAdvance = minutesToWait * 60 * 1000 - info.secondOfMinute * 1000 - info.millisecond;
+      const msToAdvance =
+        minutesToWait * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
       current = new Date(current.getTime() + msToAdvance);
       continue;
     }
 
     if (!activeWindow && !nextWindow) {
-      // Passed all windows for today, advance to midnight of next day
-      const msUntilMidnight = (24 * 60 - info.minuteOfDay) * 60 * 1000 - info.secondOfMinute * 1000 - info.millisecond;
+      const msUntilMidnight =
+        (24 * 60 - info.minuteOfDay) * 60 * 1000 -
+        info.secondOfMinute * 1000 -
+        info.millisecond;
       current = new Date(current.getTime() + msUntilMidnight);
       continue;
     }
 
     if (activeWindow) {
-      // We are inside an active window!
       const minutesRemainingInWindow = activeWindow.endMinute - info.minuteOfDay;
 
       if (remainingMinutes < minutesRemainingInWindow) {
-        // We finish in this window!
         return new Date(current.getTime() + remainingMinutes * 60 * 1000);
       } else {
-        // Consume whatever is left in this window up to endMinute
-        const msUntilWindowEnd = minutesRemainingInWindow * 60 * 1000 - info.secondOfMinute * 1000 - info.millisecond;
+        const msUntilWindowEnd =
+          minutesRemainingInWindow * 60 * 1000 -
+          info.secondOfMinute * 1000 -
+          info.millisecond;
         remainingMinutes -= minutesRemainingInWindow;
         current = new Date(current.getTime() + msUntilWindowEnd);
       }

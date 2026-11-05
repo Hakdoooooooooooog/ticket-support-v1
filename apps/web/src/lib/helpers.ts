@@ -688,8 +688,11 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
     };
   }
 
-  const createdMs = new Date(ticket.createdAt).getTime();
-  if (Number.isNaN(createdMs)) {
+  const deadlineMs = (ticket as any).resolutionDueAt
+    ? new Date((ticket as any).resolutionDueAt).getTime()
+    : new Date(ticket.createdAt).getTime() + targetHours * 60 * 60 * 1000;
+
+  if (Number.isNaN(deadlineMs)) {
     return {
       label: `${targetHours}h SLA`,
       isBreached: false,
@@ -702,10 +705,13 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
     };
   }
 
-  const deadlineMs = createdMs + targetHours * 60 * 60 * 1000;
+  const isServerBreached = Boolean(
+    (ticket as any).resolutionBreachedAt ||
+      (ticket as any).firstResponseBreachedAt,
+  );
   const remainingMs = deadlineMs - Date.now();
 
-  if (remainingMs <= 0) {
+  if (isServerBreached || remainingMs <= 0) {
     const overdueHours = Math.max(1, Math.round(Math.abs(remainingMs) / (60 * 60 * 1000)));
     return {
       label: `SLA Breached (${overdueHours}h overdue)`,
@@ -720,7 +726,13 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
   }
 
   const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
-  const isWarning = remainingHours <= Math.max(1, Math.floor(targetHours * 0.25));
+  const isServerWarning = Boolean(
+    (ticket as any).resolutionWarnedAt ||
+      (ticket as any).firstResponseWarnedAt,
+  );
+  const isWarning =
+    isServerWarning ||
+    remainingHours <= Math.max(1, Math.floor(targetHours * 0.25));
 
   return {
     label: `SLA: ${remainingHours}h left`,

@@ -29,7 +29,8 @@ export interface RecordAuditEntryInput {
   ip?: string | null;
 }
 
-const REDACTED_KEYS = /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey)$/i;
+const REDACTED_KEYS =
+  /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey|ciphertext|attachmentcompressed|iv|ssn|creditcard|cvv|cvc|pin|privatekey|secretkey|jwt)$/i;
 
 @Injectable()
 export class AuditService implements OnModuleInit {
@@ -63,6 +64,8 @@ export class AuditService implements OnModuleInit {
       }
       if (value && typeof value === 'object' && !Array.isArray(value)) {
         clean[key] = this.sanitizeChanges(value as Record<string, unknown>);
+      } else if (typeof value === 'string' && value.length > 300) {
+        clean[key] = `${value.slice(0, 280)}... [truncated ${value.length} chars]`;
       } else {
         clean[key] = value;
       }

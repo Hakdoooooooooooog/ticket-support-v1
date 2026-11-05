@@ -1,7 +1,9 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Input } from '@ui/input';
 import { Search, X } from 'lucide-react';
+import { useDebounce } from '@hooks/use-debounce';
 
 export interface NotificationFiltersProps {
   activeFilter: 'ALL' | 'UNREAD';
@@ -20,6 +22,19 @@ export function NotificationFilters({
   searchQuery,
   onSearchChange,
 }: NotificationFiltersProps) {
+  const [localSearch, setLocalSearch] = useState(searchQuery);
+  const debouncedSearch = useDebounce(localSearch, 300);
+
+  useEffect(() => {
+    setLocalSearch(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (debouncedSearch !== searchQuery) {
+      onSearchChange(debouncedSearch);
+    }
+  }, [debouncedSearch, onSearchChange, searchQuery]);
+
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
       {/* Filter Tabs */}
@@ -66,14 +81,17 @@ export function NotificationFilters({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-spruce-400" />
         <Input
           placeholder="Search by title, message, or #ticket ID..."
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
+          value={localSearch}
+          onChange={(e) => setLocalSearch(e.target.value)}
           className="ts-input pl-9 pr-8 text-xs h-9 bg-white dark:bg-spruce-950/70 border-spruce-200 dark:border-spruce-800"
         />
-        {searchQuery && (
+        {localSearch && (
           <button
             type="button"
-            onClick={() => onSearchChange('')}
+            onClick={() => {
+              setLocalSearch('');
+              onSearchChange('');
+            }}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 transition-colors"
             title="Clear search query"
           >
