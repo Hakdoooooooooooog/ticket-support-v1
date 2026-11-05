@@ -55,8 +55,8 @@ export function PortalQuickStats() {
           className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           {metrics.active === 1
-            ? "1 request in progress"
-            : `${metrics.active} requests in progress`}
+            ? "1 active request"
+            : `${metrics.active} active requests`}
         </p>
       </div>
 
@@ -95,8 +95,8 @@ export function PortalQuickStats() {
           className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           {metrics.actionNeeded > 0
-            ? "Feedback / info requested"
-            : "Queue clear and current"}
+            ? "Feedback requested"
+            : "Queue clear"}
         </p>
       </div>
 
@@ -122,7 +122,8 @@ export function PortalQuickStats() {
           suppressHydrationWarning
           className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
-          Completed successfully
+          <span className="hidden xs:inline">Completed successfully</span>
+          <span className="xs:hidden">All resolved</span>
         </p>
       </div>
 
@@ -148,8 +149,8 @@ export function PortalQuickStats() {
           </span>
         </div>
         <p className="mt-1 text-[11px] sm:text-xs text-indigo-700 dark:text-indigo-300 font-medium truncate">
-          <span className="hidden xs:inline">Click to view knowledge base &rarr;</span>
-          <span className="xs:hidden">View guides &rarr;</span>
+          <span className="hidden sm:inline">Click to view knowledge base &rarr;</span>
+          <span className="sm:hidden">Browse guides &rarr;</span>
         </p>
       </div>
     </div>

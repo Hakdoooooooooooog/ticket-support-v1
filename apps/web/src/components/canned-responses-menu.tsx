@@ -118,7 +118,7 @@ export function CannedResponsesMenu({
             computedDirection === "up"
               ? "bottom-full mb-1.5"
               : "top-full mt-1.5"
-          } w-72 sm:w-80 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl z-50 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-100 divide-y divide-spruce-100 dark:divide-spruce-800/80`}
+          } w-72 sm:w-80 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white dark:bg-spruce-900 shadow-2xl z-50 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-100 divide-y divide-spruce-100 dark:divide-spruce-800/80`}
         >
           <div className="p-2.5 bg-spruce-50/80 dark:bg-spruce-950/60 flex items-center justify-between">
             <span className="text-[11px] font-semibold text-spruce-900 dark:text-spruce-200">

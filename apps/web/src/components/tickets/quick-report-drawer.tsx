@@ -104,7 +104,7 @@ export function QuickReportDrawer({
           <div className="w-10 h-1 bg-spruce-300 dark:bg-spruce-700 rounded-full mx-auto my-2 shrink-0 sm:hidden" />
 
           {/* Composer Header */}
-          <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shrink-0">
+          <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white dark:bg-spruce-900 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-1.5 rounded-lg bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 shrink-0">
                 <PlusCircle className="size-4" />

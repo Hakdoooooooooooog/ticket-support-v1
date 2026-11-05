@@ -134,7 +134,7 @@ export function NotificationCenter({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl z-50 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-2xl z-50 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-150">
           <div className="flex items-center justify-between p-3.5 border-b border-spruce-200 dark:border-spruce-800 bg-spruce-50/80 dark:bg-spruce-950/60">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-sm text-spruce-950 dark:text-white">

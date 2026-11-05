@@ -1,11 +1,19 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { PlusCircle, ShieldCheck, LogOut } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  PlusCircle,
+  ShieldCheck,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
 import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
 import { NotificationCenter } from '@components/notification-center';
-import { AuthUser, getUserDisplayName, cn } from '@lib/helpers';
+import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
 
 export interface AppHeaderProps {
   user: AuthUser | null;
@@ -28,9 +36,12 @@ export function AppHeader({
   showAdminSwitch = true,
   backLink,
 }: AppHeaderProps) {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 h-16 flex items-center overflow-x-clip">
+    <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 px-3 sm:px-6 lg:px-8 h-16 flex items-center relative">
       <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+        {/* Left Side: Brand Logo & Status */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {backLink && (
             <Link
@@ -55,6 +66,7 @@ export function AppHeader({
             </span>
           )}
 
+          {/* Realtime Live Dot */}
           <div className="flex items-center gap-1.5 pl-1 shrink-0">
             <span className="relative flex h-2 w-2">
               <span
@@ -91,18 +103,19 @@ export function AppHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Right Side: Desktop Controls */}
+        <div className="hidden md:flex items-center gap-2 sm:gap-2.5 shrink-0">
           {onOpenReportTicket && (
             <Button
               type="button"
               size="sm"
               onClick={onOpenReportTicket}
-              className="ts-btn-primary h-8 px-2.5 sm:px-3 text-xs gap-1.5 shadow-xs"
+              className="ts-btn-primary h-8 px-3 text-xs gap-1.5 shadow-xs"
               title="Report a ticket"
               aria-label="Report a ticket"
             >
               <PlusCircle className="size-4 shrink-0" />
-              <span className="hidden sm:inline">Report a ticket</span>
+              <span>Report a ticket</span>
             </Button>
           )}
 
@@ -113,12 +126,12 @@ export function AppHeader({
               <Button
                 variant="outline"
                 size="sm"
-                className="text-xs h-8 px-2 sm:px-3 gap-1.5"
+                className="text-xs h-8 px-3 gap-1.5"
                 title="IT Admin console"
                 aria-label="IT Admin console"
               >
                 <ShieldCheck className="size-3.5 shrink-0" />
-                <span className="hidden sm:inline">IT Admin console</span>
+                <span>IT Admin console</span>
               </Button>
             </Link>
           )}
@@ -134,15 +147,156 @@ export function AppHeader({
             variant="ghost"
             size="sm"
             onClick={onSignOut}
-            className="text-xs h-8 px-2 sm:px-3 gap-1"
+            className="text-xs h-8 px-2.5 gap-1"
             title="Sign out"
             aria-label="Sign out"
           >
             <LogOut className="size-3.5 shrink-0" />
-            <span className="hidden sm:inline">Sign out</span>
+            <span>Sign out</span>
           </Button>
         </div>
+
+        {/* Right Side: Mobile Controls */}
+        <div className="flex md:hidden items-center gap-1.5 shrink-0">
+          {onOpenReportTicket && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={onOpenReportTicket}
+              className="ts-btn-primary h-8 px-2.5 text-xs gap-1 shadow-xs"
+              title="Report a ticket"
+              aria-label="Report a ticket"
+            >
+              <PlusCircle className="size-3.5 shrink-0" />
+              <span>Report</span>
+            </Button>
+          )}
+
+          {onSelectTicket && <NotificationCenter onSelectTicket={onSelectTicket} />}
+
+          {/* Hamburger Menu Button */}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="p-1.5 rounded-lg text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
+            title={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={isMobileMenuOpen}
+          >
+            {isMobileMenuOpen ? (
+              <X className="size-5 shrink-0" />
+            ) : (
+              <Menu className="size-5 shrink-0" />
+            )}
+          </button>
+        </div>
       </div>
+
+      {/* Mobile Slide-Down Menu */}
+      <AnimatePresence>
+        {isMobileMenuOpen && (
+          <>
+            {/* Scrim Overlay */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="fixed inset-0 top-16 z-40 bg-black/35 md:hidden"
+            />
+
+            {/* Menu Panel */}
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="absolute top-16 inset-x-0 z-50 bg-white dark:bg-spruce-900 border-b border-spruce-200 dark:border-spruce-800 shadow-2xl p-4 space-y-4 md:hidden"
+            >
+              {/* User Profile Info */}
+              <div className="flex items-center justify-between pb-3 border-b border-spruce-100 dark:border-spruce-800">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="size-8 rounded-full bg-spruce-800 text-spruce-200 dark:bg-spruce-200 dark:text-spruce-900 font-bold flex items-center justify-center text-xs shrink-0">
+                    {getUserInitial(user as any)}
+                  </div>
+                  <div className="min-w-0">
+                    <p
+                      suppressHydrationWarning
+                      className="text-xs font-bold text-spruce-950 dark:text-white truncate"
+                    >
+                      {getUserDisplayName(user, 'User')}
+                    </p>
+                    <p
+                      suppressHydrationWarning
+                      className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate"
+                    >
+                      {user?.email || 'Customer portal user'}
+                    </p>
+                  </div>
+                </div>
+
+                {user?.role && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 shrink-0">
+                    {user.role}
+                  </span>
+                )}
+              </div>
+
+              {/* Navigation Action Buttons */}
+              <div className="space-y-2">
+                {onOpenReportTicket && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      onOpenReportTicket();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-300 dark:text-spruce-950 transition-colors shadow-xs"
+                  >
+                    <PlusCircle className="size-4 shrink-0" />
+                    <span>Report a ticket</span>
+                  </button>
+                )}
+
+                {showAdminSwitch && (user?.role === 'ADMIN' || user?.role === 'AGENT') && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-xs font-semibold border border-spruce-200 dark:border-spruce-700 hover:bg-spruce-50 dark:hover:bg-spruce-800 text-spruce-900 dark:text-spruce-100 transition-colors"
+                  >
+                    <ShieldCheck className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
+                    <span>Open IT Admin console</span>
+                  </Link>
+                )}
+              </div>
+
+              {/* Theme Toggle in Mobile Menu */}
+              <div className="pt-2 border-t border-spruce-100 dark:border-spruce-800 flex items-center justify-between">
+                <span className="text-xs font-semibold text-spruce-700 dark:text-spruce-300">
+                  Theme appearance
+                </span>
+                <ThemeToggle align="right" />
+              </div>
+
+              {/* Sign Out Button */}
+              <div className="pt-2 border-t border-spruce-100 dark:border-spruce-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    onSignOut();
+                  }}
+                  className="w-full flex items-center gap-2 py-2 px-3 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                >
+                  <LogOut className="size-4 shrink-0" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

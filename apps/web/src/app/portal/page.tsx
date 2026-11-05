@@ -182,13 +182,14 @@ export default function CustomerPortalPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab("knowledge-base")}
-                className={`py-3 sm:py-3.5 px-1 relative text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                className={`py-3 sm:py-3.5 px-1 relative text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 sm:gap-2 ${
                   activeTab === "knowledge-base"
                     ? "text-spruce-950 dark:text-white font-bold"
                     : "text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white"
                 }`}
               >
-                <span>Knowledge base & FAQs</span>
+                <span>Knowledge base</span>
+                <span className="hidden xs:inline">&amp; FAQs</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-spruce-100 text-spruce-700 dark:bg-spruce-800 dark:text-spruce-300">
                   10 guides
                 </span>

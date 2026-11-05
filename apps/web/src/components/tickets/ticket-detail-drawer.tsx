@@ -239,7 +239,7 @@ export function TicketDetailDrawer({
           transition={{ type: "spring", damping: 28, stiffness: 280 }}
           className="relative w-full max-w-2xl h-full ts-drawer-panel flex flex-col z-10 shadow-2xl overflow-hidden"
         >
-          <div className="px-5 py-3.5 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shrink-0">
+          <div className="px-5 py-3.5 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white dark:bg-spruce-900 shrink-0">
             <div className="flex items-center gap-3">
               <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md ts-tag-outline">
                 {formatShortTicketId(ticket.id)}

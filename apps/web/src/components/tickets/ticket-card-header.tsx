@@ -109,7 +109,7 @@ export function TicketCardHeader({
               </span>
 
               <CardTitle
-                className={`text-sm sm:text-base transition-colors truncate ${
+                className={`text-sm sm:text-base transition-colors line-clamp-2 sm:truncate ${
                   !isViewed
                     ? 'font-bold text-spruce-950 dark:text-white'
                     : 'font-medium text-spruce-800 dark:text-spruce-200'
@@ -193,7 +193,7 @@ export function TicketCardHeader({
         </div>
 
         {/* Right Side: Semantic Tags + Sla + Chevron */}
-        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-spruce-100/70 dark:border-spruce-800/60 sm:border-0 pl-4 sm:pl-0">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-spruce-100/70 dark:border-spruce-800/60 sm:border-0">
           {ticket.autoEscalated && (
             <Badge
               variant="destructive"

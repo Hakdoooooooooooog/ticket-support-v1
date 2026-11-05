@@ -183,7 +183,7 @@ export function ThemeToggle({
           aria-orientation="vertical"
           className={`absolute ${
             align === "right" ? "right-0" : "left-0"
-          } mt-2 w-48 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs`}
+          } mt-2 w-48 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white dark:bg-spruce-900 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs`}
         >
           <div className="px-3 py-1.5 text-[10px] font-semibold text-spruce-500 border-b border-spruce-100 dark:border-spruce-800">
             Appearance

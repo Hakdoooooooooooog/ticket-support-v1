@@ -90,14 +90,12 @@
 
   /* Sticky Top Navigation Header */
   .ts-header {
-    background-color: rgba(255, 255, 255, 0.92);
+    background-color: #ffffff;
     border-bottom: 1px solid var(--color-spruce-200);
-    backdrop-filter: blur(12px);
   }
   .dark .ts-header {
-    background-color: rgba(9, 38, 53, 0.92);
+    background-color: var(--color-spruce-950);
     border-bottom: 1px solid var(--color-spruce-800);
-    backdrop-filter: blur(12px);
   }
 
   /* Primary Action Button (High Importance / Focal CTA) */
@@ -369,14 +367,13 @@
 
   /* Sticky Filter Toolbar */
   .ts-filter-bar {
-    background-color: rgba(255, 255, 255, 0.9);
+    background-color: #ffffff;
     border: 1px solid var(--color-spruce-200);
     border-radius: 0.75rem;
     box-shadow: 0 1px 3px 0 rgba(9, 38, 53, 0.03);
-    backdrop-filter: blur(12px);
   }
   .dark .ts-filter-bar {
-    background-color: rgba(15, 51, 68, 0.88);
+    background-color: var(--color-spruce-900);
     border-color: rgba(38, 85, 85, 0.75);
     box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.3);
   }
@@ -556,14 +553,13 @@
   .ts-dropdown-menu {
     border-radius: 0.75rem;
     border: 1px solid var(--color-spruce-200);
-    background-color: rgba(255, 255, 255, 0.98);
+    background-color: #ffffff;
     color: var(--color-spruce-950);
     box-shadow: 0 10px 25px -5px rgba(9, 38, 53, 0.1), 0 8px 10px -6px rgba(9, 38, 53, 0.1);
-    backdrop-filter: blur(12px);
   }
   .dark .ts-dropdown-menu {
     border-color: rgba(38, 85, 85, 0.8);
-    background-color: rgba(15, 51, 68, 0.98);
+    background-color: var(--color-spruce-900);
     color: var(--color-spruce-50);
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
   }
