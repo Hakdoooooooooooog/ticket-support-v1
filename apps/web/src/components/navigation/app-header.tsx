@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PlusCircle } from 'lucide-react';
 import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
 import { NotificationCenter } from '@components/notification-center';
@@ -11,6 +12,7 @@ export interface AppHeaderProps {
   realtimeStatus?: 'connected' | 'connecting' | 'disconnected' | 'idle';
   onSignOut: () => void;
   onSelectTicket?: (ticketId: string) => void;
+  onOpenReportTicket?: () => void;
   titleBadge?: string;
   showAdminSwitch?: boolean;
   backLink?: { href: string; label: string };
@@ -21,7 +23,8 @@ export function AppHeader({
   realtimeStatus = 'connected',
   onSignOut,
   onSelectTicket,
-  titleBadge = 'Customer Portal',
+  onOpenReportTicket,
+  titleBadge = 'Customer portal',
   showAdminSwitch = true,
   backLink,
 }: AppHeaderProps) {
@@ -32,14 +35,14 @@ export function AppHeader({
           {backLink && (
             <Link
               href={backLink.href}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white transition-colors py-1.5 px-2.5 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800/80 hover:bg-spruce-100 dark:hover:bg-spruce-700 shadow-sm"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white transition-colors py-1.5 px-2.5 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800/80 hover:bg-spruce-100 dark:hover:bg-spruce-700 shadow-xs"
             >
               <span aria-hidden="true">&larr;</span>
               <span>{backLink.label}</span>
             </Link>
           )}
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-sm shadow-sm">
+            <div className="w-8 h-8 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-sm shadow-xs">
               TS
             </div>
             <span className="font-extrabold text-lg tracking-tight text-spruce-900 dark:text-white">
@@ -47,12 +50,11 @@ export function AppHeader({
             </span>
           </Link>
           {titleBadge && (
-            <span className="hidden sm:inline-block text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wider bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700/60">
+            <span className="hidden sm:inline-block text-xs font-medium px-2.5 py-0.5 rounded-md ts-tag-outline">
               {titleBadge}
             </span>
           )}
 
-          {/* Realtime Status Indicator */}
           <div className="flex items-center gap-1.5 pl-2">
             <span className="relative flex h-2 w-2">
               <span
@@ -81,7 +83,7 @@ export function AppHeader({
               className="hidden sm:inline text-[11px] font-medium text-spruce-500 dark:text-spruce-400"
             >
               {realtimeStatus === 'connected'
-                ? 'Live Connected'
+                ? 'Live connected'
                 : realtimeStatus === 'connecting'
                   ? 'Connecting...'
                   : 'Offline'}
@@ -90,12 +92,24 @@ export function AppHeader({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {onOpenReportTicket && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={onOpenReportTicket}
+              className="ts-btn-primary h-8 px-3 text-xs gap-1.5 shadow-xs"
+            >
+              <PlusCircle className="size-3.5" />
+              <span>Report a ticket</span>
+            </Button>
+          )}
+
           <ThemeToggle />
           {onSelectTicket && <NotificationCenter onSelectTicket={onSelectTicket} />}
           {showAdminSwitch && (user?.role === 'ADMIN' || user?.role === 'AGENT') && (
             <Link href="/admin">
-              <Button variant="outline" size="sm" className="text-xs">
-                Switch to IT Admin Console
+              <Button variant="outline" size="sm" className="text-xs h-8">
+                IT Admin console
               </Button>
             </Link>
           )}
@@ -107,8 +121,8 @@ export function AppHeader({
               <span suppressHydrationWarning>{getUserDisplayName(user, 'User')}</span>
             </div>
           )}
-          <Button variant="ghost" size="sm" onClick={onSignOut} className="text-xs">
-            Sign Out
+          <Button variant="ghost" size="sm" onClick={onSignOut} className="text-xs h-8">
+            Sign out
           </Button>
         </div>
       </div>

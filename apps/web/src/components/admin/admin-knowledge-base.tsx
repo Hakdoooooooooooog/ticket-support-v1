@@ -16,7 +16,7 @@ import {
   deleteKnowledgeArticle,
   CreateKnowledgeArticleInput,
 } from "@lib/knowledge-base";
-import { AuthUser, extractApiErrorMessage } from "@lib/helpers";
+import { AuthUser, extractApiErrorMessage, formatEnumLabel } from "@lib/helpers";
 import { ChangeEvent, FormEvent, useState } from "react";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
 
@@ -240,18 +240,17 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
   return (
     <div className="space-y-6">
-      {/* Metrics Banner */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <Card className="p-3 bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
-          <p className="text-[11px] font-semibold text-spruce-500 uppercase">
-            Total Articles
+          <p className="text-[11px] font-semibold text-spruce-500">
+            Total articles
           </p>
           <p className="text-xl font-black text-spruce-900 dark:text-white mt-0.5">
             {stats?.totalArticles ?? articles.length}
           </p>
         </Card>
         <Card className="p-3 bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
-          <p className="text-[11px] font-semibold text-spruce-500 uppercase">
+          <p className="text-[11px] font-semibold text-spruce-500">
             Technical
           </p>
           <p className="text-xl font-black text-spruce-700 dark:text-spruce-300 mt-0.5">
@@ -259,7 +258,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
           </p>
         </Card>
         <Card className="p-3 bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
-          <p className="text-[11px] font-semibold text-spruce-500 uppercase">
+          <p className="text-[11px] font-semibold text-spruce-500">
             General
           </p>
           <p className="text-xl font-black text-teal-700 dark:text-teal-300 mt-0.5">
@@ -267,15 +266,15 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
           </p>
         </Card>
         <Card className="p-3 bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
-          <p className="text-[11px] font-semibold text-spruce-500 uppercase">
-            Helpful Votes
+          <p className="text-[11px] font-semibold text-spruce-500">
+            Helpful votes
           </p>
           <p className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
             {stats?.totalHelpfulVotes ?? 0}
           </p>
         </Card>
         <Card className="p-3 bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 col-span-2 sm:col-span-1">
-          <p className="text-[11px] font-semibold text-spruce-500 uppercase">
+          <p className="text-[11px] font-semibold text-spruce-500">
             Deflections
           </p>
           <p className="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-0.5">
@@ -284,7 +283,6 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
         </Card>
       </div>
 
-      {/* Notices */}
       {successNotice && (
         <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 font-medium">
           ✓ {successNotice}
@@ -296,11 +294,9 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
         </div>
       )}
 
-      {/* Controls & Search */}
       <Card className="border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-            {/* Status pills */}
             {(["ALL", "PUBLISHED", "DRAFT", "ARCHIVED"] as const).map((st) => (
               <button
                 key={st}
@@ -312,9 +308,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
                     : "bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 hover:bg-spruce-200 dark:hover:bg-spruce-700"
                 }`}
               >
-                {st === "ALL"
-                  ? "All Status"
-                  : st.charAt(0) + st.slice(1).toLowerCase()}
+                {st === "ALL" ? "All status" : formatEnumLabel(st)}
               </button>
             ))}
 
@@ -323,9 +317,9 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
               onChange={(e) => setDepartmentFilter(e.target.value)}
               className="px-2.5 py-1.5 rounded-lg text-xs border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200"
             >
-              <option value="ALL">All Scopes</option>
-              <option value="TECHNICAL_SUPPORT">Technical Support</option>
-              <option value="GENERAL">General Scope</option>
+              <option value="ALL">All scopes</option>
+              <option value="TECHNICAL_SUPPORT">Technical support</option>
+              <option value="GENERAL">General scope</option>
             </select>
           </div>
 
@@ -344,7 +338,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
               onClick={openCreateComposer}
               className="h-9 text-xs font-bold shrink-0 bg-spruce-800 text-white hover:bg-spruce-900 dark:bg-spruce-100 dark:text-spruce-950 dark:hover:bg-white"
             >
-              + New Article
+              + New article
             </Button>
           </div>
         </CardContent>
@@ -378,7 +372,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
             onClick={openCreateComposer}
             className="mt-3 text-xs"
           >
-            Create First Guide
+            Create first guide
           </Button>
         </Card>
       ) : (
@@ -393,15 +387,15 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
                 <div className="space-y-1.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
                         status === "PUBLISHED"
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
                           : status === "DRAFT"
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
                             : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700"
                       }`}
                     >
-                      {status}
+                      {formatEnumLabel(status)}
                     </span>
                     <span
                       className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
@@ -411,7 +405,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
                       }`}
                     >
                       {art.department === "TECHNICAL_SUPPORT"
-                        ? "Technical Support"
+                        ? "Technical support"
                         : "General"}
                     </span>
                     {art.category && (

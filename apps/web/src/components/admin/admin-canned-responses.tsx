@@ -17,7 +17,7 @@ import {
   interpolateCannedResponse,
   extractApiErrorMessage,
 } from "@lib/helpers";
-import { useState, useRef, FormEvent, useMemo } from "react";
+import { useState, useRef, type SubmitEvent, useMemo } from "react";
 
 interface AdminCannedResponsesProps {
   currentStaffName?: string;
@@ -56,7 +56,6 @@ export function AdminCannedResponses({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // 1. Fetch templates
   const {
     data: templates = CANNED_RESPONSES,
     isLoading,
@@ -73,7 +72,6 @@ export function AdminCannedResponses({
     },
   });
 
-  // 2. Create mutation
   const createMutation = useMutation({
     mutationFn: async (payload: {
       category: string;
@@ -99,7 +97,6 @@ export function AdminCannedResponses({
     },
   });
 
-  // 3. Update mutation
   const updateMutation = useMutation({
     mutationFn: async ({
       id,
@@ -128,7 +125,6 @@ export function AdminCannedResponses({
     },
   });
 
-  // 4. Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = (await cannedResponsesControllerDelete(id)) as any;
@@ -179,7 +175,7 @@ export function AdminCannedResponses({
     }, 0);
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!formLabel.trim()) {
       setFormError("Please provide a descriptive template title/label.");
@@ -273,20 +269,19 @@ export function AdminCannedResponses({
               }}
               className="text-xs h-9 font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-300 dark:hover:bg-spruce-200 dark:text-spruce-950"
             >
-              + Create Template
+              + Create template
             </Button>
           )}
         </div>
       </div>
 
-      {/* Template Create / Edit Form Card */}
       {isFormOpen && (
         <Card className="border-spruce-300 dark:border-spruce-700 bg-spruce-50/70 dark:bg-spruce-900/60 shadow-md">
           <CardHeader className="p-4 pb-2 border-b border-spruce-200 dark:border-spruce-800 flex flex-row items-center justify-between">
             <CardTitle className="text-sm font-bold text-spruce-950 dark:text-white">
               {editingId
-                ? "Edit Canned Response Template"
-                : "Create New Canned Response Template"}
+                ? "Edit canned response template"
+                : "Create new canned response template"}
             </CardTitle>
             <Button
               type="button"
@@ -341,7 +336,7 @@ export function AdminCannedResponses({
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-spruce-800 dark:text-spruce-200">
-                    Menu Label / Short Title
+                    Menu label / short title
                   </label>
                   <Input
                     value={formLabel}
@@ -353,11 +348,10 @@ export function AdminCannedResponses({
                 </div>
               </div>
 
-              {/* Dynamic Interpolation Variable Chips */}
               <div className="space-y-1.5 p-3 rounded-lg bg-spruce-100/60 dark:bg-spruce-950/70 border border-spruce-200 dark:border-spruce-800">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-spruce-700 dark:text-spruce-300">
-                    Insert Dynamic Placeholder Tokens
+                  <span className="text-[11px] font-semibold text-spruce-700 dark:text-spruce-300">
+                    Insert dynamic placeholder tokens
                   </span>
                   <span className="text-[10px] text-spruce-500">
                     Click a pill to insert into response at cursor
@@ -383,10 +377,9 @@ export function AdminCannedResponses({
                 </div>
               </div>
 
-              {/* Content Textarea */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-spruce-800 dark:text-spruce-200">
-                  Response Template Content
+                  Response template content
                 </label>
                 <textarea
                   ref={textareaRef}
@@ -399,11 +392,10 @@ export function AdminCannedResponses({
                 />
               </div>
 
-              {/* Live Preview Box */}
               {formContent.trim() && (
                 <div className="space-y-1.5 p-3 rounded-lg border border-dashed border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-950/40">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-spruce-500">
-                    Live Sample Preview (with interpolated mock data)
+                  <span className="text-[10px] font-semibold text-spruce-500">
+                    Live sample preview (with interpolated mock data)
                   </span>
                   <div className="text-xs text-spruce-900 dark:text-spruce-100 whitespace-pre-wrap font-sans bg-spruce-50/50 dark:bg-spruce-900/40 p-2.5 rounded border border-spruce-200 dark:border-spruce-800">
                     {livePreview}
@@ -432,8 +424,8 @@ export function AdminCannedResponses({
                   {createMutation.isPending || updateMutation.isPending
                     ? "Saving..."
                     : editingId
-                      ? "Update Template"
-                      : "Save New Template"}
+                      ? "Update template"
+                      : "Save new template"}
                 </Button>
               </div>
             </form>
@@ -501,7 +493,7 @@ export function AdminCannedResponses({
                         </Badge>
                       )}
                     </div>
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-spruce-500 block">
+                    <span className="text-[10px] font-semibold text-spruce-500 block">
                       {template.category}
                     </span>
                   </div>

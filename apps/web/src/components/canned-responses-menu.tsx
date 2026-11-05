@@ -121,8 +121,8 @@ export function CannedResponsesMenu({
           } w-72 sm:w-80 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl z-50 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-100 divide-y divide-spruce-100 dark:divide-spruce-800/80`}
         >
           <div className="p-2.5 bg-spruce-50/80 dark:bg-spruce-950/60 flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-spruce-900 dark:text-spruce-200 uppercase tracking-wider">
-              Quick Reply Templates
+            <span className="text-[11px] font-semibold text-spruce-900 dark:text-spruce-200">
+              Quick reply templates
             </span>
             <span className="text-[10px] text-spruce-500">
               Insert technical snippet
@@ -132,7 +132,7 @@ export function CannedResponsesMenu({
           <div className="max-h-64 overflow-y-auto p-1.5 space-y-2">
             {categories.map(([category, items]) => (
               <div key={category} className="space-y-1">
-                <div className="px-2 pt-1 text-[10px] font-bold text-spruce-600 dark:text-spruce-400 uppercase tracking-wider">
+                <div className="px-2 pt-1 text-[10px] font-bold text-spruce-600 dark:text-spruce-400">
                   {category}
                 </div>
                 <div className="space-y-0.5">

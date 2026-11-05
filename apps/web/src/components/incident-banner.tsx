@@ -10,6 +10,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { incidentBannersControllerFindActive } from "@/api/endpoints/incident-banners/incident-banners";
+import { formatEnumLabel } from "@lib/helpers";
 
 export interface IncidentBannerData {
   id: string;
@@ -110,7 +111,7 @@ export function GlobalIncidentBanner() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                         isCritical
                           ? "bg-red-500/20 text-red-700 dark:text-red-300"
                           : isWarning
@@ -118,7 +119,7 @@ export function GlobalIncidentBanner() {
                             : "bg-blue-500/20 text-blue-700 dark:text-blue-300"
                       }`}
                     >
-                      {banner.severity} INCIDENT
+                      {formatEnumLabel(banner.severity)} incident
                     </span>
                     <h4 className="font-semibold text-sm sm:text-base leading-snug">
                       {banner.title}

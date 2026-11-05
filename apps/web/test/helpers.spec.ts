@@ -10,6 +10,11 @@ import {
   formatShortTicketId,
   getPriorityBadgeVariant,
   getStatusBadgeVariant,
+  formatEnumLabel,
+  formatRelativeTime,
+  getStatusTagMeta,
+  getPriorityTagMeta,
+  getDepartmentTagMeta,
   formatNotificationTime,
   getNotificationBadge,
   sanitizeAuthUser,
@@ -313,6 +318,94 @@ describe('Web Helpers & Domain Functions', () => {
       expect(getStatusBadgeVariant('NEEDS_INFO')).toBe('destructive');
       expect(getStatusBadgeVariant('RESOLVED')).toBe('success');
       expect(getStatusBadgeVariant('CLOSED')).toBe('success');
+    });
+  });
+
+  describe('Sentence-case formatting and Tag Metadata helpers', () => {
+    it('formats enum labels to sentence case with only first letter capitalized', () => {
+      expect(formatEnumLabel('IN_PROGRESS')).toBe('In progress');
+      expect(formatEnumLabel('TECHNICAL_SUPPORT')).toBe('Technical support');
+      expect(formatEnumLabel('NEEDS_INFO')).toBe('Needs info');
+      expect(formatEnumLabel('URGENT')).toBe('Urgent');
+      expect(formatEnumLabel('OPEN')).toBe('Open');
+      expect(formatEnumLabel('RESOLVED')).toBe('Resolved');
+      expect(formatEnumLabel('CLOSED')).toBe('Closed');
+      expect(formatEnumLabel('GENERAL')).toBe('General');
+      expect(formatEnumLabel('')).toBe('');
+      expect(formatEnumLabel(undefined)).toBe('');
+    });
+
+    it('returns consistent status tag metadata', () => {
+      expect(getStatusTagMeta('OPEN')).toEqual({
+        variant: 'submitted',
+        label: 'Open',
+        iconName: 'Send',
+      });
+      expect(getStatusTagMeta('IN_PROGRESS')).toEqual({
+        variant: 'progress',
+        label: 'In progress',
+        iconName: 'Loader',
+      });
+      expect(getStatusTagMeta('NEEDS_INFO')).toEqual({
+        variant: 'pending',
+        label: 'Needs info',
+        iconName: 'Eye',
+      });
+      expect(getStatusTagMeta('RESOLVED')).toEqual({
+        variant: 'success',
+        label: 'Resolved',
+        iconName: 'BadgeCheck',
+      });
+      expect(getStatusTagMeta('CLOSED')).toEqual({
+        variant: 'neutral',
+        label: 'Closed',
+        iconName: 'Clock',
+      });
+    });
+
+    it('returns consistent priority tag metadata', () => {
+      expect(getPriorityTagMeta('URGENT')).toEqual({
+        variant: 'failed',
+        label: 'Urgent',
+        iconName: 'AlertOctagon',
+      });
+      expect(getPriorityTagMeta('HIGH')).toEqual({
+        variant: 'pending',
+        label: 'High',
+        iconName: 'AlertTriangle',
+      });
+      expect(getPriorityTagMeta('MEDIUM')).toEqual({
+        variant: 'progress',
+        label: 'Medium',
+        iconName: 'SlidersHorizontal',
+      });
+      expect(getPriorityTagMeta('LOW')).toEqual({
+        variant: 'neutral',
+        label: 'Low',
+        iconName: 'ArrowDownCircle',
+      });
+    });
+
+    it('returns consistent department tag metadata', () => {
+      expect(getDepartmentTagMeta('TECHNICAL_SUPPORT')).toEqual({
+        variant: 'submitted',
+        label: 'Technical support',
+        iconName: 'Wrench',
+      });
+      expect(getDepartmentTagMeta('GENERAL')).toEqual({
+        variant: 'neutral',
+        label: 'General',
+        iconName: 'Layers',
+      });
+    });
+
+    it('formats relative time across different intervals', () => {
+      const now = Date.now();
+      expect(formatRelativeTime(new Date(now - 1000 * 10))).toBe('Just now');
+      expect(formatRelativeTime(new Date(now - 1000 * 60 * 5))).toBe('5m ago');
+      expect(formatRelativeTime(new Date(now - 1000 * 60 * 60 * 3))).toBe('3h ago');
+      expect(formatRelativeTime(new Date(now - 1000 * 60 * 60 * 24 * 2))).toBe('2d ago');
+      expect(formatRelativeTime(null)).toBe('');
     });
   });
 

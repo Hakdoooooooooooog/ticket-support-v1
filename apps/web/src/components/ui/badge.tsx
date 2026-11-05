@@ -1,39 +1,231 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@lib/helpers";
-import { HTMLAttributes } from "react";
+import { cn, formatEnumLabel, getStatusTagMeta, getPriorityTagMeta, getDepartmentTagMeta, computeTicketSlaStatus } from "@lib/helpers";
+import { HTMLAttributes, ReactNode } from "react";
+import {
+  Send,
+  Loader2,
+  Eye,
+  BadgeCheck,
+  Clock,
+  AlertOctagon,
+  AlertTriangle,
+  SlidersHorizontal,
+  ArrowDownCircle,
+  Wrench,
+  Layers,
+  ShieldCheck,
+  XCircle,
+  PauseCircle,
+  HelpCircle,
+} from "lucide-react";
+import type { Ticket } from "../ticket-list";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center gap-1.5 rounded-md text-xs font-medium transition-colors select-none shrink-0",
   {
     variants: {
       variant: {
         default:
-          "border-spruce-300 dark:border-spruce-700 bg-spruce-100 dark:bg-spruce-800 text-spruce-900 dark:text-spruce-100 shadow-2xs",
+          "ts-tag-neutral",
         secondary:
-          "border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/60 text-teal-900 dark:text-teal-200 shadow-2xs",
+          "ts-tag-neutral",
         destructive:
-          "border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 font-bold uppercase tracking-wider text-[11px] shadow-2xs",
+          "ts-tag-failed",
         outline:
-          "border-spruce-300 dark:border-spruce-700 bg-spruce-50/80 dark:bg-spruce-900/60 text-spruce-700 dark:text-spruce-300",
+          "ts-tag-outline",
         success:
-          "border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold shadow-2xs",
+          "ts-tag-success",
         warning:
-          "border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-semibold shadow-2xs",
-        info: "border-sky-300 dark:border-sky-700/60 bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 font-semibold shadow-2xs",
+          "ts-tag-pending",
+        info:
+          "ts-tag-submitted",
+        // Semantic tag variants directly inspired by clean SaaS helpdesk
+        submitted:
+          "ts-tag-submitted",
+        progress:
+          "ts-tag-progress",
+        pending:
+          "ts-tag-pending",
+        failed:
+          "ts-tag-failed",
+        neutral:
+          "ts-tag-neutral",
+      },
+      size: {
+        sm: "px-2 py-0.5 text-[11px] gap-1",
+        md: "px-2.5 py-1 text-xs gap-1.5",
       },
     },
     defaultVariants: {
       variant: "default",
+      size: "md",
     },
   },
 );
 
 export interface BadgeProps
-  extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+  extends HTMLAttributes<HTMLDivElement>,
+    VariantProps<typeof badgeVariants> {
+  icon?: ReactNode;
+}
 
-function Badge({ className, variant, ...props }: BadgeProps) {
+function Badge({ className, variant, size, icon, children, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <div className={cn(badgeVariants({ variant, size }), className)} {...props}>
+      {icon && <span className="shrink-0 flex items-center justify-center [&>svg]:size-3.5">{icon}</span>}
+      {children}
+    </div>
+  );
+}
+
+export interface StatusTagProps extends HTMLAttributes<HTMLDivElement> {
+  status: string;
+  size?: "sm" | "md";
+  showIcon?: boolean;
+}
+
+export function StatusTag({ status, size = "md", showIcon = true, className, ...props }: StatusTagProps) {
+  const meta = getStatusTagMeta(status);
+  let IconComponent = HelpCircle;
+
+  switch (status) {
+    case "OPEN":
+      IconComponent = Send;
+      break;
+    case "IN_PROGRESS":
+      IconComponent = Loader2;
+      break;
+    case "NEEDS_INFO":
+      IconComponent = Eye;
+      break;
+    case "RESOLVED":
+      IconComponent = BadgeCheck;
+      break;
+    case "CLOSED":
+      IconComponent = Clock;
+      break;
+  }
+
+  return (
+    <Badge
+      variant={meta.variant}
+      size={size}
+      icon={showIcon ? <IconComponent className={cn("size-3.5", status === "IN_PROGRESS" && "animate-spin")} /> : undefined}
+      className={className}
+      {...props}
+    >
+      {meta.label}
+    </Badge>
+  );
+}
+
+export interface PriorityTagProps extends HTMLAttributes<HTMLDivElement> {
+  priority: string;
+  size?: "sm" | "md";
+  showIcon?: boolean;
+}
+
+export function PriorityTag({ priority, size = "md", showIcon = true, className, ...props }: PriorityTagProps) {
+  const meta = getPriorityTagMeta(priority);
+  let IconComponent = ArrowDownCircle;
+
+  switch (priority) {
+    case "URGENT":
+      IconComponent = AlertOctagon;
+      break;
+    case "HIGH":
+      IconComponent = AlertTriangle;
+      break;
+    case "MEDIUM":
+      IconComponent = SlidersHorizontal;
+      break;
+    case "LOW":
+      IconComponent = ArrowDownCircle;
+      break;
+  }
+
+  return (
+    <Badge
+      variant={meta.variant}
+      size={size}
+      icon={showIcon ? <IconComponent className="size-3.5" /> : undefined}
+      className={className}
+      {...props}
+    >
+      {meta.label}
+    </Badge>
+  );
+}
+
+export interface DepartmentTagProps extends HTMLAttributes<HTMLDivElement> {
+  department?: string | null;
+  size?: "sm" | "md";
+  showIcon?: boolean;
+}
+
+export function DepartmentTag({ department, size = "md", showIcon = true, className, ...props }: DepartmentTagProps) {
+  const dept = department || "GENERAL";
+  const meta = getDepartmentTagMeta(dept);
+  const IconComponent = dept === "TECHNICAL_SUPPORT" ? Wrench : Layers;
+
+  return (
+    <Badge
+      variant={meta.variant}
+      size={size}
+      icon={showIcon ? <IconComponent className="size-3.5" /> : undefined}
+      className={className}
+      {...props}
+    >
+      {meta.label}
+    </Badge>
+  );
+}
+
+export interface SlaTagProps extends HTMLAttributes<HTMLDivElement> {
+  ticket: Ticket;
+  size?: "sm" | "md";
+}
+
+export function SlaTag({ ticket, size = "sm", className, ...props }: SlaTagProps) {
+  const slaStatus = computeTicketSlaStatus(ticket);
+  if (!slaStatus.hasSla) return null;
+
+  let variant: "success" | "pending" | "failed" | "neutral" | "progress" = "neutral";
+  let IconComponent = Clock;
+  let label = slaStatus.remainingFormatted || "SLA active";
+
+  if (slaStatus.isBreached) {
+    variant = "failed";
+    IconComponent = XCircle;
+    label = "SLA breached";
+  } else if (slaStatus.isPaused) {
+    variant = "neutral";
+    IconComponent = PauseCircle;
+    label = "SLA paused";
+  } else if (slaStatus.isMet) {
+    variant = "success";
+    IconComponent = ShieldCheck;
+    label = "SLA met";
+  } else if (slaStatus.isWarning) {
+    variant = "pending";
+    IconComponent = AlertTriangle;
+    label = `${slaStatus.remainingFormatted} left`;
+  } else {
+    variant = "progress";
+    IconComponent = Clock;
+    label = `${slaStatus.remainingFormatted} left`;
+  }
+
+  return (
+    <Badge
+      variant={variant}
+      size={size}
+      icon={<IconComponent className="size-3.5" />}
+      className={className}
+      {...props}
+    >
+      {label}
+    </Badge>
   );
 }
 

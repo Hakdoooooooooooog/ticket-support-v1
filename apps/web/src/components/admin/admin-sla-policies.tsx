@@ -4,8 +4,9 @@ import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
-import { Badge } from '@ui/badge';
+import { Badge, PriorityTag } from '@ui/badge';
 import { Input } from '@ui/input';
+import { formatEnumLabel } from '@lib/helpers';
 import {
   useSlaControllerGetAllPolicies,
   useSlaControllerGetAllCalendars,
@@ -176,7 +177,6 @@ export function AdminSlaPolicies() {
 
   return (
     <div className="space-y-6">
-      {/* Tab Navigation */}
       <div className="flex items-center justify-between border-b border-spruce-200 dark:border-spruce-800 pb-3">
         <div className="flex items-center gap-2">
           <Button
@@ -186,7 +186,7 @@ export function AdminSlaPolicies() {
             onClick={() => setActiveTab('POLICIES')}
             className="text-xs"
           >
-            SLA Policies ({policies.length})
+            SLA policies ({policies.length})
           </Button>
           <Button
             type="button"
@@ -195,7 +195,7 @@ export function AdminSlaPolicies() {
             onClick={() => setActiveTab('CALENDAR')}
             className="text-xs"
           >
-            Philippine Business Hours &amp; 2026 Holidays
+            Philippine business hours &amp; 2026 holidays
           </Button>
         </div>
         <Badge variant="outline" className="text-[11px] font-mono">
@@ -208,10 +208,10 @@ export function AdminSlaPolicies() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-spruce-900 dark:text-white">
-                SLA Service Level Agreement Targets
+                SLA service level agreement targets
               </h3>
               <p className="text-xs text-spruce-500 dark:text-spruce-400">
-                Automated deadlines stamped on ticket creation. Pauses on customer follow-ups (NEEDS_INFO).
+                Automated deadlines stamped on ticket creation. Pauses on customer follow-ups (Needs info).
               </p>
             </div>
           </div>
@@ -239,13 +239,8 @@ export function AdminSlaPolicies() {
                   >
                     <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
                       <div className="flex items-center gap-2">
-                        <Badge
-                          variant={isUrgent ? 'destructive' : isHigh ? 'default' : 'outline'}
-                          className="font-bold text-[10px]"
-                        >
-                          {policy.priority}
-                        </Badge>
-                        <CardTitle className="text-sm font-bold text-spruce-900 dark:text-white">
+                        <PriorityTag priority={policy.priority} />
+                        <CardTitle className="text-sm font-bold text-spruce-950 dark:text-white">
                           {policy.name}
                         </CardTitle>
                       </div>
@@ -256,16 +251,16 @@ export function AdminSlaPolicies() {
                     <CardContent className="p-4 pt-2 space-y-3">
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="p-2.5 rounded-lg bg-spruce-100/60 dark:bg-spruce-900/40 border border-spruce-200/60 dark:border-spruce-800">
-                          <span className="text-[10px] text-spruce-500 uppercase font-bold block">
-                            First Response
+                          <span className="text-[10px] text-spruce-500 font-semibold block">
+                            First response
                           </span>
                           <span className="font-semibold text-spruce-900 dark:text-white text-sm">
                             {formatMinutesDuration(policy.firstResponseMinutes)}
                           </span>
                         </div>
                         <div className="p-2.5 rounded-lg bg-spruce-100/60 dark:bg-spruce-900/40 border border-spruce-200/60 dark:border-spruce-800">
-                          <span className="text-[10px] text-spruce-500 uppercase font-bold block">
-                            Resolution Target
+                          <span className="text-[10px] text-spruce-500 font-semibold block">
+                            Resolution target
                           </span>
                           <span className="font-semibold text-spruce-900 dark:text-white text-sm">
                             {formatMinutesDuration(policy.resolutionMinutes)}
@@ -296,7 +291,7 @@ export function AdminSlaPolicies() {
                           onClick={() => handleStartEdit(policy)}
                           className="text-xs h-7 px-3"
                         >
-                          Configure Policy
+                          Configure policy
                         </Button>
                       </div>
                     </CardContent>
@@ -306,13 +301,12 @@ export function AdminSlaPolicies() {
             </div>
           )}
 
-          {/* Edit Policy Modal / Drawer */}
           {editingPolicy && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-spruce-950/60 backdrop-blur-xs">
               <div className="w-full max-w-md bg-white dark:bg-spruce-950 rounded-xl shadow-2xl border border-spruce-200 dark:border-spruce-800 p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-spruce-950 dark:text-white">
-                    Edit SLA Policy ({editingPolicy.priority})
+                    Edit SLA policy ({formatEnumLabel(editingPolicy.priority)})
                   </h3>
                   <Button
                     type="button"

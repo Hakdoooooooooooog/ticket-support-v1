@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, FormEvent } from "react";
+import React, { useState, useEffect, useCallback, type FormEvent } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   Power,
   RotateCcw,
   CheckCircle2,
+  Radio,
 } from "lucide-react";
 import {
   incidentBannersControllerFindAll,
@@ -22,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { formatEnumLabel, formatTicketDateTime } from "@lib/helpers";
 
 export interface AdminIncidentBanner {
   id: string;
@@ -44,12 +46,9 @@ export function AdminIncidentBanners() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Form state
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [severity, setSeverity] = useState<"INFO" | "WARNING" | "CRITICAL">(
-    "WARNING",
-  );
+  const [severity, setSeverity] = useState<"INFO" | "WARNING" | "CRITICAL">("WARNING");
   const [affectedServicesInput, setAffectedServicesInput] = useState("");
   const [isActive, setIsActive] = useState(true);
 
@@ -60,9 +59,7 @@ export function AdminIncidentBanners() {
       setBanners(data as any);
       setError(null);
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message || "Failed to fetch incident banners",
-      );
+      setError(err?.response?.data?.message || "Failed to fetch incident banners");
     } finally {
       setLoading(false);
     }
@@ -91,19 +88,15 @@ export function AdminIncidentBanners() {
         affectedServices: services,
       });
 
-      // Reset form
       setTitle("");
       setMessage("");
       setSeverity("WARNING");
       setAffectedServicesInput("");
       setIsActive(true);
       setShowCreateForm(false);
-
       await fetchBanners();
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message || "Failed to publish incident banner",
-      );
+      setError(err?.response?.data?.message || "Failed to create incident banner");
     } finally {
       setIsSubmitting(false);
     }
@@ -116,16 +109,12 @@ export function AdminIncidentBanners() {
       });
       await fetchBanners();
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to toggle banner state");
+      setError(err?.response?.data?.message || "Failed to update banner status");
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (
-      !confirm(
-        "Are you sure you want to permanently delete this outage banner?",
-      )
-    )
+    if (!confirm("Are you sure you want to permanently delete this outage banner?"))
       return;
     try {
       await incidentBannersControllerDelete(id);
@@ -137,14 +126,13 @@ export function AdminIncidentBanners() {
 
   return (
     <div className="space-y-6" data-testid="admin-incident-banners-view">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-spruce-200 dark:border-spruce-800 pb-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">
-            Global Incident & Maintenance Banners
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-spruce-950 dark:text-white">
+            Global incident &amp; maintenance banners
           </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Broadcast platform outage notices, degraded service warnings, and
-            scheduled maintenance to customers and staff in real time.
+          <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300 mt-1">
+            Broadcast platform outage notices, degraded service warnings, and scheduled maintenance to customers in real time.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -154,23 +142,24 @@ export function AdminIncidentBanners() {
             onClick={fetchBanners}
             disabled={loading}
             title="Refresh"
+            className="h-8"
           >
-            <RotateCcw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <RotateCcw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
           </Button>
           <Button
             size="sm"
             onClick={() => setShowCreateForm(!showCreateForm)}
-            className="gap-1.5"
+            className="ts-btn-primary h-8 gap-1.5"
             data-testid="create-incident-banner-btn"
           >
-            <Plus className="h-4 w-4" />
-            {showCreateForm ? "Cancel" : "Publish Outage Banner"}
+            <Plus className="size-3.5" />
+            {showCreateForm ? "Cancel" : "Publish outage banner"}
           </Button>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 bg-destructive/15 text-destructive rounded-md text-sm border border-destructive/20 flex items-center justify-between">
+        <div className="p-3 bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 rounded-lg text-xs border border-rose-200 dark:border-rose-800 flex items-center justify-between">
           <span>{error}</span>
           <button
             onClick={() => setError(null)}
@@ -182,18 +171,18 @@ export function AdminIncidentBanners() {
       )}
 
       {showCreateForm && (
-        <Card className="border-primary/30 shadow-md">
+        <Card className="ts-card shadow-sm border-spruce-300 dark:border-spruce-700">
           <CardHeader>
-            <CardTitle className="text-lg">
-              Publish New Global Incident Notice
+            <CardTitle className="text-base font-bold">
+              Publish new global incident notice
             </CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">
-                    Headline Title
+                  <label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
+                    Headline title
                   </label>
                   <Input
                     placeholder="e.g. Scheduled Database Maintenance"
@@ -201,75 +190,76 @@ export function AdminIncidentBanners() {
                     onChange={(e) => setTitle(e.target.value)}
                     required
                     data-testid="banner-title-input"
+                    className="ts-input"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">
-                    Severity Level
+                  <label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
+                    Severity level
                   </label>
                   <select
-                    className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="ts-select w-full"
                     value={severity}
                     onChange={(e) => setSeverity(e.target.value as any)}
                     data-testid="banner-severity-select"
                   >
-                    <option value="INFO">Info (Blue Notice)</option>
-                    <option value="WARNING">Warning (Amber Degradation)</option>
-                    <option value="CRITICAL">Critical (Red Outage)</option>
+                    <option value="INFO">Info (Blue notice)</option>
+                    <option value="WARNING">Warning (Amber degradation)</option>
+                    <option value="CRITICAL">Critical (Red outage)</option>
                   </select>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">
-                  Customer Status Message
+                <label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
+                  Detailed incident message
                 </label>
                 <Textarea
-                  placeholder="Detail the affected systems, expected downtime, and workarounds for users..."
+                  placeholder="Describe impact, mitigation underway, or expected resolution ETA..."
                   rows={3}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   required
                   data-testid="banner-message-input"
+                  className="ts-input min-h-[80px]"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground">
-                    Affected Services{" "}
-                    <span className="text-muted-foreground text-[11px]">
-                      (comma-separated)
-                    </span>
+                  <label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
+                    Affected services (comma separated)
                   </label>
                   <Input
-                    placeholder="e.g. API, SSO Login, Webhooks"
+                    placeholder="e.g. API Gateway, Database Cluster, Auth"
                     value={affectedServicesInput}
                     onChange={(e) => setAffectedServicesInput(e.target.value)}
-                    data-testid="banner-services-input"
+                    className="ts-input"
                   />
                 </div>
-                <div className="flex items-center gap-2 pt-6">
+
+                <div className="flex items-center gap-2 sm:pt-6">
                   <input
                     type="checkbox"
-                    id="banner-is-active"
+                    id="banner-active-checkbox"
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
-                    className="h-4 w-4 rounded border-input"
+                    className="size-4 accent-spruce-700 rounded"
                   />
                   <label
-                    htmlFor="banner-is-active"
-                    className="text-sm font-medium cursor-pointer"
+                    htmlFor="banner-active-checkbox"
+                    className="text-xs font-medium text-spruce-800 dark:text-spruce-200 cursor-pointer"
                   >
-                    Broadcast banner immediately upon creation
+                    Broadcast immediately upon creation
                   </label>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-spruce-100 dark:border-spruce-800">
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   onClick={() => setShowCreateForm(false)}
                   disabled={isSubmitting}
                 >
@@ -277,10 +267,12 @@ export function AdminIncidentBanners() {
                 </Button>
                 <Button
                   type="submit"
+                  size="sm"
                   disabled={isSubmitting}
+                  className="ts-btn-primary"
                   data-testid="submit-banner-btn"
                 >
-                  {isSubmitting ? "Publishing..." : "Publish Banner"}
+                  {isSubmitting ? "Publishing..." : "Publish banner"}
                 </Button>
               </div>
             </form>
@@ -289,26 +281,27 @@ export function AdminIncidentBanners() {
       )}
 
       {loading && banners.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground text-sm">
+        <div className="text-center py-12 text-spruce-500 text-sm">
           Loading incident notices...
         </div>
       ) : banners.length === 0 ? (
-        <Card className="text-center py-12 border-dashed">
+        <Card className="text-center py-12 border-dashed ts-card">
           <CardContent className="space-y-3">
-            <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto" />
-            <h3 className="font-semibold text-base">All Systems Operational</h3>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              There are currently no active incident banners or scheduled
-              maintenance warnings configured.
+            <CheckCircle2 className="size-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
+            <h3 className="font-semibold text-base text-spruce-950 dark:text-white">
+              All systems operational
+            </h3>
+            <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300 max-w-md mx-auto">
+              There are currently no active incident banners or scheduled maintenance warnings configured.
             </p>
             <Button
               variant="outline"
               size="sm"
               onClick={() => setShowCreateForm(true)}
-              className="mt-2"
+              className="mt-2 text-xs"
             >
-              <Plus className="h-4 w-4 mr-1.5" />
-              Create Outage Notice
+              <Plus className="size-3.5 mr-1.5" />
+              Create outage notice
             </Button>
           </CardContent>
         </Card>
@@ -319,105 +312,104 @@ export function AdminIncidentBanners() {
             const isWarning = banner.severity === "WARNING";
 
             return (
-              <Card
+              <div
                 key={banner.id}
-                className={`transition-colors ${
-                  banner.isActive
-                    ? isCritical
-                      ? "border-red-500/50 bg-red-500/5"
-                      : isWarning
-                        ? "border-amber-500/50 bg-amber-500/5"
-                        : "border-blue-500/50 bg-blue-500/5"
-                    : "opacity-60 bg-muted/20"
+                className={`ts-card p-4 sm:p-5 transition-colors border-l-4 ${
+                  !banner.isActive
+                    ? "opacity-60 border-l-spruce-400"
+                    : isCritical
+                    ? "border-l-rose-500"
+                    : isWarning
+                    ? "border-l-amber-500"
+                    : "border-l-indigo-500"
                 }`}
                 data-testid={`admin-banner-card-${banner.id}`}
               >
-                <CardContent className="p-4 sm:p-5">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                    <div className="space-y-2 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant={
-                            isCritical
-                              ? "destructive"
-                              : isWarning
-                                ? "secondary"
-                                : "default"
-                          }
-                          className="font-semibold"
-                        >
-                          {banner.severity}
-                        </Badge>
-                        <Badge
-                          variant={banner.isActive ? "default" : "outline"}
-                          className={
-                            banner.isActive
-                              ? "bg-emerald-600 hover:bg-emerald-600 text-white"
-                              : "text-muted-foreground"
-                          }
-                        >
-                          {banner.isActive ? "BROADCASTING LIVE" : "INACTIVE"}
-                        </Badge>
-                        <h3 className="font-semibold text-base">
-                          {banner.title}
-                        </h3>
-                      </div>
-
-                      <p className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
-                        {banner.message}
-                      </p>
-
-                      {banner.affectedServices &&
-                        banner.affectedServices.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            <span className="text-xs text-muted-foreground self-center">
-                              Affected Services:
-                            </span>
-                            {banner.affectedServices.map((service, idx) => (
-                              <span
-                                key={idx}
-                                className="text-xs font-mono px-2 py-0.5 rounded bg-muted text-muted-foreground border"
-                              >
-                                {service}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                      <div className="text-xs text-muted-foreground pt-1">
-                        Posted by {banner.createdBy?.fullName || "Admin"} on{" "}
-                        {new Date(banner.createdAt).toLocaleString()}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-start">
-                      <Button
-                        size="sm"
-                        variant={banner.isActive ? "outline" : "default"}
-                        onClick={() => handleToggleActive(banner)}
-                        className="gap-1.5"
-                        title={
-                          banner.isActive
-                            ? "Deactivate banner"
-                            : "Broadcast banner"
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="space-y-2 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={
+                          isCritical
+                            ? "ts-tag-failed text-xs px-2 py-0.5 rounded font-medium flex items-center gap-1"
+                            : isWarning
+                            ? "ts-tag-pending text-xs px-2 py-0.5 rounded font-medium flex items-center gap-1"
+                            : "ts-tag-submitted text-xs px-2 py-0.5 rounded font-medium flex items-center gap-1"
                         }
                       >
-                        <Power className="h-3.5 w-3.5" />
-                        {banner.isActive ? "Deactivate" : "Activate"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDelete(banner.id)}
-                        className="text-destructive hover:bg-destructive/10"
-                        title="Delete banner"
+                        {isCritical ? (
+                          <AlertCircle className="size-3.5" />
+                        ) : isWarning ? (
+                          <AlertTriangle className="size-3.5" />
+                        ) : (
+                          <Info className="size-3.5" />
+                        )}
+                        {formatEnumLabel(banner.severity)}
+                      </span>
+
+                      <span
+                        className={
+                          banner.isActive
+                            ? "ts-tag-success text-xs px-2 py-0.5 rounded font-semibold flex items-center gap-1"
+                            : "ts-tag-neutral text-xs px-2 py-0.5 rounded font-medium"
+                        }
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                        {banner.isActive && <Radio className="size-3 animate-pulse" />}
+                        {banner.isActive ? "Broadcasting live" : "Inactive"}
+                      </span>
+
+                      <h3 className="font-semibold text-sm sm:text-base text-spruce-950 dark:text-white">
+                        {banner.title}
+                      </h3>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-spruce-800 dark:text-spruce-200 whitespace-pre-wrap leading-relaxed">
+                      {banner.message}
+                    </p>
+
+                    {banner.affectedServices && banner.affectedServices.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1 items-center">
+                        <span className="text-[11px] text-spruce-500">
+                          Affected services:
+                        </span>
+                        {banner.affectedServices.map((service, idx) => (
+                          <span
+                            key={idx}
+                            className="text-[11px] font-mono px-1.5 py-0.5 rounded ts-tag-outline"
+                          >
+                            {service}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="text-[11px] text-spruce-500 dark:text-spruce-400 pt-1">
+                      Posted on {formatTicketDateTime(banner.createdAt)}
+                      {banner.createdBy && ` by ${banner.createdBy.fullName}`}
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+
+                  <div className="flex items-center gap-2 self-start shrink-0">
+                    <Button
+                      variant={banner.isActive ? "outline" : "default"}
+                      size="sm"
+                      onClick={() => handleToggleActive(banner)}
+                      className="text-xs h-8 gap-1.5"
+                    >
+                      <Power className="size-3.5" />
+                      {banner.isActive ? "Pause" : "Broadcast"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDelete(banner.id)}
+                      className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>

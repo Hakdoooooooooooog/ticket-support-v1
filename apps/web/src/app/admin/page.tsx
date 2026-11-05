@@ -5,7 +5,7 @@ import {
   useEffect,
   useMemo,
   useCallback,
-  FormEvent,
+  type FormEvent,
   ChangeEvent,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -207,6 +207,17 @@ export default function AdminDashboardPage() {
     const timer = setTimeout(() => setRealtimeAlert(null), 8000);
     return () => clearTimeout(timer);
   }, [realtimeAlert]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const targetTicketId = params.get("ticketId");
+    if (targetTicketId) {
+      setActiveSection("ALL_TICKETS");
+      highlightTicket(targetTicketId);
+      toggleTicketExpanded(targetTicketId);
+    }
+  }, [highlightTicket, setActiveSection, toggleTicketExpanded]);
 
   // Session guard
   useEffect(() => {

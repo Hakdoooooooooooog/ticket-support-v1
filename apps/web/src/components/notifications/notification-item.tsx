@@ -1,7 +1,21 @@
 'use client';
 
 import { Button } from '@ui/button';
-import { AppNotification, getNotificationBadge, formatNotificationTime } from '@lib/helpers';
+import {
+  AppNotification,
+  getNotificationBadge,
+  formatNotificationTime,
+  formatEnumLabel,
+} from '@lib/helpers';
+import {
+  MessageSquare,
+  UserCheck,
+  RefreshCw,
+  AlertTriangle,
+  ArrowRight,
+  Send,
+  HelpCircle,
+} from 'lucide-react';
 
 export interface NotificationItemProps {
   notification: AppNotification;
@@ -16,19 +30,45 @@ export function NotificationItem({
 }: NotificationItemProps) {
   const badgeMeta = getNotificationBadge(notification.type);
 
+  let IconComponent = HelpCircle;
+  let tagClass = 'ts-tag-neutral';
+
+  switch (notification.type) {
+    case 'TICKET_CREATED':
+      IconComponent = Send;
+      tagClass = 'ts-tag-submitted';
+      break;
+    case 'TICKET_FOLLOW_UP_REQUESTED':
+      IconComponent = AlertTriangle;
+      tagClass = 'ts-tag-pending';
+      break;
+    case 'TICKET_CUSTOMER_AMENDED':
+    case 'TICKET_NOTE_POSTED':
+      IconComponent = MessageSquare;
+      tagClass = 'ts-tag-progress';
+      break;
+    case 'TICKET_ASSIGNED':
+      IconComponent = UserCheck;
+      tagClass = 'ts-tag-submitted';
+      break;
+    case 'TICKET_STATUS_CHANGED':
+      IconComponent = RefreshCw;
+      tagClass = 'ts-tag-success';
+      break;
+  }
+
   return (
     <div
-      className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+      className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ts-card ${
         !notification.read
-          ? 'bg-white border-spruce-300 shadow-sm dark:bg-spruce-900/90 dark:border-spruce-600'
-          : 'bg-white/60 border-spruce-200 hover:bg-white dark:bg-spruce-900/40 dark:border-spruce-800/80 dark:hover:bg-spruce-900/60'
+          ? 'border-spruce-300 dark:border-spruce-600 shadow-xs'
+          : 'opacity-80 hover:opacity-100'
       }`}
     >
       <div className="flex items-start gap-3.5 min-w-0 flex-1">
-        <div
-          className={`mt-0.5 flex h-6 px-2 shrink-0 items-center justify-center rounded border text-[9px] uppercase tracking-wider font-extrabold ${badgeMeta.badgeClass}`}
-        >
-          {badgeMeta.label}
+        <div className={`mt-0.5 text-xs px-2 py-0.5 rounded font-medium flex items-center gap-1 shrink-0 ${tagClass}`}>
+          <IconComponent className="size-3.5" />
+          <span>{formatEnumLabel(badgeMeta.label)}</span>
         </div>
 
         <div className="space-y-1 min-w-0 flex-1">
@@ -42,12 +82,12 @@ export function NotificationItem({
             >
               {notification.title}
             </span>
-            <span className="text-[11px] text-spruce-500 dark:text-spruce-400">
+            <span className="text-xs text-spruce-500 dark:text-spruce-400">
               {formatNotificationTime(notification.createdAt)}
             </span>
             {!notification.read && (
               <span
-                className="h-1.5 w-1.5 rounded-full bg-spruce-600 dark:bg-spruce-300 shrink-0"
+                className="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0"
                 title="Unread"
               />
             )}
@@ -57,7 +97,7 @@ export function NotificationItem({
           </p>
           {notification.ticketId && (
             <div className="pt-0.5">
-              <span className="font-mono text-[10px] text-spruce-500 dark:text-spruce-400">
+              <span className="font-mono text-xs text-spruce-500 dark:text-spruce-400">
                 Ticket #{notification.ticketId.slice(0, 8)}
               </span>
             </div>
@@ -74,20 +114,17 @@ export function NotificationItem({
             onClick={() => onMarkRead(notification.id)}
             className="text-xs text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white h-8"
           >
-            Mark as read
+            Mark read
           </Button>
         )}
         <Button
           type="button"
-          variant="default"
           size="sm"
           onClick={() => onOpenTicket(notification)}
-          className="text-xs h-8 bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-300 dark:hover:bg-spruce-200 dark:text-spruce-950 font-semibold"
+          className="ts-btn-primary text-xs h-8 gap-1.5"
         >
-          <span>Open Ticket</span>
-          <span aria-hidden="true" className="ml-1">
-            &rarr;
-          </span>
+          <span>Open ticket</span>
+          <ArrowRight className="size-3" />
         </Button>
       </div>
     </div>

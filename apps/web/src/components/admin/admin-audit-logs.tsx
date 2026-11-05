@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, type SubmitEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
@@ -11,7 +11,7 @@ import {
   auditControllerGetSettings,
   auditControllerUpdateSettings,
 } from "@api/endpoints/audit/audit";
-import { formatCommentTime } from "@lib/helpers";
+import { formatCommentTime, formatEnumLabel } from "@lib/helpers";
 
 export interface AuditRecord {
   id: string;
@@ -89,7 +89,7 @@ export function AdminAuditLogs() {
     },
   });
 
-  const handleSaveSettings = (e: FormEvent) => {
+  const handleSaveSettings = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const parsed = retentionDaysInput.trim() ? parseInt(retentionDaysInput, 10) : null;
     updateSettingsMutation.mutate(parsed);
@@ -100,15 +100,14 @@ export function AdminAuditLogs() {
 
   return (
     <div className="space-y-6">
-      {/* Retention Policy Settings Card */}
       <Card className="border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/40">
         <CardContent className="p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-spruce-900 dark:text-spruce-100 flex items-center gap-2">
-                Audit Trail Immutability & Retention
+                Audit trail immutability & retention
                 <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-500 text-emerald-600 dark:text-emerald-400">
-                  DB Protected (Append-Only)
+                  DB protected (append-only)
                 </Badge>
               </h2>
               <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
@@ -133,14 +132,13 @@ export function AdminAuditLogs() {
                 disabled={updateSettingsMutation.isPending || isLoadingSettings}
                 className="h-8 text-xs shrink-0"
               >
-                {updateSettingsMutation.isPending ? "Saving..." : "Save Policy"}
+                {updateSettingsMutation.isPending ? "Saving..." : "Save policy"}
               </Button>
             </form>
           </div>
         </CardContent>
       </Card>
 
-      {/* Filter Toolbar */}
       <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Input
@@ -160,12 +158,12 @@ export function AdminAuditLogs() {
             }}
             className="h-8 px-2 text-xs rounded-md border border-spruce-200 dark:border-spruce-700 bg-white dark:bg-spruce-900 text-spruce-800 dark:text-spruce-200"
           >
-            <option value="">All Actions</option>
-            <option value="TICKET_CREATED">Ticket Created</option>
-            <option value="TICKET_UPDATED">Ticket Updated</option>
-            <option value="TICKET_DELETED">Ticket Deleted</option>
-            <option value="AUDIT_SETTINGS_UPDATED">Settings Updated</option>
-            <option value="AUDIT_LOGS_PURGED">Retention Purged</option>
+            <option value="">All actions</option>
+            <option value="TICKET_CREATED">Ticket created</option>
+            <option value="TICKET_UPDATED">Ticket updated</option>
+            <option value="TICKET_DELETED">Ticket deleted</option>
+            <option value="AUDIT_SETTINGS_UPDATED">Settings updated</option>
+            <option value="AUDIT_LOGS_PURGED">Retention purged</option>
           </select>
         </div>
 
@@ -174,7 +172,6 @@ export function AdminAuditLogs() {
         </span>
       </div>
 
-      {/* Logs Table */}
       <div className="border border-spruce-200 dark:border-spruce-800 rounded-lg overflow-hidden bg-white dark:bg-spruce-900/40">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -212,16 +209,16 @@ export function AdminAuditLogs() {
                         {log.actorEmail}
                       </div>
                       <span className="text-[10px] text-spruce-500">
-                        {log.actorRole}
+                        {formatEnumLabel(log.actorRole)}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
-                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono">
-                        {log.action}
+                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-medium">
+                        {formatEnumLabel(log.action)}
                       </Badge>
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-spruce-600 dark:text-spruce-300">
-                      {log.entityType} #{log.entityId.slice(-6)}
+                      {formatEnumLabel(log.entityType)} #{log.entityId.slice(-6)}
                     </td>
                     <td className="py-2.5 px-3 text-spruce-800 dark:text-spruce-200">
                       {log.summary}

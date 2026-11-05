@@ -229,7 +229,7 @@ export function AdminBottomNav({
                   </svg>
                 </div>
                 <h3 className="font-bold text-sm text-spruce-950 dark:text-white">
-                  Quick IT Actions
+                  Quick IT actions
                 </h3>
               </div>
               <button
@@ -281,10 +281,10 @@ export function AdminBottomNav({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                    Refresh Incident Queue
+                    Refresh incident queue
                   </div>
                   <div className="text-[11px] text-spruce-500">
-                    Fetch newest customer reports & status updates
+                    Fetch newest customer reports &amp; status updates
                   </div>
                 </div>
               </button>
@@ -316,7 +316,7 @@ export function AdminBottomNav({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                    Triage Unassigned ({unassignedCount})
+                    Triage unassigned ({unassignedCount})
                   </div>
                   <div className="text-[11px] text-spruce-500">
                     Jump straight into unassigned ticket claiming
@@ -351,7 +351,7 @@ export function AdminBottomNav({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                    Filter Urgent Incidents ({urgentCount})
+                    Filter urgent incidents ({urgentCount})
                   </div>
                   <div className="text-[11px] text-spruce-500">
                     Focus on production blockers and high priority SLAs
@@ -387,7 +387,7 @@ export function AdminBottomNav({
                   </div>
                   <div>
                     <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                      Invite Support Engineer
+                      Invite support engineer
                     </div>
                     <div className="text-[11px] text-spruce-500">
                       Generate secure invitation code for onboarding
@@ -404,7 +404,7 @@ export function AdminBottomNav({
               onClick={() => setIsQuickActionSheetOpen(false)}
               className="w-full text-xs"
             >
-              Close Actions
+              Close actions
             </Button>
           </div>
         </div>

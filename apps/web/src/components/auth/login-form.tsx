@@ -4,7 +4,7 @@ import { CardContent, CardFooter } from "@ui/card";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
 import { Button } from "@ui/button";
-import { FormEvent, ReactNode } from "react";
+import { ReactNode, type SubmitEvent } from "react";
 
 export interface LoginFormProps {
   email: string;
@@ -13,7 +13,7 @@ export interface LoginFormProps {
   setPassword: (val: string) => void;
   error: string | null;
   isSubmitting: boolean;
-  onSubmit: (e: FormEvent) => void;
+  onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
   children?: ReactNode;
 }
 

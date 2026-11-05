@@ -21,6 +21,7 @@ import {
 import { TicketAttachmentPreview } from "@components/tickets/ticket-attachment-preview";
 import { TicketCommentThread } from "@components/tickets/ticket-comment-thread";
 import { FormEvent, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface AdminTicketAccordionItemProps {
   ticket: Ticket;
@@ -139,26 +140,34 @@ export function AdminTicketAccordionItem({
         isViewed={isViewed}
         onToggleExpand={onToggleExpanded}
         showAssignee={true}
-        slaInfo={sla}
+        onAssignToMe={!isTicketAssigned ? () => onClaimTicket(ticket.id) : undefined}
+        decryptedAttachments={decryptedAttachments}
+        onInspectImage={onOpenLightbox}
       />
 
-      {/* Accordion Body */}
-      {isExpanded && (
-        <CardContent className="p-4 sm:p-5 pt-0 space-y-5 border-t border-spruce-100 dark:border-spruce-800/80">
-          {/* Priority Auto-Escalation Banner */}
-          {ticket.autoEscalated && (
-            <div className="pt-3">
-              <div className="flex items-center gap-2.5 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-900 dark:text-red-200 text-xs shadow-xs">
-                <span className="font-bold uppercase tracking-wider text-[10px] px-2 py-0.5 rounded bg-red-500/20 text-red-700 dark:text-red-300 shrink-0">
-                  ⚡ PRIORITY AUTO-ESCALATED
-                </span>
-                <span>
-                  {ticket.escalationReason ||
-                    "System auto-escalated this incident to URGENT based on critical outage keywords."}
-                </span>
-              </div>
-            </div>
-          )}
+      <AnimatePresence initial={false}>
+        {isExpanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <CardContent className="p-4 sm:p-5 pt-0 space-y-5 border-t border-spruce-100 dark:border-spruce-800/80">
+              {ticket.autoEscalated && (
+                <div className="pt-3">
+                  <div className="flex items-center gap-2.5 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 text-xs shadow-xs">
+                    <span className="font-semibold text-xs px-2 py-0.5 rounded ts-tag-failed shrink-0">
+                      Priority auto-escalated
+                    </span>
+                    <span>
+                      {ticket.escalationReason ||
+                        "System auto-escalated this incident to urgent based on critical outage keywords."}
+                    </span>
+                  </div>
+                </div>
+              )}
 
           {/* 1. Admin / Agent Triage & Actions Bar */}
           {isClosed ? (
@@ -209,10 +218,10 @@ export function AdminTicketAccordionItem({
                     }
                     className="h-8 rounded-md border border-spruce-300 bg-white px-2.5 text-xs font-medium text-spruce-900 dark:border-spruce-700 dark:bg-spruce-950 dark:text-spruce-100"
                   >
-                    <option value="LOW">LOW</option>
-                    <option value="MEDIUM">MEDIUM</option>
-                    <option value="HIGH">HIGH</option>
-                    <option value="URGENT">URGENT</option>
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="URGENT">Urgent</option>
                   </select>
                 </div>
 
@@ -347,11 +356,11 @@ export function AdminTicketAccordionItem({
                     }
                     className="h-8 rounded-md border border-spruce-300 bg-white px-2.5 text-xs font-medium text-spruce-900 dark:border-spruce-700 dark:bg-spruce-950 dark:text-spruce-100"
                   >
-                    <option value="OPEN">OPEN</option>
-                    <option value="IN_PROGRESS">IN_PROGRESS</option>
-                    <option value="NEEDS_INFO">NEEDS_INFO</option>
-                    <option value="RESOLVED">RESOLVED</option>
-                    <option value="CLOSED">CLOSED</option>
+                    <option value="OPEN">Open</option>
+                    <option value="IN_PROGRESS">In progress</option>
+                    <option value="NEEDS_INFO">Needs info</option>
+                    <option value="RESOLVED">Resolved</option>
+                    <option value="CLOSED">Closed</option>
                   </select>
                 </div>
 
@@ -373,10 +382,10 @@ export function AdminTicketAccordionItem({
                     }
                     className="h-8 rounded-md border border-spruce-300 bg-white px-2.5 text-xs font-medium text-spruce-900 dark:border-spruce-700 dark:bg-spruce-950 dark:text-spruce-100"
                   >
-                    <option value="LOW">LOW</option>
-                    <option value="MEDIUM">MEDIUM</option>
-                    <option value="HIGH">HIGH</option>
-                    <option value="URGENT">URGENT</option>
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="URGENT">Urgent</option>
                   </select>
                 </div>
 
@@ -743,7 +752,9 @@ export function AdminTicketAccordionItem({
             </div>
           )}
         </CardContent>
+      </motion.div>
       )}
-    </Card>
-  );
+    </AnimatePresence>
+  </Card>
+);
 }
