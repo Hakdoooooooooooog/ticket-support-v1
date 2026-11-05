@@ -1173,12 +1173,6 @@ export default function AdminDashboardPage() {
         </main>
       </div>
 
-      {/* Full-Screen Image Lightbox Modal */}
-      <TicketLightbox
-        image={lightboxImage}
-        onClose={() => setLightboxImage(null)}
-      />
-
       {/* 4. Slide-over Ticket Detail Drawer for Staff Triage */}
       <TicketDetailDrawer
         ticket={activeDrawerTicket}
@@ -1290,6 +1284,12 @@ export default function AdminDashboardPage() {
           });
         }}
         isSendingFollowUp={updateTicketMutation.isPending}
+      />
+
+      {/* Full-Screen Image Lightbox Modal with Zoom & Pan */}
+      <TicketLightbox
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
       />
 
       {/* 5. Mobile Bottom Navigation Bar */}
