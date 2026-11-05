@@ -85,5 +85,37 @@ describe('ZodValidationPipe', () => {
       expect(result.username).toBe('darenz');
       expect(result.age).toBe(24);
     });
+
+    it('should bypass custom parameters like WebSocket @ConnectedSocket() client', () => {
+      class MockSocket {
+        id = 'socket-abc';
+        server: any;
+        constructor() {
+          this.server = { socket: this }; // circular reference
+        }
+      }
+
+      const socketInstance = new MockSocket();
+      const result = pipe.transform(socketInstance, {
+        type: 'custom',
+        data: 'client',
+      });
+
+      expect(result).toBe(socketInstance);
+    });
+
+    it('should handle circular references in plain objects without throwing Maximum call stack size exceeded', () => {
+      const circularObj: any = { username: 'darenz', age: 30 };
+      circularObj.self = circularObj;
+
+      expect(() => {
+        const result = pipe.transform(circularObj, {
+          type: 'body',
+          metatype: SampleZodDto,
+        }) as Record<string, unknown>;
+        expect(result).toBeDefined();
+        expect(result.username).toBe('darenz');
+      }).not.toThrow();
+    });
   });
 });
