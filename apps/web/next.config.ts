@@ -35,6 +35,9 @@ const rootPublicEnv = loadRootPublicEnv();
 const nextConfig: NextConfig = {
   output: "standalone",
   /* config options here */
+  typescript: {
+    ignoreBuildErrors: process.env.NEXT_SKIP_TYPECHECK === "true",
+  },
   env: rootPublicEnv,
   cacheComponents: true,
   partialPrefetching: true,
