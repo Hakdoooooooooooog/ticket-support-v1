@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn, formatEnumLabel, getStatusTagMeta, getPriorityTagMeta, getDepartmentTagMeta, computeTicketSlaStatus } from "@lib/helpers";
+import { cn, getStatusTagMeta, getPriorityTagMeta, getDepartmentTagMeta, computeTicketSlaStatus } from "@lib/helpers";
 import { HTMLAttributes, ReactNode } from "react";
 import {
   Send,

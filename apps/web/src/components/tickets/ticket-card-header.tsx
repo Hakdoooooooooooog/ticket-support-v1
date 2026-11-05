@@ -88,18 +88,18 @@ export function TicketCardHeader({
     <CardHeader className="p-0">
       <div
         onClick={() => onToggleExpand(ticket.id)}
-        className="w-full p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl hover:bg-spruce-50/50 dark:hover:bg-spruce-900/40 transition-colors cursor-pointer select-none"
+        className="w-full p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-3.5 rounded-xl hover:bg-spruce-50/50 dark:hover:bg-spruce-900/40 transition-colors cursor-pointer select-none"
       >
         {/* Left Side: Unread dot + Title + ID + Metadata */}
-        <div className="flex items-start gap-3 min-w-0 flex-1">
+        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
           {/* Subtle unread accent dot */}
           {!isViewed ? (
             <span
-              className="size-2 rounded-full bg-blue-600 dark:bg-blue-400 mt-2 shrink-0 ring-4 ring-blue-500/10"
+              className="size-2 rounded-full bg-blue-600 dark:bg-blue-400 mt-1.5 sm:mt-2 shrink-0 ring-4 ring-blue-500/10"
               title="Unread updates"
             />
           ) : (
-            <span className="size-2 rounded-full bg-transparent mt-2 shrink-0" />
+            <span className="size-2 rounded-full bg-transparent mt-1.5 sm:mt-2 shrink-0" />
           )}
 
           <div className="space-y-1.5 min-w-0 flex-1">
@@ -193,7 +193,7 @@ export function TicketCardHeader({
         </div>
 
         {/* Right Side: Semantic Tags + Sla + Chevron */}
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center pl-5 sm:pl-0">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-spruce-100/70 dark:border-spruce-800/60 sm:border-0 pl-4 sm:pl-0">
           {ticket.autoEscalated && (
             <Badge
               variant="destructive"

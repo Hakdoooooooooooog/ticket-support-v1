@@ -361,7 +361,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         <Label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
           Department
         </Label>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           {DEPARTMENTS.map((dept) => {
             const Icon = dept.icon;
             const isSelected = watchedDepartment === dept.value;
@@ -370,14 +370,14 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
                 key={dept.value}
                 type="button"
                 onClick={() => setValue("department", dept.value, { shouldValidate: true })}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                   isSelected
                     ? "bg-indigo-50 border-indigo-300 text-indigo-700 dark:bg-indigo-950/60 dark:border-indigo-700 dark:text-indigo-200 shadow-xs ring-1 ring-indigo-500/20"
                     : "border-spruce-200 dark:border-spruce-800 text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800/60"
                 }`}
               >
-                <Icon className="size-3.5" />
-                <span>{dept.label}</span>
+                <Icon className="size-3.5 shrink-0" />
+                <span className="truncate">{dept.label}</span>
               </button>
             );
           })}
@@ -394,7 +394,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         <Label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
           Priority level
         </Label>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           {PRIORITIES.map((p) => {
             const Icon = p.icon;
             const isSelected = watchedPriority === p.value;
@@ -403,14 +403,14 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
                 key={p.value}
                 type="button"
                 onClick={() => setValue("priority", p.value, { shouldValidate: true })}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                className={`inline-flex items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                   isSelected
                     ? `${p.tagClass} ring-1 ring-black/10 dark:ring-white/10 font-semibold shadow-xs`
                     : "border-spruce-200 dark:border-spruce-800 text-spruce-600 dark:text-spruce-400 hover:bg-spruce-100 dark:hover:bg-spruce-800/60"
                 }`}
               >
-                <Icon className="size-3.5" />
-                <span>{p.label}</span>
+                <Icon className="size-3.5 shrink-0" />
+                <span className="truncate">{p.label}</span>
               </button>
             );
           })}
@@ -497,8 +497,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
           >
             <div className="flex flex-col items-center gap-1 text-xs text-spruce-600 dark:text-spruce-400">
               <UploadCloud className="size-5 text-spruce-500" />
-              <span>
+              <span className="hidden sm:inline">
                 Click to browse or drop screenshot here (or paste with Ctrl+V)
+              </span>
+              <span className="sm:hidden">
+                Tap to attach screenshot (or paste Ctrl+V)
               </span>
             </div>
           </div>

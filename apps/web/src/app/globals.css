@@ -385,12 +385,11 @@
   .ts-drawer-backdrop {
     position: fixed;
     inset: 0;
-    background-color: rgba(9, 38, 53, 0.45);
-    backdrop-filter: blur(4px);
+    background-color: rgba(9, 38, 53, 0.22);
     z-index: 50;
   }
   .dark .ts-drawer-backdrop {
-    background-color: rgba(0, 0, 0, 0.65);
+    background-color: rgba(0, 0, 0, 0.42);
   }
 
   .ts-drawer-panel {

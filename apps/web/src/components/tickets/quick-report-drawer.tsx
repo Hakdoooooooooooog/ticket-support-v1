@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, PlusCircle } from "lucide-react";
+import { X, PlusCircle, Minus, Maximize2, Minimize2, ChevronUp } from "lucide-react";
 import { TicketForm } from "@components/forms/ticket-form";
 
 export interface QuickReportDrawerProps {
@@ -16,8 +16,15 @@ export function QuickReportDrawer({
   onClose,
   creatorId,
 }: QuickReportDrawerProps) {
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setIsMinimized(false);
+      setIsExpanded(false);
+      return;
+    }
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -33,52 +40,132 @@ export function QuickReportDrawer({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex justify-end">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          onClick={onClose}
-          className="ts-drawer-backdrop"
-        />
+      {/* Mobile Backdrop Scrim (Transparent overlay without blur) */}
+      <motion.div
+        key="mobile-scrim"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        onClick={onClose}
+        className="fixed inset-0 z-40 bg-black/30 sm:hidden"
+      />
 
+      {/* Floating Minimized Pill (Desktop) */}
+      {isMinimized ? (
         <motion.div
-          initial={{ x: "100%" }}
-          animate={{ x: 0 }}
-          exit={{ x: "100%" }}
-          transition={{ type: "spring", damping: 28, stiffness: 280 }}
-          className="relative w-full max-w-xl h-full ts-drawer-panel flex flex-col z-10 shadow-2xl overflow-hidden"
+          key="minimized-pill"
+          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 20, scale: 0.95 }}
+          transition={{ type: "spring", damping: 25, stiffness: 300 }}
+          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex items-center gap-2 p-1.5 pl-3 rounded-full bg-spruce-900 dark:bg-spruce-800 text-white shadow-2xl border border-spruce-700/80 hover:bg-spruce-950 transition-all select-none"
         >
-          <div className="px-5 py-4 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shrink-0">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200">
+          <button
+            type="button"
+            onClick={() => setIsMinimized(false)}
+            className="flex items-center gap-2 text-xs font-semibold hover:text-spruce-200 cursor-pointer"
+          >
+            <PlusCircle className="size-4 text-spruce-300" />
+            <span>Report ticket draft</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-spruce-700 text-spruce-200 font-mono flex items-center gap-1">
+              <ChevronUp className="size-3" />
+              <span>Restore</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            title="Discard ticket draft"
+            aria-label="Discard ticket draft"
+            className="p-1 rounded-full text-spruce-400 hover:text-white hover:bg-spruce-700/60 transition-colors ml-1"
+          >
+            <X className="size-3.5" />
+          </button>
+        </motion.div>
+      ) : (
+        /* Floating Smart Composer (Desktop) / Bottom Sheet (Mobile) */
+        <motion.div
+          key="composer-panel"
+          initial={{ opacity: 0, y: 40, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 40, scale: 0.98 }}
+          transition={{ type: "spring", damping: 28, stiffness: 280 }}
+          className={`fixed z-50 bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 shadow-2xl flex flex-col overflow-hidden transition-[width,height] duration-200 ${
+            // Mobile: Bottom sheet
+            "inset-x-0 bottom-0 max-h-[90vh] rounded-t-2xl sm:inset-x-auto sm:rounded-2xl " +
+            // Desktop: Floating bottom-right corner dock (or expanded side panel)
+            (isExpanded
+              ? "sm:bottom-5 sm:right-5 sm:w-[680px] sm:max-w-[calc(100vw-2.5rem)] sm:h-[calc(100vh-3rem)]"
+              : "sm:bottom-5 sm:right-5 sm:w-[540px] sm:max-w-[calc(100vw-2.5rem)] sm:max-h-[min(680px,calc(100vh-3rem))]")
+          }`}
+        >
+          {/* Mobile Drag Pill */}
+          <div className="w-10 h-1 bg-spruce-300 dark:bg-spruce-700 rounded-full mx-auto my-2 shrink-0 sm:hidden" />
+
+          {/* Composer Header */}
+          <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 rounded-lg bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 shrink-0">
                 <PlusCircle className="size-4" />
               </div>
-              <div>
-                <h2 className="text-sm font-bold text-spruce-950 dark:text-spruce-50">
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-spruce-950 dark:text-spruce-50 truncate">
                   Report a ticket
                 </h2>
-                <p className="text-xs text-spruce-500 dark:text-spruce-400">
+                <p className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate">
                   Fast-path issue submission
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-spruce-500 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-100 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
-            >
-              <X className="size-5" />
-            </button>
+            {/* Window Controls */}
+            <div className="flex items-center gap-1 shrink-0">
+              {/* Minimize to bottom pill (desktop only) */}
+              <button
+                type="button"
+                onClick={() => setIsMinimized(true)}
+                title="Minimize composer (keeps draft)"
+                aria-label="Minimize composer"
+                className="hidden sm:inline-flex p-1.5 rounded-lg text-spruce-500 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-100 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
+              >
+                <Minus className="size-4" />
+              </button>
+
+              {/* Maximize / Restore Toggle (desktop only) */}
+              <button
+                type="button"
+                onClick={() => setIsExpanded((prev) => !prev)}
+                title={isExpanded ? "Collapse to compact dock" : "Expand composer window"}
+                aria-label={isExpanded ? "Collapse to compact dock" : "Expand composer window"}
+                className="hidden sm:inline-flex p-1.5 rounded-lg text-spruce-500 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-100 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
+              >
+                {isExpanded ? (
+                  <Minimize2 className="size-4" />
+                ) : (
+                  <Maximize2 className="size-4" />
+                )}
+              </button>
+
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={onClose}
+                title="Close composer"
+                aria-label="Close composer"
+                className="p-1.5 rounded-lg text-spruce-500 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-100 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
+              >
+                <X className="size-4.5" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5">
+          {/* Form Content */}
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
             <TicketForm creatorId={creatorId} onSuccess={onClose} isDrawer />
           </div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 }

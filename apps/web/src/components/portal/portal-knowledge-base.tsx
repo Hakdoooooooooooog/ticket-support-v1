@@ -117,7 +117,7 @@ export function PortalKnowledgeBase() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold text-spruce-950 dark:text-white">
-                Self-Service Knowledge Base & FAQs
+                Self-service knowledge base &amp; FAQs
               </h2>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300 mt-0.5">
                 Instant troubleshooting guides for technical support inquiries
@@ -160,7 +160,7 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              All Guides ({KNOWLEDGE_BASE_ARTICLES.length})
+              All guides ({KNOWLEDGE_BASE_ARTICLES.length})
             </button>
             <button
               type="button"
@@ -171,7 +171,7 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              Technical Support ({techCount})
+              Technical support ({techCount})
             </button>
             <button
               type="button"
@@ -182,7 +182,7 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              General Scope ({generalCount})
+              General scope ({generalCount})
             </button>
           </div>
         </CardContent>

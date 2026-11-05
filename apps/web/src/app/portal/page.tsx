@@ -102,11 +102,11 @@ export default function CustomerPortalPage() {
         showAdminSwitch={user?.role === "ADMIN" || user?.role === "AGENT"}
       />
 
-      <main className="flex-1 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <main className="flex-1 py-5 sm:py-8 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
+        <div className="max-w-7xl mx-auto space-y-5 sm:space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-spruce-950 dark:text-white">
+              <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-spruce-950 dark:text-white">
                 Customer support portal
               </h1>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300">
@@ -126,7 +126,7 @@ export default function CustomerPortalPage() {
                     activeTab === "tickets" ? "knowledge-base" : "tickets",
                   )
                 }
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-100 dark:text-spruce-950 dark:hover:bg-white shadow-xs transition-all cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-100 dark:text-spruce-950 dark:hover:bg-white shadow-xs transition-all cursor-pointer"
               >
                 {activeTab === "tickets" ? (
                   <>
@@ -147,15 +147,15 @@ export default function CustomerPortalPage() {
           <PortalQuickStats />
 
           {/* Module Tab Navigation with Animated Indicator */}
-          <div className="border-b border-spruce-200 dark:border-spruce-800">
+          <div className="border-b border-spruce-200 dark:border-spruce-800 overflow-x-auto no-scrollbar">
             <nav
-              className="-mb-px flex space-x-6 sm:space-x-8 relative"
+              className="-mb-px flex space-x-4 sm:space-x-8 relative min-w-max"
               aria-label="Portal Navigation Tabs"
             >
               <button
                 type="button"
                 onClick={() => setActiveTab("tickets")}
-                className={`py-3.5 px-1 relative text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                className={`py-3 sm:py-3.5 px-1 relative text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
                   activeTab === "tickets"
                     ? "text-spruce-950 dark:text-white font-bold"
                     : "text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white"
@@ -182,7 +182,7 @@ export default function CustomerPortalPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab("knowledge-base")}
-                className={`py-3.5 px-1 relative text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                className={`py-3 sm:py-3.5 px-1 relative text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
                   activeTab === "knowledge-base"
                     ? "text-spruce-950 dark:text-white font-bold"
                     : "text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white"
@@ -205,7 +205,7 @@ export default function CustomerPortalPage() {
 
           {activeTab === "tickets" && (
             <div className="space-y-6">
-              <div className="bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800 border-l-4 border-l-spruce-600 dark:border-l-spruce-400 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+              <div className="bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800 border-l-4 border-l-spruce-600 dark:border-l-spruce-400 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                 <div className="space-y-0.5">
                   <p className="text-xs sm:text-sm font-bold text-spruce-950 dark:text-white">
                     Need an immediate resolution without waiting for an engineer?
@@ -217,17 +217,17 @@ export default function CustomerPortalPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("knowledge-base")}
-                  className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-spruce-50 hover:bg-spruce-100 dark:bg-spruce-800 dark:hover:bg-spruce-700 text-spruce-900 dark:text-spruce-100 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto text-center shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-spruce-50 hover:bg-spruce-100 dark:bg-spruce-800 dark:hover:bg-spruce-700 text-spruce-900 dark:text-spruce-100 transition-colors cursor-pointer"
                 >
                   Explore knowledge base &rarr;
                 </button>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-                <div className="lg:col-span-5">
+                <div className="order-2 lg:order-1 lg:col-span-5">
                   <TicketForm creatorId={user?.id} />
                 </div>
-                <div className="lg:col-span-7">
+                <div className="order-1 lg:order-2 lg:col-span-7">
                   <TicketList
                     selectedTicketId={selectedDrawerTicketId}
                     onSelectDrawerTicket={(t) => setSelectedDrawerTicketId(t ? t.id : null)}

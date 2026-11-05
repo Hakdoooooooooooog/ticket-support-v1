@@ -31,28 +31,28 @@ export function PortalQuickStats() {
   }, [tickets]);
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
       {/* 1. Active tickets */}
-      <div className="ts-card p-3.5 sm:p-4 border-l-4 border-l-blue-600 dark:border-l-blue-400">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-spruce-700 dark:text-spruce-300">
+      <div className="ts-card p-3 sm:p-4 border-l-4 border-l-blue-600 dark:border-l-blue-400">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
             Active tickets
           </p>
-          <span className="ts-tag-progress text-[10px] px-1.5 py-0.5 rounded">
+          <span className="ts-tag-progress text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
             In queue
           </span>
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
           <span
             suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
           >
             {metrics.active}
           </span>
         </div>
         <p
           suppressHydrationWarning
-          className="mt-1 text-xs text-spruce-500 dark:text-spruce-400 truncate"
+          className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           {metrics.active === 1
             ? "1 request in progress"
@@ -62,33 +62,37 @@ export function PortalQuickStats() {
 
       {/* 2. Action needed */}
       <div
-        className={`ts-card p-3.5 sm:p-4 border-l-4 ${
+        className={`ts-card p-3 sm:p-4 border-l-4 ${
           metrics.actionNeeded > 0
             ? "border-l-amber-500 dark:border-l-amber-400"
             : "border-l-spruce-300 dark:border-l-spruce-700"
         }`}
       >
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-spruce-700 dark:text-spruce-300">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
             Action needed
           </p>
-          {metrics.actionNeeded > 0 && (
-            <span className="ts-tag-pending text-[10px] px-1.5 py-0.5 rounded font-semibold animate-pulse">
+          {metrics.actionNeeded > 0 ? (
+            <span className="ts-tag-pending text-[10px] px-1.5 py-0.5 rounded font-semibold animate-pulse self-start xs:self-auto shrink-0">
               Needs input
+            </span>
+          ) : (
+            <span className="ts-tag-neutral text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
+              Clear
             </span>
           )}
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
           <span
             suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
           >
             {metrics.actionNeeded}
           </span>
         </div>
         <p
           suppressHydrationWarning
-          className="mt-1 text-xs text-spruce-500 dark:text-spruce-400 truncate"
+          className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           {metrics.actionNeeded > 0
             ? "Feedback / info requested"
@@ -97,26 +101,26 @@ export function PortalQuickStats() {
       </div>
 
       {/* 3. Resolved & closed */}
-      <div className="ts-card p-3.5 sm:p-4 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-spruce-700 dark:text-spruce-300">
+      <div className="ts-card p-3 sm:p-4 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
             Resolved &amp; closed
           </p>
-          <span className="ts-tag-success text-[10px] px-1.5 py-0.5 rounded">
+          <span className="ts-tag-success text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
             Finished
           </span>
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
           <span
             suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
           >
             {metrics.resolved}
           </span>
         </div>
         <p
           suppressHydrationWarning
-          className="mt-1 text-xs text-spruce-500 dark:text-spruce-400 truncate"
+          className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           Completed successfully
         </p>
@@ -125,26 +129,27 @@ export function PortalQuickStats() {
       {/* 4. Self-service resolved */}
       <div
         onClick={() => setActiveTab("knowledge-base")}
-        className="ts-card ts-card-interactive p-3.5 sm:p-4 border-l-4 border-l-indigo-600 dark:border-l-indigo-400"
+        className="ts-card ts-card-interactive p-3 sm:p-4 border-l-4 border-l-indigo-600 dark:border-l-indigo-400"
       >
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-spruce-700 dark:text-spruce-300">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
             Self-service saved
           </p>
-          <span className="ts-tag-submitted text-[10px] px-1.5 py-0.5 rounded font-semibold">
+          <span className="ts-tag-submitted text-[10px] px-1.5 py-0.5 rounded font-semibold self-start xs:self-auto shrink-0">
             Deflected
           </span>
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
           <span
             suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
           >
             {deflectionCount}
           </span>
         </div>
-        <p className="mt-1 text-xs text-indigo-700 dark:text-indigo-300 font-medium truncate">
-          Click to view knowledge base &rarr;
+        <p className="mt-1 text-[11px] sm:text-xs text-indigo-700 dark:text-indigo-300 font-medium truncate">
+          <span className="hidden xs:inline">Click to view knowledge base &rarr;</span>
+          <span className="xs:hidden">View guides &rarr;</span>
         </p>
       </div>
     </div>
