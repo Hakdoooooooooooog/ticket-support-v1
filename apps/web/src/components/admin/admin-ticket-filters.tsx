@@ -1,11 +1,13 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Card, CardContent } from '@ui/card';
 import { Button } from '@ui/button';
 import { Input } from '@ui/input';
 import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from '@lib/helpers';
 import type { Ticket } from '@components/ticket-list';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { useDebounce } from '@hooks/use-debounce';
 
 interface AdminTicketFiltersProps {
   mode: 'ALL_TICKETS' | 'ASSIGNED_TICKETS';
@@ -54,6 +56,19 @@ export function AdminTicketFilters({
   myAssignedCount = 0,
   allTickets = [],
 }: AdminTicketFiltersProps) {
+  const [localSearch, setLocalSearch] = useState(searchQuery);
+  const debouncedSearch = useDebounce(localSearch, 300);
+
+  useEffect(() => {
+    setLocalSearch(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (debouncedSearch !== searchQuery) {
+      onSearchChange(debouncedSearch);
+    }
+  }, [debouncedSearch, onSearchChange, searchQuery]);
+
   const statuses = ['ALL', 'OPEN', 'IN_PROGRESS', 'NEEDS_INFO', 'RESOLVED', 'CLOSED'] as const;
 
   return (
@@ -173,10 +188,23 @@ export function AdminTicketFilters({
                 ? 'Search tickets by #ID, title, description...'
                 : 'Search assigned tickets by #ID, title...'
             }
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="ts-input h-8 pl-8 text-xs"
+            value={localSearch}
+            onChange={(e) => setLocalSearch(e.target.value)}
+            className="ts-input h-8 pl-8 pr-7 text-xs"
           />
+          {localSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                setLocalSearch('');
+                onSearchChange('');
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 transition-colors"
+              title="Clear search"
+            >
+              <X className="size-3" />
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -17,6 +17,7 @@ import {
   extractApiErrorMessage,
 } from "@lib/helpers";
 import { useState, useMemo } from "react";
+import { useDebounce } from "@hooks/use-debounce";
 import { CannedResponseModal } from "./canned-response-modal";
 import { Plus, RefreshCw, Sparkles } from "lucide-react";
 
@@ -30,6 +31,7 @@ export function AdminCannedResponses({
   const queryClient = useQueryClient();
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   // Modal & Edit State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -167,13 +169,13 @@ export function AdminCannedResponses({
       const matchesCategory =
         activeCategory === "ALL" || t.category === activeCategory;
       const matchesSearch =
-        !searchQuery.trim() ||
-        t.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.category.toLowerCase().includes(searchQuery.toLowerCase());
+        !debouncedSearchQuery.trim() ||
+        t.label.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
+        t.content.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
+        t.category.toLowerCase().includes(debouncedSearchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
-  }, [templates, activeCategory, searchQuery]);
+  }, [templates, activeCategory, debouncedSearchQuery]);
 
   return (
     <div className="space-y-6">

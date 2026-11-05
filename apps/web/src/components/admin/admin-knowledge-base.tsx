@@ -18,6 +18,7 @@ import {
 } from "@lib/knowledge-base";
 import { AuthUser, extractApiErrorMessage, formatEnumLabel } from "@lib/helpers";
 import { ChangeEvent, type SubmitEvent, useState } from "react";
+import { useDebounce } from "@hooks/use-debounce";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
 
 interface AdminKnowledgeBaseProps {
@@ -30,6 +31,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [editingArticle, setEditingArticle] = useState<KnowledgeArticle | null>(
@@ -66,13 +68,13 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
       "kb-admin-articles",
       statusFilter,
       departmentFilter,
-      searchQuery,
+      debouncedSearchQuery,
     ],
     queryFn: () =>
       fetchKnowledgeBaseArticles({
         status: statusFilter !== "ALL" ? statusFilter : undefined,
         department: departmentFilter !== "ALL" ? departmentFilter : undefined,
-        search: searchQuery.trim() || undefined,
+        search: debouncedSearchQuery.trim() || undefined,
       }),
     staleTime: 10 * 1000,
   });

@@ -45,6 +45,7 @@ import {
 import type { Ticket } from "@components/ticket-list";
 import { useRealtimeEvents } from "@hooks/use-realtime-events";
 import { useMounted } from "@hooks/use-mounted";
+import { useDebounce } from "@hooks/use-debounce";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
 import { useAdminStore } from "@store/admin.store";
@@ -162,6 +163,19 @@ export default function AdminDashboardPage() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
+
+  const [quickSearchInput, setQuickSearchInput] = useState(searchQuery);
+  const debouncedQuickSearch = useDebounce(quickSearchInput, 300);
+
+  useEffect(() => {
+    setQuickSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (debouncedQuickSearch !== searchQuery) {
+      setSearchQuery(debouncedQuickSearch);
+    }
+  }, [debouncedQuickSearch, setSearchQuery, searchQuery]);
 
   // Direct provisioning local state
   const [provisionSuccessMessage, setProvisionSuccessMessage] = useState<
@@ -1045,9 +1059,9 @@ export default function AdminDashboardPage() {
                     )}
                     <Input
                       placeholder="Quick search triage queue..."
-                      value={searchQuery}
+                      value={quickSearchInput}
                       onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                        setSearchQuery(e.target.value)
+                        setQuickSearchInput(e.target.value)
                       }
                       className="w-full sm:w-56 text-xs h-8"
                     />
