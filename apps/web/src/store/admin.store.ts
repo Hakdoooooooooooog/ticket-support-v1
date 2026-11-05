@@ -46,6 +46,7 @@ export interface AdminState {
   closeFollowUpComposer: () => void;
   setFollowUpPrompt: (prompt: string) => void;
   resetFilters: () => void;
+  resetAdminStore: () => void;
 }
 
 export const useAdminStore = create<AdminState>()(
@@ -114,6 +115,21 @@ export const useAdminStore = create<AdminState>()(
           priorityFilter: 'ALL',
           assignmentFilter: 'ALL',
           searchQuery: '',
+        }),
+
+      resetAdminStore: () =>
+        set({
+          agents: [],
+          hasLoadedAgents: false,
+          activeSection: 'DASHBOARD',
+          assignedScope: 'MINE',
+          assignmentFilter: 'ALL',
+          statusFilter: 'ALL',
+          priorityFilter: 'ALL',
+          searchQuery: '',
+          commentDrafts: {},
+          followUpTicketId: null,
+          followUpPrompt: '',
         }),
     }),
     {

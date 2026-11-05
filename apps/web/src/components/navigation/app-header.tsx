@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   X,
+  Bell,
 } from 'lucide-react';
 import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
@@ -269,6 +270,15 @@ export function AppHeader({
                     <span>Open IT Admin console</span>
                   </Link>
                 )}
+
+                <Link
+                  href="/notifications"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-xs font-semibold border border-spruce-200 dark:border-spruce-700 hover:bg-spruce-50 dark:hover:bg-spruce-800 text-spruce-900 dark:text-spruce-100 transition-colors"
+                >
+                  <Bell className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
+                  <span>Notification center</span>
+                </Link>
               </div>
 
               {/* Theme Toggle in Mobile Menu */}

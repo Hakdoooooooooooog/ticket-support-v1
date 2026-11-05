@@ -180,6 +180,28 @@ describe('Web State Management Stores (Zustand)', () => {
       expect(useTicketsStore.getState().highlightedTicketId).toBeNull();
     });
 
+    it('completely resets all expansion, comment history, and cache via resetTicketsStore', () => {
+      const store = useTicketsStore.getState();
+      store.setTickets([mockTicket]);
+      store.toggleTicketExpanded('ticket-1');
+      store.toggleCommentHistory('ticket-1');
+      store.markTicketViewed('ticket-1');
+      store.setHighlightedTicketId('ticket-1');
+
+      expect(useTicketsStore.getState().expandedTicketIds['ticket-1']).toBe(true);
+      expect(useTicketsStore.getState().expandedCommentHistories['ticket-1']).toBe(true);
+
+      store.resetTicketsStore();
+
+      const resetState = useTicketsStore.getState();
+      expect(resetState.tickets).toHaveLength(0);
+      expect(resetState.hasLoadedTickets).toBe(false);
+      expect(resetState.expandedTicketIds).toEqual({});
+      expect(resetState.expandedCommentHistories).toEqual({});
+      expect(resetState.viewedTicketIds).toEqual({});
+      expect(resetState.highlightedTicketId).toBeNull();
+    });
+
     it('manages viewed and unviewed ticket state for color variant highlighting', () => {
       const store = useTicketsStore.getState();
       expect(store.viewedTicketIds['ticket-new']).toBeUndefined();
@@ -278,6 +300,22 @@ describe('Web State Management Stores (Zustand)', () => {
       const store = useAdminStore.getState();
       store.setCommentDraft('ticket-1', 'Initial draft for ticket 1');
       expect(useAdminStore.getState().commentDrafts['ticket-1']).toBe('Initial draft for ticket 1');
+    });
+
+    it('resets admin store completely via resetAdminStore', () => {
+      const store = useAdminStore.getState();
+      store.setCommentDraft('ticket-1', 'Draft');
+      store.setStatusFilter('RESOLVED');
+      store.setSearchQuery('crash');
+      store.openFollowUpComposer('ticket-1');
+
+      store.resetAdminStore();
+
+      const state = useAdminStore.getState();
+      expect(state.commentDrafts).toEqual({});
+      expect(state.statusFilter).toBe('ALL');
+      expect(state.searchQuery).toBe('');
+      expect(state.followUpTicketId).toBeNull();
     });
   });
 

@@ -212,11 +212,20 @@ function decodeSessionVault(vaultStr: string): AuthSession | null {
 export function getStoredSession(): AuthSession | null {
   if (typeof window === 'undefined') return null;
   try {
+    // 1. Check tab-isolated sessionStorage first to prevent cross-session bleeding
+    const sessionRaw = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    if (sessionRaw) {
+      const session = decodeSessionVault(sessionRaw);
+      if (session) return session;
+    }
+
+    // 2. Fall back to localStorage for cross-tab or initial boot
     const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const session = decodeSessionVault(raw);
     if (session) {
-      // If stored in legacy plaintext JSON, auto-upgrade to encrypted vault format
+      // Initialize this tab's sessionStorage from localStorage
+      window.sessionStorage.setItem(AUTH_STORAGE_KEY, raw);
       if (raw.startsWith('{')) {
         setStoredSession(session);
       }
@@ -237,17 +246,21 @@ export function setStoredSession(session: AuthSession): void {
     user: sanitizedUser,
   });
   if (vault) {
-    window.localStorage.setItem(AUTH_STORAGE_KEY, vault);
+    try {
+      window.sessionStorage.setItem(AUTH_STORAGE_KEY, vault);
+      window.localStorage.setItem(AUTH_STORAGE_KEY, vault);
+    } catch {}
   }
 }
 
 export function clearStoredSession(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
     window.sessionStorage.removeItem('ts_auth');
     window.sessionStorage.removeItem('ts_admin');
     window.sessionStorage.removeItem('ts_tickets');
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
   } catch {
     // Ignore storage clear errors
   }

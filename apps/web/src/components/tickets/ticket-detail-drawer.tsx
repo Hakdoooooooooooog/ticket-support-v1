@@ -179,6 +179,20 @@ export function TicketDetailDrawer({
   const [staffFile, setStaffFile] = useState<File | null>(null);
   const [isFollowUpComposerOpen, setIsFollowUpComposerOpen] = useState(false);
   const [followUpPromptText, setFollowUpPromptText] = useState("");
+  const [internalHistoryExpanded, setInternalHistoryExpanded] = useState(false);
+
+  const effectiveHistoryExpanded =
+    onToggleCommentHistory !== undefined
+      ? isHistoryExpanded
+      : internalHistoryExpanded;
+
+  const handleToggleCommentHistory = (ticketId: string) => {
+    if (onToggleCommentHistory) {
+      onToggleCommentHistory(ticketId);
+    } else {
+      setInternalHistoryExpanded((prev) => !prev);
+    }
+  };
 
   // Lock body scroll when drawer is open
   useEffect(() => {
@@ -770,6 +784,25 @@ export function TicketDetailDrawer({
                   <MessageSquare className="size-3.5" />
                   Activity &amp; comments ({ticket.comments?.length || 0})
                 </h3>
+                {isCustomer && ticket.status !== "CLOSED" && !isAmending && onOpenAmend && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAmend(ticket, false)}
+                      className="text-xs text-spruce-700 dark:text-spruce-300 hover:underline font-semibold"
+                    >
+                      Add follow-up reply
+                    </button>
+                    <span className="text-spruce-300 dark:text-spruce-700">·</span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAmend(ticket, true)}
+                      className="text-xs text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200 hover:underline"
+                    >
+                      Amend details
+                    </button>
+                  </div>
+                )}
               </div>
 
               <TicketCommentThread
@@ -780,8 +813,8 @@ export function TicketDetailDrawer({
                 hiddenAttachmentKeys={hiddenAttachmentKeys}
                 onToggleAttachmentVisibility={onToggleAttachmentVisibility}
                 onInspectImage={onInspectImage}
-                isHistoryExpanded={isHistoryExpanded}
-                onToggleHistory={onToggleCommentHistory || (() => {})}
+                isHistoryExpanded={effectiveHistoryExpanded}
+                onToggleHistory={handleToggleCommentHistory}
               />
             </div>
 

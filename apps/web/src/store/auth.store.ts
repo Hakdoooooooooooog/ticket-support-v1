@@ -13,6 +13,7 @@ import {
   logoutPassportSession,
   sanitizeAuthUser,
 } from '@lib/helpers';
+import { resetAllClientState } from '@lib/session-cleanup';
 import {
   registerAuthTokenGetter,
   registerAuthSessionHandler,
@@ -43,6 +44,12 @@ export const useAuthStore = create<AuthState>()(
         const sanitizedUser = sanitizeAuthUser(session.user);
         if (!sanitizedUser) return;
 
+        // If switching between different accounts on the same browser, purge lingering state
+        const currentUserId = get().user?.id;
+        if (currentUserId && currentUserId !== sanitizedUser.id) {
+          resetAllClientState();
+        }
+
         setStoredSession({
           accessToken: session.accessToken,
           user: sanitizedUser,
@@ -57,7 +64,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       clearSession: () => {
-        clearStoredSession();
+        resetAllClientState();
         void logoutPassportSession();
         set({
           user: null,

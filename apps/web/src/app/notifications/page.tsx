@@ -44,15 +44,30 @@ export default function NotificationsPage() {
     });
   }, [user, ensureSessionVerified, router]);
 
+  const queryKey = useMemo(
+    () => ["notifications", user?.id || "me"],
+    [user?.id],
+  );
+
   const { data, isLoading, refetch, isFetching } =
     useQuery<NotificationListResponse>({
-      queryKey: ["notifications", "full-list"],
+      queryKey,
       queryFn: async () => {
         const res = (await notificationsControllerGetMyNotifications()) as any;
         return res;
       },
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
       refetchInterval: 15000,
     });
+
+  // Always automatically fetch latest notifications as soon as user navigates to this page
+  useEffect(() => {
+    if (user?.id) {
+      void refetch();
+    }
+  }, [user?.id, refetch]);
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {

@@ -35,7 +35,7 @@ export interface TicketListProps {
 export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketListProps = {}) {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const { isTicketUnread, markTicketAsRead } = useTicketReadState();
+  const { isTicketUnread, markTicketAsRead } = useTicketReadState(user?.id);
   const {
     tickets: storedTickets,
     hasLoadedTickets,
@@ -445,6 +445,30 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         hiddenAttachmentKeys={hiddenAttachmentKeys}
         onToggleAttachmentVisibility={toggleAttachmentVisibility}
         onInspectImage={setLightboxImage}
+        isHistoryExpanded={Boolean(
+          drawerTicket && expandedCommentHistories[drawerTicket.id],
+        )}
+        onToggleCommentHistory={toggleCommentHistory}
+        isAmending={Boolean(drawerTicket && amendingTicketId === drawerTicket.id)}
+        onOpenAmend={openAmendPanel}
+        onCancelAmend={() => setAmendingTicketId(null)}
+        showFieldEdit={showFieldEdit}
+        setShowFieldEdit={setShowFieldEdit}
+        amendTitle={amendTitle}
+        setAmendTitle={setAmendTitle}
+        amendDescription={amendDescription}
+        setAmendDescription={setAmendDescription}
+        amendPriority={amendPriority}
+        setAmendPriority={setAmendPriority}
+        amendNote={amendNote}
+        setAmendNote={setAmendNote}
+        amendAttachment={amendAttachment}
+        setAmendAttachment={setAmendAttachment}
+        onAmendFileChange={handleAmendFileChange}
+        onSubmitAmend={(e) => drawerTicket && handleSubmitAmend(e, drawerTicket)}
+        isSubmittingAmend={amendTicketMutation.isPending}
+        isPreparingAmendImage={isPreparingAmendImage}
+        amendError={amendError}
         onConfirmResolution={(id) =>
           amendTicketMutation.mutate({
             id,

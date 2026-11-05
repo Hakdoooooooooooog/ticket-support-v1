@@ -15,7 +15,8 @@ import {
   formatEnumLabel,
 } from "@lib/helpers";
 import { Button } from "@ui/button";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { useAuthStore } from "@store/auth.store";
 import {
   Bell,
   MessageSquare,
@@ -38,15 +39,30 @@ export function NotificationCenter({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
 
-  const { data } = useQuery<NotificationListResponse>({
-    queryKey: ["notifications"],
+  const queryKey = useMemo(
+    () => ["notifications", user?.id || "me"],
+    [user?.id],
+  );
+
+  const { data, refetch } = useQuery<NotificationListResponse>({
+    queryKey,
     queryFn: async () => {
       const res = (await notificationsControllerGetMyNotifications()) as any;
       return res;
     },
-    refetchInterval: 60000,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchInterval: 30000,
   });
+
+  // When user clicks the bell icon, immediately fetch latest notifications
+  useEffect(() => {
+    if (isOpen) {
+      void refetch();
+    }
+  }, [isOpen, refetch]);
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {

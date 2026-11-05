@@ -456,6 +456,7 @@ describe('Web Helpers & Domain Functions', () => {
 
     it('encodes and decodes session in secure vault format without plaintext token', () => {
       const mockStorage: Record<string, string> = {};
+      const mockSessionStorage: Record<string, string> = {};
       (globalThis as any).window = {
         localStorage: {
           getItem: (k: string) => mockStorage[k] || null,
@@ -464,6 +465,15 @@ describe('Web Helpers & Domain Functions', () => {
           },
           removeItem: (k: string) => {
             delete mockStorage[k];
+          },
+        },
+        sessionStorage: {
+          getItem: (k: string) => mockSessionStorage[k] || null,
+          setItem: (k: string, v: string) => {
+            mockSessionStorage[k] = v;
+          },
+          removeItem: (k: string) => {
+            delete mockSessionStorage[k];
           },
         },
       };
@@ -483,20 +493,22 @@ describe('Web Helpers & Domain Functions', () => {
       const storedRaw = mockStorage['ts_auth_s'];
       expect(storedRaw).toBeDefined();
       expect(storedRaw.startsWith('sec_v1:')).toBe(true);
+      expect(mockSessionStorage['ts_auth_s']).toBe(storedRaw);
       // Ensure raw JWT does NOT appear in plaintext
       expect(storedRaw).not.toContain('eyJhbGciOiJIUzI1Ni');
       expect(storedRaw).not.toContain('"accessToken"');
 
-      // Decodes back accurately
+      // Decodes back accurately from tab-isolated sessionStorage
       const restored = getStoredSession();
       expect(restored).not.toBeNull();
       expect(restored?.accessToken).toBe(session.accessToken);
       expect(restored?.user.id).toBe('u-1');
       expect(restored?.user.role).toBe('ADMIN');
 
-      // Clears cleanly
+      // Clears cleanly from both storage locations
       clearStoredSession();
       expect(mockStorage['ts_auth_s']).toBeUndefined();
+      expect(mockSessionStorage['ts_auth_s']).toBeUndefined();
     });
   });
 

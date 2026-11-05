@@ -29,6 +29,7 @@ export interface PortalState {
   clearLastDeflectionNotice: () => void;
   prefillTicketFromArticle: (title: string, department: 'TECHNICAL_SUPPORT' | 'GENERAL') => void;
   clearPrefillDraft: () => void;
+  resetPortalStore: () => void;
 }
 
 export const usePortalStore = create<PortalState>()(
@@ -91,6 +92,18 @@ export const usePortalStore = create<PortalState>()(
         }),
 
       clearPrefillDraft: () => set({ prefillDraft: null }),
+
+      resetPortalStore: () =>
+        set({
+          activeTab: 'tickets',
+          departmentFilter: 'ALL',
+          knowledgeSearchQuery: '',
+          expandedArticleIds: {},
+          feedbackGiven: {},
+          deflectionCount: 0,
+          lastDeflectedArticleTitle: null,
+          prefillDraft: null,
+        }),
     }),
     {
       name: 'ts_portal_state',
