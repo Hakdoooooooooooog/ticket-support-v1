@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState, useCallback } from "react";
 import {
   AlertTriangle,
@@ -70,31 +71,36 @@ export function GlobalIncidentBanner() {
       className="w-full space-y-2 z-50 mb-4"
       data-testid="global-incident-banner-container"
     >
-      {activeVisibleBanners.map((banner) => {
-        const isCritical = banner.severity === "CRITICAL";
-        const isWarning = banner.severity === "WARNING";
-        const isExpanded = expandedIds.has(banner.id);
+      <AnimatePresence initial={false}>
+        {activeVisibleBanners.map((banner) => {
+          const isCritical = banner.severity === "CRITICAL";
+          const isWarning = banner.severity === "WARNING";
+          const isExpanded = expandedIds.has(banner.id);
 
-        const bannerClasses = isCritical
-          ? "bg-red-500/15 border-red-500/40 text-red-900 dark:text-red-200"
-          : isWarning
-            ? "bg-amber-500/15 border-amber-500/40 text-amber-900 dark:text-amber-200"
-            : "bg-blue-500/15 border-blue-500/40 text-blue-900 dark:text-blue-200";
+          const bannerClasses = isCritical
+            ? "bg-red-500/15 border-red-500/40 text-red-900 dark:text-red-200"
+            : isWarning
+              ? "bg-amber-500/15 border-amber-500/40 text-amber-900 dark:text-amber-200"
+              : "bg-blue-500/15 border-blue-500/40 text-blue-900 dark:text-blue-200";
 
-        const iconClasses = isCritical
-          ? "text-red-600 dark:text-red-400"
-          : isWarning
-            ? "text-amber-600 dark:text-amber-400"
-            : "text-blue-600 dark:text-blue-400";
+          const iconClasses = isCritical
+            ? "text-red-600 dark:text-red-400"
+            : isWarning
+              ? "text-amber-600 dark:text-amber-400"
+              : "text-blue-600 dark:text-blue-400";
 
-        return (
-          <aside
-            key={banner.id}
-            aria-label="System Incident Alert"
-            role="status"
-            className={`border rounded-lg p-3 sm:p-4 transition-all duration-200 shadow-sm ${bannerClasses}`}
-            data-testid={`incident-banner-${banner.severity.toLowerCase()}`}
-          >
+          return (
+            <motion.aside
+              key={banner.id}
+              initial={{ opacity: 0, height: 0, scale: 0.98 }}
+              animate={{ opacity: 1, height: "auto", scale: 1 }}
+              exit={{ opacity: 0, height: 0, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: "easeInOut" }}
+              aria-label="System Incident Alert"
+              role="status"
+              className={`border rounded-lg p-3 sm:p-4 overflow-hidden shadow-sm ${bannerClasses}`}
+              data-testid={`incident-banner-${banner.severity.toLowerCase()}`}
+            >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
                 <span className="mt-0.5 shrink-0">
@@ -184,9 +190,10 @@ export function GlobalIncidentBanner() {
                 </button>
               </div>
             </div>
-          </aside>
+          </motion.aside>
         );
       })}
-    </div>
+    </AnimatePresence>
+  </div>
   );
 }

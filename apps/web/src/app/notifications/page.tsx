@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -192,14 +193,28 @@ export default function NotificationsPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredNotifications.map((notif) => (
-                <NotificationItem
-                  key={notif.id}
-                  notification={notif}
-                  onMarkRead={(id) => markReadMutation.mutate(id)}
-                  onOpenTicket={handleOpenTicket}
-                />
-              ))}
+              <AnimatePresence initial={false}>
+                {filteredNotifications.map((notif) => (
+                  <motion.div
+                    key={notif.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{
+                      opacity: 0,
+                      height: 0,
+                      marginBottom: 0,
+                      overflow: "hidden",
+                    }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    <NotificationItem
+                      notification={notif}
+                      onMarkRead={(id) => markReadMutation.mutate(id)}
+                      onOpenTicket={handleOpenTicket}
+                    />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             </div>
           )}
         </div>

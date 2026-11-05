@@ -116,7 +116,7 @@ const STATUS_STEPS: Array<{ key: Ticket["status"]; label: string }> = [
 ];
 
 export function TicketDetailDrawer({
-  ticket,
+  ticket: propTicket,
   isOpen,
   onClose,
   onPrevTicket,
@@ -180,6 +180,16 @@ export function TicketDetailDrawer({
   const [isFollowUpComposerOpen, setIsFollowUpComposerOpen] = useState(false);
   const [followUpPromptText, setFollowUpPromptText] = useState("");
   const [internalHistoryExpanded, setInternalHistoryExpanded] = useState(false);
+  const [cachedTicket, setCachedTicket] = useState<Ticket | null>(propTicket);
+
+  useEffect(() => {
+    if (propTicket) {
+      setCachedTicket(propTicket);
+    }
+  }, [propTicket]);
+
+  const ticket = propTicket || cachedTicket;
+  const isVisible = Boolean(isOpen && ticket);
 
   const effectiveHistoryExpanded =
     onToggleCommentHistory !== undefined
@@ -289,9 +299,18 @@ export function TicketDetailDrawer({
     return media;
   }, [ticket]);
 
-  if (!isOpen || !ticket) return null;
-
-  const slaStatus = computeTicketSlaStatus(ticket);
+  const slaStatus = ticket
+    ? computeTicketSlaStatus(ticket)
+    : {
+        hasSla: false,
+        isBreached: false,
+        isWarning: false,
+        isMet: false,
+        isPaused: false,
+        remainingMinutes: 0,
+        remainingFormatted: "",
+        badgeVariant: "secondary" as const,
+      };
   const isCustomer = currentUserRole === "CUSTOMER";
   const isAgentOrAdmin =
     currentUserRole === "ADMIN" || currentUserRole === "AGENT";
@@ -299,17 +318,17 @@ export function TicketDetailDrawer({
 
   // Step tracker active index
   const stepIndex =
-    ticket.status === "CLOSED"
+    ticket?.status === "CLOSED"
       ? 3
-      : ticket.status === "RESOLVED"
+      : ticket?.status === "RESOLVED"
         ? 2
-        : ticket.status === "IN_PROGRESS" || ticket.status === "NEEDS_INFO"
+        : ticket?.status === "IN_PROGRESS" || ticket?.status === "NEEDS_INFO"
           ? 1
           : 0;
 
   const handleSendStaffReply = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!onPostStaffNote) return;
+    if (!onPostStaffNote || !ticket) return;
     if (!staffDraft.trim() && !staffFile) return;
 
     await onPostStaffNote(
@@ -323,7 +342,7 @@ export function TicketDetailDrawer({
   };
 
   const handleSendFollowUp = async () => {
-    if (!onSendFollowUp) return;
+    if (!onSendFollowUp || !ticket) return;
     await onSendFollowUp(ticket, followUpPromptText, staffFile);
     setIsFollowUpComposerOpen(false);
     setFollowUpPromptText("");
@@ -332,25 +351,28 @@ export function TicketDetailDrawer({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex justify-end">
-        {/* Backdrop (rendered behind panel at z-0) */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          onClick={onClose}
-          className="absolute inset-0 bg-black/50 dark:bg-black/75 z-0 cursor-pointer"
-        />
+      {isVisible && ticket && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          {/* Backdrop (rendered behind panel at z-0) */}
+          <motion.div
+            key="drawer-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-black/50 dark:bg-black/75 z-0 cursor-pointer"
+          />
 
-        {/* Slide-over panel (rendered above backdrop at z-10) */}
-        <motion.div
-          initial={{ x: "100%" }}
-          animate={{ x: 0 }}
-          exit={{ x: "100%" }}
-          transition={{ type: "spring", damping: 28, stiffness: 280 }}
-          className="relative w-full max-w-2xl h-full ts-drawer-panel flex flex-col z-10 shadow-2xl overflow-hidden"
-        >
+          {/* Slide-over panel (rendered above backdrop at z-10) */}
+          <motion.div
+            key="drawer-panel"
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ type: "spring", damping: 28, stiffness: 280 }}
+            className="relative w-full max-w-2xl h-full ts-drawer-panel flex flex-col z-10 shadow-2xl overflow-hidden"
+          >
           {/* Header Bar */}
           <div className="px-5 py-3.5 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white dark:bg-spruce-900 shrink-0">
             <div className="flex items-center gap-3">
@@ -997,6 +1019,7 @@ export function TicketDetailDrawer({
           </div>
         </motion.div>
       </div>
+      )}
     </AnimatePresence>
   );
 }

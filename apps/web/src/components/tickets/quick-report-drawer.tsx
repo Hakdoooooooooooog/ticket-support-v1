@@ -49,20 +49,20 @@ export function QuickReportDrawer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   return (
     <AnimatePresence>
-      {/* Mobile Backdrop Scrim (Transparent overlay without blur) */}
-      <motion.div
-        key="mobile-scrim"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.15 }}
-        onClick={onClose}
-        className="fixed inset-0 z-40 bg-black/50 sm:hidden"
-      />
+      {isOpen && (
+        <>
+          {/* Mobile Backdrop Scrim (Transparent overlay without blur) */}
+          <motion.div
+            key="mobile-scrim"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={onClose}
+            className="fixed inset-0 z-40 bg-black/50 sm:hidden"
+          />
 
       {/* Floating Minimized Pill (Desktop) */}
       {isMinimized ? (
@@ -205,6 +205,8 @@ export function QuickReportDrawer({
             <TicketForm creatorId={creatorId} onSuccess={onClose} isDrawer />
           </div>
         </motion.div>
+      )}
+      </>
       )}
     </AnimatePresence>
   );

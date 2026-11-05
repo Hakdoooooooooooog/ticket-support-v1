@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, useEffect, useCallback } from "react";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -177,14 +178,20 @@ export function ThemeToggle({
       </button>
 
       {/* Dropdown Menu */}
-      {isOpen && (
-        <div
-          role="menu"
-          aria-orientation="vertical"
-          className={`absolute ${
-            align === "right" ? "right-0" : "left-0"
-          } mt-2 w-48 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white dark:bg-spruce-900 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs`}
-        >
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="theme-toggle-dropdown"
+            role="menu"
+            aria-orientation="vertical"
+            initial={{ opacity: 0, scale: 0.95, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: -4 }}
+            transition={{ duration: 0.14, ease: "easeOut" }}
+            className={`absolute ${
+              align === "right" ? "right-0" : "left-0"
+            } mt-2 w-48 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white dark:bg-spruce-900 shadow-xl py-1.5 z-50 text-xs`}
+          >
           <div className="px-3 py-1.5 text-[10px] font-semibold text-spruce-500 border-b border-spruce-100 dark:border-spruce-800">
             Appearance
           </div>
@@ -294,8 +301,9 @@ export function ThemeToggle({
               </span>
             )}
           </button>
-        </div>
+        </motion.div>
       )}
+    </AnimatePresence>
     </div>
   );
 }

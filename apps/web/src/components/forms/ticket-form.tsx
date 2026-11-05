@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -264,29 +265,58 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         <ContextualLoader context="ticket-submission" />
       )}
 
-      {successMessage && (
-        <div className="p-3 text-sm rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800">
-          {successMessage}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {successMessage && (
+          <motion.div
+            key="form-success"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden"
+          >
+            <div className="p-3 text-sm rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800">
+              {successMessage}
+            </div>
+          </motion.div>
+        )}
 
-      {deflectionNotice && (
-        <div className="p-3 text-xs sm:text-sm rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-100 dark:border-emerald-800 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
-          <div className="flex items-center gap-2">
-            <span className="font-bold">Self-service resolved:</span>
-            <span>{deflectionNotice}</span>
-          </div>
-        </div>
-      )}
+        {deflectionNotice && (
+          <motion.div
+            key="form-deflection"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden"
+          >
+            <div className="p-3 text-xs sm:text-sm rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-100 dark:border-emerald-800 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
+              <div className="flex items-center gap-2">
+                <span className="font-bold">Self-service resolved:</span>
+                <span>{deflectionNotice}</span>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
-      {createTicketMutation.isError && (
-        <div className="p-3 text-sm rounded-lg bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950 dark:text-rose-200 dark:border-rose-800">
-          {extractApiErrorMessage(
-            createTicketMutation.error,
-            "Unable to submit your ticket right now. Please try again shortly.",
-          )}
-        </div>
-      )}
+        {createTicketMutation.isError && (
+          <motion.div
+            key="form-error"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden"
+          >
+            <div className="p-3 text-sm rounded-lg bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950 dark:text-rose-200 dark:border-rose-800">
+              {extractApiErrorMessage(
+                createTicketMutation.error,
+                "Unable to submit your ticket right now. Please try again shortly.",
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Title */}
       <div className="space-y-1.5">
@@ -307,54 +337,65 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       </div>
 
       {/* Deflection Suggestion Banner */}
-      {suggestedArticle && (
-        <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-0.5">
-              <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                Instant solution suggestion
-              </span>
-              <p className="text-xs font-medium">{suggestedArticle.title}</p>
+      <AnimatePresence initial={false}>
+        {suggestedArticle && (
+          <motion.div
+            key="suggested-article-banner"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                    Instant solution suggestion
+                  </span>
+                  <p className="text-xs font-medium">{suggestedArticle.title}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDismissSuggestion(suggestedArticle.id)}
+                  className="p-1 text-amber-600 hover:text-amber-900 dark:hover:text-amber-100"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleSolveIssue(suggestedArticle)}
+                  className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+                >
+                  <Check className="size-3 mr-1" /> This solved my problem
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setShowSuggestionSteps((prev) => !prev)}
+                  className="text-xs text-amber-700 dark:text-amber-300 hover:underline"
+                >
+                  {showSuggestionSteps ? "Hide steps" : "View steps"}
+                </button>
+              </div>
+
+              {showSuggestionSteps && (
+                <ol className="mt-2 space-y-1.5 text-xs bg-white/80 dark:bg-spruce-900/80 p-2.5 rounded-lg border border-amber-200/80 dark:border-amber-800/60">
+                  {suggestedArticle.steps.map((step, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-spruce-800 dark:text-spruce-200">
+                      <span className="font-bold text-amber-800 dark:text-amber-300">{idx + 1}.</span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => handleDismissSuggestion(suggestedArticle.id)}
-              className="p-1 text-amber-600 hover:text-amber-900 dark:hover:text-amber-100"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => handleSolveIssue(suggestedArticle)}
-              className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
-            >
-              <Check className="size-3 mr-1" /> This solved my problem
-            </Button>
-            <button
-              type="button"
-              onClick={() => setShowSuggestionSteps((prev) => !prev)}
-              className="text-xs text-amber-700 dark:text-amber-300 hover:underline"
-            >
-              {showSuggestionSteps ? "Hide steps" : "View steps"}
-            </button>
-          </div>
-
-          {showSuggestionSteps && (
-            <ol className="mt-2 space-y-1.5 text-xs bg-white/80 dark:bg-spruce-900/80 p-2.5 rounded-lg border border-amber-200/80 dark:border-amber-800/60">
-              {suggestedArticle.steps.map((step, idx) => (
-                <li key={idx} className="flex items-start gap-2 text-spruce-800 dark:text-spruce-200">
-                  <span className="font-bold text-amber-800 dark:text-amber-300">{idx + 1}.</span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Department Selector Pills */}
       <div className="space-y-1.5">

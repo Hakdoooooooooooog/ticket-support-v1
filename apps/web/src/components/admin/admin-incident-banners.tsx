@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, type SubmitEvent } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertCircle,
   AlertTriangle,
@@ -170,8 +171,17 @@ export function AdminIncidentBanners() {
         </div>
       )}
 
-      {showCreateForm && (
-        <Card className="ts-card shadow-sm border-spruce-300 dark:border-spruce-700">
+      <AnimatePresence initial={false}>
+        {showCreateForm && (
+          <motion.div
+            key="create-incident-banner-form"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <Card className="ts-card shadow-sm border-spruce-300 dark:border-spruce-700">
           <CardHeader>
             <CardTitle className="text-base font-bold">
               Publish new global incident notice
@@ -277,8 +287,10 @@ export function AdminIncidentBanners() {
               </div>
             </form>
           </CardContent>
-        </Card>
-      )}
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {loading && banners.length === 0 ? (
         <div className="text-center py-12 text-spruce-500 text-sm">

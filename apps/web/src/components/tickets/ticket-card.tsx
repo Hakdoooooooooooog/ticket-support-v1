@@ -275,29 +275,40 @@ export function TicketCard({
                 />
               </div>
 
-              {isAmending && onCancelAmend && onSubmitAmend && (
-                <TicketAmendmentForm
-                  ticket={ticket}
-                  showFieldEdit={showFieldEdit}
-                  setShowFieldEdit={setShowFieldEdit as any}
-                  amendTitle={amendTitle}
-                  setAmendTitle={setAmendTitle as any}
-                  amendDescription={amendDescription}
-                  setAmendDescription={setAmendDescription as any}
-                  amendPriority={amendPriority}
-                  setAmendPriority={setAmendPriority as any}
-                  amendNote={amendNote}
-                  setAmendNote={setAmendNote as any}
-                  amendAttachment={amendAttachment}
-                  setAmendAttachment={setAmendAttachment as any}
-                  onFileChange={onAmendFileChange as any}
-                  onCancel={onCancelAmend}
-                  onSubmit={onSubmitAmend}
-                  isSubmitting={isSubmittingAmend}
-                  isPreparingImage={isPreparingAmendImage}
-                  error={amendError}
-                />
-              )}
+              <AnimatePresence initial={false}>
+                {isAmending && onCancelAmend && onSubmitAmend && (
+                  <motion.div
+                    key="amendment-container"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <TicketAmendmentForm
+                      ticket={ticket}
+                      showFieldEdit={showFieldEdit}
+                      setShowFieldEdit={setShowFieldEdit as any}
+                      amendTitle={amendTitle}
+                      setAmendTitle={setAmendTitle as any}
+                      amendDescription={amendDescription}
+                      setAmendDescription={setAmendDescription as any}
+                      amendPriority={amendPriority}
+                      setAmendPriority={setAmendPriority as any}
+                      amendNote={amendNote}
+                      setAmendNote={setAmendNote as any}
+                      amendAttachment={amendAttachment}
+                      setAmendAttachment={setAmendAttachment as any}
+                      onFileChange={onAmendFileChange as any}
+                      onCancel={onCancelAmend}
+                      onSubmit={onSubmitAmend}
+                      isSubmitting={isSubmittingAmend}
+                      isPreparingImage={isPreparingAmendImage}
+                      error={amendError}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </CardContent>
           </motion.div>
         )}

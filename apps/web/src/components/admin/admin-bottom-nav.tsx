@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@ui/button";
 import { AuthUser } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
@@ -200,17 +201,34 @@ export function AdminBottomNav({
       </nav>
 
       {/* Mobile Quick Actions Bottom Sheet Modal (<lg) */}
-      {isQuickActionSheetOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setIsQuickActionSheetOpen(false)}
-          className="lg:hidden fixed inset-0 z-50 bg-spruce-950/70 backdrop-blur-sm flex flex-col justify-end p-3 animate-in fade-in duration-200"
-        >
+      <AnimatePresence>
+        {isQuickActionSheetOpen && (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-spruce-900 rounded-2xl p-5 space-y-4 shadow-2xl border border-spruce-200 dark:border-spruce-800 max-w-md w-full mx-auto"
+            role="dialog"
+            aria-modal="true"
+            className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end p-3"
           >
+            {/* Backdrop */}
+            <motion.div
+              key="quick-sheet-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setIsQuickActionSheetOpen(false)}
+              className="absolute inset-0 bg-spruce-950/70 backdrop-blur-sm cursor-pointer z-0"
+            />
+
+            {/* Bottom Sheet Modal */}
+            <motion.div
+              key="quick-sheet-panel"
+              initial={{ y: "100%", opacity: 0.5 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 bg-white dark:bg-spruce-900 rounded-2xl p-5 space-y-4 shadow-2xl border border-spruce-200 dark:border-spruce-800 max-w-md w-full mx-auto"
+            >
             <div className="flex items-center justify-between border-b border-spruce-100 dark:border-spruce-800/80 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-300 flex items-center justify-center">
@@ -406,9 +424,10 @@ export function AdminBottomNav({
             >
               Close actions
             </Button>
-          </div>
+          </motion.div>
         </div>
       )}
+    </AnimatePresence>
     </>
   );
 }

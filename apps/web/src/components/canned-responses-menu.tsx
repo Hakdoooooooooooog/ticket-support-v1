@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import {
   CANNED_RESPONSES,
@@ -112,14 +113,28 @@ export function CannedResponsesMenu({
         </span>
       </button>
 
-      {isOpen && (
-        <div
-          className={`absolute ${align === "left" ? "left-0" : "right-0"} ${
-            computedDirection === "up"
-              ? "bottom-full mb-1.5"
-              : "top-full mt-1.5"
-          } w-72 sm:w-80 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white dark:bg-spruce-900 shadow-2xl z-50 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-100 divide-y divide-spruce-100 dark:divide-spruce-800/80`}
-        >
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="canned-menu-dropdown"
+            initial={{
+              opacity: 0,
+              scale: 0.95,
+              y: computedDirection === "up" ? 6 : -6,
+            }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{
+              opacity: 0,
+              scale: 0.95,
+              y: computedDirection === "up" ? 6 : -6,
+            }}
+            transition={{ duration: 0.14, ease: "easeOut" }}
+            className={`absolute ${align === "left" ? "left-0" : "right-0"} ${
+              computedDirection === "up"
+                ? "bottom-full mb-1.5"
+                : "top-full mt-1.5"
+            } w-72 sm:w-80 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white dark:bg-spruce-900 shadow-2xl z-50 overflow-hidden text-left divide-y divide-spruce-100 dark:divide-spruce-800/80`}
+          >
           <div className="p-2.5 bg-spruce-50/80 dark:bg-spruce-950/60 flex items-center justify-between">
             <span className="text-[11px] font-semibold text-spruce-900 dark:text-spruce-200">
               Quick reply templates
@@ -155,8 +170,9 @@ export function CannedResponsesMenu({
               </div>
             ))}
           </div>
-        </div>
+        </motion.div>
       )}
+    </AnimatePresence>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type SubmitEvent } from 'react';
+import { useState, useEffect, type SubmitEvent } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
@@ -91,6 +92,13 @@ export function AdminSlaPolicies() {
 
   // Edit Policy State
   const [editingPolicy, setEditingPolicy] = useState<SlaPolicyItem | null>(null);
+  const [cachedPolicy, setCachedPolicy] = useState<SlaPolicyItem | null>(null);
+
+  useEffect(() => {
+    if (editingPolicy) setCachedPolicy(editingPolicy);
+  }, [editingPolicy]);
+
+  const activePolicy = editingPolicy || cachedPolicy;
   const [firstResponseMins, setFirstResponseMins] = useState(60);
   const [resolutionMins, setResolutionMins] = useState(480);
   const [warnPercent, setWarnPercent] = useState(75);
@@ -301,13 +309,34 @@ export function AdminSlaPolicies() {
             </div>
           )}
 
-          {editingPolicy && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-spruce-950/60 backdrop-blur-xs">
-              <div className="w-full max-w-md bg-white dark:bg-spruce-950 rounded-xl shadow-2xl border border-spruce-200 dark:border-spruce-800 p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-spruce-950 dark:text-white">
-                    Edit SLA policy ({formatEnumLabel(editingPolicy.priority)})
-                  </h3>
+          <AnimatePresence>
+            {Boolean(editingPolicy && activePolicy) && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                {/* Backdrop */}
+                <motion.div
+                  key="sla-modal-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={() => setEditingPolicy(null)}
+                  className="absolute inset-0 bg-spruce-950/60 backdrop-blur-xs cursor-pointer z-0"
+                />
+
+                {/* Dialog card */}
+                <motion.div
+                  key="sla-modal-card"
+                  initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                  transition={{ duration: 0.18, ease: "easeOut" }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="relative z-10 w-full max-w-md bg-white dark:bg-spruce-950 rounded-xl shadow-2xl border border-spruce-200 dark:border-spruce-800 p-6 space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-spruce-950 dark:text-white">
+                      Edit SLA policy ({formatEnumLabel(activePolicy?.priority || '')})
+                    </h3>
                   <Button
                     type="button"
                     variant="ghost"
@@ -417,9 +446,10 @@ export function AdminSlaPolicies() {
                     </Button>
                   </div>
                 </form>
-              </div>
+              </motion.div>
             </div>
-          )}
+            )}
+          </AnimatePresence>
         </div>
       ) : (
         /* Calendar & Holidays View */

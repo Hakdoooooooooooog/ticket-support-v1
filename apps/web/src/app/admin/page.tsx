@@ -33,7 +33,6 @@ import {
 import {
   getStoredSession,
   formatLastUpdatedTimestamp,
-  formatByteSize,
   filterTickets,
   computeTicketKpis,
   resolveTicketAssigneeId,
@@ -67,6 +66,7 @@ import {
 } from "@components/admin";
 import { TicketCard } from "@components/tickets/ticket-card";
 import { TicketDetailDrawer } from "@components/tickets/ticket-detail-drawer";
+import { TicketLightbox } from "@components/tickets/ticket-lightbox";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 
 export default function AdminDashboardPage() {
@@ -1168,46 +1168,10 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Full-Screen Image Lightbox Modal */}
-      {lightboxImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setLightboxImage(null)}
-          className="fixed inset-0 z-50 bg-spruce-950/85 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-5xl w-full bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 rounded-xl p-4 space-y-3 shadow-2xl"
-          >
-            <div className="flex items-center justify-between gap-3 text-xs text-spruce-800 dark:text-spruce-200">
-              <div className="flex items-center gap-2 truncate">
-                <span className="font-semibold truncate">
-                  {lightboxImage.fileName}
-                </span>
-                <span className="text-spruce-500 dark:text-spruce-400">
-                  ({formatByteSize(lightboxImage.originalSize)})
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setLightboxImage(null)}
-                className="h-7 text-xs"
-              >
-                Close Preview
-              </Button>
-            </div>
-            <div className="flex items-center justify-center max-h-[80vh] overflow-auto bg-spruce-100/50 dark:bg-spruce-950 rounded-lg p-2">
-              <img
-                src={lightboxImage.dataUrl}
-                alt={lightboxImage.fileName}
-                className="max-h-[76vh] w-auto object-contain rounded"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <TicketLightbox
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
+      />
 
       {/* 4. Slide-over Ticket Detail Drawer for Staff Triage */}
       <TicketDetailDrawer

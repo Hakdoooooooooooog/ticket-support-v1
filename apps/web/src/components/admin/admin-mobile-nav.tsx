@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import { ThemeToggle } from "@components/theme-toggle";
@@ -103,17 +104,34 @@ export function AdminMobileNav({
         </div>
       </div>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={onClose}
-          className="lg:hidden fixed inset-0 z-40 bg-spruce-950/70 backdrop-blur-sm"
-        >
+      <AnimatePresence>
+        {isOpen && (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[80vw] h-full bg-white dark:bg-spruce-950 p-4 flex flex-col justify-between shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            className="lg:hidden fixed inset-0 z-40"
           >
+            {/* Backdrop */}
+            <motion.div
+              key="admin-nav-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={onClose}
+              className="absolute inset-0 bg-spruce-950/70 backdrop-blur-sm cursor-pointer z-0"
+            />
+
+            {/* Sidebar drawer panel */}
+            <motion.div
+              key="admin-nav-panel"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 280 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-72 max-w-[80vw] h-full bg-white dark:bg-spruce-950 p-4 flex flex-col justify-between shadow-2xl"
+            >
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-spruce-200 dark:border-spruce-800">
                 <div className="flex items-center gap-2">
@@ -313,9 +331,10 @@ export function AdminMobileNav({
                 Sign out
               </Button>
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
+    </AnimatePresence>
     </>
   );
 }
