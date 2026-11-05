@@ -10,6 +10,11 @@ import {
   formatShortTicketId,
   getPriorityBadgeVariant,
   getStatusBadgeVariant,
+  formatEnumLabel,
+  formatRelativeTime,
+  getStatusTagMeta,
+  getPriorityTagMeta,
+  getDepartmentTagMeta,
   formatNotificationTime,
   getNotificationBadge,
   sanitizeAuthUser,
@@ -316,6 +321,94 @@ describe('Web Helpers & Domain Functions', () => {
     });
   });
 
+  describe('Sentence-case formatting and Tag Metadata helpers', () => {
+    it('formats enum labels to sentence case with only first letter capitalized', () => {
+      expect(formatEnumLabel('IN_PROGRESS')).toBe('In progress');
+      expect(formatEnumLabel('TECHNICAL_SUPPORT')).toBe('Technical support');
+      expect(formatEnumLabel('NEEDS_INFO')).toBe('Needs info');
+      expect(formatEnumLabel('URGENT')).toBe('Urgent');
+      expect(formatEnumLabel('OPEN')).toBe('Open');
+      expect(formatEnumLabel('RESOLVED')).toBe('Resolved');
+      expect(formatEnumLabel('CLOSED')).toBe('Closed');
+      expect(formatEnumLabel('GENERAL')).toBe('General');
+      expect(formatEnumLabel('')).toBe('');
+      expect(formatEnumLabel(undefined)).toBe('');
+    });
+
+    it('returns consistent status tag metadata', () => {
+      expect(getStatusTagMeta('OPEN')).toEqual({
+        variant: 'submitted',
+        label: 'Open',
+        iconName: 'Send',
+      });
+      expect(getStatusTagMeta('IN_PROGRESS')).toEqual({
+        variant: 'progress',
+        label: 'In progress',
+        iconName: 'Loader',
+      });
+      expect(getStatusTagMeta('NEEDS_INFO')).toEqual({
+        variant: 'pending',
+        label: 'Needs info',
+        iconName: 'Eye',
+      });
+      expect(getStatusTagMeta('RESOLVED')).toEqual({
+        variant: 'success',
+        label: 'Resolved',
+        iconName: 'BadgeCheck',
+      });
+      expect(getStatusTagMeta('CLOSED')).toEqual({
+        variant: 'neutral',
+        label: 'Closed',
+        iconName: 'Clock',
+      });
+    });
+
+    it('returns consistent priority tag metadata', () => {
+      expect(getPriorityTagMeta('URGENT')).toEqual({
+        variant: 'failed',
+        label: 'Urgent',
+        iconName: 'AlertOctagon',
+      });
+      expect(getPriorityTagMeta('HIGH')).toEqual({
+        variant: 'pending',
+        label: 'High',
+        iconName: 'AlertTriangle',
+      });
+      expect(getPriorityTagMeta('MEDIUM')).toEqual({
+        variant: 'progress',
+        label: 'Medium',
+        iconName: 'SlidersHorizontal',
+      });
+      expect(getPriorityTagMeta('LOW')).toEqual({
+        variant: 'neutral',
+        label: 'Low',
+        iconName: 'ArrowDownCircle',
+      });
+    });
+
+    it('returns consistent department tag metadata', () => {
+      expect(getDepartmentTagMeta('TECHNICAL_SUPPORT')).toEqual({
+        variant: 'submitted',
+        label: 'Technical support',
+        iconName: 'Wrench',
+      });
+      expect(getDepartmentTagMeta('GENERAL')).toEqual({
+        variant: 'neutral',
+        label: 'General',
+        iconName: 'Layers',
+      });
+    });
+
+    it('formats relative time across different intervals', () => {
+      const now = Date.now();
+      expect(formatRelativeTime(new Date(now - 1000 * 10))).toBe('Just now');
+      expect(formatRelativeTime(new Date(now - 1000 * 60 * 5))).toBe('5m ago');
+      expect(formatRelativeTime(new Date(now - 1000 * 60 * 60 * 3))).toBe('3h ago');
+      expect(formatRelativeTime(new Date(now - 1000 * 60 * 60 * 24 * 2))).toBe('2d ago');
+      expect(formatRelativeTime(null)).toBe('');
+    });
+  });
+
   describe('Notifications formatting & badge helpers', () => {
     it('formats notification relative time correctly', () => {
       const now = new Date().toISOString();
@@ -363,6 +456,7 @@ describe('Web Helpers & Domain Functions', () => {
 
     it('encodes and decodes session in secure vault format without plaintext token', () => {
       const mockStorage: Record<string, string> = {};
+      const mockSessionStorage: Record<string, string> = {};
       (globalThis as any).window = {
         localStorage: {
           getItem: (k: string) => mockStorage[k] || null,
@@ -371,6 +465,15 @@ describe('Web Helpers & Domain Functions', () => {
           },
           removeItem: (k: string) => {
             delete mockStorage[k];
+          },
+        },
+        sessionStorage: {
+          getItem: (k: string) => mockSessionStorage[k] || null,
+          setItem: (k: string, v: string) => {
+            mockSessionStorage[k] = v;
+          },
+          removeItem: (k: string) => {
+            delete mockSessionStorage[k];
           },
         },
       };
@@ -390,20 +493,22 @@ describe('Web Helpers & Domain Functions', () => {
       const storedRaw = mockStorage['ts_auth_s'];
       expect(storedRaw).toBeDefined();
       expect(storedRaw.startsWith('sec_v1:')).toBe(true);
+      expect(mockSessionStorage['ts_auth_s']).toBe(storedRaw);
       // Ensure raw JWT does NOT appear in plaintext
       expect(storedRaw).not.toContain('eyJhbGciOiJIUzI1Ni');
       expect(storedRaw).not.toContain('"accessToken"');
 
-      // Decodes back accurately
+      // Decodes back accurately from tab-isolated sessionStorage
       const restored = getStoredSession();
       expect(restored).not.toBeNull();
       expect(restored?.accessToken).toBe(session.accessToken);
       expect(restored?.user.id).toBe('u-1');
       expect(restored?.user.role).toBe('ADMIN');
 
-      // Clears cleanly
+      // Clears cleanly from both storage locations
       clearStoredSession();
       expect(mockStorage['ts_auth_s']).toBeUndefined();
+      expect(mockSessionStorage['ts_auth_s']).toBeUndefined();
     });
   });
 

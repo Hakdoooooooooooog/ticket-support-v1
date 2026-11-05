@@ -24,6 +24,7 @@ This monorepo is managed with Turborepo and npm workspaces:
 - **TDD & Invariant Testing**: Write failing tests before introducing production changes.
 - **Fail-Fast & Zero Fallbacks on Secrets**: Never use default or fallback values for credentials, JWT secrets, or encryption keys in code.
 - **Theme Hydration & FOUC**: In `apps/web/src/app/layout.tsx`, maintain the synchronous `<script>` in `<head>` to initialize `localStorage` theme preferences before paint without flickering.
+- **React 19 Form Standards**: `FormEvent` and `FormEventHandler` are deprecated in React 19. All form submission handlers, props, and callbacks must use `SubmitEvent<HTMLFormElement>` from `'react'` (e.g. `(e: SubmitEvent<HTMLFormElement>) => void`), or React 19 native form actions (`action={...}`). Refer to the `react-19-forms` skill.
 
 ## 4. Command Execution & Completion Waiting Gate
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Input } from '@ui/input';
+import { Search, X } from 'lucide-react';
 
 export interface NotificationFiltersProps {
   activeFilter: 'ALL' | 'UNREAD';
@@ -21,38 +22,64 @@ export function NotificationFilters({
 }: NotificationFiltersProps) {
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-      <div className="flex items-center gap-1.5 p-1 rounded-lg bg-spruce-100/80 border border-spruce-200 dark:bg-spruce-900/60 dark:border-spruce-800 w-fit">
+      {/* Filter Tabs */}
+      <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-spruce-100/80 dark:bg-spruce-900/60 border border-spruce-200 dark:border-spruce-800 w-fit">
         <button
           type="button"
           onClick={() => onFilterChange('ALL')}
-          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
             activeFilter === 'ALL'
-              ? 'bg-spruce-800 text-white shadow dark:bg-spruce-300 dark:text-spruce-950'
-              : 'text-spruce-600 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-200'
+              ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
+              : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-100'
           }`}
         >
-          All ({totalCount})
+          <span>All</span>
+          <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-spruce-100 dark:bg-spruce-900/80 text-spruce-700 dark:text-spruce-300 font-mono">
+            {totalCount}
+          </span>
         </button>
+
         <button
           type="button"
           onClick={() => onFilterChange('UNREAD')}
-          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
             activeFilter === 'UNREAD'
-              ? 'bg-spruce-800 text-white shadow dark:bg-spruce-300 dark:text-spruce-950'
-              : 'text-spruce-600 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-200'
+              ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
+              : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-100'
           }`}
         >
-          Unread ({unreadCount})
+          <span>Unread</span>
+          <span
+            className={`text-[11px] px-1.5 py-0.2 rounded-full font-mono ${
+              unreadCount > 0
+                ? 'bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 font-bold'
+                : 'bg-spruce-100 dark:bg-spruce-900/80 text-spruce-700 dark:text-spruce-300'
+            }`}
+          >
+            {unreadCount}
+          </span>
         </button>
       </div>
 
-      <div className="w-full sm:w-72">
+      {/* Search Bar */}
+      <div className="relative w-full sm:w-80">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-spruce-400" />
         <Input
-          placeholder="Search notifications..."
+          placeholder="Search by title, message, or #ticket ID..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="text-xs bg-white border-spruce-300 text-spruce-950 placeholder:text-spruce-400 dark:bg-spruce-950 dark:border-spruce-700/80 dark:text-spruce-100 dark:placeholder:text-spruce-500"
+          className="ts-input pl-9 pr-8 text-xs h-9 bg-white dark:bg-spruce-950/70 border-spruce-200 dark:border-spruce-800"
         />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => onSearchChange('')}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 transition-colors"
+            title="Clear search query"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

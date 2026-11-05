@@ -3,7 +3,7 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@ui/card';
 import { Button } from '@ui/button';
 import { Badge } from '@ui/badge';
-import { AuthUser, resolveTicketAssigneeId } from '@lib/helpers';
+import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from '@lib/helpers';
 import type { Ticket } from '@components/ticket-list';
 
 interface AdminAgentWorkloadProps {
@@ -26,8 +26,8 @@ export function AdminAgentWorkload({
   return (
     <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm">
       <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-        <CardTitle className="text-xs font-bold uppercase tracking-wider text-spruce-700 dark:text-spruce-200">
-          IT Support Team Workload
+        <CardTitle className="text-xs font-bold text-spruce-700 dark:text-spruce-200">
+          IT support team workload
         </CardTitle>
         <Button
           type="button"
@@ -36,7 +36,7 @@ export function AdminAgentWorkload({
           onClick={onViewAllAssigned}
           className="h-7 text-xs text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white"
         >
-          View All Assigned ({assignedTickets.length}) →
+          View all assigned ({assignedTickets.length}) →
         </Button>
       </CardHeader>
       <CardContent className="p-4 pt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -65,7 +65,7 @@ export function AdminAgentWorkload({
                     variant="secondary"
                     className="text-[10px] py-0 px-1.5 bg-spruce-200 text-spruce-900 dark:bg-spruce-800 dark:text-spruce-200 border border-spruce-300 dark:border-spruce-700"
                   >
-                    {agent.role}
+                    {formatEnumLabel(agent.role)}
                   </Badge>
                 </div>
                 <p className="text-[11px] text-spruce-600 dark:text-spruce-300 flex items-center gap-1.5 pt-0.5">
@@ -89,7 +89,7 @@ export function AdminAgentWorkload({
                 }}
                 className="h-7 text-xs shrink-0 border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 hover:bg-spruce-100 dark:hover:bg-spruce-700 text-spruce-800 dark:text-spruce-100 shadow-xs"
               >
-                View Queue
+                View queue
               </Button>
             </div>
           );

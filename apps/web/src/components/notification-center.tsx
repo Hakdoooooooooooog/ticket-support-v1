@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   notificationsControllerGetMyNotifications,
@@ -12,9 +13,20 @@ import {
   NotificationListResponse,
   formatNotificationTime,
   getNotificationBadge,
+  formatEnumLabel,
 } from "@lib/helpers";
 import { Button } from "@ui/button";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { useAuthStore } from "@store/auth.store";
+import {
+  Bell,
+  MessageSquare,
+  UserCheck,
+  RefreshCw,
+  AlertTriangle,
+  Send,
+  HelpCircle,
+} from "lucide-react";
 
 interface NotificationCenterProps {
   onSelectTicket?: (ticketId: string) => void;
@@ -28,15 +40,30 @@ export function NotificationCenter({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
 
-  const { data } = useQuery<NotificationListResponse>({
-    queryKey: ["notifications"],
+  const queryKey = useMemo(
+    () => ["notifications", user?.id || "me"],
+    [user?.id],
+  );
+
+  const { data, refetch } = useQuery<NotificationListResponse>({
+    queryKey,
     queryFn: async () => {
       const res = (await notificationsControllerGetMyNotifications()) as any;
       return res;
     },
-    refetchInterval: 60000,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchInterval: 30000,
   });
+
+  // When user clicks the bell icon, immediately fetch latest notifications
+  useEffect(() => {
+    if (isOpen) {
+      void refetch();
+    }
+  }, [isOpen, refetch]);
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -56,7 +83,6 @@ export function NotificationCenter({
     },
   });
 
-  // Handle clicking outside to dismiss popover
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -88,9 +114,26 @@ export function NotificationCenter({
     setIsOpen(false);
   };
 
+  const getTagMeta = (type: AppNotification["type"]) => {
+    switch (type) {
+      case "TICKET_CREATED":
+        return { tagClass: "ts-tag-submitted", Icon: Send };
+      case "TICKET_FOLLOW_UP_REQUESTED":
+        return { tagClass: "ts-tag-pending", Icon: AlertTriangle };
+      case "TICKET_CUSTOMER_AMENDED":
+      case "TICKET_NOTE_POSTED":
+        return { tagClass: "ts-tag-progress", Icon: MessageSquare };
+      case "TICKET_ASSIGNED":
+        return { tagClass: "ts-tag-submitted", Icon: UserCheck };
+      case "TICKET_STATUS_CHANGED":
+        return { tagClass: "ts-tag-success", Icon: RefreshCw };
+      default:
+        return { tagClass: "ts-tag-neutral", Icon: HelpCircle };
+    }
+  };
+
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
-      {/* Bell Trigger Button */}
       <button
         type="button"
         aria-label="View notifications"
@@ -98,37 +141,32 @@ export function NotificationCenter({
         onClick={() => setIsOpen((prev) => !prev)}
         className="relative p-2 rounded-lg text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-spruce-400"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="w-5 h-5"
-        >
-          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
+        <Bell className="size-4.5" />
 
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow animate-pulse">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-blue-600 dark:bg-blue-500 text-[10px] font-bold text-white shadow-xs animate-pulse">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Popover Dropdown */}
-      {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-spruce-200 dark:border-spruce-700/80 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl z-50 overflow-hidden text-left animate-in fade-in zoom-in-95 duration-150">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="notification-dropdown"
+            initial={{ opacity: 0, scale: 0.95, y: -6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: -6 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
+            className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-2xl z-50 overflow-hidden text-left"
+          >
           <div className="flex items-center justify-between p-3.5 border-b border-spruce-200 dark:border-spruce-800 bg-spruce-50/80 dark:bg-spruce-950/60">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-sm text-spruce-950 dark:text-white">
                 Notifications
               </span>
               {unreadCount > 0 && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-300 border border-spruce-300 dark:border-spruce-700">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full ts-tag-outline">
                   {unreadCount} unread
                 </span>
               )}
@@ -151,8 +189,8 @@ export function NotificationCenter({
           <div className="max-h-[380px] overflow-y-auto divide-y divide-spruce-100 dark:divide-spruce-800/60">
             {notifications.length === 0 ? (
               <div className="p-8 text-center space-y-1.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-spruce-600 dark:text-spruce-300">
-                  All Caught Up
+                <div className="text-xs font-semibold text-spruce-700 dark:text-spruce-300">
+                  All caught up
                 </div>
                 <div className="text-xs text-spruce-500 dark:text-spruce-400">
                   No pending notifications in your feed.
@@ -163,28 +201,29 @@ export function NotificationCenter({
                     onClick={() => setIsOpen(false)}
                     className="text-xs text-spruce-600 dark:text-spruce-300 hover:underline"
                   >
-                    View notifications history &rarr;
+                    View notification history &rarr;
                   </Link>
                 </div>
               </div>
             ) : (
               visibleNotifications.map((notif) => {
                 const badgeMeta = getNotificationBadge(notif.type);
+                const { tagClass, Icon } = getTagMeta(notif.type);
+
                 return (
                   <button
                     key={notif.id}
                     type="button"
                     onClick={() => handleNotificationClick(notif)}
                     className={`w-full text-left p-3.5 flex items-start gap-3 transition-colors hover:bg-spruce-50 dark:hover:bg-spruce-800/60 ${
-                      !notif.read
-                        ? "bg-spruce-100/40 dark:bg-spruce-800/25"
-                        : ""
+                      !notif.read ? "bg-spruce-100/40 dark:bg-spruce-800/25" : ""
                     }`}
                   >
                     <div
-                      className={`flex h-6 px-2 shrink-0 items-center justify-center rounded border text-[9px] uppercase tracking-wider font-extrabold ${badgeMeta.badgeClass}`}
+                      className={`flex h-6 px-2 shrink-0 items-center justify-center rounded text-xs font-medium gap-1 ${tagClass}`}
                     >
-                      {badgeMeta.label}
+                      <Icon className="size-3" />
+                      <span>{formatEnumLabel(badgeMeta.label)}</span>
                     </div>
 
                     <div className="min-w-0 flex-1 space-y-1">
@@ -208,7 +247,7 @@ export function NotificationCenter({
                     </div>
 
                     {!notif.read && (
-                      <span className="h-2 w-2 rounded-full bg-spruce-400 shrink-0 mt-1.5 shadow" />
+                      <span className="size-2 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0 mt-1.5 shadow-xs" />
                     )}
                   </button>
                 );
@@ -216,7 +255,6 @@ export function NotificationCenter({
             )}
           </div>
 
-          {/* Footer linking to full notifications center route */}
           <div className="p-2.5 border-t border-spruce-200 dark:border-spruce-800 bg-spruce-50/80 dark:bg-spruce-950/80 text-center">
             <Link
               href="/notifications"
@@ -224,14 +262,15 @@ export function NotificationCenter({
               className="inline-flex items-center justify-center gap-1.5 w-full py-1.5 px-3 text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white hover:bg-spruce-100 dark:hover:bg-spruce-800/60 rounded-md transition-colors"
             >
               <span>View all notifications</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-spruce-200 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-300 border border-spruce-300 dark:border-spruce-700">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full ts-tag-outline">
                 {notifications.length}
               </span>
               <span aria-hidden="true">&rarr;</span>
             </Link>
           </div>
-        </div>
+        </motion.div>
       )}
+    </AnimatePresence>
     </div>
   );
 }

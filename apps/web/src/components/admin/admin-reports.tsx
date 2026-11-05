@@ -168,13 +168,12 @@ export function AdminReports() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Export Action Banner */}
       <Card className="border-spruce-200/90 dark:border-spruce-800 bg-white dark:bg-spruce-900/90 text-spruce-950 dark:text-white shadow-sm border-l-4 border-l-spruce-700 dark:border-l-spruce-300">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <CardTitle className="text-lg font-bold text-spruce-950 dark:text-white flex items-center gap-2">
-                <span>Data Export &amp; Reporting Studio</span>
+                <span>Data export &amp; reporting studio</span>
                 <Badge className="bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-200 border border-spruce-300/80 dark:border-spruce-700 text-[10px] font-semibold">
                   RFC 4180 CSV
                 </Badge>
@@ -194,7 +193,7 @@ export function AdminReports() {
               >
                 {isExportingTickets
                   ? "Generating CSV..."
-                  : "Download Tickets CSV"}
+                  : "Download tickets CSV"}
               </Button>
               <Button
                 variant="outline"
@@ -205,7 +204,7 @@ export function AdminReports() {
               >
                 {isExportingCsat
                   ? "Generating CSV..."
-                  : "Download CSAT Feedback CSV"}
+                  : "Download CSAT feedback CSV"}
               </Button>
             </div>
           </div>
@@ -213,26 +212,26 @@ export function AdminReports() {
         <CardContent className="pt-0">
           <div className="flex flex-wrap items-center gap-3 text-xs bg-spruce-50/90 dark:bg-spruce-950/60 p-3 rounded-lg border border-spruce-200/90 dark:border-spruce-800">
             <span className="text-spruce-700 dark:text-spruce-300 font-semibold">
-              Export Filter Presets:
+              Export filter presets:
             </span>
             <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
               className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
             >
-              <option value="ALL">All Departments</option>
-              <option value="TECHNICAL_SUPPORT">Tech Support</option>
-              <option value="GENERAL">General Scope</option>
+              <option value="ALL">All departments</option>
+              <option value="TECHNICAL_SUPPORT">Tech support</option>
+              <option value="GENERAL">General scope</option>
             </select>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
             >
-              <option value="ALL">All Statuses</option>
+              <option value="ALL">All statuses</option>
               <option value="OPEN">Open</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="NEEDS_INFO">Needs Info</option>
+              <option value="IN_PROGRESS">In progress</option>
+              <option value="NEEDS_INFO">Needs info</option>
               <option value="RESOLVED">Resolved</option>
               <option value="CLOSED">Closed</option>
             </select>
@@ -241,7 +240,7 @@ export function AdminReports() {
               onChange={(e) => setPriorityFilter(e.target.value)}
               className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
             >
-              <option value="ALL">All Priorities</option>
+              <option value="ALL">All priorities</option>
               <option value="URGENT">Urgent</option>
               <option value="HIGH">High</option>
               <option value="MEDIUM">Medium</option>
@@ -260,37 +259,37 @@ export function AdminReports() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardContent className="p-4 sm:p-5">
-            <span className="text-xs font-semibold text-spruce-500 uppercase tracking-wider">
-              Total Volume
+            <span className="text-xs font-semibold text-spruce-500">
+              Total volume
             </span>
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-950 dark:text-white">
+              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-950 dark:text-white tabular-nums">
                 {kpis.totalTickets}
               </span>
               <Badge variant="secondary" className="text-xs">
-                {kpis.resolutionRate}% Resolved
+                {kpis.resolutionRate}% resolved
               </Badge>
             </div>
             <p className="text-[11px] text-spruce-500 mt-1">
-              {kpis.openTickets} Open · {kpis.inProgressTickets} In Progress
+              {kpis.openTickets} open · {kpis.inProgressTickets} in progress
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardContent className="p-4 sm:p-5">
-            <span className="text-xs font-semibold text-spruce-500 uppercase tracking-wider">
-              CSAT Score
+            <span className="text-xs font-semibold text-spruce-500">
+              CSAT score
             </span>
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">
+              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {csat.average ? `${csat.average} ★` : "N/A"}
               </span>
               <Badge
                 variant="outline"
                 className="text-xs font-medium border-emerald-500/30 text-emerald-600"
               >
-                {csat.totalRatings} Reviews
+                {csat.totalRatings} reviews
               </Badge>
             </div>
             <p className="text-[11px] text-spruce-500 mt-1">
@@ -301,11 +300,11 @@ export function AdminReports() {
 
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardContent className="p-4 sm:p-5">
-            <span className="text-xs font-semibold text-spruce-500 uppercase tracking-wider">
-              Tech Support Volume
+            <span className="text-xs font-semibold text-spruce-500">
+              Tech support volume
             </span>
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-700 dark:text-spruce-300">
+              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-700 dark:text-spruce-300 tabular-nums">
                 {departments.technicalSupport}
               </span>
               <Badge
@@ -325,11 +324,11 @@ export function AdminReports() {
 
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardContent className="p-4 sm:p-5">
-            <span className="text-xs font-semibold text-spruce-500 uppercase tracking-wider">
-              General Scope Volume
+            <span className="text-xs font-semibold text-spruce-500">
+              General scope volume
             </span>
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-600 dark:text-spruce-400">
+              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-600 dark:text-spruce-400 tabular-nums">
                 {departments.general}
               </span>
               <Badge
@@ -348,12 +347,11 @@ export function AdminReports() {
         </Card>
       </div>
 
-      {/* 3. Department Breakdown & CSAT Distribution */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-bold">
-              Department Ticket Allocation
+              Department ticket allocation
             </CardTitle>
             <CardDescription className="text-xs">
               Breakdown of tickets routed through automated round-robin
@@ -363,7 +361,7 @@ export function AdminReports() {
           <CardContent className="space-y-3">
             <div>
               <div className="flex items-center justify-between text-xs mb-1 font-medium">
-                <span>Technical Support</span>
+                <span>Technical support</span>
                 <span>{departments.technicalSupport} tickets</span>
               </div>
               <div className="h-2 rounded-full bg-spruce-100 dark:bg-spruce-800 overflow-hidden">
@@ -378,7 +376,7 @@ export function AdminReports() {
 
             <div>
               <div className="flex items-center justify-between text-xs mb-1 font-medium">
-                <span>General Scope</span>
+                <span>General scope</span>
                 <span>{departments.general} tickets</span>
               </div>
               <div className="h-2 rounded-full bg-spruce-100 dark:bg-spruce-800 overflow-hidden">
@@ -396,7 +394,7 @@ export function AdminReports() {
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-bold">
-              CSAT Rating Distribution
+              CSAT rating distribution
             </CardTitle>
             <CardDescription className="text-xs">
               Breakdown of customer feedback ratings from 1 to 5 stars.
@@ -455,11 +453,10 @@ export function AdminReports() {
         </Card>
       </div>
 
-      {/* 4. Staff Round-Robin Workload & Resolution Leaderboard */}
       <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-bold">
-            Staff Round-Robin Workload &amp; Performance
+            Staff round-robin workload &amp; performance
           </CardTitle>
           <CardDescription className="text-xs">
             Automated round-robin distribution metrics and resolution statistics
@@ -470,12 +467,12 @@ export function AdminReports() {
           <table className="w-full text-xs text-left">
             <thead className="bg-spruce-100/60 dark:bg-spruce-900/40 text-spruce-600 dark:text-spruce-400 font-semibold border-y border-spruce-200 dark:border-spruce-800">
               <tr>
-                <th className="py-2.5 px-4">Staff Member</th>
+                <th className="py-2.5 px-4">Staff member</th>
                 <th className="py-2.5 px-4">Department</th>
-                <th className="py-2.5 px-4">Assigned Tickets</th>
-                <th className="py-2.5 px-4">Resolved Count</th>
-                <th className="py-2.5 px-4">CSAT Average</th>
-                <th className="py-2.5 px-4">Last Round-Robin Turn</th>
+                <th className="py-2.5 px-4">Assigned tickets</th>
+                <th className="py-2.5 px-4">Resolved count</th>
+                <th className="py-2.5 px-4">CSAT average</th>
+                <th className="py-2.5 px-4">Last round-robin turn</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-spruce-100 dark:divide-spruce-800/60">
@@ -498,8 +495,8 @@ export function AdminReports() {
                       className="text-[10px] font-medium border-spruce-300 dark:border-spruce-700"
                     >
                       {agent.department === "GENERAL"
-                        ? "General Scope"
-                        : "Tech Support"}
+                        ? "General scope"
+                        : "Tech support"}
                     </Badge>
                   </td>
                   <td className="py-3 px-4 font-semibold text-spruce-900 dark:text-spruce-100">

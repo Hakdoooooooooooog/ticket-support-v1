@@ -212,11 +212,20 @@ function decodeSessionVault(vaultStr: string): AuthSession | null {
 export function getStoredSession(): AuthSession | null {
   if (typeof window === 'undefined') return null;
   try {
+    // 1. Check tab-isolated sessionStorage first to prevent cross-session bleeding
+    const sessionRaw = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    if (sessionRaw) {
+      const session = decodeSessionVault(sessionRaw);
+      if (session) return session;
+    }
+
+    // 2. Fall back to localStorage for cross-tab or initial boot
     const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const session = decodeSessionVault(raw);
     if (session) {
-      // If stored in legacy plaintext JSON, auto-upgrade to encrypted vault format
+      // Initialize this tab's sessionStorage from localStorage
+      window.sessionStorage.setItem(AUTH_STORAGE_KEY, raw);
       if (raw.startsWith('{')) {
         setStoredSession(session);
       }
@@ -237,17 +246,21 @@ export function setStoredSession(session: AuthSession): void {
     user: sanitizedUser,
   });
   if (vault) {
-    window.localStorage.setItem(AUTH_STORAGE_KEY, vault);
+    try {
+      window.sessionStorage.setItem(AUTH_STORAGE_KEY, vault);
+      window.localStorage.setItem(AUTH_STORAGE_KEY, vault);
+    } catch {}
   }
 }
 
 export function clearStoredSession(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
     window.sessionStorage.removeItem('ts_auth');
     window.sessionStorage.removeItem('ts_admin');
     window.sessionStorage.removeItem('ts_tickets');
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
   } catch {
     // Ignore storage clear errors
   }
@@ -356,6 +369,93 @@ export function getStatusBadgeVariant(status: string): StatusBadgeVariant {
     default:
       return 'default';
   }
+}
+
+/**
+ * Formats an uppercase snake_case or raw enum value into sentence case with only the first letter capitalized.
+ * Example: 'IN_PROGRESS' -> 'In progress', 'TECHNICAL_SUPPORT' -> 'Technical support'
+ */
+export function formatEnumLabel(raw?: string | null): string {
+  if (!raw) return '';
+  const normalized = String(raw).trim().replace(/_/g, ' ').toLowerCase();
+  if (normalized.length === 0) return '';
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
+export type TagSkinVariant = 'submitted' | 'progress' | 'pending' | 'failed' | 'success' | 'neutral' | 'outline';
+
+export interface TagMeta {
+  variant: TagSkinVariant;
+  label: string;
+  iconName: string;
+}
+
+export function getStatusTagMeta(status: string): TagMeta {
+  switch (status) {
+    case 'OPEN':
+      return { variant: 'submitted', label: 'Open', iconName: 'Send' };
+    case 'IN_PROGRESS':
+      return { variant: 'progress', label: 'In progress', iconName: 'Loader' };
+    case 'NEEDS_INFO':
+      return { variant: 'pending', label: 'Needs info', iconName: 'Eye' };
+    case 'RESOLVED':
+      return { variant: 'success', label: 'Resolved', iconName: 'BadgeCheck' };
+    case 'CLOSED':
+      return { variant: 'neutral', label: 'Closed', iconName: 'Clock' };
+    default:
+      return { variant: 'neutral', label: formatEnumLabel(status), iconName: 'HelpCircle' };
+  }
+}
+
+export function getPriorityTagMeta(priority: string): TagMeta {
+  switch (priority) {
+    case 'URGENT':
+      return { variant: 'failed', label: 'Urgent', iconName: 'AlertOctagon' };
+    case 'HIGH':
+      return { variant: 'pending', label: 'High', iconName: 'AlertTriangle' };
+    case 'MEDIUM':
+      return { variant: 'progress', label: 'Medium', iconName: 'SlidersHorizontal' };
+    case 'LOW':
+      return { variant: 'neutral', label: 'Low', iconName: 'ArrowDownCircle' };
+    default:
+      return { variant: 'neutral', label: formatEnumLabel(priority), iconName: 'CircleDot' };
+  }
+}
+
+export function getDepartmentTagMeta(department: string): TagMeta {
+  switch (department) {
+    case 'TECHNICAL_SUPPORT':
+      return { variant: 'submitted', label: 'Technical support', iconName: 'Wrench' };
+    case 'GENERAL':
+      return { variant: 'neutral', label: 'General', iconName: 'Layers' };
+    default:
+      return { variant: 'neutral', label: formatEnumLabel(department), iconName: 'Layers' };
+  }
+}
+
+/**
+ * Compact relative time formatter for timestamps (e.g. 'Just now', '5m ago', '2h ago', '3d ago').
+ */
+export function formatRelativeTime(dateInput?: string | number | Date | null): string {
+  if (!dateInput) return '';
+  const date = new Date(dateInput);
+  const time = date.getTime();
+  if (Number.isNaN(time)) return '';
+
+  const diffMs = Date.now() - time;
+  if (diffMs < 0) return 'Just now';
+
+  const diffSec = Math.floor(diffMs / 1000);
+  if (diffSec < 60) return 'Just now';
+
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays}d ago`;
 }
 
 // ============================================================================
@@ -546,6 +646,11 @@ export interface TicketSlaStatus {
   label: string;
   isBreached: boolean;
   isResolved: boolean;
+  hasSla: boolean;
+  isMet: boolean;
+  isPaused: boolean;
+  isWarning: boolean;
+  remainingFormatted: string;
 }
 
 export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
@@ -562,6 +667,24 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
       label: `SLA Met (${targetHours}h target)`,
       isBreached: false,
       isResolved: true,
+      hasSla: true,
+      isMet: true,
+      isPaused: false,
+      isWarning: false,
+      remainingFormatted: 'Met',
+    };
+  }
+
+  if (ticket.status === 'NEEDS_INFO') {
+    return {
+      label: `SLA Paused (${targetHours}h target)`,
+      isBreached: false,
+      isResolved: false,
+      hasSla: true,
+      isMet: false,
+      isPaused: true,
+      isWarning: false,
+      remainingFormatted: 'Paused',
     };
   }
 
@@ -571,6 +694,11 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
       label: `${targetHours}h SLA`,
       isBreached: false,
       isResolved: false,
+      hasSla: true,
+      isMet: false,
+      isPaused: false,
+      isWarning: false,
+      remainingFormatted: `${targetHours}h`,
     };
   }
 
@@ -583,14 +711,26 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
       label: `SLA Breached (${overdueHours}h overdue)`,
       isBreached: true,
       isResolved: false,
+      hasSla: true,
+      isMet: false,
+      isPaused: false,
+      isWarning: false,
+      remainingFormatted: `${overdueHours}h overdue`,
     };
   }
 
   const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+  const isWarning = remainingHours <= Math.max(1, Math.floor(targetHours * 0.25));
+
   return {
     label: `SLA: ${remainingHours}h left`,
     isBreached: false,
     isResolved: false,
+    hasSla: true,
+    isMet: false,
+    isPaused: false,
+    isWarning,
+    remainingFormatted: `${remainingHours}h`,
   };
 }
 

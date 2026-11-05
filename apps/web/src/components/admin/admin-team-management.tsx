@@ -4,9 +4,9 @@ import { Card, CardHeader, CardTitle, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Badge } from "@ui/badge";
-import { AuthUser, resolveTicketAssigneeId } from "@lib/helpers";
+import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
-import { useState, FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 export interface StaffInviteRecord {
   id: string;
@@ -74,13 +74,13 @@ export function AdminTeamManagement({
     "AGENT",
   );
 
-  const handleInviteSubmit = (e: FormEvent) => {
+  const handleInviteSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!inviteEmail) return;
     onCreateInvite({ email: inviteEmail, role: inviteRole });
   };
 
-  const handleProvisionSubmit = (e: FormEvent) => {
+  const handleProvisionSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!provisionFullName || !provisionEmail || !provisionPassword) return;
     onProvisionUser({
@@ -93,7 +93,6 @@ export function AdminTeamManagement({
 
   return (
     <div className="space-y-6">
-      {/* Subtab Switcher */}
       <div className="flex flex-wrap items-center gap-2 border-b border-spruce-200 dark:border-spruce-800 pb-3">
         <Button
           type="button"
@@ -102,7 +101,7 @@ export function AdminTeamManagement({
           onClick={() => onSelectSubtab("MEMBERS")}
           className="text-xs font-semibold"
         >
-          IT Staff Members ({agents.length})
+          IT staff members ({agents.length})
         </Button>
         <Button
           type="button"
@@ -111,7 +110,7 @@ export function AdminTeamManagement({
           onClick={() => onSelectSubtab("INVITE")}
           className="text-xs font-semibold"
         >
-          Generate Staff Invitation
+          Generate staff invitation
         </Button>
         <Button
           type="button"
@@ -120,11 +119,10 @@ export function AdminTeamManagement({
           onClick={() => onSelectSubtab("PROVISION")}
           className="text-xs font-semibold"
         >
-          Direct Provision Account
+          Direct provision account
         </Button>
       </div>
 
-      {/* SUBTAB 1: TEAM MEMBERS */}
       {subtab === "MEMBERS" && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -159,7 +157,7 @@ export function AdminTeamManagement({
                           agent.role === "ADMIN" ? "default" : "secondary"
                         }
                       >
-                        {agent.role}
+                        {formatEnumLabel(agent.role)}
                       </Badge>
                       <p className="text-[11px] text-spruce-700 dark:text-spruce-200 font-medium">
                         {assignedCount} active{" "}
@@ -174,13 +172,12 @@ export function AdminTeamManagement({
         </div>
       )}
 
-      {/* SUBTAB 2: GENERATE STAFF INVITATION */}
       {subtab === "INVITE" && (
         <div className="space-y-6">
           <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
-                Issue Staff Invitation Link / Code
+                Issue staff invitation link
               </CardTitle>
               <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed">
                 Generate a secure invitation link for new Support Engineers or
@@ -210,7 +207,7 @@ export function AdminTeamManagement({
                     htmlFor="invite-email"
                     className="text-xs font-bold text-spruce-800 dark:text-spruce-200"
                   >
-                    Staff Email Address
+                    Staff email address
                   </label>
                   <Input
                     id="invite-email"
@@ -228,7 +225,7 @@ export function AdminTeamManagement({
                     htmlFor="invite-role"
                     className="text-xs font-bold text-spruce-800 dark:text-spruce-200"
                   >
-                    Staff Role
+                    Staff role
                   </label>
                   <select
                     id="invite-role"
@@ -238,8 +235,8 @@ export function AdminTeamManagement({
                     }
                     className="flex h-9 w-full rounded-md border border-spruce-300 bg-white px-3 py-1 text-xs shadow-sm text-spruce-900 focus:outline-none focus:ring-1 focus:ring-spruce-500 dark:border-spruce-700/80 dark:bg-spruce-950 dark:text-spruce-100 dark:focus:ring-spruce-300"
                   >
-                    <option value="AGENT">Support Engineer (AGENT)</option>
-                    <option value="ADMIN">Administrator (ADMIN)</option>
+                    <option value="AGENT">Support engineer (Agent)</option>
+                    <option value="ADMIN">Administrator (Admin)</option>
                   </select>
                 </div>
 
@@ -251,14 +248,14 @@ export function AdminTeamManagement({
                 >
                   {isCreatingInvite
                     ? "Generating..."
-                    : "Generate Invitation Link"}
+                    : "Generate invitation link"}
                 </Button>
               </form>
 
               {generatedInviteCode && (
                 <div className="p-4 rounded-lg bg-spruce-50 dark:bg-spruce-950/80 border border-spruce-300 dark:border-spruce-700 space-y-2">
-                  <span className="text-xs font-bold text-spruce-900 dark:text-spruce-200 uppercase tracking-wider">
-                    Active Invitation Link Generated
+                  <span className="text-xs font-semibold text-spruce-900 dark:text-spruce-200">
+                    Active invitation link generated
                   </span>
                   <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                     <Input
@@ -277,7 +274,7 @@ export function AdminTeamManagement({
                       onClick={() => onCopyInviteLink(generatedInviteCode)}
                       className="text-xs shrink-0 bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-300 dark:hover:bg-spruce-200 dark:text-spruce-950 font-semibold"
                     >
-                      {copiedLink ? "Copied to Clipboard!" : "Copy Invite Link"}
+                      {copiedLink ? "Copied to clipboard!" : "Copy invite link"}
                     </Button>
                   </div>
                   <p className="text-[11px] text-spruce-600 dark:text-spruce-300">
@@ -289,11 +286,10 @@ export function AdminTeamManagement({
             </CardContent>
           </Card>
 
-          {/* Pending & Historical Invites List */}
           <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
-                Staff Invitations ({invites.length})
+                Staff invitations ({invites.length})
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
@@ -322,7 +318,7 @@ export function AdminTeamManagement({
                                   : "secondary"
                               }
                             >
-                              {invite.role}
+                              {formatEnumLabel(invite.role)}
                             </Badge>
                             {invite.accepted ? (
                               <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-semibold">
@@ -357,7 +353,7 @@ export function AdminTeamManagement({
                               onClick={() => onCopyInviteLink(invite.code)}
                               className="h-7 text-[11px] border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 hover:bg-spruce-100 dark:hover:bg-spruce-700 text-spruce-800 dark:text-spruce-200 shadow-xs"
                             >
-                              Copy Link
+                              Copy link
                             </Button>
                           )}
                           <Button
@@ -380,12 +376,11 @@ export function AdminTeamManagement({
         </div>
       )}
 
-      {/* SUBTAB 3: DIRECT PROVISIONING */}
       {subtab === "PROVISION" && (
         <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm max-w-xl">
           <CardHeader>
             <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
-              Directly Provision Staff Account
+              Directly provision staff account
             </CardTitle>
             <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed">
               Create an IT Support Engineer or Administrator account immediately
@@ -410,7 +405,7 @@ export function AdminTeamManagement({
                   htmlFor="provision-name"
                   className="text-xs font-bold text-spruce-800 dark:text-spruce-200"
                 >
-                  Full Name
+                  Full name
                 </label>
                 <Input
                   id="provision-name"
@@ -427,7 +422,7 @@ export function AdminTeamManagement({
                   htmlFor="provision-email"
                   className="text-xs font-bold text-spruce-800 dark:text-spruce-200"
                 >
-                  Email Address
+                  Email address
                 </label>
                 <Input
                   id="provision-email"
@@ -445,7 +440,7 @@ export function AdminTeamManagement({
                   htmlFor="provision-password"
                   className="text-xs font-bold text-spruce-800 dark:text-spruce-200"
                 >
-                  Initial Password
+                  Initial password
                 </label>
                 <Input
                   id="provision-password"
@@ -463,7 +458,7 @@ export function AdminTeamManagement({
                   htmlFor="provision-role"
                   className="text-xs font-bold text-spruce-800 dark:text-spruce-200"
                 >
-                  Account Role
+                  Account role
                 </label>
                 <select
                   id="provision-role"
@@ -473,8 +468,8 @@ export function AdminTeamManagement({
                   }
                   className="flex h-9 w-full rounded-md border border-spruce-300 bg-white px-3 py-1 text-xs shadow-sm text-spruce-900 focus:outline-none focus:ring-1 focus:ring-spruce-500 dark:border-spruce-700/80 dark:bg-spruce-950 dark:text-spruce-100 dark:focus:ring-spruce-300"
                 >
-                  <option value="AGENT">Support Engineer (AGENT)</option>
-                  <option value="ADMIN">Administrator (ADMIN)</option>
+                  <option value="AGENT">Support engineer (Agent)</option>
+                  <option value="ADMIN">Administrator (Admin)</option>
                 </select>
               </div>
 
@@ -484,7 +479,7 @@ export function AdminTeamManagement({
                 disabled={isProvisioning}
                 className="text-xs"
               >
-                {isProvisioning ? "Provisioning..." : "Provision Staff Account"}
+                {isProvisioning ? "Provisioning..." : "Provision staff account"}
               </Button>
             </form>
           </CardContent>

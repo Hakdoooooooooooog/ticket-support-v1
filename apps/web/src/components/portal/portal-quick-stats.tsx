@@ -3,6 +3,7 @@
 import { useTicketsStore } from "@store/tickets.store";
 import { usePortalStore } from "@store/portal.store";
 import { useMemo } from "react";
+import { Clock, AlertTriangle, CheckCircle2, Sparkles } from "lucide-react";
 
 export function PortalQuickStats() {
   const { tickets } = useTicketsStore();
@@ -30,123 +31,126 @@ export function PortalQuickStats() {
   }, [tickets]);
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      {/* 1. Active Tickets */}
-      <div className="bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800 border-l-4 border-l-spruce-600 dark:border-l-spruce-400 rounded-xl p-3 sm:p-4 shadow-xs transition-all">
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-spruce-700 dark:text-spruce-300">
-            Active Tickets
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      {/* 1. Active tickets */}
+      <div className="ts-card p-3 sm:p-4 border-l-4 border-l-blue-600 dark:border-l-blue-400">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
+            Active tickets
           </p>
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-200">
-            In Queue
+          <span className="ts-tag-progress text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
+            In queue
           </span>
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
           <span
             suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono text-spruce-950 dark:text-white"
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
           >
             {metrics.active}
           </span>
         </div>
         <p
           suppressHydrationWarning
-          className="mt-1 text-[11px] sm:text-xs text-spruce-600 dark:text-spruce-400 truncate"
+          className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           {metrics.active === 1
-            ? "1 request in progress"
-            : `${metrics.active} requests in progress`}
+            ? "1 active request"
+            : `${metrics.active} active requests`}
         </p>
       </div>
 
-      {/* 2. Action Needed / Pending Confirmation */}
+      {/* 2. Action needed */}
       <div
-        className={`bg-white dark:bg-spruce-900/90 border rounded-xl p-3 sm:p-4 shadow-xs transition-all border-l-4 ${
+        className={`ts-card p-3 sm:p-4 border-l-4 ${
           metrics.actionNeeded > 0
-            ? "border-spruce-200 dark:border-spruce-800 border-l-amber-500 dark:border-l-amber-400"
-            : "border-spruce-200 dark:border-spruce-800 border-l-spruce-500 dark:border-l-spruce-400"
+            ? "border-l-amber-500 dark:border-l-amber-400"
+            : "border-l-spruce-300 dark:border-l-spruce-700"
         }`}
       >
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-spruce-700 dark:text-spruce-300">
-            Action Needed
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
+            Action needed
           </p>
-          {metrics.actionNeeded > 0 && (
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 animate-pulse">
-              Needs Input
+          {metrics.actionNeeded > 0 ? (
+            <span className="ts-tag-pending text-[10px] px-1.5 py-0.5 rounded font-semibold animate-pulse self-start xs:self-auto shrink-0">
+              Needs input
+            </span>
+          ) : (
+            <span className="ts-tag-neutral text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
+              Clear
             </span>
           )}
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
           <span
             suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono text-spruce-950 dark:text-white"
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
           >
             {metrics.actionNeeded}
           </span>
         </div>
         <p
           suppressHydrationWarning
-          className="mt-1 text-[11px] sm:text-xs text-spruce-600 dark:text-spruce-400 truncate"
+          className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           {metrics.actionNeeded > 0
-            ? "Feedback / info requested"
-            : "Queue clear and current"}
+            ? "Feedback requested"
+            : "Queue clear"}
         </p>
       </div>
 
-      {/* 3. Resolved & Closed */}
-      <div className="bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800 border-l-4 border-l-emerald-600 dark:border-l-emerald-400 rounded-xl p-3 sm:p-4 shadow-xs transition-all">
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-spruce-700 dark:text-spruce-300">
-            Resolved
+      {/* 3. Resolved & closed */}
+      <div className="ts-card p-3 sm:p-4 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
+            Resolved &amp; closed
           </p>
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
-            Complete
+          <span className="ts-tag-success text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
+            Finished
           </span>
         </div>
-        <div className="mt-2 flex items-baseline gap-2">
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
           <span
             suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono text-spruce-950 dark:text-white"
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
           >
             {metrics.resolved}
           </span>
         </div>
-        <p className="mt-1 text-[11px] sm:text-xs text-spruce-600 dark:text-spruce-400 truncate">
-          Successfully resolved
+        <p
+          suppressHydrationWarning
+          className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
+        >
+          <span className="hidden xs:inline">Completed successfully</span>
+          <span className="xs:hidden">All resolved</span>
         </p>
       </div>
 
-      {/* 4. Self-Service KB Deflections */}
-      <div className="bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800 border-l-4 border-l-spruce-700 dark:border-l-spruce-300 rounded-xl p-3 sm:p-4 shadow-xs transition-all">
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-spruce-700 dark:text-spruce-300">
-            Knowledge Base
+      {/* 4. Self-service resolved */}
+      <div
+        onClick={() => setActiveTab("knowledge-base")}
+        className="ts-card ts-card-interactive p-3 sm:p-4 border-l-4 border-l-indigo-600 dark:border-l-indigo-400"
+      >
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
+          <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
+            Self-service saved
           </p>
-          <button
-            type="button"
-            onClick={() => setActiveTab("knowledge-base")}
-            className="text-[11px] font-semibold text-spruce-700 hover:text-spruce-950 dark:text-spruce-300 dark:hover:text-white hover:underline cursor-pointer"
-          >
-            Browse &rarr;
-          </button>
-        </div>
-        <div className="mt-2 flex items-baseline gap-2">
-          <span
-            suppressHydrationWarning
-            className="text-2xl sm:text-3xl font-extrabold font-mono text-spruce-950 dark:text-white"
-          >
-            {deflectionCount > 0 ? `${deflectionCount} Solved` : "10 Guides"}
+          <span className="ts-tag-submitted text-[10px] px-1.5 py-0.5 rounded font-semibold self-start xs:self-auto shrink-0">
+            Deflected
           </span>
         </div>
-        <p
-          suppressHydrationWarning
-          className="mt-1 text-[11px] sm:text-xs text-spruce-600 dark:text-spruce-400 truncate"
-        >
-          {deflectionCount > 0
-            ? "Saved from ticket queue"
-            : "Instant self-service answers"}
+        <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">
+          <span
+            suppressHydrationWarning
+            className="text-xl sm:text-3xl font-extrabold font-mono tabular-nums text-spruce-950 dark:text-white"
+          >
+            {deflectionCount}
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] sm:text-xs text-indigo-700 dark:text-indigo-300 font-medium truncate">
+          <span className="hidden sm:inline">Click to view knowledge base &rarr;</span>
+          <span className="sm:hidden">Browse guides &rarr;</span>
         </p>
       </div>
     </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { motion, AnimatePresence } from 'framer-motion';
 import { Badge } from '@ui/badge';
 import { Button } from '@ui/button';
 import {
@@ -169,11 +170,19 @@ export function TicketCommentThread({
         </div>
       )}
 
-      {hasMultiple && isHistoryExpanded && (
-        <div className="space-y-2 pl-2 border-l-2 border-spruce-200 dark:border-spruce-800">
-          {earlierComments.map((c) => renderCommentCard(c, false))}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {hasMultiple && isHistoryExpanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden space-y-2 pl-2 border-l-2 border-spruce-200 dark:border-spruce-800"
+          >
+            {earlierComments.map((c) => renderCommentCard(c, false))}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {latestComment && renderCommentCard(latestComment, true)}
     </div>

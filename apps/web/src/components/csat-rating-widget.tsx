@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ticketsControllerSubmitCsat } from "../api/endpoints/tickets/tickets";
 import { Button } from "@ui/button";
 import { extractApiErrorMessage } from "@lib/helpers";
-import { useState, FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 interface CsatRatingWidgetProps {
   ticketId: string;
@@ -84,7 +84,7 @@ export function CsatRatingWidget({
     },
   });
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!isTicketReporter) {
       setErrorMessage(
@@ -110,8 +110,8 @@ export function CsatRatingWidget({
     return (
       <div className="p-3.5 rounded-lg border border-spruce-200 dark:border-spruce-700/60 bg-spruce-50/80 dark:bg-spruce-900/50 text-xs flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">
-            CSAT PENDING
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">
+            CSAT pending
           </span>
           <span className="text-spruce-600 dark:text-spruce-300 text-xs">
             {currentUserRole === "AGENT" || currentUserRole === "ADMIN"
@@ -119,21 +119,20 @@ export function CsatRatingWidget({
               : `Awaiting feedback from ${creatorName || "the reporting customer"}.`}
           </span>
         </div>
-        <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded bg-spruce-200 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 whitespace-nowrap">
-          Customer Only
+        <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-spruce-200 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 whitespace-nowrap">
+          Customer only
         </span>
       </div>
     );
   }
 
-  // Case 2: Ticket already has customer feedback (read-only for non-reporters, editable for reporter)
   if (!isEditing && initialRating) {
     return (
       <div className="p-3.5 rounded-lg border border-amber-200 dark:border-amber-700/50 bg-amber-50/60 dark:bg-amber-950/30 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold tracking-wider uppercase text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/70 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/60">
-              CSAT SCORE {initialRating}.0 / 5.0
+            <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/70 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/60">
+              CSAT score {initialRating}.0 / 5.0
             </span>
             <span className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
               {RATING_DESCRIPTIONS[initialRating] || `${initialRating}/5`}
@@ -148,7 +147,7 @@ export function CsatRatingWidget({
               onClick={() => setIsEditing(true)}
               className="h-7 text-xs text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white"
             >
-              Edit Feedback
+              Edit feedback
             </Button>
           )}
         </div>
@@ -172,8 +171,8 @@ export function CsatRatingWidget({
     <div className="p-4 rounded-xl border border-spruce-200 dark:border-spruce-700/60 bg-white dark:bg-spruce-900/90 shadow-xs space-y-3.5">
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
-          <div className="text-[10px] font-extrabold uppercase tracking-widest text-spruce-600 dark:text-spruce-300">
-            Customer Satisfaction Rating
+          <div className="text-[10px] font-bold text-spruce-600 dark:text-spruce-300">
+            Customer satisfaction rating
           </div>
           <h4 className="text-sm font-bold text-spruce-950 dark:text-white">
             How satisfied are you with this resolution?

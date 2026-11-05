@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { KnowledgeArticle } from "@lib/knowledge-base";
-import { ChangeEvent, FormEvent, useState, useEffect } from "react";
+import { ChangeEvent, type SubmitEvent, useState, useEffect } from "react";
 
 export interface Article {
   id?: string;
@@ -93,7 +93,7 @@ export function DraftGuideModal({
   };
 
   // Submit Handler
-  const handleSave = async (e: FormEvent) => {
+  const handleSave = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {

@@ -37,15 +37,15 @@ export function AdminSidebar({
       {/* Brand Header */}
       <div className="h-16 px-4 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs shadow-sm shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs shadow-xs shrink-0">
             TS
           </div>
           <span className="font-extrabold text-base tracking-tight text-spruce-900 dark:text-white truncate">
             TicketSupport
           </span>
         </div>
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-spruce-100 text-spruce-800 dark:bg-spruce-800/80 dark:text-spruce-300 border border-spruce-300/60 dark:border-spruce-700 whitespace-nowrap shrink-0">
-          IT Console
+        <span className="text-[11px] font-medium px-2 py-0.5 rounded ts-tag-outline whitespace-nowrap shrink-0">
+          IT console
         </span>
       </div>
 
@@ -86,7 +86,7 @@ export function AdminSidebar({
               : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
           }`}
         >
-          <span>Dashboard Overview</span>
+          <span>Dashboard overview</span>
           {unassignedCount > 0 && (
             <span
               className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
@@ -109,7 +109,7 @@ export function AdminSidebar({
               : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
           }`}
         >
-          <span>All Tickets</span>
+          <span>All tickets</span>
           <span
             className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
               activeSection === "ALL_TICKETS"
@@ -130,7 +130,7 @@ export function AdminSidebar({
               : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
           }`}
         >
-          <span>Assigned Tickets</span>
+          <span>Assigned tickets</span>
           <span
             className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
               activeSection === "ASSIGNED_TICKETS"
@@ -142,7 +142,6 @@ export function AdminSidebar({
           </span>
         </button>
 
-        {/* Canned Responses Tab (Available to IT Staff & Admins) */}
         <button
           type="button"
           onClick={() => onSelectSection("CANNED_RESPONSES")}
@@ -152,9 +151,9 @@ export function AdminSidebar({
               : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
           }`}
         >
-          <span>Canned Responses</span>
+          <span>Canned responses</span>
           <span
-            className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+            className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
               activeSection === "CANNED_RESPONSES"
                 ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
                 : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
@@ -164,7 +163,6 @@ export function AdminSidebar({
           </span>
         </button>
 
-        {/* Knowledge Base & FAQs Manager (Available to Staff & Admins) */}
         <button
           type="button"
           onClick={() => onSelectSection("KNOWLEDGE_BASE")}
@@ -174,9 +172,9 @@ export function AdminSidebar({
               : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
           }`}
         >
-          <span>Knowledge Base</span>
+          <span>Knowledge base</span>
           <span
-            className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+            className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
               activeSection === "KNOWLEDGE_BASE"
                 ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
                 : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
@@ -186,7 +184,6 @@ export function AdminSidebar({
           </span>
         </button>
 
-        {/* Global Incident Outage Banners (Admins) */}
         {user?.role === "ADMIN" && (
           <button
             type="button"
@@ -197,9 +194,9 @@ export function AdminSidebar({
                 : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
             }`}
           >
-            <span>Outage Banners</span>
+            <span>Outage banners</span>
             <span
-              className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+              className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
                 activeSection === "INCIDENT_BANNERS"
                   ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
                   : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200"
@@ -210,7 +207,6 @@ export function AdminSidebar({
           </button>
         )}
 
-        {/* Reports & CSAT Studio */}
         <button
           type="button"
           onClick={() => onSelectSection("REPORTS")}
@@ -222,7 +218,7 @@ export function AdminSidebar({
         >
           <span>Reports &amp; CSAT</span>
           <span
-            className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+            className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
               activeSection === "REPORTS"
                 ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
                 : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
@@ -232,7 +228,6 @@ export function AdminSidebar({
           </span>
         </button>
 
-        {/* Admin Exclusive: IT Support Team & Staff Invites */}
         {user?.role === "ADMIN" && (
           <button
             type="button"
@@ -243,12 +238,12 @@ export function AdminSidebar({
                 : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
             }`}
           >
-            <span>Team &amp; Invites</span>
+            <span>Team &amp; invites</span>
             <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold uppercase tracking-wider ${
+              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
                 activeSection === "TEAM_MANAGEMENT"
                   ? "bg-emerald-500/20 text-emerald-700 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-emerald-500/20 text-emerald-500"
+                  : "bg-emerald-500/20 text-emerald-600"
               }`}
             >
               Admin
@@ -256,7 +251,6 @@ export function AdminSidebar({
           </button>
         )}
 
-        {/* Admin Exclusive: Audit Logs & Security History */}
         {user?.role === "ADMIN" && (
           <button
             type="button"
@@ -267,9 +261,9 @@ export function AdminSidebar({
                 : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
             }`}
           >
-            <span>Audit Logs</span>
+            <span>Audit logs</span>
             <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold uppercase tracking-wider ${
+              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
                 activeSection === "AUDIT_LOGS"
                   ? "bg-emerald-500/20 text-emerald-700 dark:bg-spruce-950/20 dark:text-spruce-950"
                   : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
@@ -280,7 +274,6 @@ export function AdminSidebar({
           </button>
         )}
 
-        {/* SLA Policies & Working Hours Calendar */}
         {user?.role === "ADMIN" && (
           <button
             type="button"
@@ -291,9 +284,9 @@ export function AdminSidebar({
                 : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
             }`}
           >
-            <span>SLA &amp; Calendars</span>
+            <span>SLA &amp; calendars</span>
             <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold uppercase tracking-wider ${
+              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
                 activeSection === "SLA_POLICIES"
                   ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
                   : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
@@ -309,9 +302,9 @@ export function AdminSidebar({
             href="/portal"
             className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
           >
-            <span>Customer Portal</span>
-            <span className="text-[10px] font-bold text-spruce-400 uppercase tracking-wider">
-              Portal
+            <span>Customer portal</span>
+            <span className="text-[10px] font-medium text-spruce-400">
+              Portal &rarr;
             </span>
           </Link>
         </div>

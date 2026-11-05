@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
@@ -10,7 +11,7 @@ import {
   EncryptedAttachmentPayload,
 } from "@lib/helpers";
 import { Ticket } from "./ticket-types";
-import { Dispatch, SetStateAction, ChangeEvent, FormEvent } from "react";
+import { Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
 
 export interface TicketAmendmentFormProps {
   ticket: Ticket;
@@ -28,7 +29,7 @@ export interface TicketAmendmentFormProps {
   setAmendAttachment: (val: EncryptedAttachmentPayload | null) => void;
   onFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onCancel: () => void;
-  onSubmit: (e: FormEvent) => void;
+  onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
   isSubmitting: boolean;
   isPreparingImage: boolean;
   error?: string | null;
@@ -88,47 +89,58 @@ export function TicketAmendmentForm({
 
       {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
 
-      {showFieldEdit && (
-        <div className="space-y-2.5 p-2.5 rounded-md bg-white/70 dark:bg-spruce-900/70 border border-spruce-200/70 dark:border-spruce-800">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div className="sm:col-span-2 space-y-1">
-              <Label className="text-xs">Amended Title</Label>
-              <Input
-                value={amendTitle}
-                onChange={(e) => setAmendTitle(e.target.value)}
-                className="h-8 text-xs"
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Priority</Label>
-              <select
-                value={amendPriority}
-                onChange={(e) =>
-                  setAmendPriority(e.target.value as Ticket["priority"])
-                }
-                className="flex h-8 w-full rounded-md border border-spruce-300 bg-white px-2 text-xs text-spruce-900 dark:border-spruce-700 dark:bg-spruce-950 dark:text-spruce-100"
-              >
-                <option value="LOW">LOW</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="HIGH">HIGH</option>
-                <option value="URGENT">URGENT</option>
-              </select>
-            </div>
-          </div>
+      <AnimatePresence initial={false}>
+        {showFieldEdit && (
+          <motion.div
+            key="amendment-fields"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="space-y-2.5 p-2.5 rounded-md bg-white/70 dark:bg-spruce-900/70 border border-spruce-200/70 dark:border-spruce-800">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2 space-y-1">
+                  <Label className="text-xs">Amended Title</Label>
+                  <Input
+                    value={amendTitle}
+                    onChange={(e) => setAmendTitle(e.target.value)}
+                    className="h-8 text-xs"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Priority</Label>
+                  <select
+                    value={amendPriority}
+                    onChange={(e) =>
+                      setAmendPriority(e.target.value as Ticket["priority"])
+                    }
+                    className="flex h-8 w-full rounded-md border border-spruce-300 bg-white px-2 text-xs text-spruce-900 dark:border-spruce-700 dark:bg-spruce-950 dark:text-spruce-100"
+                  >
+                    <option value="LOW">LOW</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="URGENT">URGENT</option>
+                  </select>
+                </div>
+              </div>
 
-          <div className="space-y-1">
-            <Label className="text-xs">Amended Description</Label>
-            <Textarea
-              rows={3}
-              value={amendDescription}
-              onChange={(e) => setAmendDescription(e.target.value)}
-              className="text-xs"
-              required
-            />
-          </div>
-        </div>
-      )}
+              <div className="space-y-1">
+                <Label className="text-xs">Amended Description</Label>
+                <Textarea
+                  rows={3}
+                  value={amendDescription}
+                  onChange={(e) => setAmendDescription(e.target.value)}
+                  className="text-xs"
+                  required
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="space-y-1">
         <Label className="text-xs">

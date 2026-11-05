@@ -3,7 +3,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
-import { ContextualLoader } from "@ui/contextual-loader";
 import {
   ticketsControllerFindAll,
   ticketsControllerUpdate,
@@ -17,16 +16,26 @@ import {
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
+import { useTicketReadState } from "@hooks/use-ticket-read-state";
 import { Ticket, TicketComment } from "./tickets/ticket-types";
 import { TicketCard } from "./tickets/ticket-card";
 import { TicketLightbox } from "./tickets/ticket-lightbox";
-import { useState, useEffect, useMemo, ChangeEvent, FormEvent } from "react";
+import { TicketDetailDrawer } from "./tickets/ticket-detail-drawer";
+import { TicketListSkeleton } from "./tickets/ticket-row-skeleton";
+import { useState, useEffect, useMemo, ChangeEvent, type SubmitEvent } from "react";
+import { Search, RefreshCw } from "lucide-react";
 
 export type { Ticket, TicketComment };
 
-export function TicketList() {
+export interface TicketListProps {
+  onSelectDrawerTicket?: (ticket: Ticket | null) => void;
+  selectedTicketId?: string | null;
+}
+
+export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketListProps = {}) {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const { isTicketUnread, markTicketAsRead } = useTicketReadState(user?.id);
   const {
     tickets: storedTickets,
     hasLoadedTickets,
@@ -55,6 +64,7 @@ export function TicketList() {
     setLightboxImage,
   } = useTicketsStore();
 
+  const [activeDrawerTicketId, setActiveDrawerTicketId] = useState<string | null>(null);
   const [amendingTicketId, setAmendingTicketId] = useState<string | null>(null);
   const [showFieldEdit, setShowFieldEdit] = useState(false);
   const [amendTitle, setAmendTitle] = useState("");
@@ -186,26 +196,24 @@ export function TicketList() {
     }
   };
 
+  const handleOpenDrawer = (ticket: Ticket) => {
+    markTicketAsRead(ticket.id);
+    markTicketViewed(ticket.id);
+    void ensureTicketAttachmentsLoaded(ticket);
+    setActiveDrawerTicketId(ticket.id);
+    if (onSelectDrawerTicket) {
+      onSelectDrawerTicket(ticket);
+    }
+  };
+
   const handleToggleExpand = (id: string) => {
-    const willExpand = !expandedTicketIds[id];
-    toggleTicketExpanded(id);
-    if (willExpand) {
-      const ticket = tickets.find((t) => t.id === id);
-      if (ticket) {
-        void ensureTicketAttachmentsLoaded(ticket);
-      }
+    const target = tickets.find((t) => t.id === id);
+    if (target) {
+      handleOpenDrawer(target);
     }
   };
 
-  const handleToggleViewed = (id: string, currentViewed: boolean) => {
-    if (currentViewed) {
-      markTicketUnviewed(id);
-    } else {
-      markTicketViewed(id);
-    }
-  };
-
-  const handleSubmitAmend = (e: FormEvent, ticket: Ticket) => {
+  const handleSubmitAmend = (e: SubmitEvent<HTMLFormElement>, ticket: Ticket) => {
     e.preventDefault();
     const trimmedNote = amendNote.trim();
     const formattedNote = trimmedNote
@@ -231,30 +239,56 @@ export function TicketList() {
     });
   };
 
+  // Sequential drawer navigation
+  const drawerTicket = useMemo(() => {
+    const id = selectedTicketId || activeDrawerTicketId;
+    return filteredTickets.find((t) => t.id === id) || null;
+  }, [selectedTicketId, activeDrawerTicketId, filteredTickets]);
+
+  const currentDrawerIndex = useMemo(() => {
+    if (!drawerTicket) return -1;
+    return filteredTickets.findIndex((t) => t.id === drawerTicket.id);
+  }, [drawerTicket, filteredTickets]);
+
+  const handlePrevTicket = () => {
+    if (currentDrawerIndex > 0) {
+      const prev = filteredTickets[currentDrawerIndex - 1];
+      handleOpenDrawer(prev);
+    }
+  };
+
+  const handleNextTicket = () => {
+    if (currentDrawerIndex >= 0 && currentDrawerIndex < filteredTickets.length - 1) {
+      const next = filteredTickets[currentDrawerIndex + 1];
+      handleOpenDrawer(next);
+    }
+  };
+
   return (
     <div className="w-full space-y-4">
       <div className="flex flex-wrap justify-between items-center gap-2">
         <div className="space-y-0.5">
-          <h2 className="text-xl font-bold tracking-tight text-spruce-900 dark:text-white">
-            Active Tickets
+          <h2 className="text-xl font-bold tracking-tight text-spruce-950 dark:text-white">
+            Active tickets
           </h2>
           {formattedLastUpdated && (
             <p
               data-testid="portal-last-updated"
               suppressHydrationWarning
-              className="text-[11px] text-spruce-600 dark:text-spruce-400 flex items-center gap-1.5"
+              className="text-xs text-spruce-600 dark:text-spruce-400 flex items-center gap-1.5"
             >
               <span
-                className={`inline-block h-1.5 w-1.5 rounded-full ${
+                className={`inline-block size-1.5 rounded-full ${
                   isFetching ? "bg-spruce-400 animate-ping" : "bg-emerald-500"
                 }`}
               />
               <span suppressHydrationWarning>
-                Last updated: {formattedLastUpdated} (15s auto-poll)
+                Updated {formattedLastUpdated} (15s auto-poll)
               </span>
             </p>
           )}
         </div>
+
         <div className="flex items-center gap-2">
           {filteredTickets.length > 0 && (
             <Button
@@ -264,7 +298,7 @@ export function TicketList() {
               onClick={toggleExpandAll}
               className="h-8 px-2.5 text-xs text-spruce-700 dark:text-spruce-300 font-medium"
             >
-              {allExpanded ? "Collapse All" : "Expand All"}
+              {allExpanded ? "Collapse all" : "Expand all"}
             </Button>
           )}
           <Button
@@ -277,46 +311,36 @@ export function TicketList() {
             aria-label="Refresh tickets"
             className="h-8 w-8 p-0 shrink-0 text-spruce-700 dark:text-spruce-300"
           >
-            <svg
-              className={`w-4 h-4 transition-transform ${isFetching ? "animate-spin text-spruce-500 dark:text-spruce-300" : ""}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
+            <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
           </Button>
         </div>
       </div>
 
-      <Input
-        placeholder="Search tickets by #ID, title, or description..."
-        value={portalSearchQuery}
-        onChange={(e) => setPortalSearchQuery(e.target.value)}
-        className="text-xs"
-      />
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-spruce-400" />
+        <Input
+          placeholder="Search tickets by #ID, title, or description..."
+          value={portalSearchQuery}
+          onChange={(e) => setPortalSearchQuery(e.target.value)}
+          className="ts-input pl-9 text-xs h-9"
+        />
+      </div>
 
-      {showInitialSkeleton && (
-        <ContextualLoader context="customer-tickets" count={3} />
-      )}
+      {showInitialSkeleton && <TicketListSkeleton count={4} />}
 
       {isError && (
-        <div className="p-4 rounded-md text-sm bg-amber-50 text-amber-800 border border-amber-200">
+        <div className="p-4 rounded-xl text-sm bg-amber-50 text-amber-800 border border-amber-200">
           Unable to load tickets right now. Please try refreshing the page.
         </div>
       )}
 
       {!isLoading && filteredTickets.length === 0 && (
-        <div className="text-center py-12 border border-dashed rounded-lg bg-spruce-50/50 dark:bg-spruce-900/20 border-spruce-300 dark:border-spruce-800">
+        <div className="text-center py-12 border border-dashed rounded-xl bg-spruce-50/50 dark:bg-spruce-900/20 border-spruce-300 dark:border-spruce-800">
           <p className="text-sm text-spruce-600 dark:text-spruce-400">
             {portalSearchQuery
               ? `No tickets match "${portalSearchQuery}". Try adjusting your search term.`
-              : "You have not submitted any tickets yet. Use the form above to submit your first request."}
+              : "You have not submitted any tickets yet. Use the form to submit your first request."}
           </p>
         </div>
       )}
@@ -324,12 +348,11 @@ export function TicketList() {
       <div className="space-y-3">
         {filteredTickets.map((ticket) => {
           const isExpanded = Boolean(expandedTicketIds[ticket.id]);
-          const isViewed = Boolean(viewedTicketIds[ticket.id]);
+          const unread = isTicketUnread(ticket.id, ticket.updatedAt);
+          const isViewed = !unread;
           const isHighlighted = highlightedTicketId === ticket.id;
           const isAmending = amendingTicketId === ticket.id;
-          const isHistoryExpanded = Boolean(
-            expandedCommentHistories[ticket.id],
-          );
+          const isHistoryExpanded = Boolean(expandedCommentHistories[ticket.id]);
 
           return (
             <TicketCard
@@ -339,7 +362,11 @@ export function TicketList() {
               isViewed={isViewed}
               isHighlighted={isHighlighted}
               onToggleExpand={handleToggleExpand}
-              onToggleViewed={handleToggleViewed}
+              onToggleViewed={(id) => {
+                if (unread) {
+                  markTicketAsRead(id);
+                }
+              }}
               currentUserId={user?.id}
               currentUserRole={user?.role}
               decryptedAttachments={decryptedAttachments}
@@ -396,6 +423,74 @@ export function TicketList() {
           );
         })}
       </div>
+
+      {/* Slide-over Ticket Detail Drawer */}
+      <TicketDetailDrawer
+        ticket={drawerTicket}
+        isOpen={Boolean(drawerTicket)}
+        onClose={() => {
+          setActiveDrawerTicketId(null);
+          if (onSelectDrawerTicket) onSelectDrawerTicket(null);
+        }}
+        onPrevTicket={handlePrevTicket}
+        onNextTicket={handleNextTicket}
+        hasPrev={currentDrawerIndex > 0}
+        hasNext={currentDrawerIndex >= 0 && currentDrawerIndex < filteredTickets.length - 1}
+        currentIndex={currentDrawerIndex}
+        totalTickets={filteredTickets.length}
+        currentUserId={user?.id}
+        currentUserRole={user?.role}
+        decryptedAttachments={decryptedAttachments}
+        loadingAttachmentKeys={loadingAttachmentKeys}
+        hiddenAttachmentKeys={hiddenAttachmentKeys}
+        onToggleAttachmentVisibility={toggleAttachmentVisibility}
+        onInspectImage={setLightboxImage}
+        isHistoryExpanded={Boolean(
+          drawerTicket && expandedCommentHistories[drawerTicket.id],
+        )}
+        onToggleCommentHistory={toggleCommentHistory}
+        isAmending={Boolean(drawerTicket && amendingTicketId === drawerTicket.id)}
+        onOpenAmend={openAmendPanel}
+        onCancelAmend={() => setAmendingTicketId(null)}
+        showFieldEdit={showFieldEdit}
+        setShowFieldEdit={setShowFieldEdit}
+        amendTitle={amendTitle}
+        setAmendTitle={setAmendTitle}
+        amendDescription={amendDescription}
+        setAmendDescription={setAmendDescription}
+        amendPriority={amendPriority}
+        setAmendPriority={setAmendPriority}
+        amendNote={amendNote}
+        setAmendNote={setAmendNote}
+        amendAttachment={amendAttachment}
+        setAmendAttachment={setAmendAttachment}
+        onAmendFileChange={handleAmendFileChange}
+        onSubmitAmend={(e) => drawerTicket && handleSubmitAmend(e, drawerTicket)}
+        isSubmittingAmend={amendTicketMutation.isPending}
+        isPreparingAmendImage={isPreparingAmendImage}
+        amendError={amendError}
+        onConfirmResolution={(id) =>
+          amendTicketMutation.mutate({
+            id,
+            payload: {
+              status: "CLOSED",
+              amendmentNote: "[CUSTOMER CONFIRMATION] Confirmed issue resolved.",
+              actorId: user?.id,
+            },
+          })
+        }
+        onReopenTicket={(id) =>
+          amendTicketMutation.mutate({
+            id,
+            payload: {
+              status: "OPEN",
+              amendmentNote: "[CUSTOMER RE-OPEN] Issue still persists after resolution.",
+              actorId: user?.id,
+            },
+          })
+        }
+        isResolvingOrReopening={amendTicketMutation.isPending}
+      />
 
       <TicketLightbox
         image={lightboxImage}

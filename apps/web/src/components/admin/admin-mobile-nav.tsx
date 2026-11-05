@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import { ThemeToggle } from "@components/theme-toggle";
 import { NotificationCenter } from "@components/notification-center";
-import { AuthUser, getUserDisplayName } from "@lib/helpers";
+import { AuthUser, getUserDisplayName, formatEnumLabel } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
 
 interface AdminMobileNavProps {
@@ -84,8 +85,8 @@ export function AdminMobileNav({
           <span className="font-extrabold text-base tracking-tight text-spruce-900 dark:text-white">
             TicketSupport
           </span>
-          <span className="hidden xs:inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-spruce-100 text-spruce-800 dark:bg-spruce-800/80 dark:text-spruce-300 border border-spruce-300/60 dark:border-spruce-700 whitespace-nowrap">
-            IT Console
+          <span className="hidden xs:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded bg-spruce-100 text-spruce-800 dark:bg-spruce-800/80 dark:text-spruce-300 border border-spruce-300/60 dark:border-spruce-700 whitespace-nowrap">
+            IT console
           </span>
         </div>
 
@@ -98,23 +99,39 @@ export function AdminMobileNav({
             onClick={onSignOut}
             className="h-8 text-xs px-2.5"
           >
-            Sign Out
+            Sign out
           </Button>
         </div>
       </div>
 
-      {/* Mobile Drawer Overlay */}
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={onClose}
-          className="lg:hidden fixed inset-0 z-40 bg-spruce-950/70 backdrop-blur-sm"
-        >
+      <AnimatePresence>
+        {isOpen && (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[80vw] h-full bg-white dark:bg-spruce-950 p-4 flex flex-col justify-between shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            className="lg:hidden fixed inset-0 z-40"
           >
+            {/* Backdrop */}
+            <motion.div
+              key="admin-nav-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={onClose}
+              className="absolute inset-0 bg-spruce-950/70 backdrop-blur-sm cursor-pointer z-0"
+            />
+
+            {/* Sidebar drawer panel */}
+            <motion.div
+              key="admin-nav-panel"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 280 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-72 max-w-[80vw] h-full bg-white dark:bg-spruce-950 p-4 flex flex-col justify-between shadow-2xl"
+            >
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-spruce-200 dark:border-spruce-800">
                 <div className="flex items-center gap-2">
@@ -153,7 +170,7 @@ export function AdminMobileNav({
                   {user.email && (
                     <p className="text-spruce-500">{user.email}</p>
                   )}
-                  <Badge variant="secondary">{user.role}</Badge>
+                  <Badge variant="secondary">{formatEnumLabel(user.role)}</Badge>
                 </div>
               )}
 
@@ -170,7 +187,7 @@ export function AdminMobileNav({
                       : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                   }`}
                 >
-                  <span>Dashboard Overview</span>
+                  <span>Dashboard overview</span>
                   {unassignedCount > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-500 font-bold">
                       {unassignedCount}
@@ -190,7 +207,7 @@ export function AdminMobileNav({
                       : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                   }`}
                 >
-                  <span>All Tickets</span>
+                  <span>All tickets</span>
                   <span className="text-[10px] font-bold text-spruce-500">
                     {totalTicketsCount}
                   </span>
@@ -208,7 +225,7 @@ export function AdminMobileNav({
                       : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                   }`}
                 >
-                  <span>Assigned Tickets</span>
+                  <span>Assigned tickets</span>
                   <span className="text-[10px] font-bold text-spruce-500">
                     {myAssignedCount}
                   </span>
@@ -226,7 +243,7 @@ export function AdminMobileNav({
                       : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                   }`}
                 >
-                  <span>Canned Responses</span>
+                  <span>Canned responses</span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
                     Templates
                   </span>
@@ -244,7 +261,7 @@ export function AdminMobileNav({
                       : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                   }`}
                 >
-                  <span>Knowledge Base</span>
+                  <span>Knowledge base</span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
                     Articles
                   </span>
@@ -281,8 +298,8 @@ export function AdminMobileNav({
                         : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                     }`}
                   >
-                    <span>Team &amp; Invites</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-500">
+                    <span>Team &amp; invites</span>
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-500">
                       Admin
                     </span>
                   </button>
@@ -294,8 +311,8 @@ export function AdminMobileNav({
                     onClick={onClose}
                     className="w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                   >
-                    <span>Customer Portal</span>
-                    <span className="text-[10px] font-bold text-spruce-400 uppercase tracking-wider">
+                    <span>Customer portal</span>
+                    <span className="text-[10px] font-semibold text-spruce-400">
                       Portal
                     </span>
                   </Link>
@@ -311,12 +328,13 @@ export function AdminMobileNav({
                 onClick={onSignOut}
                 className="w-full justify-center text-xs font-semibold"
               >
-                Sign Out
+                Sign out
               </Button>
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
+    </AnimatePresence>
     </>
   );
 }

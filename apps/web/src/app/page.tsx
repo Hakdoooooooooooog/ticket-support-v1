@@ -23,7 +23,7 @@ import {
   AuthUser,
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
-import { useState, useCallback, useEffect, FormEvent, Suspense } from "react";
+import { useState, useCallback, useEffect, type SubmitEvent, Suspense } from "react";
 
 function AuthContainer() {
   const router = useRouter();
@@ -118,7 +118,7 @@ function AuthContainer() {
     );
   }
 
-  const handleAuthSubmit = async (e: FormEvent) => {
+  const handleAuthSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setIsSubmitting(true);
@@ -189,9 +189,9 @@ function AuthContainer() {
       </div>
       <div className="max-w-md w-full mx-auto space-y-7 relative z-10">
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-spruce-800 dark:text-spruce-300 bg-spruce-100 dark:bg-spruce-900/90 rounded-full border border-spruce-200 dark:border-spruce-700/80 shadow-sm backdrop-blur-sm">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-spruce-800 dark:text-spruce-300 bg-spruce-100 dark:bg-spruce-900/90 rounded-full border border-spruce-200 dark:border-spruce-700/80 shadow-sm backdrop-blur-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-spruce-500 dark:bg-spruce-400 animate-pulse" />
-            <span>Support Desk</span>
+            <span>Support desk</span>
           </div>
           <h1 className="text-4xl font-extrabold tracking-tight text-spruce-950 dark:text-white drop-shadow-sm">
             TicketSupport

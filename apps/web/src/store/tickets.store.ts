@@ -32,6 +32,7 @@ export interface TicketsState {
   upsertTicket: (ticket: Ticket) => void;
   removeTicket: (id: string) => void;
   clearTickets: () => void;
+  resetTicketsStore: () => void;
 
   setPortalSearchQuery: (query: string) => void;
   initializeDefaultExpansion: (tickets: Ticket[]) => void;
@@ -114,6 +115,25 @@ export const useTicketsStore = create<TicketsState>()(
           decryptedAttachments: {},
           loadingAttachmentKeys: {},
           hiddenAttachmentKeys: {},
+          lightboxImage: null,
+        });
+      },
+
+      resetTicketsStore: () => {
+        set({
+          tickets: [],
+          hasLoadedTickets: false,
+          lastUpdatedAt: null,
+          expandedTicketIds: {},
+          expandedCommentHistories: {},
+          viewedTicketIds: {},
+          highlightedTicketId: null,
+          hasInitializedExpansion: false,
+          portalSearchQuery: '',
+          decryptedAttachments: {},
+          loadingAttachmentKeys: {},
+          hiddenAttachmentKeys: {},
+          lightboxImage: null,
         });
       },
 

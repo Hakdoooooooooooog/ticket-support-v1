@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@ui/button";
 import { AuthUser } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
@@ -39,7 +40,7 @@ export function AdminBottomNav({
       {/* Mobile Bottom Navigation Bar (<lg) */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-md border-t border-spruce-200/90 dark:border-spruce-800/90 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-safe select-none"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-spruce-950 border-t border-spruce-200 dark:border-spruce-800 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] pb-safe select-none"
       >
         <div className="grid grid-cols-5 items-center justify-around h-16 max-w-lg mx-auto px-2">
           {/* Tab 1: Overview / Dashboard */}
@@ -200,17 +201,34 @@ export function AdminBottomNav({
       </nav>
 
       {/* Mobile Quick Actions Bottom Sheet Modal (<lg) */}
-      {isQuickActionSheetOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setIsQuickActionSheetOpen(false)}
-          className="lg:hidden fixed inset-0 z-50 bg-spruce-950/70 backdrop-blur-sm flex flex-col justify-end p-3 animate-in fade-in duration-200"
-        >
+      <AnimatePresence>
+        {isQuickActionSheetOpen && (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-spruce-900 rounded-2xl p-5 space-y-4 shadow-2xl border border-spruce-200 dark:border-spruce-800 max-w-md w-full mx-auto"
+            role="dialog"
+            aria-modal="true"
+            className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end p-3"
           >
+            {/* Backdrop */}
+            <motion.div
+              key="quick-sheet-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setIsQuickActionSheetOpen(false)}
+              className="absolute inset-0 bg-spruce-950/70 backdrop-blur-sm cursor-pointer z-0"
+            />
+
+            {/* Bottom Sheet Modal */}
+            <motion.div
+              key="quick-sheet-panel"
+              initial={{ y: "100%", opacity: 0.5 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 bg-white dark:bg-spruce-900 rounded-2xl p-5 space-y-4 shadow-2xl border border-spruce-200 dark:border-spruce-800 max-w-md w-full mx-auto"
+            >
             <div className="flex items-center justify-between border-b border-spruce-100 dark:border-spruce-800/80 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-300 flex items-center justify-center">
@@ -229,7 +247,7 @@ export function AdminBottomNav({
                   </svg>
                 </div>
                 <h3 className="font-bold text-sm text-spruce-950 dark:text-white">
-                  Quick IT Actions
+                  Quick IT actions
                 </h3>
               </div>
               <button
@@ -281,10 +299,10 @@ export function AdminBottomNav({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                    Refresh Incident Queue
+                    Refresh incident queue
                   </div>
                   <div className="text-[11px] text-spruce-500">
-                    Fetch newest customer reports & status updates
+                    Fetch newest customer reports &amp; status updates
                   </div>
                 </div>
               </button>
@@ -316,7 +334,7 @@ export function AdminBottomNav({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                    Triage Unassigned ({unassignedCount})
+                    Triage unassigned ({unassignedCount})
                   </div>
                   <div className="text-[11px] text-spruce-500">
                     Jump straight into unassigned ticket claiming
@@ -351,7 +369,7 @@ export function AdminBottomNav({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                    Filter Urgent Incidents ({urgentCount})
+                    Filter urgent incidents ({urgentCount})
                   </div>
                   <div className="text-[11px] text-spruce-500">
                     Focus on production blockers and high priority SLAs
@@ -387,7 +405,7 @@ export function AdminBottomNav({
                   </div>
                   <div>
                     <div className="text-xs font-bold text-spruce-950 dark:text-white">
-                      Invite Support Engineer
+                      Invite support engineer
                     </div>
                     <div className="text-[11px] text-spruce-500">
                       Generate secure invitation code for onboarding
@@ -404,11 +422,12 @@ export function AdminBottomNav({
               onClick={() => setIsQuickActionSheetOpen(false)}
               className="w-full text-xs"
             >
-              Close Actions
+              Close actions
             </Button>
-          </div>
+          </motion.div>
         </div>
       )}
+    </AnimatePresence>
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -117,7 +118,7 @@ export function PortalKnowledgeBase() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold text-spruce-950 dark:text-white">
-                Self-Service Knowledge Base & FAQs
+                Self-service knowledge base &amp; FAQs
               </h2>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300 mt-0.5">
                 Instant troubleshooting guides for technical support inquiries
@@ -160,7 +161,7 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              All Guides ({KNOWLEDGE_BASE_ARTICLES.length})
+              All guides ({KNOWLEDGE_BASE_ARTICLES.length})
             </button>
             <button
               type="button"
@@ -171,7 +172,7 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              Technical Support ({techCount})
+              Technical support ({techCount})
             </button>
             <button
               type="button"
@@ -182,7 +183,7 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              General Scope ({generalCount})
+              General scope ({generalCount})
             </button>
           </div>
         </CardContent>
@@ -271,8 +272,17 @@ export function PortalKnowledgeBase() {
                 </div>
 
                 {/* Expanded Troubleshooting Steps and Guide Content */}
-                {isExpanded && (
-                  <div className="border-t border-spruce-100 dark:border-spruce-800 bg-spruce-50/50 dark:bg-spruce-950/40 p-4 sm:p-6 space-y-4">
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      key={`guide-${article.id}`}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                      className="overflow-hidden border-t border-spruce-100 dark:border-spruce-800 bg-spruce-50/50 dark:bg-spruce-950/40"
+                    >
+                      <div className="p-4 sm:p-6 space-y-4">
                     {/* Markdown Body */}
                     {article.body && (
                       <div className="prose prose-sm dark:prose-invert max-w-none text-xs sm:text-sm text-spruce-800 dark:text-spruce-200 border-b border-spruce-200/60 dark:border-spruce-800 pb-3 mb-2">
@@ -365,7 +375,9 @@ export function PortalKnowledgeBase() {
                       </div>
                     </div>
                   </div>
-                )}
+                </motion.div>
+              )}
+            </AnimatePresence>
               </div>
             );
           })}

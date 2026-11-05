@@ -5,7 +5,7 @@ import { Input } from "@ui/input";
 import { Label } from "@ui/label";
 import { Button } from "@ui/button";
 import { Badge } from "@ui/badge";
-import { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 export interface VerifiedInviteInfo {
   valid: boolean;
@@ -32,7 +32,7 @@ export interface RegisterFormProps {
   onVerifyInvite: (code: string) => void;
   error: string | null;
   isSubmitting: boolean;
-  onSubmit: (e: FormEvent) => void;
+  onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
 }
 
 export function RegisterForm({

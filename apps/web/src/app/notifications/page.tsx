@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -44,15 +45,30 @@ export default function NotificationsPage() {
     });
   }, [user, ensureSessionVerified, router]);
 
+  const queryKey = useMemo(
+    () => ["notifications", user?.id || "me"],
+    [user?.id],
+  );
+
   const { data, isLoading, refetch, isFetching } =
     useQuery<NotificationListResponse>({
-      queryKey: ["notifications", "full-list"],
+      queryKey,
       queryFn: async () => {
         const res = (await notificationsControllerGetMyNotifications()) as any;
         return res;
       },
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
       refetchInterval: 15000,
     });
+
+  // Always automatically fetch latest notifications as soon as user navigates to this page
+  useEffect(() => {
+    if (user?.id) {
+      void refetch();
+    }
+  }, [user?.id, refetch]);
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -177,14 +193,28 @@ export default function NotificationsPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredNotifications.map((notif) => (
-                <NotificationItem
-                  key={notif.id}
-                  notification={notif}
-                  onMarkRead={(id) => markReadMutation.mutate(id)}
-                  onOpenTicket={handleOpenTicket}
-                />
-              ))}
+              <AnimatePresence initial={false}>
+                {filteredNotifications.map((notif) => (
+                  <motion.div
+                    key={notif.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{
+                      opacity: 0,
+                      height: 0,
+                      marginBottom: 0,
+                      overflow: "hidden",
+                    }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    <NotificationItem
+                      notification={notif}
+                      onMarkRead={(id) => markReadMutation.mutate(id)}
+                      onOpenTicket={handleOpenTicket}
+                    />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             </div>
           )}
         </div>

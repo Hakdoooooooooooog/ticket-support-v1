@@ -1,56 +1,69 @@
-import { cn } from "@lib/helpers"
-import { ButtonHTMLAttributes, forwardRef, HTMLAttributes, KeyboardEvent, useEffect } from "react"
+"use client";
+
+import { cn } from "@lib/helpers";
+import { ButtonHTMLAttributes, forwardRef, HTMLAttributes, useEffect } from "react";
+import { motion, AnimatePresence, HTMLMotionProps } from "framer-motion";
 
 interface ModalProps extends HTMLAttributes<HTMLDivElement> {
-    isOpen: boolean;
-    onClose: () => void;
+  isOpen: boolean;
+  onClose: () => void;
 }
 
-const Modal = forwardRef<HTMLDivElement, ModalProps>(({isOpen, onClose, className, children, ...props}, ref) =>{
-    
+const Modal = forwardRef<HTMLDivElement, ModalProps>(
+  ({ isOpen, onClose, className, children, ...props }, ref) => {
     // Close on Escape Key
     useEffect(() => {
-        const handleKeyDown = (e:globalThis.KeyboardEvent) => {
-            if(e.key === "Escape") onClose();
-        };
-        
-        if(isOpen) {
-            document.body.style.overflow = "hidden";
-            window.addEventListener("keydown", handleKeyDown);
-        }
+      const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+        if (e.key === "Escape") onClose();
+      };
 
-        return () => {
-            document.body.style.overflow = "auto";
-            window.removeEventListener("keydown", handleKeyDown);
-        }
+      if (isOpen) {
+        document.body.style.overflow = "hidden";
+        window.addEventListener("keydown", handleKeyDown);
+      }
+
+      return () => {
+        document.body.style.overflow = "auto";
+        window.removeEventListener("keydown", handleKeyDown);
+      };
     }, [onClose, isOpen]);
 
-    if (!isOpen) return null;
-
     return (
-        <div
-        ref={ref}
-        role="dialog"
-        aria-modal={true}
-        className={cn("fixed inset-0 z-50 overflow-y-auto m-auto size-fit", className)}
-        {...props}
-        aria-hidden={!isOpen}
-    >
-        {children}
-    </div>
-    )
-})
+      <AnimatePresence>
+        {isOpen && (
+          <div
+            ref={ref}
+            role="dialog"
+            aria-modal={true}
+            className={cn(
+              "fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4",
+              className
+            )}
+            {...props}
+            aria-hidden={!isOpen}
+          >
+            {children}
+          </div>
+        )}
+      </AnimatePresence>
+    );
+  }
+);
 
 Modal.displayName = "Modal";
 
 const ModalOverlay = forwardRef<
   HTMLDivElement,
-  HTMLAttributes<HTMLDivElement>
+  HTMLMotionProps<"div">
 >(({ className, ...props }, ref) => (
-  <div
+  <motion.div
     ref={ref}
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    exit={{ opacity: 0 }}
+    transition={{ duration: 0.18 }}
     className={cn(
-      "fixed inset-0 z-[-1] bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in",
+      "fixed inset-0 z-[-1] bg-black/70 backdrop-blur-xs",
       className
     )}
     {...props}
@@ -61,12 +74,16 @@ ModalOverlay.displayName = "ModalOverlay";
 
 const ModalContent = forwardRef<
   HTMLDivElement,
-  HTMLAttributes<HTMLDivElement>
+  HTMLMotionProps<"div">
 >(({ className, ...props }, ref) => (
-  <div
+  <motion.div
     ref={ref}
+    initial={{ opacity: 0, scale: 0.95, y: 8 }}
+    animate={{ opacity: 1, scale: 1, y: 0 }}
+    exit={{ opacity: 0, scale: 0.95, y: 8 }}
+    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
     className={cn(
-      "relative flex flex-col w-full max-h-[90vh] rounded-xl border border-spruce-800/80 bg-[#0d2226] text-spruce-100 shadow-2xl transition-all overflow-hidden",
+      "relative flex flex-col w-full max-h-[90vh] rounded-xl border border-spruce-800/80 bg-[#0d2226] text-spruce-100 shadow-2xl overflow-hidden",
       className
     )}
     {...props}
