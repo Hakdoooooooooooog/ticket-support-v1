@@ -1,0 +1,53 @@
+name: 'Setup Monorepo Environment'
+description: 'Sets up Node.js, npm dependencies, Turborepo caching, and optional Prisma client'
+
+inputs:
+  node-version:
+    description: 'Node.js runtime version'
+    required: false
+    default: '24'
+  prisma-generate:
+    description: 'Whether to generate Prisma 7 client types'
+    required: false
+    default: 'false'
+  cache-next:
+    description: 'Whether to cache Next.js compiler build artifacts'
+    required: false
+    default: 'false'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Node.js ${{ inputs.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: 'npm'
+        cache-dependency-path: package-lock.json
+
+    - name: Restore Turborepo Cache
+      uses: actions/cache@v4
+      with:
+        path: .turbo
+        key: turbo-${{ runner.os }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-
+
+    - name: Restore Next.js Compiler Cache
+      if: ${{ inputs.cache-next == 'true' }}
+      uses: actions/cache@v4
+      with:
+        path: apps/web/.next/cache
+        key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/web/src/**') }}
+        restore-keys: |
+          nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+          nextjs-${{ runner.os }}-
+
+    - name: Install Monorepo Dependencies
+      shell: bash
+      run: npm install --prefer-offline --no-audit --no-fund
+
+    - name: Generate Prisma 7 Client Types
+      if: ${{ inputs.prisma-generate == 'true' }}
+      shell: bash
+      run: npm run db:generate --workspace=api
