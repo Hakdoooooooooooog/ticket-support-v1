@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, animate } from 'framer-motion';
 import { Button } from '@ui/button';
 import {
   ZoomIn,
@@ -22,20 +22,40 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
   const [cachedImage, setCachedImage] = useState<DecryptedAttachmentResult | null>(image);
   const [scale, setScale] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const isDraggingRef = useRef(false);
+  const lastToggleTimeRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Recenter coordinates smoothly back to (0, 0)
+  const recenterCoordinates = () => {
+    animate(x, 0, { type: 'spring', damping: 25, stiffness: 300 });
+    animate(y, 0, { type: 'spring', damping: 25, stiffness: 300 });
+  };
+
+  const handleReset = () => {
+    setScale(1);
+    setRotation(0);
+    recenterCoordinates();
+  };
 
   useEffect(() => {
     if (image) {
       setCachedImage(image);
       setScale(1);
       setRotation(0);
+      x.set(0);
+      y.set(0);
     }
-  }, [image]);
+  }, [image, x, y]);
 
-  const handleReset = () => {
-    setScale(1);
-    setRotation(0);
-  };
+  // Whenever scale zooms back out to 1x or below, automatically snap back to dead center
+  useEffect(() => {
+    if (scale <= 1) {
+      recenterCoordinates();
+    }
+  }, [scale]);
 
   const handleZoomIn = () => {
     setScale((prev) => Math.min(Number((prev + 0.25).toFixed(2)), 4));
@@ -49,11 +69,25 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
     setRotation((prev) => (prev + 90) % 360);
   };
 
-  const handleToggleZoom = () => {
-    if (scale === 1) {
-      setScale(2);
-    } else {
+  // Robust double-click toggle with spam protection (350ms debounce lock)
+  const handleToggleZoom = (e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+    if (isDraggingRef.current) return;
+
+    const now = Date.now();
+    // Guard against click-spamming: prevent rapid toggling within 350ms burst
+    if (now - lastToggleTimeRef.current < 350) {
+      return;
+    }
+    lastToggleTimeRef.current = now;
+
+    if (scale > 1 || rotation !== 0) {
       handleReset();
+    } else {
+      setScale(2);
     }
   };
 
@@ -152,7 +186,7 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
                   size="sm"
                   onClick={handleToggleZoom}
                   className="h-8 px-2.5 text-xs font-mono text-spruce-700 dark:text-spruce-300 min-w-[54px]"
-                  title="Click to toggle between Fit and 200%"
+                  title="Click to toggle between Fit (100%) and 200%"
                 >
                   {Math.round(scale * 100)}%
                 </Button>
@@ -229,22 +263,28 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
             <div
               ref={containerRef}
               onWheel={handleWheel}
-              className="relative flex-1 w-full overflow-hidden bg-spruce-950 flex items-center justify-center p-4 touch-none"
+              onDoubleClick={handleToggleZoom}
+              className="relative flex-1 w-full overflow-hidden bg-spruce-950 flex items-center justify-center p-4 touch-none cursor-default"
             >
               <motion.div
                 drag={scale > 1}
                 dragMomentum={false}
+                onDragStart={() => {
+                  isDraggingRef.current = true;
+                }}
+                onDragEnd={() => {
+                  setTimeout(() => {
+                    isDraggingRef.current = false;
+                  }, 120);
+                }}
                 animate={{ scale, rotate: rotation }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                 style={{
+                  x,
+                  y,
                   cursor: scale > 1 ? 'grab' : 'zoom-in',
                 }}
                 whileDrag={{ cursor: 'grabbing' }}
-                onClick={(e) => {
-                  if (scale === 1) {
-                    setScale(2);
-                  }
-                }}
                 onDoubleClick={handleToggleZoom}
                 className="flex items-center justify-center origin-center select-none"
               >
@@ -259,8 +299,8 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
               {/* Bottom Instructions Badge */}
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none bg-spruce-900/80 backdrop-blur-sm text-spruce-300 text-[11px] px-3 py-1 rounded-full border border-spruce-700/60 shadow-sm opacity-75 hover:opacity-100 transition-opacity whitespace-nowrap">
                 {scale > 1
-                  ? 'Drag to pan • Scroll to zoom • Double-click to reset'
-                  : 'Click or scroll to zoom • Esc to close'}
+                  ? 'Double-click or Reset to center • Drag to pan • Scroll to zoom'
+                  : 'Double-click to zoom • Scroll to zoom • Esc to close'}
               </div>
             </div>
           </motion.div>

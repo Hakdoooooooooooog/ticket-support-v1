@@ -32,6 +32,22 @@ describe('TicketLightbox Component & Zoom Functionality', () => {
     expect(content).toContain('download={activeImage.fileName');
   });
 
+  it('verifies coordinate recentering to (0,0) and double-click spam protection', () => {
+    const content = fs.readFileSync(lightboxPath, 'utf-8');
+    // Motion values for x/y
+    expect(content).toContain('useMotionValue');
+    expect(content).toContain('recenterCoordinates');
+    expect(content).toContain('animate(x, 0');
+    expect(content).toContain('animate(y, 0');
+
+    // Automatic snap to center on scale <= 1
+    expect(content).toContain('if (scale <= 1)');
+
+    // Spam click debounce guard
+    expect(content).toContain('lastToggleTimeRef');
+    expect(content).toContain('isDraggingRef');
+  });
+
   it('verifies TicketLightbox is rendered after TicketDetailDrawer in admin/page.tsx for natural stacking', () => {
     const adminContent = fs.readFileSync(adminPagePath, 'utf-8');
     const drawerIndex = adminContent.indexOf('<TicketDetailDrawer');
