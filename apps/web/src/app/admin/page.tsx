@@ -58,7 +58,6 @@ import {
   AdminTicketFilters,
   AdminCannedResponses,
   AdminTeamManagement,
-  AdminTicketAccordionItem,
   AdminReports,
   AdminKnowledgeBase,
   AdminIncidentBanners,
@@ -66,6 +65,8 @@ import {
   AdminSlaPolicies,
   type StaffInviteRecord,
 } from "@components/admin";
+import { TicketCard } from "@components/tickets/ticket-card";
+import { TicketDetailDrawer } from "@components/tickets/ticket-detail-drawer";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 
 export default function AdminDashboardPage() {
@@ -142,6 +143,9 @@ export default function AdminDashboardPage() {
     null,
   );
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<
+    string | null
+  >(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [teamManagementSubtab, setTeamManagementSubtab] = useState<
     "MEMBERS" | "INVITE" | "PROVISION"
@@ -496,6 +500,7 @@ export default function AdminDashboardPage() {
       setPriorityFilter("ALL");
       setSearchQuery("");
       highlightTicket(ticketId);
+      setSelectedDrawerTicketId(ticketId);
     },
     [
       highlightTicket,
@@ -661,6 +666,38 @@ export default function AdminDashboardPage() {
     user,
   ]);
 
+  const activeDrawerTicket = useMemo(() => {
+    const id = selectedDrawerTicketId || highlightedTicketId;
+    if (!id) return null;
+    return tickets.find((t) => t.id === id) || null;
+  }, [selectedDrawerTicketId, highlightedTicketId, tickets]);
+
+  const currentDrawerIndex = useMemo(() => {
+    if (!activeDrawerTicket) return -1;
+    return displayedTickets.findIndex((t) => t.id === activeDrawerTicket.id);
+  }, [activeDrawerTicket, displayedTickets]);
+
+  const handlePrevDrawerTicket = () => {
+    if (currentDrawerIndex > 0) {
+      const prev = displayedTickets[currentDrawerIndex - 1];
+      setSelectedDrawerTicketId(prev.id);
+      highlightTicket(prev.id);
+      void ensureTicketAttachmentsLoaded(prev);
+    }
+  };
+
+  const handleNextDrawerTicket = () => {
+    if (
+      currentDrawerIndex >= 0 &&
+      currentDrawerIndex < displayedTickets.length - 1
+    ) {
+      const next = displayedTickets[currentDrawerIndex + 1];
+      setSelectedDrawerTicketId(next.id);
+      highlightTicket(next.id);
+      void ensureTicketAttachmentsLoaded(next);
+    }
+  };
+
   // Auto-load attachments when expanded
   useEffect(() => {
     displayedTickets.forEach((ticket) => {
@@ -699,89 +736,58 @@ export default function AdminDashboardPage() {
       );
     }
 
-    return displayedTickets.map((ticket) => (
-      <AdminTicketAccordionItem
-        key={ticket.id}
-        ticket={ticket}
-        user={user}
-        agents={agents}
-        isExpanded={Boolean(expandedTicketIds[ticket.id])}
-        onToggleExpanded={toggleTicketExpanded}
-        isViewed={Boolean(viewedTicketIds[ticket.id])}
-        onToggleViewed={(id) => {
-          if (viewedTicketIds[id]) {
-            markTicketUnviewed(id);
-          } else {
-            markTicketViewed(id);
-          }
-        }}
-        highlighted={highlightedTicketId === ticket.id}
-        onUpdateStatus={(id, status) =>
-          updateTicketMutation.mutate({ id, payload: { status } })
-        }
-        onUpdatePriority={(id, priority) =>
-          updateTicketMutation.mutate({ id, payload: { priority } })
-        }
-        onUpdateAssignee={(id, assigneeId) => {
-          updateTicketMutation.mutate({
-            id,
-            payload: {
-              assigneeId,
-              ...(assigneeId && ticket.status === "OPEN"
-                ? { status: "IN_PROGRESS" as const }
-                : {}),
-            },
-          });
-        }}
-        onAutoAssignTicket={(id) => autoAssignMutation.mutate(id)}
-        onClaimTicket={(id) => {
-          if (user?.id) {
-            updateTicketMutation.mutate({
-              id,
-              payload: {
-                assigneeId: user.id,
-                status:
-                  ticket.status === "OPEN" ? "IN_PROGRESS" : ticket.status,
-              },
-            });
-          }
-        }}
-        onDeleteTicket={(id) => deleteTicketMutation.mutate(id)}
-        isUpdating={updateTicketMutation.isPending}
-        isDeleting={deleteTicketMutation.isPending}
-        actionError={actionErrors[ticket.id]}
-        decryptedAttachments={decryptedAttachments}
-        loadingAttachmentKeys={loadingAttachmentKeys}
-        hiddenAttachmentKeys={hiddenAttachmentKeys}
-        onToggleAttachmentVisibility={toggleAttachmentVisibility}
-        onOpenLightbox={setLightboxImage}
-        isHistoryExpanded={Boolean(expandedCommentHistories[ticket.id])}
-        onToggleHistory={toggleCommentHistory}
-        draft={commentDrafts[ticket.id] || ""}
-        onUpdateDraft={setCommentDraft}
-        commentAttachment={commentAttachments[ticket.id]}
-        onSetCommentAttachment={(id, file) =>
-          setCommentAttachments((prev) => ({ ...prev, [id]: file }))
-        }
-        onPostNote={handlePostResolutionNote}
-        isPostingNote={addCommentMutation.isPending}
-        isFollowUpOpen={followUpTicketId === ticket.id}
-        followUpPrompt={followUpPrompt}
-        onSetFollowUpPrompt={setFollowUpPrompt}
-        onToggleFollowUp={(id) => {
-          if (followUpTicketId === id) {
-            closeFollowUpComposer();
-            setFollowUpAttachment(null);
-          } else {
-            openFollowUpComposer(id);
-            setFollowUpAttachment(null);
-          }
-        }}
-        followUpAttachment={followUpAttachment}
-        onSetFollowUpAttachment={setFollowUpAttachment}
-        onSendFollowUp={handleSendFollowUpRequest}
-      />
-    ));
+    return (
+      <div className="space-y-2.5">
+        {displayedTickets.map((ticket) => (
+          <TicketCard
+            key={ticket.id}
+            ticket={ticket}
+            isExpanded={false}
+            isViewed={Boolean(viewedTicketIds[ticket.id])}
+            isHighlighted={
+              highlightedTicketId === ticket.id ||
+              selectedDrawerTicketId === ticket.id
+            }
+            onToggleExpand={(id) => {
+              markTicketViewed(id);
+              setSelectedDrawerTicketId(id);
+              highlightTicket(id);
+              void ensureTicketAttachmentsLoaded(ticket);
+            }}
+            onToggleViewed={(id) => {
+              if (viewedTicketIds[id]) {
+                markTicketUnviewed(id);
+              } else {
+                markTicketViewed(id);
+              }
+            }}
+            currentUserId={user?.id}
+            currentUserRole={user?.role === "AGENT" ? "AGENT" : "ADMIN"}
+            showAssignee={true}
+            onAssignToMe={
+              !resolveTicketAssigneeId(ticket)
+                ? () => {
+                    if (user?.id) {
+                      updateTicketMutation.mutate({
+                        id: ticket.id,
+                        payload: {
+                          assigneeId: user.id,
+                          status:
+                            ticket.status === "OPEN"
+                              ? "IN_PROGRESS"
+                              : ticket.status,
+                        },
+                      });
+                    }
+                  }
+                : undefined
+            }
+            decryptedAttachments={decryptedAttachments}
+            onInspectImage={setLightboxImage}
+          />
+        ))}
+      </div>
+    );
   };
 
   return (
@@ -817,7 +823,7 @@ export default function AdminDashboardPage() {
 
       {/* 3. Main Content Workspace */}
       <div className="lg:pl-64 flex-1 flex flex-col min-w-0">
-        <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8 space-y-6 max-w-7xl w-full mx-auto pb-24 lg:pb-8">
+        <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8 space-y-6 max-w-7xl w-full mx-auto pb-28 lg:pb-8">
           {/* Global Incident Outage & Maintenance Banner */}
           <GlobalIncidentBanner />
 
@@ -954,22 +960,6 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* Expand / Collapse toggle for ticket sections */}
-          {activeSection !== "TEAM_MANAGEMENT" &&
-            activeSection !== "CANNED_RESPONSES" &&
-            displayedTickets.length > 0 && (
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleToggleAllAccordions}
-                  className="h-7 text-xs text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white"
-                >
-                  {allExpanded ? "Collapse All Cards" : "Expand All Cards"}
-                </Button>
-              </div>
-            )}
 
           {/* SECTION 1: DASHBOARD OVERVIEW */}
           {activeSection === "DASHBOARD" && (
@@ -1013,10 +1003,10 @@ export default function AdminDashboardPage() {
 
               {/* Immediate Triage Queue */}
               <div className="space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-bold text-spruce-900 dark:text-white">
-                      Immediate Triage &amp; Unassigned Queue (
+                      Immediate triage &amp; unassigned queue (
                       {displayedTickets.length})
                     </h2>
                     <p className="text-xs text-spruce-500">
@@ -1024,14 +1014,43 @@ export default function AdminDashboardPage() {
                       high-priority active incidents.
                     </p>
                   </div>
-                  <Input
-                    placeholder="Quick search triage queue..."
-                    value={searchQuery}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      setSearchQuery(e.target.value)
-                    }
-                    className="w-full sm:w-64 text-xs h-8"
-                  />
+                  <div className="flex items-center gap-2">
+                    {unassignedTickets.length > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="default"
+                        onClick={() => {
+                          const next = unassignedTickets[0];
+                          if (next && user?.id) {
+                            updateTicketMutation.mutate({
+                              id: next.id,
+                              payload: {
+                                assigneeId: user.id,
+                                status:
+                                  next.status === "OPEN"
+                                    ? "IN_PROGRESS"
+                                    : next.status,
+                              },
+                            });
+                            setSelectedDrawerTicketId(next.id);
+                            highlightTicket(next.id);
+                          }
+                        }}
+                        className="text-xs h-8 whitespace-nowrap"
+                      >
+                        Claim next
+                      </Button>
+                    )}
+                    <Input
+                      placeholder="Quick search triage queue..."
+                      value={searchQuery}
+                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                        setSearchQuery(e.target.value)
+                      }
+                      className="w-full sm:w-56 text-xs h-8"
+                    />
+                  </div>
                 </div>
 
                 {renderTicketList(
@@ -1190,7 +1209,120 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* 4. Mobile Bottom Navigation Bar */}
+      {/* 4. Slide-over Ticket Detail Drawer for Staff Triage */}
+      <TicketDetailDrawer
+        ticket={activeDrawerTicket}
+        isOpen={Boolean(activeDrawerTicket)}
+        onClose={() => {
+          setSelectedDrawerTicketId(null);
+          highlightTicket("");
+        }}
+        onPrevTicket={handlePrevDrawerTicket}
+        onNextTicket={handleNextDrawerTicket}
+        hasPrev={currentDrawerIndex > 0}
+        hasNext={
+          currentDrawerIndex >= 0 &&
+          currentDrawerIndex < displayedTickets.length - 1
+        }
+        currentIndex={currentDrawerIndex}
+        totalTickets={displayedTickets.length}
+        currentUserId={user?.id}
+        currentUserRole={user?.role === "AGENT" ? "AGENT" : "ADMIN"}
+        decryptedAttachments={decryptedAttachments}
+        loadingAttachmentKeys={loadingAttachmentKeys}
+        hiddenAttachmentKeys={hiddenAttachmentKeys}
+        onToggleAttachmentVisibility={toggleAttachmentVisibility}
+        onInspectImage={setLightboxImage}
+        isHistoryExpanded={Boolean(
+          activeDrawerTicket &&
+            expandedCommentHistories[activeDrawerTicket.id],
+        )}
+        onToggleCommentHistory={toggleCommentHistory}
+        onQuickUpdateStatus={(status) => {
+          if (activeDrawerTicket) {
+            updateTicketMutation.mutate({
+              id: activeDrawerTicket.id,
+              payload: { status },
+            });
+          }
+        }}
+        onQuickUpdatePriority={(priority) => {
+          if (activeDrawerTicket) {
+            updateTicketMutation.mutate({
+              id: activeDrawerTicket.id,
+              payload: { priority },
+            });
+          }
+        }}
+        onQuickAssign={(assigneeId) => {
+          if (activeDrawerTicket) {
+            updateTicketMutation.mutate({
+              id: activeDrawerTicket.id,
+              payload: {
+                assigneeId: assigneeId || null,
+                ...(assigneeId && activeDrawerTicket.status === "OPEN"
+                  ? { status: "IN_PROGRESS" as const }
+                  : {}),
+              },
+            });
+          }
+        }}
+        onAssignToMe={() => {
+          if (activeDrawerTicket && user?.id) {
+            updateTicketMutation.mutate({
+              id: activeDrawerTicket.id,
+              payload: {
+                assigneeId: user.id,
+                status:
+                  activeDrawerTicket.status === "OPEN"
+                    ? "IN_PROGRESS"
+                    : activeDrawerTicket.status,
+              },
+            });
+          }
+        }}
+        onAutoAssign={() => {
+          if (activeDrawerTicket) {
+            autoAssignMutation.mutate(activeDrawerTicket.id);
+          }
+        }}
+        assigneeOptions={agents}
+        onDeleteTicket={(id) => deleteTicketMutation.mutate(id)}
+        isDeleting={deleteTicketMutation.isPending}
+        onPostStaffNote={async (ticketId, content, isInternal, file) => {
+          const encryptedAttachment = file
+            ? await compressAndEncryptImageFile(file)
+            : undefined;
+          await addCommentMutation.mutateAsync({
+            ticketId,
+            content,
+            encryptedAttachment,
+            isInternal,
+          });
+        }}
+        isPostingStaffNote={addCommentMutation.isPending}
+        onSendFollowUp={async (ticket, prompt, file) => {
+          const cleanPrompt = sanitizeText(prompt);
+          const followUpNote = cleanPrompt
+            ? `[FOLLOW-UP REQUESTED] ${cleanPrompt}`
+            : "[FOLLOW-UP REQUESTED] Additional information or screenshot requested by IT Support.";
+          const encryptedAttachment = file
+            ? await compressAndEncryptImageFile(file)
+            : undefined;
+          await updateTicketMutation.mutateAsync({
+            id: ticket.id,
+            payload: {
+              status: "NEEDS_INFO",
+              amendmentNote: followUpNote,
+              actorId: user?.id,
+              ...(encryptedAttachment ? { encryptedAttachment } : {}),
+            },
+          });
+        }}
+        isSendingFollowUp={updateTicketMutation.isPending}
+      />
+
+      {/* 5. Mobile Bottom Navigation Bar */}
       <AdminBottomNav
         user={user}
         activeSection={activeSection}

@@ -39,7 +39,7 @@ export function AdminBottomNav({
       {/* Mobile Bottom Navigation Bar (<lg) */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-md border-t border-spruce-200/90 dark:border-spruce-800/90 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-safe select-none"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-spruce-950 border-t border-spruce-200 dark:border-spruce-800 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] pb-safe select-none"
       >
         <div className="grid grid-cols-5 items-center justify-around h-16 max-w-lg mx-auto px-2">
           {/* Tab 1: Overview / Dashboard */}

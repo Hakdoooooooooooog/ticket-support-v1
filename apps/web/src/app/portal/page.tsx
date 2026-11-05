@@ -35,7 +35,9 @@ export default function CustomerPortalPage() {
   const { activeTab, setActiveTab } = usePortalStore();
 
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
-  const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<string | null>(null);
+  const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<
+    string | null
+  >(null);
 
   const handleSelectTicket = useCallback(
     (ticketId: string) => {
@@ -114,7 +116,8 @@ export default function CustomerPortalPage() {
                 <span className="font-semibold" suppressHydrationWarning>
                   {user?.fullName || "Customer"}
                 </span>
-                . Submit helpdesk requests, track status in real-time, or resolve common issues instantly.
+                . Submit helpdesk requests, track status in real-time, or
+                resolve common issues instantly.
               </p>
             </div>
 
@@ -147,7 +150,7 @@ export default function CustomerPortalPage() {
           <PortalQuickStats />
 
           {/* Module Tab Navigation with Animated Indicator */}
-          <div className="border-b border-spruce-200 dark:border-spruce-800 overflow-x-auto no-scrollbar">
+          <div className="border-b border-spruce-200 dark:border-spruce-800">
             <nav
               className="-mb-px flex space-x-4 sm:space-x-8 relative min-w-max"
               aria-label="Portal Navigation Tabs"
@@ -209,10 +212,12 @@ export default function CustomerPortalPage() {
               <div className="bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800 border-l-4 border-l-spruce-600 dark:border-l-spruce-400 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                 <div className="space-y-0.5">
                   <p className="text-xs sm:text-sm font-bold text-spruce-950 dark:text-white">
-                    Need an immediate resolution without waiting for an engineer?
+                    Need an immediate resolution without waiting for an
+                    engineer?
                   </p>
                   <p className="text-xs text-spruce-600 dark:text-spruce-300">
-                    Self-service fixes are available for VPN gateway timeouts, SSO 2FA locks, Outlook sync, and billing receipts.
+                    Self-service fixes are available for VPN gateway timeouts,
+                    SSO 2FA locks, Outlook sync, and billing receipts.
                   </p>
                 </div>
                 <button
@@ -231,7 +236,9 @@ export default function CustomerPortalPage() {
                 <div className="order-1 lg:order-2 lg:col-span-7">
                   <TicketList
                     selectedTicketId={selectedDrawerTicketId}
-                    onSelectDrawerTicket={(t) => setSelectedDrawerTicketId(t ? t.id : null)}
+                    onSelectDrawerTicket={(t) =>
+                      setSelectedDrawerTicketId(t ? t.id : null)
+                    }
                   />
                 </div>
               </div>

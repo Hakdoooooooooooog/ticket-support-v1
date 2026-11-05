@@ -170,9 +170,9 @@ export function TicketCardHeader({
                           e.stopPropagation();
                           onAssignToMe();
                         }}
-                        className="text-xs text-spruce-600 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-white underline font-medium"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/80 transition-colors cursor-pointer"
                       >
-                        Assign to me
+                        Claim
                       </button>
                     )
                   )}

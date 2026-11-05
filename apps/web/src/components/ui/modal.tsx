@@ -50,7 +50,7 @@ const ModalOverlay = forwardRef<
   <div
     ref={ref}
     className={cn(
-      "fixed inset-0 z-[-1] bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in",
+      "fixed inset-0 z-[-1] bg-black/70 transition-opacity animate-in fade-in",
       className
     )}
     {...props}

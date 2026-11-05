@@ -17,83 +17,92 @@ import { motion, AnimatePresence } from "framer-motion";
 
 export interface TicketCardProps {
   ticket: Ticket;
-  isExpanded: boolean;
-  isViewed: boolean;
-  isHighlighted: boolean;
+  isExpanded?: boolean;
+  isViewed?: boolean;
+  isHighlighted?: boolean;
   onToggleExpand: (id: string) => void;
   onToggleViewed?: (id: string, currentViewed: boolean) => void;
   currentUserId?: string;
   currentUserRole?: "ADMIN" | "AGENT" | "CUSTOMER";
-  decryptedAttachments: Record<string, DecryptedAttachmentResult>;
-  loadingAttachmentKeys: Record<string, boolean>;
-  hiddenAttachmentKeys: Record<string, boolean>;
-  onToggleAttachmentVisibility: (key: string) => void;
-  onInspectImage: (payload: DecryptedAttachmentResult) => void;
-  isHistoryExpanded: boolean;
-  onToggleCommentHistory: (ticketId: string) => void;
-  isAmending: boolean;
-  onOpenAmend: (ticket: Ticket, showFieldEdit: boolean) => void;
-  onCancelAmend: () => void;
-  onConfirmResolution: (ticketId: string) => void;
-  onReopenTicket: (ticketId: string) => void;
-  isResolvingOrReopening: boolean;
-  showFieldEdit: boolean;
-  setShowFieldEdit: Dispatch<SetStateAction<boolean>>;
-  amendTitle: string;
-  setAmendTitle: (val: string) => void;
-  amendDescription: string;
-  setAmendDescription: (val: string) => void;
-  amendPriority: Ticket["priority"];
-  setAmendPriority: (val: Ticket["priority"]) => void;
-  amendNote: string;
-  setAmendNote: (val: string) => void;
-  amendAttachment: any;
-  setAmendAttachment: (val: any) => void;
-  onAmendFileChange: (e: ChangeEvent<HTMLInputElement>) => void;
-  onSubmitAmend: (e: FormEvent) => void;
-  isSubmittingAmend: boolean;
-  isPreparingAmendImage: boolean;
+  decryptedAttachments?: Record<string, DecryptedAttachmentResult>;
+  loadingAttachmentKeys?: Record<string, boolean>;
+  hiddenAttachmentKeys?: Record<string, boolean>;
+  onToggleAttachmentVisibility?: (key: string) => void;
+  onInspectImage?: (payload: DecryptedAttachmentResult) => void;
+  isHistoryExpanded?: boolean;
+  onToggleCommentHistory?: (ticketId: string) => void;
+  showAssignee?: boolean;
+  onAssignToMe?: () => void;
+  enableInlineAccordion?: boolean;
+
+  // Customer inline amendment props (optional)
+  isAmending?: boolean;
+  onOpenAmend?: (ticket: Ticket, showFieldEdit: boolean) => void;
+  onCancelAmend?: () => void;
+  onConfirmResolution?: (ticketId: string) => void;
+  onReopenTicket?: (ticketId: string) => void;
+  isResolvingOrReopening?: boolean;
+  showFieldEdit?: boolean;
+  setShowFieldEdit?: Dispatch<SetStateAction<boolean>>;
+  amendTitle?: string;
+  setAmendTitle?: (val: string) => void;
+  amendDescription?: string;
+  setAmendDescription?: (val: string) => void;
+  amendPriority?: Ticket["priority"];
+  setAmendPriority?: (val: Ticket["priority"]) => void;
+  amendNote?: string;
+  setAmendNote?: (val: string) => void;
+  amendAttachment?: any;
+  setAmendAttachment?: (val: any) => void;
+  onAmendFileChange?: (e: ChangeEvent<HTMLInputElement>) => void;
+  onSubmitAmend?: (e: FormEvent) => void;
+  isSubmittingAmend?: boolean;
+  isPreparingAmendImage?: boolean;
   amendError?: string | null;
 }
 
 export function TicketCard({
   ticket,
-  isExpanded,
-  isViewed,
-  isHighlighted,
+  isExpanded = false,
+  isViewed = true,
+  isHighlighted = false,
   onToggleExpand,
   onToggleViewed,
   currentUserId,
   currentUserRole,
-  decryptedAttachments,
-  loadingAttachmentKeys,
-  hiddenAttachmentKeys,
-  onToggleAttachmentVisibility,
+  decryptedAttachments = {},
+  loadingAttachmentKeys = {},
+  hiddenAttachmentKeys = {},
+  onToggleAttachmentVisibility = () => {},
   onInspectImage,
-  isHistoryExpanded,
-  onToggleCommentHistory,
-  isAmending,
+  isHistoryExpanded = false,
+  onToggleCommentHistory = () => {},
+  showAssignee = false,
+  onAssignToMe,
+  enableInlineAccordion = false,
+
+  isAmending = false,
   onOpenAmend,
   onCancelAmend,
   onConfirmResolution,
   onReopenTicket,
-  isResolvingOrReopening,
-  showFieldEdit,
+  isResolvingOrReopening = false,
+  showFieldEdit = false,
   setShowFieldEdit,
-  amendTitle,
+  amendTitle = "",
   setAmendTitle,
-  amendDescription,
+  amendDescription = "",
   setAmendDescription,
-  amendPriority,
+  amendPriority = "MEDIUM",
   setAmendPriority,
-  amendNote,
+  amendNote = "",
   setAmendNote,
   amendAttachment,
   setAmendAttachment,
   onAmendFileChange,
   onSubmitAmend,
-  isSubmittingAmend,
-  isPreparingAmendImage,
+  isSubmittingAmend = false,
+  isPreparingAmendImage = false,
   amendError,
 }: TicketCardProps) {
   const ticketAttachmentKey = `ticket:${ticket.id}`;
@@ -118,12 +127,14 @@ export function TicketCard({
         isExpanded={isExpanded}
         isViewed={isViewed}
         onToggleExpand={onToggleExpand}
+        showAssignee={showAssignee}
+        onAssignToMe={onAssignToMe}
         decryptedAttachments={decryptedAttachments}
         onInspectImage={onInspectImage}
       />
 
       <AnimatePresence initial={false}>
-        {isExpanded && (
+        {enableInlineAccordion && isExpanded && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
@@ -137,7 +148,7 @@ export function TicketCard({
                   <span>
                     <strong>Follow-up requested:</strong> Support requested additional details or a screenshot on this ticket.
                   </span>
-                  {!isAmending && (
+                  {!isAmending && onOpenAmend && (
                     <Button
                       type="button"
                       size="sm"
@@ -157,25 +168,29 @@ export function TicketCard({
                     <strong>Marked resolved:</strong> Please confirm if your issue is fixed or re-open the ticket if you still need assistance.
                   </span>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={isResolvingOrReopening}
-                      onClick={() => onConfirmResolution(ticket.id)}
-                      className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                    >
-                      Confirm &amp; close ticket
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={isResolvingOrReopening}
-                      onClick={() => onReopenTicket(ticket.id)}
-                      className="h-7 text-xs border-spruce-300 dark:border-spruce-700 hover:bg-spruce-100 dark:hover:bg-spruce-800"
-                    >
-                      Not fixed (re-open)
-                    </Button>
+                    {onConfirmResolution && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isResolvingOrReopening}
+                        onClick={() => onConfirmResolution(ticket.id)}
+                        className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                      >
+                        Confirm &amp; close ticket
+                      </Button>
+                    )}
+                    {onReopenTicket && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isResolvingOrReopening}
+                        onClick={() => onReopenTicket(ticket.id)}
+                        className="h-7 text-xs border-spruce-300 dark:border-spruce-700 hover:bg-spruce-100 dark:hover:bg-spruce-800"
+                      >
+                        Not fixed (re-open)
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
@@ -216,7 +231,7 @@ export function TicketCard({
                     onToggleVisibility={() =>
                       onToggleAttachmentVisibility(ticketAttachmentKey)
                     }
-                    onClickPreview={onInspectImage}
+                    onClickPreview={onInspectImage || (() => {})}
                   />
                 )}
               </div>
@@ -226,7 +241,7 @@ export function TicketCard({
                   <p className="font-semibold text-spruce-700 dark:text-spruce-300">
                     Activity &amp; comments ({commentCount})
                   </p>
-                  {ticket.status !== "CLOSED" && !isAmending && (
+                  {ticket.status !== "CLOSED" && !isAmending && onOpenAmend && (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -256,26 +271,26 @@ export function TicketCard({
                   loadingAttachmentKeys={loadingAttachmentKeys}
                   hiddenAttachmentKeys={hiddenAttachmentKeys}
                   onToggleAttachmentVisibility={onToggleAttachmentVisibility}
-                  onInspectImage={onInspectImage}
+                  onInspectImage={onInspectImage || (() => {})}
                 />
               </div>
 
-              {isAmending && (
+              {isAmending && onCancelAmend && onSubmitAmend && (
                 <TicketAmendmentForm
                   ticket={ticket}
                   showFieldEdit={showFieldEdit}
-                  setShowFieldEdit={setShowFieldEdit}
+                  setShowFieldEdit={setShowFieldEdit as any}
                   amendTitle={amendTitle}
-                  setAmendTitle={setAmendTitle}
+                  setAmendTitle={setAmendTitle as any}
                   amendDescription={amendDescription}
-                  setAmendDescription={setAmendDescription}
+                  setAmendDescription={setAmendDescription as any}
                   amendPriority={amendPriority}
-                  setAmendPriority={setAmendPriority}
+                  setAmendPriority={setAmendPriority as any}
                   amendNote={amendNote}
-                  setAmendNote={setAmendNote}
+                  setAmendNote={setAmendNote as any}
                   amendAttachment={amendAttachment}
-                  setAmendAttachment={setAmendAttachment}
-                  onFileChange={onAmendFileChange}
+                  setAmendAttachment={setAmendAttachment as any}
+                  onFileChange={onAmendFileChange as any}
                   onCancel={onCancelAmend}
                   onSubmit={onSubmitAmend}
                   isSubmitting={isSubmittingAmend}
