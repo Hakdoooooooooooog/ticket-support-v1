@@ -26,7 +26,9 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 - **Dual-Token Authentication**: In-memory JWT access tokens, rotating HTTP-only refresh cookies with token family reuse detection, and invite-only staff provisioning.
 - **Reporting & Analytics**: Real-time KPI dashboards, interactive 5-star customer satisfaction (CSAT) ratings, agent leaderboards, and RFC 4180 CSV exports.
 - **Global Incident Banners**: Live broadcast banners for ongoing service disruptions and scheduled maintenance.
-- **Canned Responses**: Pre-built troubleshooting templates embedded in the resolution note composer.
+- **Canned Responses**: Pre-built troubleshooting templates embedded in the resolution note composer with dynamic placeholder interpolation (`{{customer_name}}`, `{{ticket_id}}`, `{{ticket_title}}`, `{{agent_name}}`).
+- **Physics-Based Exit Animations & Cached Transitions**: Framer Motion (`<AnimatePresence>`) exit cycles across all modals, drawers, popovers, accordions, and alerts, combined with cached exit state protocols preventing visual DOM unmount blanking.
+- **Session & Notification State Synchronization**: Tab-scoped session isolation, automated unread badge count synchronization, and proactive notification fetching on navigation.
 - **Edge Route Protection**: Server-side route guarding with instant redirection for unauthenticated visitors and pre-paint theme hydration.
 
 ---
@@ -35,7 +37,7 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 
 | Layer | Technologies |
 |:---|:---|
-| **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, TanStack Query v5, Orval, Zustand, Radix UI, Lucide Icons |
+| **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Orval, Zustand, Radix UI, Lucide Icons |
 | **Backend** | NestJS 12 (Node.js ESM), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), AWS SDK v3, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
 | **Database & Cache** | PostgreSQL 16, Redis 7 (rate limiting & cache) |
 | **Object Storage** | S3 / MinIO (`pgsty/silo`) for encrypted diagnostic attachments |
