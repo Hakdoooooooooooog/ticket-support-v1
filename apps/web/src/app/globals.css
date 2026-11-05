@@ -30,6 +30,17 @@
 }
 
 :root {
+  --color-spruce-950: #092635; /* Deep Midnight Spruce - Canvas Base in dark mode */
+  --color-spruce-900: #0f3344; /* Deep Pine Background */
+  --color-spruce-800: #1b4242; /* Deep Forest Slate - Surface cards & sidebar */
+  --color-spruce-700: #265555; /* Subtle borders & elevated surfaces */
+  --color-spruce-600: #3f6a5e; /* Intermediate spruce */
+  --color-spruce-500: #5c8374; /* Muted Sage Green - Metadata, secondary actions, soft borders */
+  --color-spruce-400: #7da697; /* Intermediate Sage */
+  --color-spruce-300: #9ec8b9; /* Seafoam Mint - Primary interactive highlights & glow */
+  --color-spruce-200: #c4e0d6; /* Light mode card borders & subtle accents */
+  --color-spruce-100: #dcebe4; /* Light mode elevated container & active pill fill */
+  --color-spruce-50:  #eaf1ed; /* Light mode canvas background (60% dominant base) */
   --background: #eaf1ed;
   --foreground: #092635;
 }

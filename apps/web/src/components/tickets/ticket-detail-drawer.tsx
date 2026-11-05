@@ -371,7 +371,7 @@ export function TicketDetailDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 280 }}
-            className="relative w-full max-w-2xl h-full ts-drawer-panel flex flex-col z-10 shadow-2xl overflow-hidden"
+            className="relative w-full max-w-2xl h-full bg-white dark:bg-spruce-900 border-l border-spruce-200 dark:border-spruce-800 text-spruce-950 dark:text-spruce-50 ts-drawer-panel flex flex-col z-10 shadow-2xl overflow-hidden"
           >
           {/* Header Bar */}
           <div className="px-5 py-3.5 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 bg-white dark:bg-spruce-900 shrink-0">
@@ -551,7 +551,7 @@ export function TicketDetailDrawer({
           )}
 
           {/* Scrollable Content Container */}
-          <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5 overscroll-contain">
+          <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5 overscroll-contain bg-white dark:bg-spruce-900">
             {/* Customer Progress Steps */}
             {isCustomer && (
               <div className="p-3.5 rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/50 dark:bg-spruce-950/40 space-y-2.5">
