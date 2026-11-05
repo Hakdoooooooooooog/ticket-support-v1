@@ -18,6 +18,8 @@ import { StorageModule } from './storage/storage.module.js';
 import { IncidentBannersModule } from './incident-banners/incident-banners.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { SlaModule } from './sla/sla.module.js';
+import { SettingsModule } from './settings/settings.module.js';
+import { DiscordIntegrationModule } from './integrations/discord/discord-integration.module.js';
 import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storage.js';
 
 @Module({
@@ -58,6 +60,8 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storag
     KnowledgeBaseModule,
     StorageModule,
     IncidentBannersModule,
+    SettingsModule,
+    DiscordIntegrationModule,
   ],
   controllers: [AppController],
   providers: [

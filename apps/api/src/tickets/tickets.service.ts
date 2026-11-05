@@ -24,6 +24,8 @@ import { RealtimeService } from '../realtime/realtime.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { SlaService } from '../sla/sla.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
 
 export interface TicketActorContext {
   id: string;
@@ -47,6 +49,8 @@ export class TicketsService implements OnModuleInit {
     @Optional() private readonly storageService?: StorageService,
     @Optional() private readonly auditService?: AuditService,
     @Optional() private readonly slaService?: SlaService,
+    @Optional() private readonly settingsService?: SettingsService,
+    @Optional() private readonly discordService?: DiscordIntegrationService,
   ) {}
 
   /**
@@ -159,18 +163,27 @@ export class TicketsService implements OnModuleInit {
 
     if (filters?.actor?.role === 'CUSTOMER') {
       where.creatorId = filters.actor.id;
+    } else if (filters?.actor?.role === 'AGENT') {
+      where.OR = [{ assigneeId: filters.actor.id }, { assigneeId: null }];
     }
 
     const trimmedSearch = filters?.search?.trim();
     if (trimmedSearch) {
       const idQuery = trimmedSearch.replace(/^#/, '');
-      where.OR = [
+      const searchConditions = [
         ...(idQuery ? [{ id: { contains: idQuery, mode: 'insensitive' } }] : []),
         { title: { contains: trimmedSearch, mode: 'insensitive' } },
         { description: { contains: trimmedSearch, mode: 'insensitive' } },
         { creator: { fullName: { contains: trimmedSearch, mode: 'insensitive' } } },
         { creator: { email: { contains: trimmedSearch, mode: 'insensitive' } } },
       ];
+
+      if (where.OR) {
+        where.AND = [{ OR: where.OR }, { OR: searchConditions }];
+        delete where.OR;
+      } else {
+        where.OR = searchConditions;
+      }
     }
 
     const hasWhereConditions = Object.keys(where).length > 0;
@@ -194,7 +207,13 @@ export class TicketsService implements OnModuleInit {
       throw new NotFoundException(`Ticket with ID "${id}" not found`);
     }
 
-    this.assertCustomerOwnership(ticket as { creatorId?: string }, actor, 'view this ticket');
+    if (actor?.role === 'CUSTOMER') {
+      this.assertCustomerOwnership(ticket as { creatorId?: string }, actor, 'view this ticket');
+    } else if (actor?.role === 'AGENT') {
+      if (ticket.assigneeId && ticket.assigneeId !== actor.id) {
+        throw new ForbiddenException('You do not have permission to view this ticket');
+      }
+    }
 
     return this.presentTicket(ticket, actor);
   }
@@ -262,72 +281,149 @@ export class TicketsService implements OnModuleInit {
     tx: any,
     specialty?: string | null,
   ): Promise<{ id: string; fullName: string; email: string } | null> {
-    if (!tx?.user?.findFirst) {
+    if (!tx?.user?.findFirst && !tx?.user?.findMany) {
       return null;
     }
 
     try {
-      // 1. Skill-based: If a specialty was detected, find an AGENT possessing that specialty
-      if (specialty) {
-        const specialist = await tx.user.findFirst({
-          where: {
-            role: 'AGENT',
-            specialties: { has: specialty },
-          },
-          orderBy: [
-            { lastAssignedAt: 'asc' },
-            { createdAt: 'asc' },
-          ],
-          select: { id: true, fullName: true, email: true },
-        });
+      let maxActiveTickets = 5;
+      let autoAssignEnabled = true;
 
-        if (specialist) {
-          return specialist;
+      if (this.settingsService) {
+        try {
+          const settings = await this.settingsService.getSettings();
+          maxActiveTickets = settings.maxActiveTicketsPerAgent;
+          autoAssignEnabled = settings.autoAssignEnabled;
+        } catch {
+          // fallback to defaults
         }
       }
 
-      // 2. Try finding an agent assigned specifically to this department
-      let nextAgent = await tx.user.findFirst({
-        where: {
-          role: 'AGENT',
-          department,
-        },
-        orderBy: [
-          { lastAssignedAt: 'asc' },
-          { createdAt: 'asc' },
-        ],
-        select: { id: true, fullName: true, email: true },
-      });
+      if (!autoAssignEnabled) {
+        return null;
+      }
 
-      // 3. If no department-specific agent, find any active AGENT (general pool)
-      if (!nextAgent) {
-        nextAgent = await tx.user.findFirst({
+      const activeStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_ON_CUSTOMER'];
+
+      const pickLeastLoaded = (candidates: any[]) => {
+        if (!candidates || candidates.length === 0) return null;
+
+        const eligible = candidates.filter((c) => {
+          const load = c._count?.assignedTickets ?? 0;
+          return load < maxActiveTickets;
+        });
+
+        if (eligible.length === 0) return null;
+
+        eligible.sort((a, b) => {
+          const loadA = a._count?.assignedTickets ?? 0;
+          const loadB = b._count?.assignedTickets ?? 0;
+          if (loadA !== loadB) return loadA - loadB;
+          const timeA = a.lastAssignedAt ? new Date(a.lastAssignedAt).getTime() : 0;
+          const timeB = b.lastAssignedAt ? new Date(b.lastAssignedAt).getTime() : 0;
+          if (timeA !== timeB) return timeA - timeB;
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        });
+
+        return {
+          id: eligible[0].id,
+          fullName: eligible[0].fullName,
+          email: eligible[0].email,
+        };
+      };
+
+      const selectFields = {
+        id: true,
+        fullName: true,
+        email: true,
+        lastAssignedAt: true,
+        createdAt: true,
+        _count: {
+          select: {
+            assignedTickets: {
+              where: { status: { in: activeStatuses } },
+            },
+          },
+        },
+      };
+
+      if (typeof tx.user.findMany === 'function') {
+        // 1. Skill-based specialist
+        if (specialty) {
+          const specialists = await tx.user.findMany({
+            where: {
+              role: 'AGENT',
+              specialties: { has: specialty },
+            },
+            select: selectFields,
+          });
+          const chosen = pickLeastLoaded(specialists);
+          if (chosen) return chosen;
+        }
+
+        // 2. Department-specific agent
+        const deptAgents = await tx.user.findMany({
           where: {
             role: 'AGENT',
+            department,
           },
-          orderBy: [
-            { lastAssignedAt: 'asc' },
-            { createdAt: 'asc' },
-          ],
+          select: selectFields,
+        });
+        const chosenDept = pickLeastLoaded(deptAgents);
+        if (chosenDept) return chosenDept;
+
+        // 3. General pool active AGENTs
+        const generalAgents = await tx.user.findMany({
+          where: { role: 'AGENT' },
+          select: selectFields,
+        });
+        const chosenGeneral = pickLeastLoaded(generalAgents);
+        if (chosenGeneral) return chosenGeneral;
+
+        // 4. Fallback: Any active ADMIN
+        const admins = await tx.user.findMany({
+          where: { role: 'ADMIN' },
+          select: selectFields,
+        });
+        return pickLeastLoaded(admins);
+      } else {
+        // Fallback for mock environments
+        if (specialty) {
+          const specialist = await tx.user.findFirst({
+            where: {
+              role: 'AGENT',
+              specialties: { has: specialty },
+            },
+            orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
+            select: { id: true, fullName: true, email: true },
+          });
+          if (specialist) return specialist;
+        }
+
+        let nextAgent = await tx.user.findFirst({
+          where: { role: 'AGENT', department },
+          orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
           select: { id: true, fullName: true, email: true },
         });
-      }
 
-      // 4. Fallback: Any active ADMIN so tickets are never left untriaged
-      if (!nextAgent) {
-        nextAgent = await tx.user.findFirst({
-          where: {
-            role: 'ADMIN',
-          },
-          orderBy: [
-            { lastAssignedAt: 'asc' },
-            { createdAt: 'asc' },
-          ],
-          select: { id: true, fullName: true, email: true },
-        });
-      }
+        if (!nextAgent) {
+          nextAgent = await tx.user.findFirst({
+            where: { role: 'AGENT' },
+            orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
+            select: { id: true, fullName: true, email: true },
+          });
+        }
 
-      return nextAgent;
+        if (!nextAgent) {
+          nextAgent = await tx.user.findFirst({
+            where: { role: 'ADMIN' },
+            orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
+            select: { id: true, fullName: true, email: true },
+          });
+        }
+
+        return nextAgent;
+      }
     } catch {
       return null;
     }
@@ -464,6 +560,32 @@ export class TicketsService implements OnModuleInit {
           createdAt: record.createdAt.toISOString(),
         },
       });
+    }
+
+    if (this.discordService) {
+      this.discordService
+        .notifyTicketCreated({
+          id: record.id,
+          title: record.title,
+          description: record.description,
+          status: record.status,
+          priority: record.priority,
+          department: record.department,
+          creatorEmail: user.email,
+          creatorName: user.fullName,
+          assigneeName: assignedAgent?.fullName || null,
+        })
+        .then((discordResult) => {
+          if (discordResult?.discordThreadId && typeof this.prisma?.ticket?.update === 'function') {
+            this.prisma.ticket
+              .update({
+                where: { id: record.id },
+                data: { discordThreadId: discordResult.discordThreadId },
+              })
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
     }
 
     return this.presentTicket(record, actor);
@@ -764,6 +886,11 @@ export class TicketsService implements OnModuleInit {
 
         // Support agents cannot modify status or priority of tickets assigned to other staff
         const isClaiming = dto.assigneeId === actor.id;
+        if (isClaiming && existingAssigneeId && existingAssigneeId !== actor.id) {
+          throw new ConflictException(
+            'This ticket has already been claimed by another team member.',
+          );
+        }
         if (existingAssigneeId && existingAssigneeId !== actor.id && !isClaiming) {
           throw new ForbiddenException(
             'Only the assigned support engineer or an administrator can update this ticket.',
@@ -1013,6 +1140,33 @@ export class TicketsService implements OnModuleInit {
             updatedBy: actor?.id,
           },
         });
+      }
+
+      if (
+        dto.status === 'RESOLVED' &&
+        (existingTicket as any).status !== 'RESOLVED' &&
+        this.discordService
+      ) {
+        this.discordService
+          .notifyTicketResolved(
+            {
+              id: updated.id,
+              title: updated.title,
+              description: updated.description,
+              status: updated.status,
+              priority: updated.priority,
+              department: updated.department,
+              discordThreadId: (existingTicket as any).discordThreadId,
+            },
+            {
+              fullName:
+                actor?.role === 'CUSTOMER'
+                  ? (existingTicket as any).creator?.fullName
+                  : actor?.email,
+              email: actor?.email,
+            },
+          )
+          .catch(() => {});
       }
 
       return this.presentTicket(updated, actor);

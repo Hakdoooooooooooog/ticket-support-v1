@@ -155,6 +155,7 @@ model Ticket {
   resolutionWarnedAt       DateTime?
   firstResponseBreachedAt  DateTime?
   resolutionBreachedAt     DateTime?
+  discordThreadId          String?
 
   @@index([creatorId, status, title])
   @@index([department, status, createdAt])
@@ -394,3 +395,19 @@ model SlaPolicy {
   @@unique([priority, department])
   @@map("sla_policies")
 }
+
+model SystemSettings {
+  id                          String   @id @default("singleton")
+  maxActiveTicketsPerAgent    Int      @default(5)
+  autoAssignEnabled           Boolean  @default(true)
+  offHoursSlaDeferralEnabled  Boolean  @default(true)
+  autoEscalateOnBreachEnabled Boolean  @default(true)
+  discordEnabled              Boolean  @default(false)
+  discordWebhookUrl           String?
+  discordRedactPii            Boolean  @default(false)
+  updatedAt                   DateTime @updatedAt
+  createdAt                   DateTime @default(now())
+
+  @@map("system_settings")
+}
+

@@ -122,15 +122,6 @@ export class PiiRedactingLoggingInterceptor implements NestInterceptor {
 
     const startTime = Date.now();
 
-    // Bypass per-message tap logging for Server-Sent Events (SSE) long-lived streams
-    const isSse =
-      rawUrl.includes('/realtime/stream') ||
-      req.headers?.accept === 'text/event-stream';
-    if (isSse) {
-      this.logger.log(`${method} ${safeUrl} | SSE connection initiated`);
-      return next.handle();
-    }
-
     return next.handle().pipe(
       tap((responseData) => {
         const duration = Date.now() - startTime;

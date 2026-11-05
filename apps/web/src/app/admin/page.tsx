@@ -62,6 +62,7 @@ import {
   AdminIncidentBanners,
   AdminAuditLogs,
   AdminSlaPolicies,
+  AdminOperationalSettings,
   type StaffInviteRecord,
 } from "@components/admin";
 import { TicketCard } from "@components/tickets/ticket-card";
@@ -1164,6 +1165,11 @@ export default function AdminDashboardPage() {
 
           {/* SECTION 10: SLA POLICIES & CALENDARS */}
           {activeSection === "SLA_POLICIES" && user?.role === "ADMIN" && <AdminSlaPolicies />}
+
+          {/* SECTION 11: OPERATIONAL SYSTEM SETTINGS */}
+          {activeSection === "SETTINGS" && user?.role === "ADMIN" && (
+            <AdminOperationalSettings />
+          )}
         </main>
       </div>
 

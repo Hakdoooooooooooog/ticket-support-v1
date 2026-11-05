@@ -13,3 +13,4 @@ export { AdminIncidentBanners } from './admin-incident-banners';
 
 export { AdminAuditLogs } from './admin-audit-logs';
 export { AdminSlaPolicies } from './admin-sla-policies';
+export { AdminOperationalSettings } from './admin-operational-settings';

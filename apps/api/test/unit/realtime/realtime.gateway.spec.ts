@@ -1,0 +1,156 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { RealtimeGateway } from '../../../src/realtime/realtime.gateway.js';
+import { AuthService } from '../../../src/auth/auth.service.js';
+import { PrismaService } from '../../../src/database/prisma.service.js';
+
+describe('RealtimeGateway', () => {
+  let gateway: RealtimeGateway;
+  let authService: AuthService;
+  let prisma: PrismaService;
+  let mockServer: any;
+
+  beforeEach(() => {
+    authService = {
+      verifyJwtToken: vi.fn(),
+    } as unknown as AuthService;
+
+    prisma = {
+      user: {
+        findUnique: vi.fn(),
+      },
+    } as unknown as PrismaService;
+
+    gateway = new RealtimeGateway(authService, prisma);
+
+    mockServer = {
+      to: vi.fn().mockReturnThis(),
+      emit: vi.fn(),
+    };
+    gateway.server = mockServer;
+  });
+
+  it('authenticates valid token during connection and joins role & user rooms', async () => {
+    const mockSocket = {
+      id: 'socket-123',
+      handshake: {
+        auth: { token: 'valid-jwt-token' },
+      },
+      join: vi.fn(),
+      disconnect: vi.fn(),
+      data: {} as any,
+    };
+
+    vi.mocked(authService.verifyJwtToken).mockReturnValue({
+      sub: 'user-1',
+      email: 'agent@example.com',
+      role: 'AGENT',
+    });
+
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
+      email: 'agent@example.com',
+      fullName: 'Agent Smith',
+      role: 'AGENT',
+    } as any);
+
+    await gateway.handleConnection(mockSocket as any);
+
+    expect(mockSocket.disconnect).not.toHaveBeenCalled();
+    expect(mockSocket.data.user).toEqual({
+      id: 'user-1',
+      email: 'agent@example.com',
+      fullName: 'Agent Smith',
+      role: 'AGENT',
+    });
+    expect(mockSocket.join).toHaveBeenCalledWith('user:user-1');
+    expect(mockSocket.join).toHaveBeenCalledWith('role:AGENT');
+    expect(mockSocket.join).toHaveBeenCalledWith('authenticated');
+  });
+
+  it('disconnects unauthenticated connections', async () => {
+    const mockSocket = {
+      id: 'socket-bad',
+      handshake: { auth: {} },
+      disconnect: vi.fn(),
+    };
+
+    await gateway.handleConnection(mockSocket as any);
+    expect(mockSocket.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('tracks viewers and broadcasts presence on ticket:view and ticket:leave', async () => {
+    const mockSocket = {
+      id: 'socket-1',
+      data: {
+        user: {
+          id: 'user-1',
+          email: 'agent@example.com',
+          fullName: 'Agent Smith',
+          role: 'AGENT',
+        },
+      },
+      join: vi.fn(),
+      leave: vi.fn(),
+    };
+
+    await gateway.handleTicketView(mockSocket as any, { ticketId: 'ticket-999' });
+
+    expect(mockSocket.join).toHaveBeenCalledWith('ticket:ticket-999');
+    expect(mockServer.to).toHaveBeenCalledWith('ticket:ticket-999');
+    expect(mockServer.emit).toHaveBeenCalledWith(
+      'ticket:presence',
+      expect.objectContaining({
+        ticketId: 'ticket-999',
+        viewers: expect.arrayContaining([
+          expect.objectContaining({ userId: 'user-1', fullName: 'Agent Smith' }),
+        ]),
+      }),
+    );
+
+    // Leave ticket
+    await gateway.handleTicketLeave(mockSocket as any, { ticketId: 'ticket-999' });
+    expect(mockSocket.leave).toHaveBeenCalledWith('ticket:ticket-999');
+    expect(mockServer.emit).toHaveBeenLastCalledWith(
+      'ticket:presence',
+      expect.objectContaining({
+        ticketId: 'ticket-999',
+        viewers: [],
+      }),
+    );
+  });
+
+  it('relays typing indicator to other viewers in the ticket room', () => {
+    const mockTo = vi.fn().mockReturnValue({ emit: vi.fn() });
+    const mockSocket = {
+      id: 'socket-1',
+      data: {
+        user: {
+          id: 'user-1',
+          email: 'agent@example.com',
+          fullName: 'Agent Smith',
+          role: 'AGENT',
+        },
+      },
+      to: mockTo,
+    };
+
+    gateway.handleTicketTyping(mockSocket as any, {
+      ticketId: 'ticket-999',
+      isTyping: true,
+    });
+
+    expect(mockTo).toHaveBeenCalledWith('ticket:ticket-999');
+  });
+
+  it('broadcasts domain events to target rooms', () => {
+    gateway.broadcastDomainEvent({
+      type: 'TICKET_UPDATED',
+      payload: { id: 'ticket-1', status: 'IN_PROGRESS' },
+      recipientRoles: ['AGENT', 'ADMIN'],
+      timestamp: new Date().toISOString(),
+    });
+
+    expect(mockServer.to).toHaveBeenCalledWith('role:AGENT');
+    expect(mockServer.to).toHaveBeenCalledWith('role:ADMIN');
+  });
+});

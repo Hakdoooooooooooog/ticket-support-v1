@@ -10,7 +10,14 @@ import { PrismaService } from '../database/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
-import { calculateTargetDate, CalendarConfig } from './sla-calculator.util.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
+import {
+  calculateTargetDate,
+  isWithinWorkingWindow,
+  calculateElapsedWorkingMinutes,
+  CalendarConfig,
+} from './sla-calculator.util.js';
 import {
   UpdateSlaPolicyDto,
   CreateBusinessCalendarDto,
@@ -49,6 +56,8 @@ export class SlaService implements OnModuleInit {
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
     @Optional() private readonly realtimeService?: RealtimeService,
+    @Optional() private readonly settingsService?: SettingsService,
+    @Optional() private readonly discordService?: DiscordIntegrationService,
   ) {}
 
   async onModuleInit() {
@@ -184,24 +193,47 @@ export class SlaService implements OnModuleInit {
       return null;
     }
 
+    const is24x7 = priority === TicketPriority.URGENT;
+
     const calendarConfig: CalendarConfig = {
       timezone: policy.calendar?.timezone || 'Asia/Manila',
       workingWindows: policy.calendar?.workingWindows || [],
       holidays: policy.calendar?.holidays || [],
     };
 
+    let effectiveStart = new Date(createdAt);
+
+    if (!is24x7) {
+      let offHoursDeferral = true;
+      if (this.settingsService) {
+        try {
+          const s = await this.settingsService.getSettings();
+          offHoursDeferral = s.offHoursSlaDeferralEnabled;
+        } catch {
+          // fallback to true
+        }
+      }
+
+      if (offHoursDeferral) {
+        const windowStatus = isWithinWorkingWindow(createdAt, calendarConfig, false);
+        if (!windowStatus.isOpen && windowStatus.nextWindowStart) {
+          effectiveStart = windowStatus.nextWindowStart;
+        }
+      }
+    }
+
     const firstResponseDueAt = calculateTargetDate(
-      createdAt,
+      effectiveStart,
       policy.firstResponseMinutes,
       calendarConfig,
-      policy.is24x7,
+      is24x7,
     );
 
     const resolutionDueAt = calculateTargetDate(
-      createdAt,
+      effectiveStart,
       policy.resolutionMinutes,
       calendarConfig,
-      policy.is24x7,
+      is24x7,
     );
 
     return { firstResponseDueAt, resolutionDueAt };
@@ -257,17 +289,54 @@ export class SlaService implements OnModuleInit {
     // 2. Leaving NEEDS_INFO: resume the SLA clock and push deadlines forward
     if (oldStatus === TicketStatus.NEEDS_INFO && newStatus !== TicketStatus.NEEDS_INFO) {
       if (existingTicket.slaPausedAt) {
-        const pausedMs = now.getTime() - new Date(existingTicket.slaPausedAt).getTime();
+        const pausedAt = new Date(existingTicket.slaPausedAt);
+        const pausedMs = now.getTime() - pausedAt.getTime();
         if (pausedMs > 0) {
-          if (existingTicket.firstResponseDueAt) {
-            updateData.firstResponseDueAt = new Date(
-              new Date(existingTicket.firstResponseDueAt).getTime() + pausedMs,
-            );
-          }
-          if (existingTicket.resolutionDueAt) {
-            updateData.resolutionDueAt = new Date(
-              new Date(existingTicket.resolutionDueAt).getTime() + pausedMs,
-            );
+          const is24x7 = (existingTicket as any).priority === TicketPriority.URGENT;
+          const policy = await this.findPolicyForTicket(
+            (existingTicket as any).priority || TicketPriority.MEDIUM,
+            (existingTicket as any).department,
+          );
+          const calendarConfig: CalendarConfig = {
+            timezone: policy?.calendar?.timezone || 'Asia/Manila',
+            workingWindows: policy?.calendar?.workingWindows || [],
+            holidays: policy?.calendar?.holidays || [],
+          };
+          const workingMinutesPaused = calculateElapsedWorkingMinutes(
+            pausedAt,
+            now,
+            calendarConfig,
+            is24x7,
+          );
+
+          if (workingMinutesPaused > 0) {
+            if (existingTicket.firstResponseDueAt) {
+              updateData.firstResponseDueAt = calculateTargetDate(
+                new Date(existingTicket.firstResponseDueAt),
+                workingMinutesPaused,
+                calendarConfig,
+                is24x7,
+              );
+            }
+            if (existingTicket.resolutionDueAt) {
+              updateData.resolutionDueAt = calculateTargetDate(
+                new Date(existingTicket.resolutionDueAt),
+                workingMinutesPaused,
+                calendarConfig,
+                is24x7,
+              );
+            }
+          } else if (is24x7) {
+            if (existingTicket.firstResponseDueAt) {
+              updateData.firstResponseDueAt = new Date(
+                new Date(existingTicket.firstResponseDueAt).getTime() + pausedMs,
+              );
+            }
+            if (existingTicket.resolutionDueAt) {
+              updateData.resolutionDueAt = new Date(
+                new Date(existingTicket.resolutionDueAt).getTime() + pausedMs,
+              );
+            }
           }
         }
         updateData.slaPausedAt = null;
@@ -357,15 +426,55 @@ export class SlaService implements OnModuleInit {
 
           // Check breach
           if (now.getTime() >= ticket.firstResponseDueAt.getTime() && !ticket.firstResponseBreachedAt) {
+            let autoEscalated = false;
+            let newPriority = ticket.priority;
+
+            let autoEscalateEnabled = true;
+            if (this.settingsService) {
+              try {
+                const s = await this.settingsService.getSettings();
+                autoEscalateEnabled = s.autoEscalateOnBreachEnabled;
+              } catch {}
+            }
+
+            if (autoEscalateEnabled) {
+              if (ticket.priority === TicketPriority.LOW) {
+                newPriority = TicketPriority.MEDIUM;
+                autoEscalated = true;
+              } else if (ticket.priority === TicketPriority.MEDIUM) {
+                newPriority = TicketPriority.HIGH;
+                autoEscalated = true;
+              }
+            }
+
+            let newResolutionDueAt = ticket.resolutionDueAt;
+            if (autoEscalated && newPriority !== ticket.priority) {
+              const recalculated = await this.calculateTicketDueDates(ticket.createdAt, newPriority, ticket.department);
+              if (recalculated) {
+                newResolutionDueAt = recalculated.resolutionDueAt;
+              }
+            }
+
             await this.prisma.ticket.update({
               where: { id: ticket.id },
-              data: { firstResponseBreachedAt: now },
+              data: {
+                firstResponseBreachedAt: now,
+                ...(autoEscalated && {
+                  priority: newPriority,
+                  autoEscalated: true,
+                  escalationReason: 'Auto-escalated: First response SLA deadline breached',
+                  resolutionDueAt: newResolutionDueAt,
+                }),
+              },
             });
 
             await this.triggerSlaAlert({
               ticketId: ticket.id,
               ticketTitle: ticket.title,
+              priority: newPriority,
+              department: ticket.department,
               assigneeId: ticket.assigneeId,
+              assigneeName: ticket.assignee?.fullName || null,
               type: 'SLA_BREACHED',
               targetType: 'First Response',
               dueAt: ticket.firstResponseDueAt,
@@ -381,7 +490,10 @@ export class SlaService implements OnModuleInit {
             await this.triggerSlaAlert({
               ticketId: ticket.id,
               ticketTitle: ticket.title,
+              priority: ticket.priority,
+              department: ticket.department,
               assigneeId: ticket.assigneeId,
+              assigneeName: ticket.assignee?.fullName || null,
               type: 'SLA_WARNING',
               targetType: 'First Response',
               dueAt: ticket.firstResponseDueAt,
@@ -404,7 +516,10 @@ export class SlaService implements OnModuleInit {
             await this.triggerSlaAlert({
               ticketId: ticket.id,
               ticketTitle: ticket.title,
+              priority: ticket.priority,
+              department: ticket.department,
               assigneeId: ticket.assigneeId,
+              assigneeName: ticket.assignee?.fullName || null,
               type: 'SLA_BREACHED',
               targetType: 'Resolution',
               dueAt: ticket.resolutionDueAt,
@@ -420,7 +535,10 @@ export class SlaService implements OnModuleInit {
             await this.triggerSlaAlert({
               ticketId: ticket.id,
               ticketTitle: ticket.title,
+              priority: ticket.priority,
+              department: ticket.department,
               assigneeId: ticket.assigneeId,
+              assigneeName: ticket.assignee?.fullName || null,
               type: 'SLA_WARNING',
               targetType: 'Resolution',
               dueAt: ticket.resolutionDueAt,
@@ -436,7 +554,10 @@ export class SlaService implements OnModuleInit {
   private async triggerSlaAlert(params: {
     ticketId: string;
     ticketTitle: string;
+    priority?: string;
+    department?: string;
     assigneeId?: string | null;
+    assigneeName?: string | null;
     type: 'SLA_WARNING' | 'SLA_BREACHED';
     targetType: 'First Response' | 'Resolution';
     dueAt: Date;
@@ -478,7 +599,37 @@ export class SlaService implements OnModuleInit {
       }
     }
 
-    // 3. Record Audit Log
+    // 3. Emit Realtime Event
+    if (this.realtimeService) {
+      this.realtimeService.emit({
+        type: 'NOTIFICATION',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        payload: {
+          ticketId: params.ticketId,
+          type: params.type,
+          title: alertTitle,
+          message: alertMessage,
+        },
+      });
+    }
+
+    // 4. Notify Discord Integration if enabled
+    if (this.discordService) {
+      this.discordService
+        .notifySlaAlert({
+          ticketId: params.ticketId,
+          ticketTitle: params.ticketTitle,
+          priority: params.priority || 'HIGH',
+          department: params.department || 'TECHNICAL_SUPPORT',
+          type: params.type,
+          targetType: params.targetType,
+          dueAt: params.dueAt,
+          assigneeName: params.assigneeName || null,
+        })
+        .catch(() => {});
+    }
+
+    // 5. Record Audit Log
     try {
       await this.auditService.record(this.prisma, {
         actorId: null,

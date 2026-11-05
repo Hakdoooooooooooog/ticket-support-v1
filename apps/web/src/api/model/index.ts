@@ -45,6 +45,7 @@ export * from './updateBusinessCalendarDtoWorkingWindowsItem';
 export * from './updateCannedResponseDto';
 export * from './updateIncidentBannerDto';
 export * from './updateIncidentBannerDtoSeverity';
+export * from './updateOperationalSettingsDto';
 export * from './updateSlaPolicyDto';
 export * from './updateTicketDto';
 export * from './updateTicketDtoDepartment';

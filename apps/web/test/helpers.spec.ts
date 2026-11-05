@@ -185,6 +185,41 @@ describe('Web Helpers & Domain Functions', () => {
       expect(sla.isBreached).toBe(false);
       expect(sla.label).toContain('left');
     });
+
+    it('uses resolutionDueAt from backend when provided', () => {
+      const dueAt = new Date(Date.now() + 5 * 3600 * 1000).toISOString();
+      const ticket: any = {
+        id: 't-4',
+        title: 'Ticket with custom dueAt',
+        description: 'desc',
+        status: 'OPEN',
+        priority: 'MEDIUM',
+        createdAt: new Date(Date.now() - 20 * 3600 * 1000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        resolutionDueAt: dueAt,
+      };
+
+      const sla = computeTicketSlaStatus(ticket);
+      expect(sla.isBreached).toBe(false);
+      expect(sla.remainingFormatted).toBe('5h');
+    });
+
+    it('marks breached immediately if server stamped firstResponseBreachedAt or resolutionBreachedAt', () => {
+      const ticket: any = {
+        id: 't-5',
+        title: 'Breached ticket',
+        description: 'desc',
+        status: 'OPEN',
+        priority: 'MEDIUM',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        firstResponseBreachedAt: new Date().toISOString(),
+      };
+
+      const sla = computeTicketSlaStatus(ticket);
+      expect(sla.isBreached).toBe(true);
+      expect(sla.label).toContain('SLA Breached');
+    });
   });
 
   describe('parseTimelineComment', () => {

@@ -7,7 +7,13 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
@@ -653,5 +659,38 @@ export class AuthService implements OnModuleInit {
       .digest('base64url');
 
     return `${header}.${payload}.${signature}`;
+  }
+
+  /**
+   * Cryptographically verifies an access token.
+   */
+  verifyJwtToken(
+    token: string,
+  ): { sub: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER' } | null {
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) return null;
+      const [header, payload, signature] = parts;
+      const secret = getJwtSecret();
+      const expectedSig = createHmac('sha256', secret)
+        .update(`${header}.${payload}`)
+        .digest('base64url');
+      if (
+        signature.length !== expectedSig.length ||
+        !timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))
+      ) {
+        return null;
+      }
+      const decoded = JSON.parse(
+        Buffer.from(payload, 'base64url').toString('utf-8'),
+      ) as { sub: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER'; exp?: number };
+      const now = Math.floor(Date.now() / 1000);
+      if (decoded.exp && decoded.exp < now) {
+        return null;
+      }
+      return decoded;
+    } catch {
+      return null;
+    }
   }
 }
