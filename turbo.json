@@ -5,17 +5,26 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*", "!**/*.md"],
       "outputLogs": "new-only"
     },
     "lint": {
       "dependsOn": ["^lint"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputLogs": "new-only"
     },
     "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputLogs": "new-only"
     },
     "test": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
+      "outputLogs": "new-only"
+    },
+    "openapi:dump": {
+      "dependsOn": ["^build"],
+      "outputs": ["../../openapi.json"],
       "outputLogs": "new-only"
     },
     "dev": {
