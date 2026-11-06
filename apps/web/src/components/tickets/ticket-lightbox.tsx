@@ -7,6 +7,8 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCw,
+  RotateCcw,
+  Undo2,
   Maximize2,
   Download,
   X,
@@ -30,6 +32,8 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
 
   // Recenter coordinates smoothly back to (0, 0)
   const recenterCoordinates = () => {
+    x.stop();
+    y.stop();
     animate(x, 0, { type: 'spring', damping: 25, stiffness: 300 });
     animate(y, 0, { type: 'spring', damping: 25, stiffness: 300 });
   };
@@ -37,6 +41,11 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
   const handleReset = () => {
     setScale(1);
     setRotation(0);
+    isDraggingRef.current = false;
+    x.stop();
+    y.stop();
+    x.set(0);
+    y.set(0);
     recenterCoordinates();
   };
 
@@ -45,6 +54,9 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
       setCachedImage(image);
       setScale(1);
       setRotation(0);
+      isDraggingRef.current = false;
+      x.stop();
+      y.stop();
       x.set(0);
       y.set(0);
     }
@@ -66,10 +78,23 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
   };
 
   const handleRotate = () => {
-    setRotation((prev) => (prev + 90) % 360);
+    setRotation((prev) => prev + 90);
   };
 
-  // Robust double-click toggle with spam protection (350ms debounce lock)
+  const handleRotateCcw = () => {
+    setRotation((prev) => prev - 90);
+  };
+
+  // Toggle between Fit (100%) and 200% scale
+  const handleScaleToggle = () => {
+    if (scale !== 1 || rotation !== 0) {
+      handleReset();
+    } else {
+      setScale(2);
+    }
+  };
+
+  // Robust double-click toggle with spam protection (350ms debounce lock) on viewport
   const handleToggleZoom = (e?: React.MouseEvent) => {
     if (e) {
       e.stopPropagation();
@@ -84,29 +109,65 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
     }
     lastToggleTimeRef.current = now;
 
-    if (scale > 1 || rotation !== 0) {
-      handleReset();
-    } else {
-      setScale(2);
-    }
+    handleScaleToggle();
   };
 
+  // Keyboard shortcut keys: +, -, =, _, 0, R, S, F, Space, T, Escape, Arrow keys
   useEffect(() => {
     if (!image) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // Do not intercept keystrokes if the user is typing in form controls
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+        return;
+      }
+
+      const key = e.key;
+      const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+
+      if (key === 'Escape') {
+        e.preventDefault();
         onClose();
-      } else if (e.key === '+' || e.key === '=') {
+      } else if (key === '+' || key === '=' || (isCtrlOrMeta && (key === '+' || key === '='))) {
+        e.preventDefault();
         handleZoomIn();
-      } else if (e.key === '-' || e.key === '_') {
+      } else if (key === '-' || key === '_' || (isCtrlOrMeta && (key === '-' || key === '_'))) {
+        e.preventDefault();
         handleZoomOut();
-      } else if (e.key === '0' || e.key.toLowerCase() === 'r') {
+      } else if (key === '0' || (isCtrlOrMeta && key === '0') || key.toLowerCase() === 'r') {
+        e.preventDefault();
         handleReset();
+      } else if (key.toLowerCase() === 's' || key.toLowerCase() === 'f' || key === ' ') {
+        e.preventDefault();
+        handleScaleToggle();
+      } else if (key.toLowerCase() === 't' || key === ']' || key === '[') {
+        e.preventDefault();
+        if (e.shiftKey || key === '[') {
+          handleRotateCcw();
+        } else {
+          handleRotate();
+        }
+      } else if (scale > 1) {
+        // Arrow keys to pan image when zoomed in
+        const panStep = 50;
+        if (key === 'ArrowLeft') {
+          e.preventDefault();
+          x.set(x.get() + panStep);
+        } else if (key === 'ArrowRight') {
+          e.preventDefault();
+          x.set(x.get() - panStep);
+        } else if (key === 'ArrowUp') {
+          e.preventDefault();
+          y.set(y.get() + panStep);
+        } else if (key === 'ArrowDown') {
+          e.preventDefault();
+          y.set(y.get() - panStep);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [image, onClose]);
+  }, [image, onClose, scale, rotation, x, y]);
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -176,17 +237,17 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
                   title="Zoom Out (-)"
                 >
                   <ZoomOut className="size-3.5" />
-                  <span className="sr-only">Zoom Out</span>
+                  <span className="sr-only">Zoom Out (-)</span>
                 </Button>
 
-                {/* Zoom Percentage / Toggle Button */}
+                {/* Zoom Percentage / Scale Toggle Button */}
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={handleToggleZoom}
+                  onClick={handleScaleToggle}
                   className="h-8 px-2.5 text-xs font-mono text-spruce-700 dark:text-spruce-300 min-w-[54px]"
-                  title="Click to toggle between Fit (100%) and 200%"
+                  title="Scale Toggle: Fit (100%) / 200% (S / Space)"
                 >
                   {Math.round(scale * 100)}%
                 </Button>
@@ -202,7 +263,33 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
                   title="Zoom In (+)"
                 >
                   <ZoomIn className="size-3.5" />
-                  <span className="sr-only">Zoom In</span>
+                  <span className="sr-only">Zoom In (+)</span>
+                </Button>
+
+                {/* Rotate Left (Counter-Clockwise) */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRotateCcw}
+                  className="h-8 w-8 p-0 text-spruce-700 dark:text-spruce-300"
+                  title="Rotate 90° Left (Shift+T / [)"
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span className="sr-only">Rotate Left (Shift+T / [)</span>
+                </Button>
+
+                {/* Rotate Right (Clockwise) */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRotate}
+                  className="h-8 w-8 p-0 text-spruce-700 dark:text-spruce-300"
+                  title="Rotate 90° Right (T / ])"
+                >
+                  <RotateCw className="size-3.5" />
+                  <span className="sr-only">Rotate Right (T / ])</span>
                 </Button>
 
                 {/* Reset View */}
@@ -212,23 +299,10 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
                   size="sm"
                   onClick={handleReset}
                   className="h-8 w-8 p-0 text-spruce-700 dark:text-spruce-300"
-                  title="Reset Zoom & Rotation (0 / R)"
+                  title="Reset Zoom, Rotation & Pan (0 / R)"
                 >
-                  <Maximize2 className="size-3.5" />
-                  <span className="sr-only">Reset Zoom</span>
-                </Button>
-
-                {/* Rotate */}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRotate}
-                  className="h-8 w-8 p-0 text-spruce-700 dark:text-spruce-300"
-                  title="Rotate 90°"
-                >
-                  <RotateCw className="size-3.5" />
-                  <span className="sr-only">Rotate</span>
+                  <Undo2 className="size-3.5" />
+                  <span className="sr-only">Reset Zoom & Rotation (0 / R)</span>
                 </Button>
 
                 <div className="h-4 w-px bg-spruce-300 dark:bg-spruce-700 mx-1 hidden sm:block" />
@@ -277,6 +351,11 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
                     isDraggingRef.current = false;
                   }, 120);
                 }}
+                onPointerUp={() => {
+                  setTimeout(() => {
+                    isDraggingRef.current = false;
+                  }, 120);
+                }}
                 animate={{ scale, rotate: rotation }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                 style={{
@@ -297,10 +376,18 @@ export function TicketLightbox({ image, onClose }: TicketLightboxProps) {
               </motion.div>
 
               {/* Bottom Instructions Badge */}
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none bg-spruce-900/80 backdrop-blur-sm text-spruce-300 text-[11px] px-3 py-1 rounded-full border border-spruce-700/60 shadow-sm opacity-75 hover:opacity-100 transition-opacity whitespace-nowrap">
-                {scale > 1
-                  ? 'Double-click or Reset to center • Drag to pan • Scroll to zoom'
-                  : 'Double-click to zoom • Scroll to zoom • Esc to close'}
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 pointer-events-none bg-spruce-950/85 backdrop-blur-sm text-spruce-300 text-[11px] px-3.5 py-1 rounded-full border border-spruce-700/60 shadow-lg whitespace-nowrap flex items-center gap-2 select-none">
+                <span><kbd className="font-mono text-white">S</kbd> Scale</span>
+                <span className="text-spruce-600">•</span>
+                <span><kbd className="font-mono text-white">0 / R</kbd> Reset</span>
+                <span className="text-spruce-600">•</span>
+                <span><kbd className="font-mono text-white">+/-</kbd> Zoom</span>
+                <span className="text-spruce-600">•</span>
+                <span><kbd className="font-mono text-white">T</kbd> Rotate</span>
+                <span className="text-spruce-600 hidden sm:inline">•</span>
+                <span className="hidden sm:inline"><kbd className="font-mono text-white">Drag</kbd> Pan</span>
+                <span className="text-spruce-600">•</span>
+                <span><kbd className="font-mono text-white">Esc</kbd> Close</span>
               </div>
             </div>
           </motion.div>

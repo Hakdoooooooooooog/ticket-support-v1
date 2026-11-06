@@ -438,6 +438,9 @@ export function TicketDetailDrawer({
             </div>
 
             <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] text-spruce-500 dark:text-spruce-400 bg-spruce-100/80 dark:bg-spruce-800/70 px-2 py-0.5 rounded border border-spruce-200 dark:border-spruce-700/80 font-mono">
+                <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">J</kbd>/<kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">K</kbd> nav • <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">Esc</kbd> close
+              </span>
               <button
                 type="button"
                 onClick={onClose}

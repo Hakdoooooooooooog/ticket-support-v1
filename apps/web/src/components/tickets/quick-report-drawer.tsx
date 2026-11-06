@@ -191,8 +191,8 @@ export function QuickReportDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                title="Close composer"
-                aria-label="Close composer"
+                title="Close composer (Esc)"
+                aria-label="Close composer (Esc)"
                 className="p-1.5 rounded-lg text-spruce-500 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-100 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
               >
                 <X className="size-4.5" />
