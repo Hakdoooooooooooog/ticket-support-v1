@@ -40,29 +40,39 @@ import {
   EmailTemplateKey,
 } from './email-templates-customizer';
 
-export const operationalSettingsFormSchema = z.object({
-  maxActiveTicketsPerAgent: z.number().int().min(1).max(50),
-  autoAssignEnabled: z.boolean(),
-  offHoursSlaDeferralEnabled: z.boolean(),
-  autoEscalateOnBreachEnabled: z.boolean(),
-  discordEnabled: z.boolean(),
-  discordWebhookUrl: z.string().optional(),
-  discordRedactPii: z.boolean(),
-  turnstileEnabled: z.boolean(),
-  turnstileSiteKey: z.string().optional(),
-  turnstileSecretKey: z.string().optional(),
-  emailProvider: z.enum(['smtp', 'sendgrid']),
-  smtpHost: z.string().optional(),
-  smtpPort: z.number().int().min(1).max(65535),
-  smtpUser: z.string().optional(),
-  smtpPass: z.string().optional(),
-  smtpFrom: z.string().optional(),
-  sendgridApiKey: z.string().optional(),
-  sendgridVerifyTemplateId: z.string().optional(),
-  sendgridResetTemplateId: z.string().optional(),
-  sendgridInviteTemplateId: z.string().optional(),
-  emailTemplates: z.record(z.string(), z.any()).optional(),
-});
+export const operationalSettingsFormSchema = z
+  .object({
+    maxActiveTicketsPerAgent: z.number().int().min(1).max(50),
+    autoAssignEnabled: z.boolean(),
+    offHoursSlaDeferralEnabled: z.boolean(),
+    autoEscalateOnBreachEnabled: z.boolean(),
+    discordEnabled: z.boolean(),
+    discordWebhookUrl: z.string().optional(),
+    discordRedactPii: z.boolean(),
+    turnstileEnabled: z.boolean(),
+    turnstileSiteKey: z.string().optional(),
+    turnstileSecretKey: z.string().optional(),
+    emailProvider: z.enum(['smtp', 'sendgrid']),
+    smtpHost: z.string().optional(),
+    smtpPort: z.number().int().min(1).max(65535),
+    smtpUser: z.string().optional(),
+    smtpPass: z.string().optional(),
+    smtpFrom: z.string().optional(),
+    sendgridApiKey: z.string().optional(),
+    sendgridVerifyTemplateId: z.string().optional(),
+    sendgridResetTemplateId: z.string().optional(),
+    sendgridInviteTemplateId: z.string().optional(),
+    emailTemplates: z.record(z.string(), z.any()).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.turnstileEnabled && (!data.turnstileSiteKey || !data.turnstileSiteKey.trim())) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['turnstileSiteKey'],
+        message: 'Turnstile Site Key is required when bot challenge gate is enabled.',
+      });
+    }
+  });
 
 export type OperationalSettingsFormValues = z.infer<
   typeof operationalSettingsFormSchema
@@ -174,6 +184,7 @@ export function AdminOperationalSettings() {
   }, [rawSettings, reset]);
 
   const selectedProvider = watch('emailProvider') || 'smtp';
+  const isTurnstileEnabled = Boolean(watch('turnstileEnabled'));
   const emailTemplatesValue = watch('emailTemplates') || {};
   const dirtyCount = Object.keys(dirtyFields).length;
 
@@ -558,21 +569,34 @@ export function AdminOperationalSettings() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-spruce-100 dark:border-spruce-800">
               <div className="space-y-1.5">
-                <Label htmlFor="turnstileSiteKey" className="text-xs font-semibold">
+                <Label htmlFor="turnstileSiteKey" className="text-xs font-semibold flex items-center gap-1">
                   Turnstile Site Key (Public)
+                  {isTurnstileEnabled && <span className="text-red-500 font-bold">*</span>}
                 </Label>
                 <Input
                   id="turnstileSiteKey"
                   type="text"
                   placeholder="0x4AAAAAA..."
                   {...register('turnstileSiteKey')}
-                  className="h-8 text-xs font-mono"
+                  className={`h-8 text-xs font-mono ${
+                    errors.turnstileSiteKey
+                      ? 'border-red-500 focus-visible:ring-red-500'
+                      : ''
+                  }`}
                 />
+                {errors.turnstileSiteKey && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400">
+                    {errors.turnstileSiteKey.message}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="turnstileSecretKey" className="text-xs font-semibold">
+                <Label htmlFor="turnstileSecretKey" className="text-xs font-semibold flex items-center gap-1">
                   Turnstile Secret Key (Write-Only)
+                  {isTurnstileEnabled && !hasTurnstileSecretKey && (
+                    <span className="text-red-500 font-bold">*</span>
+                  )}
                 </Label>
                 <Input
                   id="turnstileSecretKey"
@@ -583,8 +607,17 @@ export function AdminOperationalSettings() {
                       : '0x4AAAAAA...'
                   }
                   {...register('turnstileSecretKey')}
-                  className="h-8 text-xs font-mono"
+                  className={`h-8 text-xs font-mono ${
+                    errors.turnstileSecretKey
+                      ? 'border-red-500 focus-visible:ring-red-500'
+                      : ''
+                  }`}
                 />
+                {errors.turnstileSecretKey && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400">
+                    {errors.turnstileSecretKey.message}
+                  </p>
+                )}
               </div>
             </div>
           </CardContent>

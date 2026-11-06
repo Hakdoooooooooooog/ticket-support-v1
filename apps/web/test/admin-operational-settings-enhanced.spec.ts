@@ -57,4 +57,43 @@ describe('Operational Settings & Email Templates Form Schemas', () => {
       expect(item.variables.length).toBeGreaterThan(0);
     }
   });
+
+  it('conditionally requires turnstileSiteKey when turnstileEnabled is true', () => {
+    const invalidPayload = {
+      maxActiveTicketsPerAgent: 5,
+      autoAssignEnabled: true,
+      offHoursSlaDeferralEnabled: true,
+      autoEscalateOnBreachEnabled: true,
+      discordEnabled: false,
+      discordWebhookUrl: '',
+      discordRedactPii: false,
+      turnstileEnabled: true,
+      turnstileSiteKey: '',
+      turnstileSecretKey: '',
+      emailProvider: 'smtp' as const,
+      smtpHost: '',
+      smtpPort: 587,
+      smtpUser: '',
+      smtpPass: '',
+      smtpFrom: '',
+      sendgridApiKey: '',
+      sendgridVerifyTemplateId: '',
+      sendgridResetTemplateId: '',
+      sendgridInviteTemplateId: '',
+      emailTemplates: {},
+    };
+
+    const result = operationalSettingsFormSchema.safeParse(invalidPayload);
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toContain('turnstileSiteKey');
+      expect(result.error.issues[0]?.message).toContain('Turnstile Site Key is required');
+    }
+
+    const validWithKey = {
+      ...invalidPayload,
+      turnstileSiteKey: '1x00000000000000000000AA',
+    };
+    expect(operationalSettingsFormSchema.safeParse(validWithKey).success).toBe(true);
+  });
 });
