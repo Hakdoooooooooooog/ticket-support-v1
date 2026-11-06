@@ -12,7 +12,9 @@ export interface KeyShortcutModifiers {
 
 export interface KeyShortcutBinding {
   /** The key or keys to match (case-insensitive for alphabet characters) */
-  key: string | string[];
+  key?: string | string[];
+  /** Two or more keys to match in sequence within 1.5s (e.g. ['g', 's']) */
+  sequence?: string[];
   /** Whether the key repeats while physically held down (default: false for discrete actions) */
   repeatable?: boolean;
   /** Minimum interval in milliseconds between repeated triggers when held (default: 70ms) */
@@ -119,6 +121,10 @@ export function useKeyHoldRateLimit({
   const shortcutsRef = useRef(shortcuts);
   const currentPathnameRef = useRef(currentPathname);
   const activeRoutesRef = useRef(activeRoutes);
+  const sequenceBufferRef = useRef<{ keys: string[]; lastTime: number }>({
+    keys: [],
+    lastTime: 0,
+  });
 
   useEffect(() => {
     shortcutsRef.current = shortcuts;
@@ -176,11 +182,12 @@ export function useKeyHoldRateLimit({
 
       // Check if typing in form controls
       const target = e.target as HTMLElement | null;
+      const isElement = Boolean(target && typeof target.getAttribute === 'function');
       const isInput =
-        target &&
-        (ignoredTags.includes(target.tagName) ||
-          target.isContentEditable ||
-          target.getAttribute('contenteditable') === 'true');
+        isElement &&
+        (ignoredTags.includes(target?.tagName || '') ||
+          Boolean(target?.isContentEditable) ||
+          target?.getAttribute('contenteditable') === 'true');
 
       // Check overlay stack priority: if there is an overlay with strictly higher priority, yield
       if (activeOverlayStack.length > 0) {
@@ -197,6 +204,21 @@ export function useKeyHoldRateLimit({
       const lowerKey = rawKey.toLowerCase();
       const codeKey = e.code;
       const path = currentPathnameRef.current;
+      const now = Date.now();
+
+      // Track sequence keypresses when not typing in form inputs and no meta/ctrl modifiers
+      if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (now - sequenceBufferRef.current.lastTime > 1500) {
+          sequenceBufferRef.current.keys = [];
+        }
+        sequenceBufferRef.current.keys.push(lowerKey);
+        sequenceBufferRef.current.lastTime = now;
+        if (sequenceBufferRef.current.keys.length > 5) {
+          sequenceBufferRef.current.keys.shift();
+        }
+      } else {
+        sequenceBufferRef.current.keys = [];
+      }
 
       const activeList = shortcutsRef.current;
       for (let i = 0; i < activeList.length; i++) {
@@ -208,9 +230,10 @@ export function useKeyHoldRateLimit({
           const isEscapeKey =
             rawKey === 'Escape' ||
             codeKey === 'Escape' ||
-            (Array.isArray(binding.key)
-              ? binding.key.some((k) => k.toLowerCase() === 'escape' || k.toLowerCase() === 'esc')
-              : binding.key.toLowerCase() === 'escape' || binding.key.toLowerCase() === 'esc');
+            (binding.key &&
+              (Array.isArray(binding.key)
+                ? binding.key.some((k) => k.toLowerCase() === 'escape' || k.toLowerCase() === 'esc')
+                : binding.key.toLowerCase() === 'escape' || binding.key.toLowerCase() === 'esc'));
 
           if (!isEscapeKey) {
             continue;
@@ -234,17 +257,30 @@ export function useKeyHoldRateLimit({
           if (!matchesRoute) continue;
         }
 
-        // 3. Match keys
-        const keys = Array.isArray(binding.key) ? binding.key : [binding.key];
-        const isKeyMatch = keys.some((k) => {
-          if (k === ' ' || k.toLowerCase() === 'space') {
-            return rawKey === ' ' || codeKey === 'Space';
+        // 4. Match keys or sequence
+        let isKeyMatch = false;
+        if (binding.sequence && binding.sequence.length > 0) {
+          const seq = binding.sequence.map((k) => k.toLowerCase());
+          const buf = sequenceBufferRef.current.keys;
+          if (buf.length >= seq.length) {
+            const recent = buf.slice(-seq.length);
+            isKeyMatch = recent.every((k, idx) => k === seq[idx]);
           }
-          if (k.length === 1) {
-            return rawKey === k || lowerKey === k.toLowerCase();
+          if (isKeyMatch) {
+            sequenceBufferRef.current.keys = [];
           }
-          return rawKey === k || lowerKey === k.toLowerCase() || codeKey === k;
-        });
+        } else if (binding.key) {
+          const keys = Array.isArray(binding.key) ? binding.key : [binding.key];
+          isKeyMatch = keys.some((k) => {
+            if (k === ' ' || k.toLowerCase() === 'space') {
+              return rawKey === ' ' || codeKey === 'Space';
+            }
+            if (k.length === 1) {
+              return rawKey === k || lowerKey === k.toLowerCase();
+            }
+            return rawKey === k || lowerKey === k.toLowerCase() || codeKey === k;
+          });
+        }
 
         if (!isKeyMatch) continue;
 

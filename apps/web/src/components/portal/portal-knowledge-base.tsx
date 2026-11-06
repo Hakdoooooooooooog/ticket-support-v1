@@ -142,6 +142,7 @@ export function PortalKnowledgeBase() {
             {/* Search Input */}
             <div className="relative w-full md:w-80">
               <Input
+                data-search-input="true"
                 type="text"
                 placeholder="Search solutions (e.g. VPN, SSO, Invoice)..."
                 value={localSearch}

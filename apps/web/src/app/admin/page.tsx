@@ -165,9 +165,24 @@ export default function AdminDashboardPage() {
         handler: () => setIsQuickActionsOpen((prev) => !prev),
       },
       {
-        key: '?',
+        sequence: ['g', 's'],
         repeatable: false,
-        handler: () => setIsQuickActionsOpen((prev) => !prev),
+        handler: () => router.push('/settings'),
+      },
+      {
+        key: '/',
+        repeatable: false,
+        handler: (e) => {
+          const inputs = Array.from(
+            document.querySelectorAll<HTMLInputElement>('[data-search-input="true"]')
+          );
+          const target = inputs.find((el) => el.offsetParent !== null) || inputs[0];
+          if (target) {
+            e.preventDefault();
+            target.focus();
+            target.select();
+          }
+        },
       },
       {
         key: '1',
@@ -1153,6 +1168,7 @@ export default function AdminDashboardPage() {
                       </Button>
                     )}
                     <Input
+                      data-search-input="true"
                       placeholder="Quick search triage queue..."
                       value={quickSearchInput}
                       onChange={(e: ChangeEvent<HTMLInputElement>) =>

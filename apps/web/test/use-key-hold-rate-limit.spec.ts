@@ -73,6 +73,26 @@ describe('Global Keyboard Rate-Limiting, Shortcuts Registry & Settings Store', (
       const globalItem = settingsShortcuts.find((s) => s.id === 'global-quick-actions');
       expect(globalItem?.isActiveOnCurrentRoute).toBe(true);
     });
+
+    it('contains G S sequence for Settings and / for search focus without redundant ?', () => {
+      const allShortcuts = getScopedShortcuts('ADMIN');
+
+      // G S for Settings
+      const settingsShortcut = allShortcuts.find((s) => s.id === 'global-settings');
+      expect(settingsShortcut).toBeDefined();
+      expect(settingsShortcut?.keys).toEqual(['G', 'S']);
+      expect(settingsShortcut?.actionId).toBe('NAV_SETTINGS');
+
+      // / for search focus
+      const searchShortcut = allShortcuts.find((s) => s.id === 'global-focus-search');
+      expect(searchShortcut).toBeDefined();
+      expect(searchShortcut?.keys).toEqual(['/']);
+      expect(searchShortcut?.actionId).toBe('FOCUS_SEARCH');
+
+      // Redundant ? shortcut is removed
+      const questionShortcut = allShortcuts.find((s) => s.keys.includes('?'));
+      expect(questionShortcut).toBeUndefined();
+    });
   });
 
   describe('Shortcuts Settings Zustand Store', () => {

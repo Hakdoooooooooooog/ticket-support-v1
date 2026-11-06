@@ -16,7 +16,6 @@ import { PortalQuickStats } from "@components/portal/portal-quick-stats";
 import { PortalKnowledgeBase } from "@components/portal/portal-knowledge-base";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { QuickReportDrawer } from "@components/tickets/quick-report-drawer";
-import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -37,7 +36,6 @@ export default function CustomerPortalPage() {
   const { activeTab, setActiveTab } = usePortalStore();
 
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
-  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<
     string | null
   >(null);
@@ -47,17 +45,6 @@ export default function CustomerPortalPage() {
     enabled: true,
     activeRoutes: ['/portal'],
     shortcuts: [
-      {
-        key: 'k',
-        modifiers: { ctrlOrMeta: true },
-        repeatable: false,
-        handler: () => setIsQuickActionsOpen((prev) => !prev),
-      },
-      {
-        key: '?',
-        repeatable: false,
-        handler: () => setIsQuickActionsOpen((prev) => !prev),
-      },
       {
         key: '1',
         repeatable: false,
@@ -297,12 +284,6 @@ export default function CustomerPortalPage() {
         isOpen={isReportDrawerOpen}
         onClose={() => setIsReportDrawerOpen(false)}
         creatorId={user?.id}
-      />
-
-      <QuickActionsModal
-        isOpen={isQuickActionsOpen}
-        onClose={() => setIsQuickActionsOpen(false)}
-        onOpenReportTicket={() => setIsReportDrawerOpen(true)}
       />
 
       <footer className="border-t border-spruce-200 dark:border-spruce-800 py-6 px-4 sm:px-6 lg:px-8 text-xs text-spruce-600 dark:text-spruce-400">

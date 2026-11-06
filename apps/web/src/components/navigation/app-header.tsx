@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   PlusCircle,
@@ -43,12 +44,13 @@ export function AppHeader({
   showAdminSwitch = true,
   backLink,
 }: AppHeaderProps) {
+  const router = useRouter();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
-  // Global listener for Cmd+K / Ctrl+K and ? to toggle Quick Actions Modal
+  // Global listener for Cmd+K / Ctrl+K, G S sequence (Settings), and / (focus search)
   useKeyHoldRateLimit({
     enabled: true,
     shortcuts: [
@@ -59,9 +61,24 @@ export function AppHeader({
         handler: () => setIsQuickActionsOpen((prev) => !prev),
       },
       {
-        key: '?',
+        sequence: ['g', 's'],
         repeatable: false,
-        handler: () => setIsQuickActionsOpen((prev) => !prev),
+        handler: () => router.push('/settings'),
+      },
+      {
+        key: '/',
+        repeatable: false,
+        handler: (e) => {
+          const inputs = Array.from(
+            document.querySelectorAll<HTMLInputElement>('[data-search-input="true"]')
+          );
+          const target = inputs.find((el) => el.offsetParent !== null) || inputs[0];
+          if (target) {
+            e.preventDefault();
+            target.focus();
+            target.select();
+          }
+        },
       },
     ],
   });
@@ -196,8 +213,8 @@ export function AppHeader({
             type="button"
             onClick={() => setIsQuickActionsOpen(true)}
             className="h-8 px-2.5 sm:px-3 text-xs flex items-center gap-2 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/60 hover:bg-spruce-100 dark:hover:bg-spruce-800 text-spruce-500 dark:text-spruce-400 hover:text-spruce-800 dark:hover:text-spruce-200 transition-colors shadow-2xs cursor-pointer"
-            title="Search or quick actions (⌘K / ?)"
-            aria-label="Search or quick actions (⌘K / ?)"
+            title="Search or quick actions (⌘K)"
+            aria-label="Search or quick actions (⌘K)"
           >
             <Search className="size-3.5 shrink-0" />
             <span className="hidden xl:inline text-xs font-normal">Search or action...</span>

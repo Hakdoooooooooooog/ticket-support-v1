@@ -34,20 +34,9 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
     actionId: 'OPEN_QUICK_ACTIONS',
   },
   {
-    id: 'global-shortcuts-help',
-    label: 'Show keyboard shortcuts',
-    description: 'Open shortcuts cheat sheet',
-    keys: ['?'],
-    category: 'Global',
-    allowedRoles: ['USER', 'AGENT', 'ADMIN'],
-    activeRoutes: ['*'],
-    repeatable: false,
-    actionId: 'OPEN_QUICK_ACTIONS',
-  },
-  {
     id: 'global-settings',
     label: 'Settings',
-    description: 'View profile and keyboard shortcuts',
+    description: 'Press G then S to open Settings',
     keys: ['G', 'S'],
     category: 'Global',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -64,6 +53,17 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
     activeRoutes: ['*'],
     repeatable: false,
+  },
+  {
+    id: 'global-focus-search',
+    label: 'Focus search input',
+    description: 'Quickly focus ticket, article, or queue search field',
+    keys: ['/'],
+    category: 'Global',
+    allowedRoles: ['USER', 'AGENT', 'ADMIN'],
+    activeRoutes: ['*'],
+    repeatable: false,
+    actionId: 'FOCUS_SEARCH',
   },
 
   // 2. Customer Portal (USER, AGENT, ADMIN) - active on /portal
@@ -99,17 +99,6 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
     activeRoutes: ['/portal'],
     repeatable: false,
     actionId: 'OPEN_REPORT_TICKET',
-  },
-  {
-    id: 'portal-focus-search',
-    label: 'Focus search input',
-    description: 'Quickly search tickets or knowledge base articles',
-    keys: ['/'],
-    category: 'Customer Portal',
-    allowedRoles: ['USER', 'AGENT', 'ADMIN'],
-    activeRoutes: ['/portal'],
-    repeatable: false,
-    actionId: 'FOCUS_SEARCH',
   },
 
   // 3. Image Lightbox Controls (All Roles)

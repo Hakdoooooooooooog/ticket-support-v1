@@ -5,17 +5,13 @@ import { useRouter } from 'next/navigation';
 import {
   User,
   Keyboard,
-  Command,
 } from 'lucide-react';
-import { Button } from '@ui/button';
 import { AppHeader } from '@components/navigation/app-header';
 import { ContextualLoader } from '@ui/contextual-loader';
-import { QuickActionsModal } from '@components/navigation/quick-actions-modal';
 import { useAuthStore } from '@store/auth.store';
 import { useRealtimeEvents } from '@hooks/use-realtime-events';
 import { getStoredSession, getUserDisplayName, getUserInitial } from '@lib/helpers';
 import { getScopedShortcuts, ShortcutItem } from '@lib/shortcuts-registry';
-import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
 
 type SettingsTab = 'shortcuts' | 'profile';
 
@@ -31,25 +27,6 @@ export default function SettingsPage() {
   } = useAuthStore();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('shortcuts');
-  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
-
-  // Global Ctrl+K / ? shortcut
-  useKeyHoldRateLimit({
-    enabled: true,
-    shortcuts: [
-      {
-        key: 'k',
-        modifiers: { ctrlOrMeta: true },
-        repeatable: false,
-        handler: () => setIsQuickActionsOpen(true),
-      },
-      {
-        key: '?',
-        repeatable: false,
-        handler: () => setIsQuickActionsOpen(true),
-      },
-    ],
-  });
 
   // Verify auth session
   useEffect(() => {
@@ -114,29 +91,13 @@ export default function SettingsPage() {
       <main className="flex-1 py-6 sm:py-10 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-spruce-950 dark:text-white">
-                Settings
-              </h1>
-              <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400">
-                Manage your account and keyboard shortcuts.
-              </p>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsQuickActionsOpen(true)}
-              className="h-8.5 px-3 text-xs gap-1.5 self-start sm:self-auto border-spruce-300 dark:border-spruce-700"
-            >
-              <Command className="size-3.5" />
-              <span>Quick Actions</span>
-              <kbd className="font-mono text-[10px] px-1 py-0.2 rounded bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                ⌘K
-              </kbd>
-            </Button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-spruce-950 dark:text-white">
+              Settings
+            </h1>
+            <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400">
+              Manage your account and keyboard shortcuts.
+            </p>
           </div>
 
           {/* Navigation Tabs */}
@@ -257,11 +218,6 @@ export default function SettingsPage() {
           )}
         </div>
       </main>
-
-      <QuickActionsModal
-        isOpen={isQuickActionsOpen}
-        onClose={() => setIsQuickActionsOpen(false)}
-      />
     </div>
   );
 }

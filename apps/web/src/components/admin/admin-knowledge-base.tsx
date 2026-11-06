@@ -327,6 +327,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
           <div className="flex items-center gap-2">
             <Input
+              data-search-input="true"
               type="text"
               placeholder="Filter by keyword..."
               value={searchQuery}
