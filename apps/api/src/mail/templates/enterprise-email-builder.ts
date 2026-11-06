@@ -77,8 +77,17 @@ export class EnterpriseEmailBuilder {
   private static formatTextToHtml(text: string): string {
     if (!text) return '';
     // If the text contains explicit HTML tags, sanitize with allowlist
-    if (/<[a-z][\s\S]*>/i.test(text)) {
-      return this.sanitizeBodyHtml(text);
+    const hasHtmlTags = /<[a-z][\s\S]*>/i.test(text);
+    if (hasHtmlTags) {
+      const sanitized = this.sanitizeBodyHtml(text);
+      // If the body contains no block-level layout elements, preserve newlines as paragraphs
+      if (!/<(p|div|table|ul|ol|h[1-6]|blockquote)\b/i.test(sanitized)) {
+        return sanitized
+          .split(/\n{2,}/)
+          .map((p) => `<p style="margin: 0 0 12px 0; line-height: 1.6;">${p.replace(/\n/g, '<br/>')}</p>`)
+          .join('');
+      }
+      return sanitized;
     }
     // Text has already been safely escaped by Handlebars. Convert newlines to paragraphs and breaks.
     return text
@@ -88,42 +97,94 @@ export class EnterpriseEmailBuilder {
   }
 
   /**
+   * Safe Handlebars compiler helper that gracefully falls back to default template on syntax error
+   */
+  private static safeCompile(
+    templateStr: string,
+    fallbackStr: string,
+    context: Record<string, unknown>,
+  ): string {
+    try {
+      const template = Handlebars.compile(templateStr, { noEscape: false });
+      return template(context).trim();
+    } catch {
+      // Graceful fallback to default template when custom template has syntax error
+      try {
+        const fallback = Handlebars.compile(fallbackStr, { noEscape: false });
+        return fallback(context).trim();
+      } catch {
+        return fallbackStr;
+      }
+    }
+  }
+
+  /**
    * Renders a fully-styled, responsive, enterprise email.
    */
   public static render(params: RenderEmailParams): RenderedEmailOutput {
     const { templateKey, config, variables } = params;
     const def: TemplateDefinition = TEMPLATE_DEFINITIONS[templateKey];
 
-    // Merge template configuration with defaults
-    const effectiveSubjectTpl = config?.subject?.trim() || def.defaultSubject;
-    const effectiveHeadlineTpl = config?.headline?.trim() || def.defaultHeadline;
-    const effectiveBodyTpl = config?.body?.trim() || def.defaultBody;
-    const effectiveAccentColor = config?.accentColor?.trim() || def.defaultAccentColor;
-    const effectiveFooterNoteTpl = config?.footerNote?.trim() || def.defaultFooterNote;
+    // Merge template configuration with defaults (type-safe extraction)
+    const effectiveSubjectTpl =
+      typeof config?.subject === 'string' && config.subject.trim()
+        ? config.subject.trim()
+        : def.defaultSubject;
+    const effectiveHeadlineTpl =
+      typeof config?.headline === 'string' && config.headline.trim()
+        ? config.headline.trim()
+        : def.defaultHeadline;
+    const effectiveBodyTpl =
+      typeof config?.body === 'string' && config.body.trim()
+        ? config.body.trim()
+        : def.defaultBody;
+    const effectiveFooterNoteTpl =
+      typeof config?.footerNote === 'string' && config.footerNote.trim()
+        ? config.footerNote.trim()
+        : def.defaultFooterNote;
 
-    // Inject system defaults into variables if not present
-    const context: Record<string, unknown> = {
+    // Strict validation of accent color (must be valid 3/6 hex code to prevent CSS injection)
+    const rawAccent = typeof config?.accentColor === 'string' ? config.accentColor.trim() : '';
+    const effectiveAccentColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawAccent)
+      ? rawAccent
+      : def.defaultAccentColor;
+
+    // Inject sensible system defaults for all known variables to prevent empty/awkward gaps
+    const defaultVariables: Record<string, unknown> = {
       appName: 'TicketSupport',
       timestamp: new Date().toUTCString(),
-      ...variables,
+      fullName: 'Valued User',
+      code: '------',
+      expiresInMinutes: 15,
+      role: 'Staff Member',
+      inviteUrl: '#',
+      inviteCode: 'N/A',
+      invitedBy: 'TicketSupport Team',
+      expiresInDays: 7,
+      smtpHost: 'Active Mail Transport',
+      smtpPort: 587,
+      triggeredBy: 'admin@ticketsupport.local',
     };
 
-    // 1. Compile Subject via Handlebars with auto-escaping
-    const subjectTemplate = Handlebars.compile(effectiveSubjectTpl, { noEscape: false });
-    const renderedSubject = subjectTemplate(context).trim();
+    const context: Record<string, unknown> = { ...defaultVariables };
+    for (const [k, v] of Object.entries(variables || {})) {
+      if (v !== undefined && v !== null && v !== '') {
+        context[k] = v;
+      }
+    }
+
+    // 1. Compile Subject via Handlebars with auto-escaping & safe fallback
+    const renderedSubject = this.safeCompile(effectiveSubjectTpl, def.defaultSubject, context);
 
     // 2. Compile Headline via Handlebars
-    const headlineTemplate = Handlebars.compile(effectiveHeadlineTpl, { noEscape: false });
-    const renderedHeadline = headlineTemplate(context).trim();
+    const renderedHeadline = this.safeCompile(effectiveHeadlineTpl, def.defaultHeadline, context);
 
     // 3. Compile Body via Handlebars
-    const bodyTemplate = Handlebars.compile(effectiveBodyTpl, { noEscape: false });
-    const interpolatedBody = bodyTemplate(context).trim();
+    const interpolatedBody = this.safeCompile(effectiveBodyTpl, def.defaultBody, context);
     const formattedBodyHtml = this.formatTextToHtml(interpolatedBody);
 
     // 4. Compile Footer Note
-    const footerTemplate = Handlebars.compile(effectiveFooterNoteTpl, { noEscape: false });
-    const renderedFooterNote = footerTemplate(context).trim();
+    const renderedFooterNote = this.safeCompile(effectiveFooterNoteTpl, def.defaultFooterNote, context);
 
     // 5. Render specialized interactive feature block based on templateKey
     const featureBlock = this.renderFeatureBlock(templateKey, context, effectiveAccentColor);

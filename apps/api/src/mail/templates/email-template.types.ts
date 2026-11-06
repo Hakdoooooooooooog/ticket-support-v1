@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import Handlebars from 'handlebars';
 
 export type EmailTemplateKey =
   | 'TEST_DELIVERY'
@@ -111,17 +112,71 @@ export const TEMPLATE_DEFINITIONS: Record<EmailTemplateKey, TemplateDefinition> 
   },
 };
 
-export const emailTemplateConfigSchema = z.object({
-  subject: z.string().trim().max(255).optional(),
-  headline: z.string().trim().max(255).optional(),
-  body: z.string().trim().max(8000).optional(),
-  accentColor: z
-    .string()
-    .trim()
-    .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Must be a valid hex color code (e.g. #0f766e)')
-    .optional(),
-  footerNote: z.string().trim().max(500).optional(),
-});
+export function validateHandlebarsSyntax(templateStr?: string | null): string | null {
+  if (!templateStr || typeof templateStr !== 'string') return null;
+  try {
+    const fn = Handlebars.compile(templateStr);
+    fn({});
+    return null;
+  } catch (err: any) {
+    return err?.message || 'Invalid Handlebars syntax';
+  }
+}
+
+export const emailTemplateConfigSchema = z
+  .object({
+    subject: z.string().trim().max(255).optional(),
+    headline: z.string().trim().max(255).optional(),
+    body: z.string().trim().max(8000).optional(),
+    accentColor: z
+      .string()
+      .trim()
+      .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Must be a valid hex color code (e.g. #0f766e)')
+      .optional(),
+    footerNote: z.string().trim().max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.subject) {
+      const err = validateHandlebarsSyntax(data.subject);
+      if (err) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['subject'],
+          message: `Invalid Handlebars syntax in subject: ${err}`,
+        });
+      }
+    }
+    if (data.headline) {
+      const err = validateHandlebarsSyntax(data.headline);
+      if (err) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['headline'],
+          message: `Invalid Handlebars syntax in headline: ${err}`,
+        });
+      }
+    }
+    if (data.body) {
+      const err = validateHandlebarsSyntax(data.body);
+      if (err) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['body'],
+          message: `Invalid Handlebars syntax in body: ${err}`,
+        });
+      }
+    }
+    if (data.footerNote) {
+      const err = validateHandlebarsSyntax(data.footerNote);
+      if (err) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['footerNote'],
+          message: `Invalid Handlebars syntax in footerNote: ${err}`,
+        });
+      }
+    }
+  });
 
 export const emailTemplatesDictionarySchema = z
   .object({

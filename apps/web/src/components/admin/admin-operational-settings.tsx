@@ -72,7 +72,7 @@ export const operationalSettingsFormSchema = z
       (!data.turnstileSiteKey || !data.turnstileSiteKey.trim())
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["turnstileSiteKey"],
         message:
           "Turnstile Site Key is required when bot challenge gate is enabled.",

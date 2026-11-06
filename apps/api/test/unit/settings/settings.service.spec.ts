@@ -319,5 +319,41 @@ describe('SettingsService', () => {
       expect(updateOperationalSettingsSchema.parse({ emailTemplates: null }).emailTemplates).toBeNull();
       expect(updateOperationalSettingsSchema.parse({}).emailTemplates).toBeUndefined();
     });
+
+    it('rejects invalid Handlebars syntax in email template configurations', () => {
+      const invalidPayload = {
+        emailTemplates: {
+          VERIFICATION_CODE: {
+            body: 'Hello {{fullName}}, code is {{#if unclosed}}',
+          },
+        },
+      };
+
+      const result = updateOperationalSettingsSchema.safeParse(invalidPayload);
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        const bodyError = result.error.issues.find((i) => i.path.includes('body'));
+        expect(bodyError).toBeDefined();
+        expect(bodyError?.message).toContain('Invalid Handlebars syntax in body');
+      }
+    });
+
+    it('rejects invalid accentColor formats (non-hex values)', () => {
+      const invalidColorPayload = {
+        emailTemplates: {
+          PASSWORD_RESET: {
+            accentColor: 'rgb(255,0,0)',
+          },
+        },
+      };
+
+      const result = updateOperationalSettingsSchema.safeParse(invalidColorPayload);
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        const colorError = result.error.issues.find((i) => i.path.includes('accentColor'));
+        expect(colorError).toBeDefined();
+        expect(colorError?.message).toContain('Must be a valid hex color code');
+      }
+    });
   });
 });
