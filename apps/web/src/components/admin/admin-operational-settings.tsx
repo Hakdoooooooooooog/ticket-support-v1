@@ -321,8 +321,13 @@ export function AdminOperationalSettings() {
       });
       toast.success(successMsg);
     } catch (err: any) {
+      const errData = err?.response?.data;
+      const details = Array.isArray(errData?.errors)
+        ? errData.errors.map((e: any) => `${e.field ? `${e.field}: ` : ''}${e.message}`).join(', ')
+        : null;
       const msg =
-        err?.response?.data?.message ||
+        details ||
+        errData?.message ||
         'Failed to update operational settings.';
       setFeedback({
         type: 'error',

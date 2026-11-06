@@ -124,8 +124,13 @@ export const emailTemplateConfigSchema = z.object({
 });
 
 export const emailTemplatesDictionarySchema = z
-  .record(
-    z.enum(['TEST_DELIVERY', 'VERIFICATION_CODE', 'PASSWORD_RESET', 'STAFF_INVITE']),
-    emailTemplateConfigSchema,
-  )
+  .object({
+    TEST_DELIVERY: emailTemplateConfigSchema.optional(),
+    VERIFICATION_CODE: emailTemplateConfigSchema.optional(),
+    PASSWORD_RESET: emailTemplateConfigSchema.optional(),
+    STAFF_INVITE: emailTemplateConfigSchema.optional(),
+  })
+  .partial()
+  .passthrough()
+  .nullable()
   .optional();

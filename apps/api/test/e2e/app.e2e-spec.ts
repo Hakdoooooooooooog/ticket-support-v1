@@ -19,6 +19,7 @@ describe('TicketSupport API (e2e)', () => {
   let customerRefreshToken: string;
   let otherCustomerToken: string;
   let adminToken: string;
+  let originalTurnstileEnabled: boolean | null = null;
   const testEmail = `e2e.user.${Date.now()}@example.com`;
   const otherCustomerEmail = `e2e.other.${Date.now()}@example.com`;
 
@@ -48,6 +49,11 @@ describe('TicketSupport API (e2e)', () => {
     app.useGlobalPipes(new ZodValidationPipe());
     prisma = app.get<PrismaService>(PrismaService);
     await app.init();
+
+    const existingSettings = await prisma.systemSettings.findUnique({
+      where: { id: 'singleton' },
+    });
+    originalTurnstileEnabled = existingSettings ? existingSettings.turnstileEnabled : null;
 
     await prisma.systemSettings.upsert({
       where: { id: 'singleton' },
@@ -97,6 +103,12 @@ describe('TicketSupport API (e2e)', () => {
         email: { in: [testEmail, otherCustomerEmail, 'e2e.admin@ticketsupport.local', 'e2e.agent@ticketsupport.local'] },
       },
     });
+    if (originalTurnstileEnabled !== null) {
+      await prisma.systemSettings.update({
+        where: { id: 'singleton' },
+        data: { turnstileEnabled: originalTurnstileEnabled },
+      });
+    }
     await app.close();
   });
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { SettingsService } from '../../../src/settings/settings.service.js';
+import { updateOperationalSettingsSchema } from '../../../src/settings/dto/settings.dto.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
 import { AuditService } from '../../../src/audit/audit.service.js';
 import { MailService } from '../../../src/mail/mail.service.js';
@@ -270,5 +271,53 @@ describe('SettingsService', () => {
         }),
       }),
     );
+  });
+
+  describe('updateOperationalSettingsSchema validation', () => {
+    it('accepts empty emailTemplates dictionary ({}) when modifying turnstile and smtp settings', () => {
+      const payload = {
+        maxActiveTicketsPerAgent: 5,
+        autoAssignEnabled: true,
+        offHoursSlaDeferralEnabled: true,
+        autoEscalateOnBreachEnabled: true,
+        discordEnabled: false,
+        discordWebhookUrl: null,
+        discordRedactPii: false,
+        turnstileEnabled: true,
+        turnstileSiteKey: '1x00000000000000000000AA',
+        emailProvider: 'smtp',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpUser: 'user@example.com',
+        smtpFrom: 'user@example.com',
+        sendgridVerifyTemplateId: null,
+        sendgridResetTemplateId: null,
+        sendgridInviteTemplateId: null,
+        emailTemplates: {},
+      };
+
+      const parsed = updateOperationalSettingsSchema.parse(payload);
+      expect(parsed.turnstileEnabled).toBe(true);
+      expect(parsed.emailTemplates).toEqual({});
+    });
+
+    it('accepts partial emailTemplates dictionary and preserves custom templates', () => {
+      const payload = {
+        emailTemplates: {
+          TEST_DELIVERY: {
+            subject: 'Custom Subject',
+            accentColor: '#0f766e',
+          },
+        },
+      };
+
+      const parsed = updateOperationalSettingsSchema.parse(payload);
+      expect(parsed.emailTemplates?.TEST_DELIVERY?.subject).toBe('Custom Subject');
+    });
+
+    it('accepts null or undefined emailTemplates', () => {
+      expect(updateOperationalSettingsSchema.parse({ emailTemplates: null }).emailTemplates).toBeNull();
+      expect(updateOperationalSettingsSchema.parse({}).emailTemplates).toBeUndefined();
+    });
   });
 });
