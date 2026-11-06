@@ -173,16 +173,63 @@ describe('SettingsService', () => {
 
   it('dispatches test email to specified recipient or fallback to actor email', async () => {
     const res = await service.sendTestEmail(
-      { toEmail: 'test@recipient.com' },
+      { toEmail: 'test@recipient.com', templateType: 'TEST_DELIVERY' },
       { email: 'admin@example.com' },
     );
 
     expect(mailService.sendTestEmail).toHaveBeenCalledWith(
       'test@recipient.com',
       'admin@example.com',
+      'TEST_DELIVERY',
     );
     expect(res.recipient).toBe('test@recipient.com');
     expect(res.transport).toBe('console-preview');
+    expect(res.templateType).toBe('TEST_DELIVERY');
+  });
+
+  it('generates email preview with sample interpolated variables', () => {
+    const preview = service.previewEmail({
+      templateType: 'VERIFICATION_CODE',
+      template: {
+        subject: 'Custom Code: {{code}} for {{appName}}',
+        headline: 'Welcome {{fullName}}!',
+        body: 'Your secret code is {{code}}.',
+      },
+    });
+
+    expect(preview.subject).toContain('Custom Code: 482910 for TicketSupport');
+    expect(preview.html).toContain('Welcome Alex Rivera!');
+    expect(preview.html).toContain('Your secret code is 482910.');
+    expect(preview.text).toContain('Custom Code: 482910');
+  });
+
+  it('persists customized emailTemplates and logs diff in audit log', async () => {
+    const customTemplates = {
+      VERIFICATION_CODE: {
+        subject: 'Your code is {{code}}',
+        headline: 'Verify Now',
+        body: 'Please verify with {{code}}',
+      },
+    };
+
+    vi.mocked(prisma.systemSettings.update).mockResolvedValue({
+      ...mockSettings,
+      emailTemplates: customTemplates,
+    } as any);
+
+    const result = await service.updateSettings(
+      { emailTemplates: customTemplates as any },
+      { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+    );
+
+    expect(prisma.systemSettings.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          emailTemplates: customTemplates,
+        }),
+      }),
+    );
+    expect(result.emailTemplates).toEqual(customTemplates);
   });
 
   it('updates SendGrid provider, template IDs, redacts sendgridApiKey in audit diff, and never leaks raw key', async () => {

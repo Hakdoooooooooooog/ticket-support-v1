@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 import type { UpdateOperationalSettingsDtoEmailProvider } from './updateOperationalSettingsDtoEmailProvider';
+import type { UpdateOperationalSettingsDtoEmailTemplates } from './updateOperationalSettingsDtoEmailTemplates';
 
 export interface UpdateOperationalSettingsDto {
   /**
@@ -32,4 +33,5 @@ export interface UpdateOperationalSettingsDto {
   sendgridVerifyTemplateId?: string | '' | null;
   sendgridResetTemplateId?: string | '' | null;
   sendgridInviteTemplateId?: string | '' | null;
+  emailTemplates?: UpdateOperationalSettingsDtoEmailTemplates;
 }

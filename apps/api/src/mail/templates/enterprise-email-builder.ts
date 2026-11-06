@@ -1,0 +1,403 @@
+import Handlebars from 'handlebars';
+import sanitizeHtml from 'sanitize-html';
+import juice from 'juice';
+import {
+  EmailTemplateKey,
+  EmailTemplateConfig,
+  TEMPLATE_DEFINITIONS,
+  TemplateDefinition,
+} from './email-template.types.js';
+
+export interface RenderEmailParams {
+  templateKey: EmailTemplateKey;
+  config?: EmailTemplateConfig | null;
+  variables: Record<string, unknown>;
+}
+
+export interface RenderedEmailOutput {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export class EnterpriseEmailBuilder {
+  /**
+   * Safe HTML Sanitizer configuration for email bodies.
+   */
+  private static sanitizeBodyHtml(rawHtml: string): string {
+    return sanitizeHtml(rawHtml, {
+      allowedTags: [
+        'p',
+        'b',
+        'i',
+        'strong',
+        'em',
+        'a',
+        'span',
+        'div',
+        'br',
+        'hr',
+        'ul',
+        'ol',
+        'li',
+        'code',
+        'pre',
+        'table',
+        'tbody',
+        'tr',
+        'td',
+        'th',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+      ],
+      allowedAttributes: {
+        a: ['href', 'title', 'target', 'rel'],
+        '*': ['style', 'class'],
+      },
+      allowedSchemes: ['http', 'https', 'mailto'],
+      transformTags: {
+        a: (tagName, attribs) => ({
+          tagName: 'a',
+          attribs: {
+            ...attribs,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            style: `color: #0f766e; text-decoration: underline; ${attribs.style || ''}`,
+          },
+        }),
+      },
+    });
+  }
+
+  /**
+   * Helper to convert plain text with linebreaks to styled HTML paragraphs, or sanitize HTML.
+   */
+  private static formatTextToHtml(text: string): string {
+    if (!text) return '';
+    // If the text contains explicit HTML tags, sanitize with allowlist
+    if (/<[a-z][\s\S]*>/i.test(text)) {
+      return this.sanitizeBodyHtml(text);
+    }
+    // Text has already been safely escaped by Handlebars. Convert newlines to paragraphs and breaks.
+    return text
+      .split(/\n{2,}/)
+      .map((paragraph) => `<p style="margin: 0 0 12px 0; line-height: 1.6;">${paragraph.replace(/\n/g, '<br/>')}</p>`)
+      .join('');
+  }
+
+  /**
+   * Renders a fully-styled, responsive, enterprise email.
+   */
+  public static render(params: RenderEmailParams): RenderedEmailOutput {
+    const { templateKey, config, variables } = params;
+    const def: TemplateDefinition = TEMPLATE_DEFINITIONS[templateKey];
+
+    // Merge template configuration with defaults
+    const effectiveSubjectTpl = config?.subject?.trim() || def.defaultSubject;
+    const effectiveHeadlineTpl = config?.headline?.trim() || def.defaultHeadline;
+    const effectiveBodyTpl = config?.body?.trim() || def.defaultBody;
+    const effectiveAccentColor = config?.accentColor?.trim() || def.defaultAccentColor;
+    const effectiveFooterNoteTpl = config?.footerNote?.trim() || def.defaultFooterNote;
+
+    // Inject system defaults into variables if not present
+    const context: Record<string, unknown> = {
+      appName: 'TicketSupport',
+      timestamp: new Date().toUTCString(),
+      ...variables,
+    };
+
+    // 1. Compile Subject via Handlebars with auto-escaping
+    const subjectTemplate = Handlebars.compile(effectiveSubjectTpl, { noEscape: false });
+    const renderedSubject = subjectTemplate(context).trim();
+
+    // 2. Compile Headline via Handlebars
+    const headlineTemplate = Handlebars.compile(effectiveHeadlineTpl, { noEscape: false });
+    const renderedHeadline = headlineTemplate(context).trim();
+
+    // 3. Compile Body via Handlebars
+    const bodyTemplate = Handlebars.compile(effectiveBodyTpl, { noEscape: false });
+    const interpolatedBody = bodyTemplate(context).trim();
+    const formattedBodyHtml = this.formatTextToHtml(interpolatedBody);
+
+    // 4. Compile Footer Note
+    const footerTemplate = Handlebars.compile(effectiveFooterNoteTpl, { noEscape: false });
+    const renderedFooterNote = footerTemplate(context).trim();
+
+    // 5. Render specialized interactive feature block based on templateKey
+    const featureBlock = this.renderFeatureBlock(templateKey, context, effectiveAccentColor);
+
+    // 6. Category badge label
+    const badgeLabel = this.getBadgeLabel(templateKey);
+
+    // 7. Assemble Master Layout
+    const rawHtml = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="x-apple-disable-message-reformatting">
+  <title>${Handlebars.escapeExpression(renderedSubject)}</title>
+  <style>
+    body, table, td, p, a, li, blockquote {
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+    }
+    table, td {
+      mso-table-lspace: 0pt;
+      mso-table-rspace: 0pt;
+    }
+    img {
+      -ms-interpolation-mode: bicubic;
+      border: 0;
+      outline: none;
+      text-decoration: none;
+    }
+    @media only screen and (max-width: 620px) {
+      .email-container {
+        width: 100% !important;
+        border-radius: 0 !important;
+      }
+      .email-content {
+        padding: 24px 20px !important;
+      }
+      .email-header {
+        padding: 20px 20px !important;
+      }
+    }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+  <!-- Outer Wrapper Table -->
+  <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #f1f5f9; width: 100%; margin: 0; padding: 32px 12px;">
+    <tr>
+      <td align="center" valign="top">
+        <!-- Main Card Container -->
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-container" style="max-width: 580px; width: 100%; background-color: #ffffff; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0;">
+          
+          <!-- Gradient Brand Header -->
+          <tr>
+            <td class="email-header" style="background: linear-gradient(135deg, #042f2e 0%, ${effectiveAccentColor} 100%); padding: 26px 32px; text-align: left;">
+              <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td>
+                    <!-- Brand Mark -->
+                    <div style="font-size: 21px; font-weight: 800; letter-spacing: -0.4px; color: #ffffff; display: inline-block;">
+                      Ticket<span style="color: #2dd4bf;">Support</span>
+                    </div>
+                    <div style="font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.75); letter-spacing: 0.3px; margin-top: 2px;">
+                      Enterprise IT Service Desk
+                    </div>
+                  </td>
+                  <td align="right" valign="middle">
+                    <!-- Category Badge -->
+                    <span style="display: inline-block; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; padding: 4px 10px; border-radius: 9999px;">
+                      ${Handlebars.escapeExpression(badgeLabel)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Body Content -->
+          <tr>
+            <td class="email-content" style="padding: 32px 32px 24px 32px; background-color: #ffffff;">
+              <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 700; color: #0f172a; line-height: 1.3; letter-spacing: -0.3px;">
+                ${Handlebars.escapeExpression(renderedHeadline)}
+              </h1>
+              
+              <div style="font-size: 14px; line-height: 22px; color: #334155; margin-bottom: 22px;">
+                ${formattedBodyHtml}
+              </div>
+
+              <!-- Feature Block -->
+              ${featureBlock}
+
+              <!-- Security Advice Box -->
+              <div style="margin-top: 24px; padding: 12px 14px; background-color: #f8fafc; border-left: 3px solid ${effectiveAccentColor}; border-radius: 0 6px 6px 0; font-size: 12px; line-height: 18px; color: #64748b;">
+                <strong>Security Reminder:</strong> TicketSupport IT staff will never ask for your password or verification codes. If you did not initiate this request, please contact your IT administrator immediately.
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 32px; text-align: center;">
+              <p style="margin: 0 0 6px 0; font-size: 12px; font-weight: 600; color: #475569;">
+                ${Handlebars.escapeExpression(renderedFooterNote)}
+              </p>
+              <p style="margin: 0; font-size: 11px; line-height: 16px; color: #94a3b8;">
+                This is an automated operational notification dispatched by TicketSupport IT Service Desk.<br/>
+                Please do not reply directly to this email as incoming responses are unmonitored.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `;
+
+    // 8. Run Juice to inline styles for bulletproof email client rendering
+    const inlinedHtml = juice(rawHtml, {
+      applyStyleTags: true,
+      removeStyleTags: false,
+      preserveMediaQueries: true,
+    });
+
+    // 9. Generate Plain Text representation
+    const textOutput = `
+${renderedSubject}
+============================================================
+${renderedHeadline}
+
+${interpolatedBody}
+
+${this.renderFeaturePlainText(templateKey, context)}
+
+------------------------------------------------------------
+${renderedFooterNote}
+TicketSupport Enterprise IT Helpdesk Platform
+    `.trim();
+
+    return {
+      subject: renderedSubject,
+      html: inlinedHtml,
+      text: textOutput,
+    };
+  }
+
+  private static getBadgeLabel(templateKey: EmailTemplateKey): string {
+    switch (templateKey) {
+      case 'TEST_DELIVERY':
+        return 'System Diagnostics';
+      case 'VERIFICATION_CODE':
+        return 'Security Verification';
+      case 'PASSWORD_RESET':
+        return 'Credential Reset';
+      case 'STAFF_INVITE':
+        return 'Staff Access Invitation';
+    }
+  }
+
+  private static renderFeatureBlock(
+    templateKey: EmailTemplateKey,
+    context: Record<string, unknown>,
+    accentColor: string,
+  ): string {
+    switch (templateKey) {
+      case 'VERIFICATION_CODE': {
+        const code = String(context.code || '------');
+        const expiresInMinutes = context.expiresInMinutes || 15;
+        return `
+          <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #166534; margin-bottom: 8px;">
+              Your 6-Digit One-Time Code
+            </div>
+            <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #15803d; line-height: 1;">
+              ${Handlebars.escapeExpression(code)}
+            </div>
+            <div style="font-size: 12px; font-weight: 500; color: #16a34a; margin-top: 10px;">
+              Expires in ${expiresInMinutes} minutes &bull; Single-use verification
+            </div>
+          </div>
+        `;
+      }
+
+      case 'PASSWORD_RESET': {
+        const code = String(context.code || '------');
+        const expiresInMinutes = context.expiresInMinutes || 15;
+        return `
+          <div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #1e40af; margin-bottom: 8px;">
+              Your Password Reset Security Code
+            </div>
+            <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #1d4ed8; line-height: 1;">
+              ${Handlebars.escapeExpression(code)}
+            </div>
+            <div style="font-size: 12px; font-weight: 500; color: #2563eb; margin-top: 10px;">
+              Expires in ${expiresInMinutes} minutes &bull; Authorized request only
+            </div>
+          </div>
+        `;
+      }
+
+      case 'STAFF_INVITE': {
+        const inviteUrl = String(context.inviteUrl || '#');
+        const inviteCode = String(context.inviteCode || 'N/A');
+        const role = String(context.role || 'Staff Member');
+        return `
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 22px; text-align: center; margin: 20px 0;">
+            <div style="font-size: 12px; color: #64748b; margin-bottom: 16px;">
+              Assigned Staff Role: <strong style="color: #0f172a;">${Handlebars.escapeExpression(role)}</strong>
+            </div>
+            <a href="${Handlebars.escapeExpression(inviteUrl)}" style="background-color: ${accentColor}; color: #ffffff; padding: 13px 30px; font-size: 14px; font-weight: 600; text-decoration: none; border-radius: 8px; display: inline-block; box-shadow: 0 2px 4px rgba(15, 23, 42, 0.1);">
+              Accept Invitation &rarr;
+            </a>
+            <div style="margin-top: 16px; font-size: 12px; color: #64748b;">
+              Invitation Code: <code style="background-color: #e2e8f0; padding: 3px 8px; border-radius: 4px; font-family: monospace; font-size: 12px; font-weight: 600; color: #0f172a;">${Handlebars.escapeExpression(inviteCode)}</code>
+            </div>
+            <div style="margin-top: 10px; font-size: 11px; color: #94a3b8; word-break: break-all;">
+              Or copy: <a href="${Handlebars.escapeExpression(inviteUrl)}" style="color: ${accentColor}; text-decoration: underline;">${Handlebars.escapeExpression(inviteUrl)}</a>
+            </div>
+          </div>
+        `;
+      }
+
+      case 'TEST_DELIVERY': {
+        const triggeredBy = String(context.triggeredBy || 'admin@ticketsupport.local');
+        const timestamp = String(context.timestamp || new Date().toUTCString());
+        const smtpHost = String(context.smtpHost || 'Active Mail Transport');
+        const smtpPort = String(context.smtpPort || '587');
+        return `
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin: 20px 0;">
+            <div style="display: flex; align-items: center; margin-bottom: 12px;">
+              <span style="display: inline-block; width: 8px; height: 8px; background-color: #10b981; border-radius: 50%; margin-right: 8px;"></span>
+              <strong style="font-size: 12px; color: #047857; text-transform: uppercase; letter-spacing: 0.5px;">Outbound Mail Gateway Operational</strong>
+            </div>
+            <table role="presentation" width="100%" border="0" cellpadding="4" cellspacing="0" style="font-size: 12px; color: #475569;">
+              <tr>
+                <td style="color: #64748b; width: 35%;"><strong>Transport Gateway:</strong></td>
+                <td style="color: #0f172a; font-family: monospace;">${Handlebars.escapeExpression(smtpHost)}:${Handlebars.escapeExpression(smtpPort)}</td>
+              </tr>
+              <tr>
+                <td style="color: #64748b;"><strong>Triggered By:</strong></td>
+                <td style="color: #0f172a; font-family: monospace;">${Handlebars.escapeExpression(triggeredBy)}</td>
+              </tr>
+              <tr>
+                <td style="color: #64748b;"><strong>Delivered At:</strong></td>
+                <td style="color: #0f172a;">${Handlebars.escapeExpression(timestamp)}</td>
+              </tr>
+              <tr>
+                <td style="color: #64748b;"><strong>Delivery Status:</strong></td>
+                <td style="color: #059669; font-weight: 600;">250 OK &bull; Connected &amp; Operational</td>
+              </tr>
+            </table>
+          </div>
+        `;
+      }
+    }
+  }
+
+  private static renderFeaturePlainText(
+    templateKey: EmailTemplateKey,
+    context: Record<string, unknown>,
+  ): string {
+    switch (templateKey) {
+      case 'VERIFICATION_CODE':
+        return `Your 6-digit verification code is: ${context.code}\nExpires in ${context.expiresInMinutes || 15} minutes.`;
+      case 'PASSWORD_RESET':
+        return `Your password reset code is: ${context.code}\nExpires in ${context.expiresInMinutes || 15} minutes.`;
+      case 'STAFF_INVITE':
+        return `Role: ${context.role}\nInvitation URL: ${context.inviteUrl}\nInvitation Code: ${context.inviteCode}`;
+      case 'TEST_DELIVERY':
+        return `Triggered By: ${context.triggeredBy}\nTimestamp: ${context.timestamp}\nStatus: 250 OK (Operational)`;
+    }
+  }
+}

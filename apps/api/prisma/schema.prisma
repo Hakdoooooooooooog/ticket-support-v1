@@ -427,6 +427,7 @@ model SystemSettings {
   sendgridVerifyTemplateId    String?
   sendgridResetTemplateId     String?
   sendgridInviteTemplateId    String?
+  emailTemplates              Json?
   updatedAt                   DateTime @updatedAt
   createdAt                   DateTime @default(now())
 

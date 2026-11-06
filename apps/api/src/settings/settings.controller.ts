@@ -27,6 +27,9 @@ import {
   OperationalSettingsResponseDto,
   TestEmailDto,
   testEmailSchema,
+  PreviewEmailDto,
+  previewEmailSchema,
+  PreviewEmailResponseDto,
 } from './dto/settings.dto.js';
 
 interface AuthenticatedRequest {
@@ -95,5 +98,19 @@ export class SettingsController {
     return this.settingsService.sendTestEmail(dto, {
       email: req.user?.email || 'admin@ticketsupport.local',
     });
+  }
+
+  @Post('operational/preview-email')
+  @Roles('ADMIN')
+  @UsePipes(new ZodValidationPipe(previewEmailSchema))
+  @ApiOperation({ summary: 'Preview a rendered email template with sample variables (Admin only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Rendered email preview generated',
+    type: PreviewEmailResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  previewEmail(@Body() dto: PreviewEmailDto) {
+    return this.settingsService.previewEmail(dto);
   }
 }

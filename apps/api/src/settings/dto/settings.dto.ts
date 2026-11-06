@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 import { emailSchema } from '../../common/schemas/common.schema.js';
+import {
+  emailTemplateConfigSchema,
+  emailTemplatesDictionarySchema,
+} from '../../mail/templates/email-template.types.js';
 
 export const updateOperationalSettingsSchema = z.object({
   maxActiveTicketsPerAgent: z.number().int().min(1).max(50).optional(),
@@ -71,6 +75,9 @@ export const updateOperationalSettingsSchema = z.object({
     .union([z.string().trim(), z.literal(''), z.null()])
     .transform((val) => (!val ? null : val))
     .optional(),
+
+  // Customizable enterprise email templates
+  emailTemplates: emailTemplatesDictionarySchema.nullable().optional(),
 });
 
 export class UpdateOperationalSettingsDto extends createZodDto(
@@ -81,9 +88,28 @@ export const testEmailSchema = z.object({
   toEmail: emailSchema
     .optional()
     .describe('Optional target recipient email for testing. Defaults to caller admin email.'),
+  templateType: z
+    .enum(['TEST_DELIVERY', 'VERIFICATION_CODE', 'PASSWORD_RESET', 'STAFF_INVITE'])
+    .optional()
+    .describe('Template type to test dispatch. Defaults to TEST_DELIVERY.'),
 });
 
 export class TestEmailDto extends createZodDto(testEmailSchema) {}
+
+export const previewEmailSchema = z.object({
+  templateType: z.enum(['TEST_DELIVERY', 'VERIFICATION_CODE', 'PASSWORD_RESET', 'STAFF_INVITE']),
+  template: emailTemplateConfigSchema.optional(),
+});
+
+export class PreviewEmailDto extends createZodDto(previewEmailSchema) {}
+
+export const previewEmailResponseSchema = z.object({
+  subject: z.string(),
+  html: z.string(),
+  text: z.string(),
+});
+
+export class PreviewEmailResponseDto extends createZodDto(previewEmailResponseSchema) {}
 
 export const operationalSettingsResponseSchema = z.object({
   id: z.string(),
@@ -107,6 +133,7 @@ export const operationalSettingsResponseSchema = z.object({
   sendgridVerifyTemplateId: z.string().nullable(),
   sendgridResetTemplateId: z.string().nullable(),
   sendgridInviteTemplateId: z.string().nullable(),
+  emailTemplates: emailTemplatesDictionarySchema.nullable().optional(),
   updatedAt: z.string(),
   createdAt: z.string(),
 });
