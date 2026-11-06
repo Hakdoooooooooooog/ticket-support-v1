@@ -66,8 +66,13 @@ if (fs.existsSync(publicSrc)) {
   fs.cpSync(publicSrc, publicDest, { recursive: true });
 }
 
-// Launch the standalone server with production environment
-const port = process.env.PORT || '3000';
+// Launch the standalone server with production environment.
+// In the monorepo root .env, PORT=3001 is designated for the NestJS API backend.
+// Next.js Web defaults to 3000 unless WEB_PORT or NEXT_PORT is set, or PORT is explicitly passed as something other than the API's port.
+const port =
+  process.env.WEB_PORT ||
+  process.env.NEXT_PORT ||
+  (process.env.PORT === '3001' ? '3000' : process.env.PORT || '3000');
 const hostname = process.env.HOSTNAME || '0.0.0.0';
 
 const child = spawn(process.execPath, [serverJs], {
