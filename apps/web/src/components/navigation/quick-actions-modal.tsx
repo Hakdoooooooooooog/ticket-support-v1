@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useMounted } from '@hooks/use-mounted';
 import {
   Search,
   X,
@@ -35,6 +37,7 @@ export function QuickActionsModal({
 }: QuickActionsModalProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const isMounted = useMounted();
   const { user } = useAuthStore();
   const { setActiveSection } = useAdminStore();
   const { setActiveTab } = usePortalStore();
@@ -56,10 +59,12 @@ export function QuickActionsModal({
   useKeyHoldRateLimit({
     enabled: isOpen,
     priority: 'modal',
+    allowInInputs: true,
     shortcuts: [
       {
         key: 'Escape',
         repeatable: false,
+        allowInInputs: true,
         handler: () => onClose(),
       },
     ],
@@ -274,7 +279,9 @@ export function QuickActionsModal({
     return groups;
   }, [scopedShortcuts]);
 
-  return (
+  if (!isMounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div
@@ -289,7 +296,7 @@ export function QuickActionsModal({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={onClose}
-            className="fixed inset-0 bg-spruce-950/70 backdrop-blur-xs cursor-pointer z-0"
+            className="fixed inset-0 bg-spruce-950/75 backdrop-blur-md cursor-pointer z-0"
           />
 
           {/* Palette Container */}
@@ -309,6 +316,13 @@ export function QuickActionsModal({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onClose();
+                  }
+                }}
                 placeholder="Type a command, action, or shortcut... (Esc to close)"
                 className="flex-1 bg-transparent text-sm text-spruce-950 dark:text-white placeholder-spruce-400 focus:outline-hidden"
               />
@@ -439,6 +453,7 @@ export function QuickActionsModal({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

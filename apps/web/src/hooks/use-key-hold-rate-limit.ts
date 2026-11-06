@@ -25,6 +25,8 @@ export interface KeyShortcutBinding {
   modifiers?: KeyShortcutModifiers;
   /** Condition whether this binding is currently active */
   enabled?: boolean | (() => boolean);
+  /** Whether to allow firing even when typing inside an input (default: false) */
+  allowInInputs?: boolean;
   /** The action handler to invoke */
   handler: (e: KeyboardEvent) => void;
 }
@@ -180,10 +182,6 @@ export function useKeyHoldRateLimit({
           target.isContentEditable ||
           target.getAttribute('contenteditable') === 'true');
 
-      if (isInput && !allowInInputs) {
-        return;
-      }
-
       // Check overlay stack priority: if there is an overlay with strictly higher priority, yield
       if (activeOverlayStack.length > 0) {
         const highestActivePriority = activeOverlayStack.reduce((max, cur) => {
@@ -204,14 +202,29 @@ export function useKeyHoldRateLimit({
       for (let i = 0; i < activeList.length; i++) {
         const binding = activeList[i];
 
-        // 1. Check binding enabled flag
+        // 1. Check form control typing guard
+        if (isInput && !allowInInputs && !binding.allowInInputs) {
+          // Allow Escape to dismiss dialogs even when an input has focus
+          const isEscapeKey =
+            rawKey === 'Escape' ||
+            codeKey === 'Escape' ||
+            (Array.isArray(binding.key)
+              ? binding.key.some((k) => k.toLowerCase() === 'escape' || k.toLowerCase() === 'esc')
+              : binding.key.toLowerCase() === 'escape' || binding.key.toLowerCase() === 'esc');
+
+          if (!isEscapeKey) {
+            continue;
+          }
+        }
+
+        // 2. Check binding enabled flag
         if (binding.enabled !== undefined) {
           const isBindingEnabled =
             typeof binding.enabled === 'function' ? binding.enabled() : binding.enabled;
           if (!isBindingEnabled) continue;
         }
 
-        // 2. Check route awareness
+        // 3. Check route awareness
         const targetRoutes = binding.activeRoutes || activeRoutesRef.current;
         if (targetRoutes && targetRoutes.length > 0 && path) {
           const matchesRoute = targetRoutes.some((route) => {

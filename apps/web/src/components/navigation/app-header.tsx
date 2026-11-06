@@ -105,7 +105,7 @@ export function AppHeader({
         : 'Customer';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-xs px-3 sm:px-6 lg:px-8 h-16 flex items-center relative">
+    <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 px-3 sm:px-6 lg:px-8 h-16 flex items-center relative">
       <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-3 sm:gap-4 min-w-0">
         {/* Left Side: Brand Logo, Context Badge & Realtime Status */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
