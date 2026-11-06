@@ -39,6 +39,7 @@ export const updateOperationalSettingsSchema = z.object({
     .optional(),
 
   // Outbound SMTP configuration
+  smtpEnabled: z.boolean().optional(),
   smtpHost: z
     .union([z.string().trim(), z.literal(''), z.null()])
     .transform((val) => (!val ? null : val))
@@ -123,6 +124,7 @@ export const operationalSettingsResponseSchema = z.object({
   turnstileEnabled: z.boolean(),
   turnstileSiteKey: z.string().nullable(),
   hasTurnstileSecretKey: z.boolean(),
+  smtpEnabled: z.boolean(),
   smtpHost: z.string().nullable(),
   smtpPort: z.number().nullable(),
   smtpUser: z.string().nullable(),

@@ -90,6 +90,7 @@ export class MailService {
       sendgridResetTemplateId,
       sendgridInviteTemplateId,
       emailTemplates,
+      smtpEnabled: settings?.smtpEnabled ?? true,
       host: host?.trim() || null,
       port,
       user: user?.trim() || null,
@@ -254,6 +255,18 @@ export class MailService {
     }
 
     const config = await this.getSmtpConfig();
+
+    if (!config.smtpEnabled) {
+      if (options.strictThrow) {
+        throw new BadRequestException(
+          'Outbound email delivery is currently disabled in Operational System Settings. Enable it before testing delivery.',
+        );
+      }
+      return this.logConsoleFallback(
+        options,
+        'OUTBOUND EMAIL DELIVERY DISABLED (Operational Setting: smtpEnabled=false)',
+      );
+    }
 
     if (config.emailProvider === 'sendgrid') {
       return this.sendViaSendGridApi(options, config);

@@ -26,6 +26,7 @@ import {
   Palette,
   Server,
   RotateCcw,
+  Share2,
 } from 'lucide-react';
 import {
   useSettingsControllerGetOperationalSettings,
@@ -52,6 +53,7 @@ export const operationalSettingsFormSchema = z
     turnstileEnabled: z.boolean(),
     turnstileSiteKey: z.string().optional(),
     turnstileSecretKey: z.string().optional(),
+    smtpEnabled: z.boolean(),
     emailProvider: z.enum(['smtp', 'sendgrid']),
     smtpHost: z.string().optional(),
     smtpPort: z.number().int().min(1).max(65535),
@@ -100,6 +102,7 @@ export function AdminOperationalSettings() {
   const [hasSendgridApiKey, setHasSendgridApiKey] = useState(false);
   const [isTestEmailOpen, setIsTestEmailOpen] = useState(false);
   const [showSendgridTemplates, setShowSendgridTemplates] = useState(false);
+  const [activeCategoryTab, setActiveCategoryTab] = useState<'operational' | 'integrations' | 'templates'>('operational');
   const [smtpSubTab, setSmtpSubTab] = useState<'server' | 'templates'>('server');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [isSavedRecently, setIsSavedRecently] = useState(false);
@@ -129,6 +132,7 @@ export function AdminOperationalSettings() {
       turnstileEnabled: false,
       turnstileSiteKey: '',
       turnstileSecretKey: '',
+      smtpEnabled: true,
       emailProvider: 'smtp',
       smtpHost: '',
       smtpPort: 587,
@@ -162,6 +166,7 @@ export function AdminOperationalSettings() {
         turnstileEnabled: s.turnstileEnabled ?? false,
         turnstileSiteKey: s.turnstileSiteKey ?? '',
         turnstileSecretKey: '',
+        smtpEnabled: s.smtpEnabled ?? true,
         emailProvider: s.emailProvider === 'sendgrid' ? 'sendgrid' : 'smtp',
         smtpHost: s.smtpHost ?? '',
         smtpPort: s.smtpPort ?? 587,
@@ -185,6 +190,7 @@ export function AdminOperationalSettings() {
 
   const selectedProvider = watch('emailProvider') || 'smtp';
   const isTurnstileEnabled = Boolean(watch('turnstileEnabled'));
+  const isSmtpEnabled = Boolean(watch('smtpEnabled'));
   const emailTemplatesValue = watch('emailTemplates') || {};
   const dirtyCount = Object.keys(dirtyFields).length;
 
@@ -195,7 +201,8 @@ export function AdminOperationalSettings() {
       dirtyFields.turnstileSecretKey
   );
   const isSmtpDirty = Boolean(
-    dirtyFields.smtpHost ||
+    dirtyFields.smtpEnabled ||
+      dirtyFields.smtpHost ||
       dirtyFields.smtpPort ||
       dirtyFields.smtpUser ||
       dirtyFields.smtpPass ||
@@ -220,6 +227,10 @@ export function AdminOperationalSettings() {
       dirtyFields.discordRedactPii
   );
 
+  const isIntegrationsDirty = Boolean(isSmtpDirty || isTurnstileDirty || isDiscordDirty);
+  const isOperationalDirty = Boolean(isWorkloadDirty || isSlaDirty);
+  const isTemplatesDirty = Boolean(dirtyFields.emailTemplates);
+
   const handleDiscardChanges = () => {
     if (rawSettings) {
       const s = rawSettings as any;
@@ -234,6 +245,7 @@ export function AdminOperationalSettings() {
         turnstileEnabled: s.turnstileEnabled ?? false,
         turnstileSiteKey: s.turnstileSiteKey ?? '',
         turnstileSecretKey: '',
+        smtpEnabled: s.smtpEnabled ?? true,
         emailProvider: s.emailProvider === 'sendgrid' ? 'sendgrid' : 'smtp',
         smtpHost: s.smtpHost ?? '',
         smtpPort: s.smtpPort ?? 587,
@@ -288,6 +300,7 @@ export function AdminOperationalSettings() {
         discordRedactPii: data.discordRedactPii,
         turnstileEnabled: data.turnstileEnabled,
         turnstileSiteKey: trimmedSiteKey || null,
+        smtpEnabled: data.smtpEnabled,
         emailProvider: data.emailProvider,
         smtpHost: (data.smtpHost || '').trim() || null,
         smtpPort: Number(data.smtpPort) || 587,
@@ -531,8 +544,184 @@ export function AdminOperationalSettings() {
         ) : null}
       </AnimatePresence>
 
+      {/* Category Navigation Tabs */}
+      <div className="flex items-center gap-1.5 p-1 bg-spruce-100/80 dark:bg-spruce-900/60 rounded-xl border border-spruce-200/80 dark:border-spruce-800 w-full sm:w-fit overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveCategoryTab('operational')}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            activeCategoryTab === 'operational'
+              ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-spruce-100 shadow-xs'
+              : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200'
+          }`}
+        >
+          <Sliders className="size-3.5" />
+          <span>Operational Rules</span>
+          {isOperationalDirty && (
+            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveCategoryTab('integrations')}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            activeCategoryTab === 'integrations'
+              ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-spruce-100 shadow-xs'
+              : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200'
+          }`}
+        >
+          <Share2 className="size-3.5" />
+          <span>External Integrations</span>
+          {isIntegrationsDirty && (
+            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveCategoryTab('templates')}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            activeCategoryTab === 'templates'
+              ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-spruce-100 shadow-xs'
+              : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200'
+          }`}
+        >
+          <Palette className="size-3.5" />
+          <span>Email Templates &amp; Layouts</span>
+          {isTemplatesDirty && (
+            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+          )}
+        </button>
+      </div>
+
       <form onSubmit={handleSubmit(onValidSettingsSubmit)} className="space-y-6">
-        {/* Section 1: Cloudflare Turnstile Bot Protection */}
+        {/* ================================================================= */}
+        {/* CATEGORY 1: OPERATIONAL RULES & CAPACITY                          */}
+        {/* ================================================================= */}
+        <div className={activeCategoryTab === 'operational' ? 'space-y-6' : 'hidden'}>
+          {/* Section: Workload & Auto-Assignment Routing */}
+          <Card className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
+            isWorkloadDirty ? 'border-amber-300 dark:border-amber-700/70 shadow-xs' : ''
+          }`}>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-spruce-900 dark:text-spruce-100">
+                  <ShieldAlert className="size-4 text-spruce-600 dark:text-spruce-300" />
+                  Workload &amp; Auto-Assignment Routing
+                </CardTitle>
+                {isWorkloadDirty && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                    Modified
+                  </span>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div>
+                <Label htmlFor="maxActiveTickets" className="text-xs font-semibold">
+                  Maximum Active Tickets Per Agent
+                </Label>
+                <div className="mt-1.5 max-w-xs">
+                  <Input
+                    id="maxActiveTickets"
+                    type="number"
+                    min={1}
+                    max={50}
+                    {...register('maxActiveTicketsPerAgent', { valueAsNumber: true })}
+                    className="h-8 text-xs font-mono"
+                    required
+                  />
+                  {errors.maxActiveTicketsPerAgent?.message && (
+                    <p className="text-[11px] text-rose-600">
+                      {errors.maxActiveTicketsPerAgent.message}
+                    </p>
+                  )}
+                </div>
+                <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
+                  Upper bound for concurrent active tickets (&apos;OPEN&apos;, &apos;IN_PROGRESS&apos;, &apos;WAITING_ON_CUSTOMER&apos;) assigned to a single support engineer. Once reached, excess tickets fall back to the unassigned triage queue.
+                </p>
+              </div>
+
+              <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
+                <div className="space-y-0.5">
+                  <Label htmlFor="autoAssignEnabled" className="text-xs font-semibold cursor-pointer">
+                    Automated Least-Loaded Routing
+                  </Label>
+                  <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                    Toggles automated least-loaded and skill-based ticket routing. When disabled, newly created tickets remain unassigned in the triage queue for manual claiming.
+                  </p>
+                </div>
+                <input
+                  id="autoAssignEnabled"
+                  type="checkbox"
+                  {...register('autoAssignEnabled')}
+                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Section: SLA & Business Hours Deferral */}
+          <Card className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
+            isSlaDirty ? 'border-amber-300 dark:border-amber-700/70 shadow-xs' : ''
+          }`}>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-spruce-900 dark:text-spruce-100">
+                  <Clock className="size-4 text-spruce-600 dark:text-spruce-300" />
+                  SLA &amp; Business Calendar Rules
+                </CardTitle>
+                {isSlaDirty && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                    Modified
+                  </span>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-0.5">
+                  <Label htmlFor="offHoursSlaDeferralEnabled" className="text-xs font-semibold cursor-pointer">
+                    Off-Hours SLA Clock Deferral
+                  </Label>
+                  <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                    When enabled, non-urgent tickets submitted outside business hours anchor their SLA calculation to the next calendar opening. Urgent tickets remain 24/7.
+                  </p>
+                </div>
+                <input
+                  id="offHoursSlaDeferralEnabled"
+                  type="checkbox"
+                  {...register('offHoursSlaDeferralEnabled')}
+                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
+                />
+              </div>
+
+              <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
+                <div className="space-y-0.5">
+                  <Label htmlFor="autoEscalateOnBreachEnabled" className="text-xs font-semibold cursor-pointer">
+                    Auto-Escalate on First Response Breach
+                  </Label>
+                  <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                    Automatically escalates ticket priority (Low &rarr; Medium &rarr; High) upon first response SLA breach to expedite resolution.
+                  </p>
+                </div>
+                <input
+                  id="autoEscalateOnBreachEnabled"
+                  type="checkbox"
+                  {...register('autoEscalateOnBreachEnabled')}
+                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* ================================================================= */}
+        {/* CATEGORY 2: EXTERNAL INTEGRATIONS                                 */}
+        {/* ================================================================= */}
+        <div className={activeCategoryTab === 'integrations' ? 'space-y-6' : 'hidden'}>
+          {/* Section 1: Cloudflare Turnstile Bot Protection */}
         <Card className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
           isTurnstileDirty ? 'border-amber-300 dark:border-amber-700/70 shadow-xs' : ''
         }`}>
@@ -652,6 +841,31 @@ export function AdminOperationalSettings() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Outbound SMTP Master Toggle */}
+            <div className="flex items-start justify-between gap-4 p-3 rounded-xl bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/80 dark:border-spruce-800">
+              <div className="space-y-0.5">
+                <Label htmlFor="smtpEnabled" className="text-xs font-semibold cursor-pointer">
+                  Enable Outbound Email Delivery (SMTP / SendGrid)
+                </Label>
+                <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                  When enabled, real transactional emails (verification OTPs, password resets, staff invitations, and ticket alerts) will be dispatched to mail servers. Disable to pause outbound email traffic.
+                </p>
+              </div>
+              <input
+                id="smtpEnabled"
+                type="checkbox"
+                {...register('smtpEnabled')}
+                className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
+              />
+            </div>
+
+            {!isSmtpEnabled && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>Outbound email delivery is currently paused. System notifications, registration codes, and test emails will not be sent to external mailboxes.</span>
+              </div>
+            )}
+
             <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
               Configure SMTP credentials for sending 6-digit email verification codes, password resets, and staff invitations. You can customize the look and feel of all system emails below.
             </p>
@@ -989,122 +1203,6 @@ export function AdminOperationalSettings() {
           </CardContent>
         </Card>
 
-        {/* Section 3: Workload & Auto-Assignment Routing */}
-        <Card className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
-          isWorkloadDirty ? 'border-amber-300 dark:border-amber-700/70 shadow-xs' : ''
-        }`}>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2 text-spruce-900 dark:text-spruce-100">
-                <ShieldAlert className="size-4 text-spruce-600 dark:text-spruce-300" />
-                Workload &amp; Auto-Assignment Routing
-              </CardTitle>
-              {isWorkloadDirty && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  Modified
-                </span>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div>
-              <Label htmlFor="maxActiveTickets" className="text-xs font-semibold">
-                Maximum Active Tickets Per Agent
-              </Label>
-              <div className="mt-1.5 max-w-xs">
-                <Input
-                  id="maxActiveTickets"
-                  type="number"
-                  min={1}
-                  max={50}
-                  {...register('maxActiveTicketsPerAgent', { valueAsNumber: true })}
-                  className="h-8 text-xs font-mono"
-                  required
-                />
-                {errors.maxActiveTicketsPerAgent?.message && (
-                  <p className="text-[11px] text-rose-600">
-                    {errors.maxActiveTicketsPerAgent.message}
-                  </p>
-                )}
-              </div>
-              <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
-                Upper bound for concurrent active tickets (&apos;OPEN&apos;, &apos;IN_PROGRESS&apos;, &apos;WAITING_ON_CUSTOMER&apos;) assigned to a single support engineer. Once reached, excess tickets fall back to the unassigned triage queue.
-              </p>
-            </div>
-
-            <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
-              <div className="space-y-0.5">
-                <Label htmlFor="autoAssignEnabled" className="text-xs font-semibold cursor-pointer">
-                  Automated Least-Loaded Routing
-                </Label>
-                <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
-                  Toggles automated least-loaded and skill-based ticket routing. When disabled, newly created tickets remain unassigned in the triage queue for manual claiming.
-                </p>
-              </div>
-              <input
-                id="autoAssignEnabled"
-                type="checkbox"
-                {...register('autoAssignEnabled')}
-                className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Section 4: SLA & Business Hours Deferral */}
-        <Card className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
-          isSlaDirty ? 'border-amber-300 dark:border-amber-700/70 shadow-xs' : ''
-        }`}>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2 text-spruce-900 dark:text-spruce-100">
-                <Clock className="size-4 text-spruce-600 dark:text-spruce-300" />
-                SLA &amp; Business Calendar Rules
-              </CardTitle>
-              {isSlaDirty && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  Modified
-                </span>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-0.5">
-                <Label htmlFor="offHoursSlaDeferralEnabled" className="text-xs font-semibold cursor-pointer">
-                  Off-Hours SLA Clock Deferral
-                </Label>
-                <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
-                  When enabled, non-urgent tickets submitted outside business hours anchor their SLA calculation to the next calendar opening. Urgent tickets remain 24/7.
-                </p>
-              </div>
-              <input
-                id="offHoursSlaDeferralEnabled"
-                type="checkbox"
-                {...register('offHoursSlaDeferralEnabled')}
-                className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
-              />
-            </div>
-
-            <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
-              <div className="space-y-0.5">
-                <Label htmlFor="autoEscalateOnBreachEnabled" className="text-xs font-semibold cursor-pointer">
-                  Auto-Escalate on First Response Breach
-                </Label>
-                <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
-                  Automatically escalates ticket priority (Low &rarr; Medium &rarr; High) upon first response SLA breach to expedite resolution.
-                </p>
-              </div>
-              <input
-                id="autoEscalateOnBreachEnabled"
-                type="checkbox"
-                {...register('autoEscalateOnBreachEnabled')}
-                className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Section 5: Outbound Discord Notifications */}
         <Card className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
           isDiscordDirty ? 'border-amber-300 dark:border-amber-700/70 shadow-xs' : ''
@@ -1176,6 +1274,43 @@ export function AdminOperationalSettings() {
             </div>
           </CardContent>
         </Card>
+        </div>
+
+        {/* ================================================================= */}
+        {/* CATEGORY 3: EMAIL TEMPLATES & LAYOUTS                             */}
+        {/* ================================================================= */}
+        <div className={activeCategoryTab === 'templates' ? 'space-y-6' : 'hidden'}>
+          <Card className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
+            isTemplatesDirty ? 'border-amber-300 dark:border-amber-700/70 shadow-xs' : ''
+          }`}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div>
+                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-spruce-900 dark:text-spruce-100">
+                  <Palette className="size-4 text-spruce-600 dark:text-spruce-300" />
+                  Email Templates &amp; Layout Customizer
+                </CardTitle>
+                <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
+                  Customize subject lines, headlines, body messages, theme accent colors, and footer notices with live Desktop and Mobile preview.
+                </p>
+              </div>
+              {isTemplatesDirty && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                  Modified
+                </span>
+              )}
+            </CardHeader>
+            <CardContent className="pt-2">
+              <EmailTemplatesCustomizer
+                value={emailTemplatesValue}
+                onChange={(updated) =>
+                  setValue('emailTemplates', updated, { shouldDirty: true })
+                }
+                onSendTestForTemplate={handleSendTestForTemplate}
+                isSendingTest={sendTestEmailMutation.isPending}
+              />
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Bottom Static Save Bar */}
         <div className="flex items-center justify-between pt-2 border-t border-spruce-100 dark:border-spruce-800">

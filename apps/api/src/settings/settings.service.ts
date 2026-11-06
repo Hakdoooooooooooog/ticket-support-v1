@@ -27,6 +27,7 @@ export interface SanitizedOperationalSettings {
   turnstileEnabled: boolean;
   turnstileSiteKey: string | null;
   hasTurnstileSecretKey: boolean;
+  smtpEnabled: boolean;
   smtpHost: string | null;
   smtpPort: number | null;
   smtpUser: string | null;
@@ -54,6 +55,7 @@ const DEFAULT_SETTINGS = {
   turnstileEnabled: false,
   turnstileSiteKey: null,
   turnstileSecretKey: null,
+  smtpEnabled: true,
   smtpHost: null,
   smtpPort: 587,
   smtpUser: null,
@@ -134,6 +136,7 @@ export class SettingsService {
       turnstileEnabled: raw.turnstileEnabled,
       turnstileSiteKey: effectiveSiteKey,
       hasTurnstileSecretKey: Boolean(effectiveSecretKey),
+      smtpEnabled: raw.smtpEnabled ?? true,
       smtpHost: raw.smtpHost || process.env.SMTP_HOST || null,
       smtpPort: raw.smtpPort ?? (process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 587),
       smtpUser: raw.smtpUser || process.env.SMTP_USER || null,
@@ -211,6 +214,9 @@ export class SettingsService {
     // Write-only preservation: only update secret if explicitly supplied
     if (dto.turnstileSecretKey !== undefined && dto.turnstileSecretKey !== '') {
       updateData.turnstileSecretKey = dto.turnstileSecretKey;
+    }
+    if (dto.smtpEnabled !== undefined) {
+      updateData.smtpEnabled = dto.smtpEnabled;
     }
     if (dto.smtpHost !== undefined) {
       updateData.smtpHost = dto.smtpHost;

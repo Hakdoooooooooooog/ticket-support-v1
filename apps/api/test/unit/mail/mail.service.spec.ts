@@ -160,4 +160,40 @@ describe('MailService (SendGrid Web API v3, Dynamic Templates & Standard SMTP)',
       service.sendTestEmail('admin@company.com', 'admin@company.com'),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('skips network dispatch and uses console fallback when smtpEnabled is false', async () => {
+    prisma.systemSettings.findUnique.mockResolvedValue({
+      id: 'singleton',
+      smtpEnabled: false,
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 587,
+      smtpUser: 'test@example.com',
+      smtpPass: 'secret',
+      smtpFrom: 'support@example.com',
+    });
+
+    const result = await service.sendVerificationCodeEmail(
+      'customer@company.com',
+      'Jordan Lee',
+      '998877',
+    );
+    expect(result.delivered).toBe(true);
+    expect(result.transport).toBe('console-fallback');
+  });
+
+  it('rejects admin test email with BadRequestException when smtpEnabled is false', async () => {
+    prisma.systemSettings.findUnique.mockResolvedValue({
+      id: 'singleton',
+      smtpEnabled: false,
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 587,
+      smtpUser: 'test@example.com',
+      smtpPass: 'secret',
+      smtpFrom: 'support@example.com',
+    });
+
+    await expect(
+      service.sendTestEmail('admin@company.com', 'admin@company.com'),
+    ).rejects.toThrow(/Outbound email delivery is currently disabled/i);
+  });
 });

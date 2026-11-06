@@ -417,6 +417,7 @@ model SystemSettings {
   turnstileEnabled            Boolean  @default(false)
   turnstileSiteKey            String?
   turnstileSecretKey          String?
+  smtpEnabled                 Boolean  @default(true)
   smtpHost                    String?
   smtpPort                    Int?     @default(587)
   smtpUser                    String?

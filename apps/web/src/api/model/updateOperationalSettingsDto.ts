@@ -23,6 +23,7 @@ export interface UpdateOperationalSettingsDto {
   turnstileEnabled?: boolean;
   turnstileSiteKey?: string | '' | null;
   turnstileSecretKey?: string | '' | null;
+  smtpEnabled?: boolean;
   smtpHost?: string | '' | null;
   smtpPort?: number | null;
   smtpUser?: string | '' | null;

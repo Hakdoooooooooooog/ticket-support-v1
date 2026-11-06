@@ -20,6 +20,7 @@ export interface OperationalSettingsResponseDto {
   turnstileEnabled: boolean;
   turnstileSiteKey: string[];
   hasTurnstileSecretKey: boolean;
+  smtpEnabled: boolean;
   smtpHost: string[];
   smtpPort: number[];
   smtpUser: string[];
