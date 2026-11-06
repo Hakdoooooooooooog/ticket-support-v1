@@ -1,12 +1,14 @@
 "use client";
 
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 import { Card, CardHeader, CardTitle, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Badge } from "@ui/badge";
 import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
-import { useState, type SubmitEvent } from "react";
 
 export interface StaffInviteRecord {
   id: string;
@@ -18,6 +20,22 @@ export interface StaffInviteRecord {
   acceptedAt?: string | null;
   createdAt: string;
 }
+
+const inviteFormSchema = z.object({
+  email: z.email({ message: "Must be a valid email address" }),
+  role: z.enum(["AGENT", "ADMIN"]),
+});
+
+type InviteFormValues = z.infer<typeof inviteFormSchema>;
+
+const provisionFormSchema = z.object({
+  fullName: z.string().trim().min(2, { message: "Full name must be at least 2 characters" }),
+  email: z.email({ message: "Must be a valid email address" }),
+  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+  role: z.enum(["AGENT", "ADMIN"]),
+});
+
+type ProvisionFormValues = z.infer<typeof provisionFormSchema>;
 
 interface AdminTeamManagementProps {
   agents: AuthUser[];
@@ -33,6 +51,8 @@ interface AdminTeamManagementProps {
   onCopyInviteLink: (code: string) => void;
   copiedLink: boolean;
   onRevokeInvite: (id: string) => void;
+  onResendInvite?: (id: string) => void;
+  isResendingId?: string | null;
   onProvisionUser: (data: {
     fullName: string;
     email: string;
@@ -58,37 +78,37 @@ export function AdminTeamManagement({
   onCopyInviteLink,
   copiedLink,
   onRevokeInvite,
+  onResendInvite,
+  isResendingId,
   onProvisionUser,
   isProvisioning,
   provisionSuccessMessage,
   provisionError,
 }: AdminTeamManagementProps) {
-  // Form states
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<"AGENT" | "ADMIN">("AGENT");
+  const inviteForm = useForm<InviteFormValues>({
+    resolver: zodResolver(inviteFormSchema),
+    defaultValues: {
+      email: "",
+      role: "AGENT",
+    },
+  });
 
-  const [provisionFullName, setProvisionFullName] = useState("");
-  const [provisionEmail, setProvisionEmail] = useState("");
-  const [provisionPassword, setProvisionPassword] = useState("");
-  const [provisionRole, setProvisionRole] = useState<"AGENT" | "ADMIN">(
-    "AGENT",
-  );
+  const provisionForm = useForm<ProvisionFormValues>({
+    resolver: zodResolver(provisionFormSchema),
+    defaultValues: {
+      fullName: "",
+      email: "",
+      password: "",
+      role: "AGENT",
+    },
+  });
 
-  const handleInviteSubmit = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!inviteEmail) return;
-    onCreateInvite({ email: inviteEmail, role: inviteRole });
+  const handleInviteSubmit = (values: InviteFormValues) => {
+    onCreateInvite(values);
   };
 
-  const handleProvisionSubmit = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!provisionFullName || !provisionEmail || !provisionPassword) return;
-    onProvisionUser({
-      fullName: provisionFullName,
-      email: provisionEmail,
-      password: provisionPassword,
-      role: provisionRole,
-    });
+  const handleProvisionSubmit = (values: ProvisionFormValues) => {
+    onProvisionUser(values);
   };
 
   return (
@@ -99,77 +119,91 @@ export function AdminTeamManagement({
           size="sm"
           variant={subtab === "MEMBERS" ? "default" : "outline"}
           onClick={() => onSelectSubtab("MEMBERS")}
-          className="text-xs font-semibold"
+          className="text-xs h-8"
         >
-          IT staff members ({agents.length})
+          Active team members ({agents.length})
         </Button>
         <Button
           type="button"
           size="sm"
           variant={subtab === "INVITE" ? "default" : "outline"}
           onClick={() => onSelectSubtab("INVITE")}
-          className="text-xs font-semibold"
+          className="text-xs h-8"
         >
-          Generate staff invitation
+          Staff invitations ({invites.length})
         </Button>
         <Button
           type="button"
           size="sm"
           variant={subtab === "PROVISION" ? "default" : "outline"}
           onClick={() => onSelectSubtab("PROVISION")}
-          className="text-xs font-semibold"
+          className="text-xs h-8"
         >
-          Direct provision account
+          Direct account provisioning
         </Button>
       </div>
 
       {subtab === "MEMBERS" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {agents.map((agent) => {
-              const assignedCount = tickets.filter(
-                (t) =>
-                  resolveTicketAssigneeId(t) === agent.id &&
-                  t.status !== "CLOSED",
-              ).length;
-              return (
-                <Card
-                  key={agent.id}
-                  className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm"
-                >
-                  <CardContent className="p-4 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-200 font-bold flex items-center justify-center shrink-0 border border-spruce-300 dark:border-spruce-700 text-xs shadow-xs">
-                        {agent.fullName.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm truncate text-spruce-950 dark:text-white">
+        <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
+              IT Support &amp; Administration Team
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="divide-y divide-spruce-100 dark:divide-spruce-800/80 overflow-x-auto">
+              {agents.map((agent) => {
+                const activeCount = tickets.filter(
+                  (t) =>
+                    resolveTicketAssigneeId(t.assignee) === agent.id &&
+                    t.status !== "RESOLVED",
+                ).length;
+
+                return (
+                  <div
+                    key={agent.id}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <strong className="text-sm font-bold text-spruce-950 dark:text-white">
                           {agent.fullName}
-                        </p>
-                        <p className="text-xs text-spruce-600 dark:text-spruce-300 truncate">
-                          {agent.email}
-                        </p>
+                        </strong>
+                        <Badge
+                          variant={
+                            agent.role === "ADMIN" ? "default" : "secondary"
+                          }
+                        >
+                          {formatEnumLabel(agent.role)}
+                        </Badge>
                       </div>
-                    </div>
-                    <div className="text-right shrink-0 space-y-1">
-                      <Badge
-                        variant={
-                          agent.role === "ADMIN" ? "default" : "secondary"
-                        }
-                      >
-                        {formatEnumLabel(agent.role)}
-                      </Badge>
-                      <p className="text-[11px] text-spruce-700 dark:text-spruce-200 font-medium">
-                        {assignedCount} active{" "}
-                        {assignedCount === 1 ? "ticket" : "tickets"}
+                      <p className="text-spruce-600 dark:text-spruce-300">
+                        {agent.email}
                       </p>
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </div>
+
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <span className="text-[11px] text-spruce-500 dark:text-spruce-400 block">
+                          Active Assigned
+                        </span>
+                        <strong
+                          className={`text-sm ${
+                            activeCount >= 5
+                              ? "text-amber-600 dark:text-amber-400 font-bold"
+                              : "text-spruce-900 dark:text-spruce-100"
+                          }`}
+                        >
+                          {activeCount} tickets
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {subtab === "INVITE" && (
@@ -177,13 +211,10 @@ export function AdminTeamManagement({
           <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm">
             <CardHeader>
               <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
-                Issue staff invitation link
+                Generate staff invitation link &amp; email
               </CardTitle>
               <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed">
-                Generate a secure invitation link for new Support Engineers or
-                Administrators. Public registration only creates customer
-                accounts; staff members must redeem this invitation to activate
-                engineer permissions.
+                Generate a secure invitation code and automatically dispatch an invitation email.
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -199,7 +230,7 @@ export function AdminTeamManagement({
               )}
 
               <form
-                onSubmit={handleInviteSubmit}
+                onSubmit={inviteForm.handleSubmit(handleInviteSubmit)}
                 className="space-y-4 max-w-xl"
               >
                 <div className="space-y-1.5">
@@ -213,11 +244,14 @@ export function AdminTeamManagement({
                     id="invite-email"
                     type="email"
                     placeholder="engineer@company.com"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    required
+                    {...inviteForm.register("email")}
                     className="text-xs h-9 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-100 border-spruce-300 dark:border-spruce-700"
                   />
+                  {inviteForm.formState.errors.email?.message && (
+                    <p className="text-[11px] text-rose-600">
+                      {inviteForm.formState.errors.email.message}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -229,10 +263,7 @@ export function AdminTeamManagement({
                   </label>
                   <select
                     id="invite-role"
-                    value={inviteRole}
-                    onChange={(e) =>
-                      setInviteRole(e.target.value as "AGENT" | "ADMIN")
-                    }
+                    {...inviteForm.register("role")}
                     className="flex h-9 w-full rounded-md border border-spruce-300 bg-white px-3 py-1 text-xs shadow-sm text-spruce-900 focus:outline-none focus:ring-1 focus:ring-spruce-500 dark:border-spruce-700/80 dark:bg-spruce-950 dark:text-spruce-100 dark:focus:ring-spruce-300"
                   >
                     <option value="AGENT">Support engineer (Agent)</option>
@@ -243,7 +274,7 @@ export function AdminTeamManagement({
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={isCreatingInvite || !inviteEmail}
+                  disabled={isCreatingInvite}
                   className="text-xs"
                 >
                   {isCreatingInvite
@@ -279,7 +310,7 @@ export function AdminTeamManagement({
                   </div>
                   <p className="text-[11px] text-spruce-600 dark:text-spruce-300">
                     The recipient can open this link to register their staff
-                    account directly.
+                    account directly. An invitation email was also sent automatically.
                   </p>
                 </div>
               )}
@@ -346,15 +377,36 @@ export function AdminTeamManagement({
 
                         <div className="flex items-center gap-2">
                           {!invite.accepted && !isExpired && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => onCopyInviteLink(invite.code)}
-                              className="h-7 text-[11px] border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 hover:bg-spruce-100 dark:hover:bg-spruce-700 text-spruce-800 dark:text-spruce-200 shadow-xs"
-                            >
-                              Copy link
-                            </Button>
+                            <>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onCopyInviteLink(invite.code)}
+                                className="h-7 text-[11px] border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 hover:bg-spruce-100 dark:hover:bg-spruce-700 text-spruce-800 dark:text-spruce-200 shadow-xs"
+                              >
+                                Copy link
+                              </Button>
+                              {onResendInvite && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={isResendingId === invite.id}
+                                  onClick={() => onResendInvite(invite.id)}
+                                  className="h-7 text-[11px] border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 hover:bg-spruce-100 dark:hover:bg-spruce-700 text-spruce-800 dark:text-spruce-200 shadow-xs"
+                                >
+                                  {isResendingId === invite.id ? (
+                                    <span className="flex items-center gap-1.5">
+                                      <span className="h-3 w-3 rounded-full border-2 border-spruce-400 border-t-transparent animate-orbit" />
+                                      <span>Sending...</span>
+                                    </span>
+                                  ) : (
+                                    "Resend email"
+                                  )}
+                                </Button>
+                              )}
+                            </>
                           )}
                           <Button
                             type="button"
@@ -399,7 +451,10 @@ export function AdminTeamManagement({
               </div>
             )}
 
-            <form onSubmit={handleProvisionSubmit} className="space-y-4">
+            <form
+              onSubmit={provisionForm.handleSubmit(handleProvisionSubmit)}
+              className="space-y-4"
+            >
               <div className="space-y-1.5">
                 <label
                   htmlFor="provision-name"
@@ -410,11 +465,14 @@ export function AdminTeamManagement({
                 <Input
                   id="provision-name"
                   placeholder="e.g. Alex Rivera"
-                  value={provisionFullName}
-                  onChange={(e) => setProvisionFullName(e.target.value)}
-                  required
+                  {...provisionForm.register("fullName")}
                   className="text-xs h-9 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-100 border-spruce-300 dark:border-spruce-700"
                 />
+                {provisionForm.formState.errors.fullName?.message && (
+                  <p className="text-[11px] text-rose-600">
+                    {provisionForm.formState.errors.fullName.message}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -428,11 +486,14 @@ export function AdminTeamManagement({
                   id="provision-email"
                   type="email"
                   placeholder="alex.rivera@company.com"
-                  value={provisionEmail}
-                  onChange={(e) => setProvisionEmail(e.target.value)}
-                  required
+                  {...provisionForm.register("email")}
                   className="text-xs h-9 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-100 border-spruce-300 dark:border-spruce-700"
                 />
+                {provisionForm.formState.errors.email?.message && (
+                  <p className="text-[11px] text-rose-600">
+                    {provisionForm.formState.errors.email.message}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -446,11 +507,14 @@ export function AdminTeamManagement({
                   id="provision-password"
                   type="password"
                   placeholder="Minimum 6 characters"
-                  value={provisionPassword}
-                  onChange={(e) => setProvisionPassword(e.target.value)}
-                  required
+                  {...provisionForm.register("password")}
                   className="text-xs h-9 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-100 border-spruce-300 dark:border-spruce-700"
                 />
+                {provisionForm.formState.errors.password?.message && (
+                  <p className="text-[11px] text-rose-600">
+                    {provisionForm.formState.errors.password.message}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -462,10 +526,7 @@ export function AdminTeamManagement({
                 </label>
                 <select
                   id="provision-role"
-                  value={provisionRole}
-                  onChange={(e) =>
-                    setProvisionRole(e.target.value as "AGENT" | "ADMIN")
-                  }
+                  {...provisionForm.register("role")}
                   className="flex h-9 w-full rounded-md border border-spruce-300 bg-white px-3 py-1 text-xs shadow-sm text-spruce-900 focus:outline-none focus:ring-1 focus:ring-spruce-500 dark:border-spruce-700/80 dark:bg-spruce-950 dark:text-spruce-100 dark:focus:ring-spruce-300"
                 >
                   <option value="AGENT">Support engineer (Agent)</option>
@@ -479,7 +540,9 @@ export function AdminTeamManagement({
                 disabled={isProvisioning}
                 className="text-xs"
               >
-                {isProvisioning ? "Provisioning..." : "Provision staff account"}
+                {isProvisioning
+                  ? "Provisioning..."
+                  : "Provision staff account"}
               </Button>
             </form>
           </CardContent>

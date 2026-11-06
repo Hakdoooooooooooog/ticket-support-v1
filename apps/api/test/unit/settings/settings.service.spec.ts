@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
 import { SettingsService } from '../../../src/settings/settings.service.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
 import { AuditService } from '../../../src/audit/audit.service.js';
+import { MailService } from '../../../src/mail/mail.service.js';
 
 describe('SettingsService', () => {
   let service: SettingsService;
   let prisma: PrismaService;
   let auditService: AuditService;
+  let mailService: MailService;
 
   const mockSettings = {
     id: 'singleton',
@@ -17,14 +20,27 @@ describe('SettingsService', () => {
     discordEnabled: false,
     discordWebhookUrl: null,
     discordRedactPii: false,
-    updatedAt: new Date(),
-    createdAt: new Date(),
+    turnstileEnabled: false,
+    turnstileSiteKey: null,
+    turnstileSecretKey: null,
+    smtpHost: null,
+    smtpPort: 587,
+    smtpUser: null,
+    smtpPass: null,
+    smtpFrom: null,
+    emailProvider: 'smtp',
+    sendgridApiKey: null,
+    sendgridVerifyTemplateId: null,
+    sendgridResetTemplateId: null,
+    sendgridInviteTemplateId: null,
+    updatedAt: new Date('2026-11-06T00:00:00.000Z'),
+    createdAt: new Date('2026-11-06T00:00:00.000Z'),
   };
 
   beforeEach(() => {
     prisma = {
       systemSettings: {
-        upsert: vi.fn().mockResolvedValue(mockSettings),
+        upsert: vi.fn().mockResolvedValue({ ...mockSettings }),
         update: vi.fn(),
       },
     } as unknown as PrismaService;
@@ -33,40 +49,179 @@ describe('SettingsService', () => {
       record: vi.fn().mockResolvedValue({ id: 'audit-1' }),
     } as unknown as AuditService;
 
-    service = new SettingsService(prisma, auditService);
+    mailService = {
+      sendTestEmail: vi.fn().mockResolvedValue({ success: true, transport: 'console-preview' }),
+    } as unknown as MailService;
+
+    service = new SettingsService(prisma, auditService, mailService);
   });
 
-  it('retrieves singleton settings via upsert', async () => {
+  it('retrieves singleton settings via upsert and sanitizes secrets', async () => {
+    const rawWithSecrets = {
+      ...mockSettings,
+      turnstileSecretKey: '0x4AAAAAAsecret',
+      smtpPass: 'supersecretpass',
+    };
+    vi.mocked(prisma.systemSettings.upsert).mockResolvedValue(rawWithSecrets as any);
+
     const result = await service.getSettings();
     expect(prisma.systemSettings.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'singleton' } }),
     );
     expect(result.maxActiveTicketsPerAgent).toBe(5);
+    expect((result as any).turnstileSecretKey).toBeUndefined();
+    expect((result as any).smtpPass).toBeUndefined();
+    expect(result.hasTurnstileSecretKey).toBe(true);
+    expect(result.hasSmtpPass).toBe(true);
   });
 
-  it('updates settings and records an audit log entry', async () => {
-    const updatedMock = { ...mockSettings, maxActiveTicketsPerAgent: 8, discordEnabled: true };
+  it('provides public security configuration without leaking secrets', async () => {
+    vi.mocked(prisma.systemSettings.upsert).mockResolvedValue({
+      ...mockSettings,
+      turnstileEnabled: true,
+      turnstileSiteKey: '0x4AAAAAAtestsitekey',
+      turnstileSecretKey: '0x4AAAAAAsecret',
+    } as any);
+
+    const config = await service.getPublicSecurityConfig();
+    expect(config.turnstileEnabled).toBe(true);
+    expect(config.turnstileSiteKey).toBe('0x4AAAAAAtestsitekey');
+    expect((config as any).turnstileSecretKey).toBeUndefined();
+  });
+
+  it('blocks enabling Turnstile if site key or secret key is missing (lockout prevention guard)', async () => {
+    await expect(
+      service.updateSettings(
+        { turnstileEnabled: true, turnstileSiteKey: '', turnstileSecretKey: '' },
+        { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.systemSettings.update).not.toHaveBeenCalled();
+  });
+
+  it('updates settings, redacts secrets in audit diff, and logs SYSTEM_SETTINGS_UPDATED', async () => {
+    const updatedMock = {
+      ...mockSettings,
+      maxActiveTicketsPerAgent: 8,
+      turnstileEnabled: true,
+      turnstileSiteKey: 'site-key-123',
+      turnstileSecretKey: 'secret-key-123',
+    };
     vi.mocked(prisma.systemSettings.update).mockResolvedValue(updatedMock as any);
 
     const result = await service.updateSettings(
-      { maxActiveTicketsPerAgent: 8, discordEnabled: true },
-      { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+      {
+        maxActiveTicketsPerAgent: 8,
+        turnstileEnabled: true,
+        turnstileSiteKey: 'site-key-123',
+        turnstileSecretKey: 'secret-key-123',
+      },
+      { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN', ip: '127.0.0.1' },
     );
 
     expect(prisma.systemSettings.update).toHaveBeenCalledWith({
       where: { id: 'singleton' },
-      data: expect.objectContaining({ maxActiveTicketsPerAgent: 8, discordEnabled: true }),
+      data: expect.objectContaining({
+        maxActiveTicketsPerAgent: 8,
+        turnstileEnabled: true,
+        turnstileSiteKey: 'site-key-123',
+        turnstileSecretKey: 'secret-key-123',
+      }),
     });
 
     expect(auditService.record).toHaveBeenCalledWith(
       prisma,
       expect.objectContaining({
-        action: 'UPDATE_SYSTEM_SETTINGS',
+        action: 'SYSTEM_SETTINGS_UPDATED',
         actorEmail: 'admin@example.com',
         entityId: 'singleton',
+        changes: expect.objectContaining({
+          turnstileSecretKey: { from: '[REDACTED]', to: '[REDACTED]' },
+          maxActiveTicketsPerAgent: { from: 5, to: 8 },
+        }),
       }),
     );
 
     expect(result.maxActiveTicketsPerAgent).toBe(8);
+    expect(result.hasTurnstileSecretKey).toBe(true);
+  });
+
+  it('preserves existing secrets when empty string or undefined is passed', async () => {
+    const currentWithSecrets = {
+      ...mockSettings,
+      turnstileSiteKey: 'site-123',
+      turnstileSecretKey: 'keep-this-secret',
+    };
+    vi.mocked(prisma.systemSettings.upsert).mockResolvedValue(currentWithSecrets as any);
+    vi.mocked(prisma.systemSettings.update).mockResolvedValue({
+      ...currentWithSecrets,
+      maxActiveTicketsPerAgent: 10,
+    } as any);
+
+    await service.updateSettings(
+      { maxActiveTicketsPerAgent: 10, turnstileSecretKey: '' },
+      { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+    );
+
+    expect(prisma.systemSettings.update).toHaveBeenCalledWith({
+      where: { id: 'singleton' },
+      data: {
+        maxActiveTicketsPerAgent: 10,
+      },
+    });
+  });
+
+  it('dispatches test email to specified recipient or fallback to actor email', async () => {
+    const res = await service.sendTestEmail(
+      { toEmail: 'test@recipient.com' },
+      { email: 'admin@example.com' },
+    );
+
+    expect(mailService.sendTestEmail).toHaveBeenCalledWith(
+      'test@recipient.com',
+      'admin@example.com',
+    );
+    expect(res.recipient).toBe('test@recipient.com');
+    expect(res.transport).toBe('console-preview');
+  });
+
+  it('updates SendGrid provider, template IDs, redacts sendgridApiKey in audit diff, and never leaks raw key', async () => {
+    const updatedSendgrid = {
+      ...mockSettings,
+      emailProvider: 'sendgrid',
+      sendgridApiKey: 'SG.secret_api_key',
+      sendgridVerifyTemplateId: 'd-verify123',
+      sendgridResetTemplateId: 'd-reset456',
+      sendgridInviteTemplateId: 'd-invite789',
+    };
+    vi.mocked(prisma.systemSettings.update).mockResolvedValue(updatedSendgrid as any);
+
+    const result = await service.updateSettings(
+      {
+        emailProvider: 'sendgrid',
+        sendgridApiKey: 'SG.secret_api_key',
+        sendgridVerifyTemplateId: 'd-verify123',
+        sendgridResetTemplateId: 'd-reset456',
+        sendgridInviteTemplateId: 'd-invite789',
+      } as any,
+      { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+    );
+
+    expect((result as any).sendgridApiKey).toBeUndefined();
+    expect(result.hasSendgridApiKey).toBe(true);
+    expect(result.emailProvider).toBe('sendgrid');
+    expect(result.sendgridVerifyTemplateId).toBe('d-verify123');
+    expect(result.sendgridResetTemplateId).toBe('d-reset456');
+    expect(result.sendgridInviteTemplateId).toBe('d-invite789');
+
+    expect(auditService.record).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({
+        changes: expect.objectContaining({
+          sendgridApiKey: { from: '[REDACTED]', to: '[REDACTED]' },
+          emailProvider: { from: 'smtp', to: 'sendgrid' },
+        }),
+      }),
+    );
   });
 });

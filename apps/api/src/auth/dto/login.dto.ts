@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { emailSchema } from '../../common/schemas/common.schema.js';
+import { emailSchema, turnstileTokenSchema } from '../../common/schemas/common.schema.js';
 
 // 1. Single source of truth for Validation AND Swagger documentation
 export const loginSchema = z.object({
@@ -9,6 +9,7 @@ export const loginSchema = z.object({
     .string()
     .min(1, { message: 'Password is required' })
     .describe('User password'),
+  cfTurnstileToken: turnstileTokenSchema.describe('Cloudflare Turnstile verification token'),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

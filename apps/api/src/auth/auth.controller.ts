@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import {
   LoginDto,
@@ -26,6 +26,18 @@ import {
   createInviteSchema,
   AdminCreateUserDto,
   adminCreateUserSchema,
+  VerifyEmailDto,
+  verifyEmailSchema,
+  ResendVerificationDto,
+  resendVerificationSchema,
+  ForgotPasswordDto,
+  forgotPasswordSchema,
+  ResetPasswordDto,
+  resetPasswordSchema,
+  SecurityConfigResponseDto,
+  AuthResponseDto,
+  UserResponseDto,
+  VerifyInviteResponseDto,
 } from './dto/index.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
@@ -47,24 +59,40 @@ interface AuthenticatedRequest {
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Get('security-config')
+  @ApiOperation({ summary: 'Get public security configuration for bot protection' })
+  @ApiResponse({
+    status: 200,
+    description: 'Security configuration returned',
+    type: SecurityConfigResponseDto,
+  })
+  getSecurityConfig() {
+    return this.authService.getSecurityConfig();
+  }
+
   @Post('register')
   @Throttle({ auth_register: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(registerSchema))
   @ApiOperation({ summary: 'Register a new customer account or staff member with an invite code' })
-  @ApiResponse({ status: 201, description: 'User successfully registered' })
-  @ApiResponse({ status: 400, description: 'Invalid or expired invite code' })
+  @ApiResponse({ status: 201, description: 'User successfully registered', type: AuthResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid or expired invite code or bot check failed' })
   @ApiResponse({ status: 403, description: 'Public registration restricted to customers' })
   @ApiResponse({ status: 409, description: 'Email already exists' })
   async register(
     @Body() registerDto: RegisterDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res?: Response,
   ) {
-    const result = await this.authService.register(registerDto);
-    this.setRefreshTokenCookie(res, result.refreshToken);
+    const result = await this.authService.register(registerDto, req?.ip);
+    if (result.refreshToken) {
+      this.setRefreshTokenCookie(res, result.refreshToken);
+    }
     return {
       message: result.message,
       user: result.user,
       accessToken: result.accessToken,
+      requiresVerification: result.requiresVerification,
+      retryAfterSeconds: result.retryAfterSeconds,
     };
   }
 
@@ -73,19 +101,79 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(loginSchema))
   @ApiOperation({ summary: 'Authenticate user via Passport JWT and return token' })
-  @ApiResponse({ status: 200, description: 'Successfully authenticated' })
+  @ApiResponse({ status: 200, description: 'Successfully authenticated', type: AuthResponseDto })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   async login(
     @Body() loginDto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res?: Response,
   ) {
-    const result = await this.authService.login(loginDto);
-    this.setRefreshTokenCookie(res, result.refreshToken);
+    const result = await this.authService.login(loginDto, req?.ip);
+    if (result.refreshToken) {
+      this.setRefreshTokenCookie(res, result.refreshToken);
+    }
     return {
       message: result.message,
       user: result.user,
       accessToken: result.accessToken,
+      requiresVerification: result.requiresVerification,
+      retryAfterSeconds: result.retryAfterSeconds,
     };
+  }
+
+  @Post('verify-email')
+  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 20, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ZodValidationPipe(verifyEmailSchema))
+  @ApiOperation({ summary: 'Verify email address with 6-digit OTP code' })
+  @ApiResponse({ status: 200, description: 'Email verified and session issued', type: AuthResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid or expired verification code' })
+  async verifyEmail(
+    @Body() dto: VerifyEmailDto,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    const result = await this.authService.verifyEmail(dto);
+    if (result.refreshToken) {
+      this.setRefreshTokenCookie(res, result.refreshToken);
+    }
+    return {
+      message: result.message,
+      user: result.user,
+      accessToken: result.accessToken,
+      requiresVerification: false,
+    };
+  }
+
+  @Post('resend-verification')
+  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ZodValidationPipe(resendVerificationSchema))
+  @ApiOperation({ summary: 'Request a new 6-digit email verification code' })
+  @ApiResponse({ status: 200, description: 'Verification code resent' })
+  @ApiResponse({ status: 400, description: 'Cooldown period active or email already verified' })
+  resendVerification(@Body() dto: ResendVerificationDto) {
+    return this.authService.resendVerification(dto);
+  }
+
+  @Post('forgot-password')
+  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ZodValidationPipe(forgotPasswordSchema))
+  @ApiOperation({ summary: 'Request a 6-digit password reset code via email' })
+  @ApiResponse({ status: 200, description: 'Password reset code dispatched if account exists' })
+  forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
+    return this.authService.forgotPassword(dto, req?.ip);
+  }
+
+  @Post('reset-password')
+  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ZodValidationPipe(resetPasswordSchema))
+  @ApiOperation({ summary: 'Reset account password using 6-digit OTP code' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired reset code' })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   @Post('refresh')
@@ -162,7 +250,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current authenticated user profile via Passport JWT' })
-  @ApiResponse({ status: 200, description: 'Current authenticated user profile' })
+  @ApiResponse({ status: 200, description: 'Current authenticated user profile', type: UserResponseDto })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   getProfile(@Req() req: AuthenticatedRequest) {
     return req.user;
@@ -173,7 +261,7 @@ export class AuthController {
   @Roles('ADMIN', 'AGENT')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List all IT Support Agents and Administrators' })
-  @ApiResponse({ status: 200, description: 'List of IT personnel' })
+  @ApiResponse({ status: 200, description: 'List of IT personnel', type: [UserResponseDto] })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   getAgents() {
@@ -183,7 +271,7 @@ export class AuthController {
   @Get('invites/verify/:code')
   @Throttle({ auth_invite: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Verify validity of a staff invitation code' })
-  @ApiResponse({ status: 200, description: 'Invitation verification response' })
+  @ApiResponse({ status: 200, description: 'Invitation verification response', type: VerifyInviteResponseDto })
   verifyInvite(@Param('code') code: string) {
     return this.authService.verifyInviteCode(code);
   }
@@ -193,14 +281,38 @@ export class AuthController {
   @Roles('ADMIN')
   @ApiBearerAuth()
   @UsePipes(new ZodValidationPipe(createInviteSchema))
-  @ApiOperation({ summary: 'Generate a new staff invitation code (Admin only)' })
-  @ApiResponse({ status: 201, description: 'Invitation created successfully' })
+  @ApiOperation({ summary: 'Generate and send a new staff invitation (Admin only)' })
+  @ApiResponse({ status: 201, description: 'Invitation created and emailed successfully' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   createInvite(
     @Body() dto: CreateInviteDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.authService.createInvite(dto, req.user);
+    return this.authService.createInvite(dto, {
+      id: req.user?.id || 'admin-1',
+      role: req.user?.role || 'ADMIN',
+      email: req.user?.email || 'admin@ticketsupport.local',
+    });
+  }
+
+  @Post('admin/invites/:id/resend')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Resend an active staff invitation email (Admin only)' })
+  @ApiResponse({ status: 200, description: 'Invitation email resent successfully' })
+  @ApiResponse({ status: 400, description: 'Invitation already redeemed or expired' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({ status: 404, description: 'Invitation not found' })
+  resendInvite(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.authService.resendInvite(id, {
+      id: req.user?.id || 'admin-1',
+      role: req.user?.role || 'ADMIN',
+      email: req.user?.email || 'admin@ticketsupport.local',
+    });
   }
 
   @Get('admin/invites')
@@ -226,7 +338,11 @@ export class AuthController {
     @Param('id') id: string,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.authService.revokeInvite(id, req.user);
+    return this.authService.revokeInvite(id, {
+      id: req.user?.id || 'admin-1',
+      role: req.user?.role || 'ADMIN',
+      email: req.user?.email || 'admin@ticketsupport.local',
+    });
   }
 
   @Post('admin/users')
@@ -235,13 +351,17 @@ export class AuthController {
   @ApiBearerAuth()
   @UsePipes(new ZodValidationPipe(adminCreateUserSchema))
   @ApiOperation({ summary: 'Directly provision a new staff account (Admin only)' })
-  @ApiResponse({ status: 201, description: 'Staff account created successfully' })
+  @ApiResponse({ status: 201, description: 'Staff account created successfully', type: UserResponseDto })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   @ApiResponse({ status: 409, description: 'Email already exists' })
   adminCreateUser(
     @Body() dto: AdminCreateUserDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.authService.adminCreateUser(dto, req.user);
+    return this.authService.adminCreateUser(dto, {
+      id: req.user?.id || 'admin-1',
+      role: req.user?.role || 'ADMIN',
+      email: req.user?.email || 'admin@ticketsupport.local',
+    });
   }
 }

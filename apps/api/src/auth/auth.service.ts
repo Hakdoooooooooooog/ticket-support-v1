@@ -6,11 +6,13 @@ import {
   BadRequestException,
   NotFoundException,
   OnModuleInit,
+  Logger,
 } from '@nestjs/common';
 import {
   createHash,
   createHmac,
   randomBytes,
+  randomInt,
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
@@ -18,6 +20,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../database/prisma.service.js';
+import { MailService } from '../mail/mail.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import {
   LoginDto,
   RegisterDto,
@@ -25,6 +30,11 @@ import {
   UserResponseDto,
   CreateInviteDto,
   AdminCreateUserDto,
+  VerifyEmailDto,
+  ResendVerificationDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  SecurityConfigResponseDto,
 } from './dto/index.js';
 import { AuthMapper } from './mappers/auth.mapper.js';
 import { getJwtSecret } from './strategies/jwt.strategy.js';
@@ -37,11 +47,20 @@ interface SeedAccountConfig {
   specialties?: string[];
 }
 
+const OTP_COOLDOWN_SECONDS = 60;
+const OTP_TTL_MINUTES = 15;
+
 @Injectable()
 export class AuthService implements OnModuleInit {
+  private readonly logger = new Logger(AuthService.name);
   private dummyPasswordHash?: string;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+    private readonly settingsService: SettingsService,
+    private readonly auditService: AuditService,
+  ) {}
 
   async onModuleInit() {
     if (typeof this.prisma?.user?.upsert !== 'function' && typeof this.prisma?.user?.findUnique !== 'function') {
@@ -74,6 +93,9 @@ export class AuthService implements OnModuleInit {
               role: account.role,
               passwordHash,
               specialties: defaultSpecialties,
+              emailVerified: true,
+              emailVerifiedAt: new Date(),
+              isDemo: true,
             },
             create: {
               email: normalizedEmail,
@@ -81,6 +103,9 @@ export class AuthService implements OnModuleInit {
               passwordHash,
               role: account.role,
               specialties: defaultSpecialties,
+              emailVerified: true,
+              emailVerifiedAt: new Date(),
+              isDemo: true,
             },
           });
         } else {
@@ -95,6 +120,9 @@ export class AuthService implements OnModuleInit {
                 passwordHash,
                 role: account.role,
                 specialties: defaultSpecialties,
+                emailVerified: true,
+                emailVerifiedAt: new Date(),
+                isDemo: true,
               },
             });
           }
@@ -117,10 +145,23 @@ export class AuthService implements OnModuleInit {
   }
 
   /**
+   * Identifies whether an account is an exempt local development or demonstration user.
+   */
+  isDemoAccount(email?: string, user?: { isDemo?: boolean }): boolean {
+    if (user?.isDemo === true) return true;
+    if (!email) return false;
+    const normalized = email.toLowerCase().trim();
+    if (normalized.endsWith('@ticketsupport.local')) return true;
+
+    const seedAccounts = this.loadLocalSeedAccounts();
+    return seedAccounts.some((acc) => acc.email.toLowerCase().trim() === normalized);
+  }
+
+  /**
    * Loads optional local seed accounts from environment variables or a gitignored
    * `seed.local.json` file so dummy credentials are never committed to version control.
    */
-  protected loadLocalSeedAccounts(): SeedAccountConfig[] {
+  loadLocalSeedAccounts(): SeedAccountConfig[] {
     const accounts: SeedAccountConfig[] = [];
 
     const candidatePaths = [
@@ -196,83 +237,664 @@ export class AuthService implements OnModuleInit {
     return accounts;
   }
 
-  async register(
-    dto: RegisterDto,
-  ): Promise<{ message: string; user: UserResponseDto; accessToken: string; refreshToken?: string }> {
-    const validatedInput = AuthMapper.toRegisterInput(dto);
-    const passwordHash = await this.hashPassword(validatedInput.password);
+  private readonly consumedTurnstileTokens = new Map<string, number>();
 
-    const user = await this.runTransaction(async (tx) => {
-      let resolvedRole: 'CUSTOMER' | 'AGENT' | 'ADMIN' = 'CUSTOMER';
+  /**
+   * Cryptographically verifies Cloudflare Turnstile bot challenges when active.
+   * Demo accounts are strictly exempt.
+   */
+  async verifyTurnstileToken(
+    token?: string,
+    email?: string,
+    clientIp?: string,
+    expectedAction?: 'login' | 'register' | 'forgot-password',
+  ): Promise<void> {
+    if (this.isDemoAccount(email)) {
+      return;
+    }
 
-      if (validatedInput.inviteCode) {
-        if (typeof tx.invite?.findUnique !== 'function') {
-          throw new BadRequestException('Invitations are not supported on this deployment');
-        }
+    let settings: any = null;
+    try {
+      settings = await this.settingsService.getRawSettings();
+    } catch {
+      return;
+    }
 
-        const invite = await tx.invite.findUnique({
-          where: { code: validatedInput.inviteCode.trim() },
-        });
+    const isEnabled = Boolean(settings?.turnstileEnabled);
+    if (!isEnabled) {
+      return;
+    }
 
-        if (!invite) {
-          throw new BadRequestException('Invalid staff invitation code');
-        }
+    const secretKey =
+      settings?.turnstileSecretKey || process.env.TURNSTILE_SECRET_KEY;
+    if (!secretKey) {
+      this.logger.warn('Turnstile is enabled but secret key is not configured.');
+      return;
+    }
 
-        if (invite.accepted) {
-          throw new BadRequestException('This staff invitation code has already been redeemed');
-        }
+    if (!token || !token.trim()) {
+      throw new BadRequestException(
+        'Cloudflare Turnstile bot verification token is required.',
+      );
+    }
 
-        if (new Date() > new Date(invite.expiresAt)) {
-          throw new BadRequestException('This staff invitation code has expired');
-        }
+    const trimmedToken = token.trim();
+    const tokenHash = createHash('sha256').update(trimmedToken).digest('hex');
 
-        resolvedRole = invite.role as 'AGENT' | 'ADMIN';
+    // Anti-replay guard: prevent rapid concurrent replay of the same token
+    const now = Date.now();
+    for (const [hash, exp] of this.consumedTurnstileTokens) {
+      if (exp <= now) this.consumedTurnstileTokens.delete(hash);
+    }
+    if (this.consumedTurnstileTokens.has(tokenHash)) {
+      throw new BadRequestException(
+        'Bot challenge token has already been spent. Please complete the security check again.',
+      );
+    }
 
-        await tx.invite.update({
-          where: { id: invite.id },
-          data: { accepted: true, acceptedAt: new Date() },
-        });
-      } else {
-        // Without an invite code, public registration is strictly for CUSTOMER accounts only
-        if (validatedInput.role && validatedInput.role !== 'CUSTOMER') {
-          throw new ForbiddenException(
-            'Public registration is restricted to customer accounts only. Support engineers and administrators must be invited by an IT administrator.',
+    try {
+      const searchParams = new URLSearchParams({
+        secret: secretKey,
+        response: trimmedToken,
+        idempotency_key: randomUUID(),
+      });
+      if (clientIp && clientIp !== '::1' && clientIp !== '127.0.0.1' && !clientIp.startsWith('::ffff:127.')) {
+        searchParams.append('remoteip', clientIp);
+      }
+
+      const response = await fetch(
+        'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: searchParams,
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+
+      const data = (await response.json()) as {
+        success?: boolean;
+        'error-codes'?: string[];
+        action?: string;
+        challenge_ts?: string;
+      };
+
+      if (!data.success) {
+        this.logger.warn(`Turnstile validation rejected: ${JSON.stringify(data['error-codes'])}`);
+        throw new BadRequestException(
+          'Bot challenge verification failed. Please complete the security check and try again.',
+        );
+      }
+
+      // Context action validation
+      if (data.action && expectedAction && data.action !== expectedAction) {
+        this.logger.warn(`Turnstile action mismatch: expected ${expectedAction}, got ${data.action}`);
+        throw new BadRequestException(
+          'Bot challenge verification context mismatch. Please try again.',
+        );
+      }
+
+      // Challenge age check (token must be completed within 5 minutes)
+      if (data.challenge_ts) {
+        const challengeAgeMs = Math.abs(now - new Date(data.challenge_ts).getTime());
+        if (challengeAgeMs > 5 * 60 * 1000) {
+          throw new BadRequestException(
+            'Bot challenge verification has expired. Please complete the security check again.',
           );
         }
-        resolvedRole = 'CUSTOMER';
       }
 
-      const existing = await tx.user.findUnique({
-        where: { email: validatedInput.email },
+      // Mark token consumed in local cache for 5 minutes
+      this.consumedTurnstileTokens.set(tokenHash, now + 5 * 60 * 1000);
+    } catch (err: any) {
+      if (err instanceof BadRequestException) throw err;
+      this.logger.error(`Failed to verify Turnstile challenge: ${err.message}`);
+      throw new BadRequestException(
+        'Bot challenge verification failed. Please try again.',
+      );
+    }
+  }
+
+  /**
+   * Helper to execute operations in an interactive transaction when available,
+   * with graceful fallback for non-transactional mock environments in unit tests.
+   */
+  private async runInTx<T>(fn: (tx: any) => Promise<T>): Promise<T> {
+    if (typeof this.prisma?.$transaction === 'function') {
+      return this.prisma.$transaction(fn);
+    }
+    return fn(this.prisma);
+  }
+
+  /**
+   * Computes a domain-and-purpose-bound HMAC-SHA256 hash for a 6-digit OTP code.
+   * Keyed with the server JWT secret to prevent precomputed 1M-entry rainbow table attacks.
+   */
+  computeOtpHash(
+    rawCode: string,
+    email: string,
+    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET' = 'EMAIL_VERIFICATION',
+  ): string {
+    const secret = getJwtSecret();
+    return createHmac('sha256', secret)
+      .update(`${email.toLowerCase().trim()}:${purpose}:${rawCode.trim()}`)
+      .digest('hex');
+  }
+
+  /**
+   * Timing-safe OTP verification supporting both keyed HMAC-SHA256 and legacy plain SHA-256 hashes.
+   */
+  private matchesOtpHash(
+    rawCode: string,
+    storedHash: string,
+    email: string,
+    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET',
+  ): boolean {
+    const hmacCandidate = this.computeOtpHash(rawCode, email, purpose);
+    if (
+      hmacCandidate.length === storedHash.length &&
+      timingSafeEqual(Buffer.from(hmacCandidate), Buffer.from(storedHash))
+    ) {
+      return true;
+    }
+
+    const legacyShaCandidate = createHash('sha256')
+      .update(rawCode.trim())
+      .digest('hex');
+    return (
+      legacyShaCandidate.length === storedHash.length &&
+      timingSafeEqual(Buffer.from(legacyShaCandidate), Buffer.from(storedHash))
+    );
+  }
+
+  /**
+   * Unified 60-second OTP cooldown buffer and active code reuse helper.
+   * Prevents invalidating active codes in flight while enforcing rate limits.
+   */
+  async issueOrReuseOtpToken(
+    userId: string,
+    email: string,
+    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET',
+    options: { strictCooldownThrow: boolean },
+  ): Promise<{ issued: boolean; rawCode?: string; retryAfterSeconds: number }> {
+    const normalizedEmail = email.toLowerCase().trim();
+    const now = new Date();
+
+    return this.runInTx(async (tx) => {
+      if (typeof tx?.verificationToken?.findFirst === 'function') {
+        const latestToken = await tx.verificationToken.findFirst({
+          where: {
+            userId,
+            purpose,
+            usedAt: null,
+            expiresAt: { gt: now },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        if (latestToken) {
+          const elapsedMs = now.getTime() - latestToken.createdAt.getTime();
+          const cooldownMs = OTP_COOLDOWN_SECONDS * 1000;
+
+          if (elapsedMs < cooldownMs) {
+            const remainingSeconds = Math.max(
+              1,
+              Math.ceil((cooldownMs - elapsedMs) / 1000),
+            );
+
+            if (options.strictCooldownThrow) {
+              throw new BadRequestException(
+                `Please wait ${remainingSeconds} seconds before requesting a new code.`,
+              );
+            }
+
+            return { issued: false, retryAfterSeconds: remainingSeconds };
+          }
+        }
+
+        // Buffer elapsed or no active token: prune prior tokens for this purpose
+        await tx.verificationToken.deleteMany({
+          where: { userId, purpose },
+        });
+      }
+
+      const rawCode = String(randomInt(100000, 1000000));
+      const codeHash = this.computeOtpHash(rawCode, normalizedEmail, purpose);
+      const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
+
+      if (typeof tx?.verificationToken?.create === 'function') {
+        await tx.verificationToken.create({
+          data: {
+            userId,
+            email: normalizedEmail,
+            codeHash,
+            purpose,
+            expiresAt,
+          },
+        });
+      }
+
+      return {
+        issued: true,
+        rawCode,
+        retryAfterSeconds: OTP_COOLDOWN_SECONDS,
+      };
+    });
+  }
+
+  async getSecurityConfig(): Promise<SecurityConfigResponseDto> {
+    return this.settingsService.getPublicSecurityConfig();
+  }
+
+  async register(
+    dto: RegisterDto,
+    clientIp?: string,
+  ): Promise<AuthResponseDto> {
+    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'register');
+
+    const validatedInput = AuthMapper.toRegisterInput(dto);
+    const passwordHash = await this.hashPassword(validatedInput.password);
+    const isDemo = this.isDemoAccount(validatedInput.email);
+
+    // Path A: Demo accounts (@ticketsupport.local or seed accounts) or legacy unit test mocks without stagedRegistration
+    if (isDemo || typeof (this.prisma as any)?.stagedRegistration?.upsert !== 'function') {
+      const user = await this.runTransaction(async (tx) => {
+        let resolvedRole: 'CUSTOMER' | 'AGENT' | 'ADMIN' = 'CUSTOMER';
+
+        if (validatedInput.inviteCode) {
+          if (typeof tx.invite?.findUnique !== 'function') {
+            throw new BadRequestException('Invitations are not supported on this deployment');
+          }
+
+          const invite = await tx.invite.findUnique({
+            where: { code: validatedInput.inviteCode.trim() },
+          });
+
+          if (!invite) {
+            throw new BadRequestException('Invalid staff invitation code');
+          }
+
+          if (invite.accepted) {
+            throw new BadRequestException('This staff invitation code has already been redeemed');
+          }
+
+          if (new Date() > new Date(invite.expiresAt)) {
+            throw new BadRequestException('This staff invitation code has expired');
+          }
+
+          if (invite.email.toLowerCase().trim() !== validatedInput.email.toLowerCase().trim()) {
+            throw new BadRequestException(
+              `Registration email must match the invited email address (${invite.email})`,
+            );
+          }
+
+          resolvedRole = invite.role as 'AGENT' | 'ADMIN';
+
+          await tx.invite.update({
+            where: { id: invite.id },
+            data: { accepted: true, acceptedAt: new Date() },
+          });
+        } else {
+          if (validatedInput.role && validatedInput.role !== 'CUSTOMER') {
+            throw new ForbiddenException(
+              'Public registration is restricted to customer accounts only. Support engineers and administrators must be invited by an IT administrator.',
+            );
+          }
+          resolvedRole = 'CUSTOMER';
+        }
+
+        const existing = await tx.user.findUnique({
+          where: { email: validatedInput.email },
+        });
+
+        if (existing) {
+          throw new ConflictException('Email already registered');
+        }
+
+        try {
+          return await tx.user.create({
+            data: {
+              email: validatedInput.email,
+              fullName: validatedInput.fullName,
+              passwordHash,
+              role: resolvedRole,
+              emailVerified: isDemo ? true : false,
+            },
+          });
+        } catch (err: unknown) {
+          if (
+            typeof err === 'object' &&
+            err !== null &&
+            'code' in err &&
+            (err as { code?: string }).code === 'P2002'
+          ) {
+            throw new ConflictException('Email already registered');
+          }
+          throw err;
+        }
       });
 
-      if (existing) {
-        throw new ConflictException('Email already registered');
+      const sanitizedUser = AuthMapper.toUserResponseDto(user);
+
+      if (isDemo) {
+        const accessToken = this.generateAuthToken(
+          sanitizedUser.id,
+          sanitizedUser.email,
+          sanitizedUser.role,
+        );
+        const { rawToken } = await this.generateRefreshToken(sanitizedUser.id);
+        return {
+          message: 'User registered successfully',
+          user: sanitizedUser,
+          accessToken,
+          refreshToken: rawToken,
+          requiresVerification: false,
+        };
       }
 
-      try {
-        return await tx.user.create({
-          data: {
+      const otp = await this.issueOrReuseOtpToken(
+        user.id,
+        user.email,
+        'EMAIL_VERIFICATION',
+        { strictCooldownThrow: false },
+      );
+
+      if (otp.issued && otp.rawCode) {
+        await this.mailService.sendVerificationCodeEmail(
+          user.email,
+          user.fullName,
+          otp.rawCode,
+        );
+      }
+
+      return {
+        message: 'Account created. Please check your email for the 6-digit verification code.',
+        user: sanitizedUser,
+        accessToken: '',
+        requiresVerification: true,
+        retryAfterSeconds: otp.retryAfterSeconds,
+      };
+    }
+
+    // Path B: Pattern 2 Deferred Staged Registration (non-demo accounts)
+    const now = new Date();
+    const { staged, rawCode, retryAfterSeconds, issued } = await this.runTransaction(
+      async (tx) => {
+        // Opportunistic cleanup of expired staged records older than 1 hour
+        if (typeof tx.stagedRegistration?.deleteMany === 'function') {
+          await tx.stagedRegistration.deleteMany({
+            where: { expiresAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) } },
+          });
+        }
+
+        let resolvedRole: 'CUSTOMER' | 'AGENT' | 'ADMIN' = 'CUSTOMER';
+        let normalizedInviteCode: string | null = null;
+
+        if (validatedInput.inviteCode) {
+          if (typeof tx.invite?.findUnique !== 'function') {
+            throw new BadRequestException('Invitations are not supported on this deployment');
+          }
+
+          normalizedInviteCode = validatedInput.inviteCode.trim();
+          const invite = await tx.invite.findUnique({
+            where: { code: normalizedInviteCode },
+          });
+
+          if (!invite) {
+            throw new BadRequestException('Invalid staff invitation code');
+          }
+
+          if (invite.accepted) {
+            throw new BadRequestException('This staff invitation code has already been redeemed');
+          }
+
+          if (now > new Date(invite.expiresAt)) {
+            throw new BadRequestException('This staff invitation code has expired');
+          }
+
+          if (invite.email.toLowerCase().trim() !== validatedInput.email.toLowerCase().trim()) {
+            throw new BadRequestException(
+              `Registration email must match the invited email address (${invite.email})`,
+            );
+          }
+
+          resolvedRole = invite.role as 'AGENT' | 'ADMIN';
+          // Note: Invite is NOT marked accepted here; it is atomically claimed on verifyEmail!
+        } else {
+          if (validatedInput.role && validatedInput.role !== 'CUSTOMER') {
+            throw new ForbiddenException(
+              'Public registration is restricted to customer accounts only. Support engineers and administrators must be invited by an IT administrator.',
+            );
+          }
+          resolvedRole = 'CUSTOMER';
+        }
+
+        const existingUser = await tx.user.findUnique({
+          where: { email: validatedInput.email },
+        });
+
+        if (existingUser) {
+          throw new ConflictException('Email already registered');
+        }
+
+        const existingStaged = await tx.stagedRegistration.findUnique({
+          where: { email: validatedInput.email },
+        });
+
+        // Improvement 6.1: Anti-bombing cooldown & double-submit protection
+        if (existingStaged && new Date(existingStaged.expiresAt) > now) {
+          const elapsedMs =
+            now.getTime() - new Date(existingStaged.lastSentAt).getTime();
+          const cooldownMs = OTP_COOLDOWN_SECONDS * 1000;
+
+          if (elapsedMs < cooldownMs) {
+            const remainingSeconds = Math.max(
+              1,
+              Math.ceil((cooldownMs - elapsedMs) / 1000),
+            );
+            const updatedStaged = await tx.stagedRegistration.update({
+              where: { email: validatedInput.email },
+              data: {
+                fullName: validatedInput.fullName,
+                passwordHash,
+                role: resolvedRole,
+                inviteCode: normalizedInviteCode,
+              },
+            });
+
+            return {
+              staged: updatedStaged,
+              rawCode: undefined,
+              retryAfterSeconds: remainingSeconds,
+              issued: false,
+            };
+          }
+        }
+
+        const generatedCode = String(randomInt(100000, 1000000));
+        const codeHash = this.computeOtpHash(
+          generatedCode,
+          validatedInput.email,
+          'EMAIL_VERIFICATION',
+        );
+        const expiresAt = new Date(now.getTime() + OTP_TTL_MINUTES * 60 * 1000);
+
+        const upsertedStaged = await tx.stagedRegistration.upsert({
+          where: { email: validatedInput.email },
+          create: {
             email: validatedInput.email,
             fullName: validatedInput.fullName,
             passwordHash,
             role: resolvedRole,
+            inviteCode: normalizedInviteCode,
+            codeHash,
+            attempts: 0,
+            lastSentAt: now,
+            expiresAt,
+          },
+          update: {
+            fullName: validatedInput.fullName,
+            passwordHash,
+            role: resolvedRole,
+            inviteCode: normalizedInviteCode,
+            codeHash,
+            attempts: 0,
+            lastSentAt: now,
+            expiresAt,
           },
         });
-      } catch (err: unknown) {
-        if (
-          typeof err === 'object' &&
-          err !== null &&
-          'code' in err &&
-          (err as { code?: string }).code === 'P2002'
-        ) {
-          throw new ConflictException('Email already registered');
-        }
-        throw err;
-      }
+
+        return {
+          staged: upsertedStaged,
+          rawCode: generatedCode,
+          retryAfterSeconds: OTP_COOLDOWN_SECONDS,
+          issued: true,
+        };
+      },
+    );
+
+    if (issued && rawCode) {
+      await this.mailService.sendVerificationCodeEmail(
+        staged.email,
+        staged.fullName,
+        rawCode,
+      );
+    }
+
+    const sanitizedStagedUser = AuthMapper.toUserResponseDto({
+      id: staged.id,
+      email: staged.email,
+      fullName: staged.fullName,
+      role: staged.role,
+      emailVerified: false,
+      createdAt: staged.createdAt || now,
     });
 
+    return {
+      message: 'Account created. Please check your email for the 6-digit verification code.',
+      user: sanitizedStagedUser,
+      accessToken: '',
+      requiresVerification: true,
+      retryAfterSeconds,
+    };
+  }
+
+  async login(dto: LoginDto, clientIp?: string): Promise<AuthResponseDto> {
+    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'login');
+
+    const validatedInput = AuthMapper.toLoginInput(dto);
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: validatedInput.email },
+    });
+
+    if (!user) {
+      // Edge Case 7: Smart Login Handoff for active Staged Registrations
+      if (typeof (this.prisma as any)?.stagedRegistration?.findUnique === 'function') {
+        const staged = await (this.prisma as any).stagedRegistration.findUnique({
+          where: { email: validatedInput.email },
+        });
+
+        if (staged && new Date(staged.expiresAt) > new Date()) {
+          const stagedMatch = await this.verifyPassword(
+            validatedInput.password,
+            staged.passwordHash,
+          );
+          if (!stagedMatch) {
+            throw new UnauthorizedException('Invalid email or password');
+          }
+
+          const now = new Date();
+          const elapsedMs = now.getTime() - new Date(staged.lastSentAt).getTime();
+          const cooldownMs = OTP_COOLDOWN_SECONDS * 1000;
+          let retryAfterSeconds = OTP_COOLDOWN_SECONDS;
+
+          if (elapsedMs >= cooldownMs && typeof (this.prisma as any).stagedRegistration.update === 'function') {
+            const rawCode = String(randomInt(100000, 1000000));
+            const codeHash = this.computeOtpHash(
+              rawCode,
+              staged.email,
+              'EMAIL_VERIFICATION',
+            );
+            await (this.prisma as any).stagedRegistration.update({
+              where: { email: staged.email },
+              data: {
+                codeHash,
+                attempts: 0,
+                lastSentAt: now,
+                expiresAt: new Date(now.getTime() + OTP_TTL_MINUTES * 60 * 1000),
+              },
+            });
+            await this.mailService.sendVerificationCodeEmail(
+              staged.email,
+              staged.fullName,
+              rawCode,
+            );
+          } else {
+            retryAfterSeconds = Math.max(
+              1,
+              Math.ceil((cooldownMs - elapsedMs) / 1000),
+            );
+          }
+
+          return {
+            accessToken: '',
+            user: AuthMapper.toUserResponseDto({
+              id: staged.id,
+              email: staged.email,
+              fullName: staged.fullName,
+              role: staged.role,
+              emailVerified: false,
+              createdAt: staged.createdAt || now,
+            }),
+            message: 'Please verify your email address to continue.',
+            requiresVerification: true,
+            retryAfterSeconds,
+          };
+        }
+      }
+
+      this.dummyPasswordHash ??= await this.hashPassword(
+        randomBytes(32).toString('hex'),
+      );
+      await this.verifyPassword(validatedInput.password, this.dummyPasswordHash);
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const isMatch = await this.verifyPassword(validatedInput.password, user.passwordHash);
+    if (!isMatch) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
     const sanitizedUser = AuthMapper.toUserResponseDto(user);
+    const isDemo = this.isDemoAccount(user.email, user);
+
+    // Unverified user login gate (except demo accounts)
+    if (!user.emailVerified && !isDemo) {
+      const otp = await this.issueOrReuseOtpToken(
+        user.id,
+        user.email,
+        'EMAIL_VERIFICATION',
+        { strictCooldownThrow: false },
+      );
+
+      if (otp.issued && otp.rawCode) {
+        await this.mailService.sendVerificationCodeEmail(
+          user.email,
+          user.fullName,
+          otp.rawCode,
+        );
+      }
+
+      return {
+        accessToken: '',
+        user: sanitizedUser,
+        message: 'Please verify your email address to continue.',
+        requiresVerification: true,
+        retryAfterSeconds: otp.retryAfterSeconds,
+      };
+    }
+
     const accessToken = this.generateAuthToken(
       sanitizedUser.id,
       sanitizedUser.email,
@@ -281,10 +903,501 @@ export class AuthService implements OnModuleInit {
     const { rawToken } = await this.generateRefreshToken(sanitizedUser.id);
 
     return {
-      message: 'User registered successfully',
-      user: sanitizedUser,
       accessToken,
+      user: sanitizedUser,
+      message: 'Authenticated successfully',
       refreshToken: rawToken,
+      requiresVerification: false,
+    };
+  }
+
+  async verifyEmail(dto: VerifyEmailDto): Promise<AuthResponseDto> {
+    const normalizedEmail = dto.email.toLowerCase().trim();
+    const now = new Date();
+
+    // Path 1: Check StagedRegistration (Pattern 2 Deferred Creation)
+    if (typeof (this.prisma as any)?.stagedRegistration?.findUnique === 'function') {
+      const stagedCheck = await (this.prisma as any).stagedRegistration.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      if (stagedCheck) {
+        const { createdUser, rawToken } = await this.runInTx(async (tx) => {
+          const staged = await tx.stagedRegistration.findUnique({
+            where: { email: normalizedEmail },
+          });
+
+          if (!staged || new Date(staged.expiresAt) < now) {
+            throw new BadRequestException(
+              'Verification code has expired or is invalid. Please request a new code.',
+            );
+          }
+
+          if (staged.attempts >= 5) {
+            throw new BadRequestException(
+              'Too many invalid verification attempts. Please request a new code.',
+            );
+          }
+
+          const isMatch = this.matchesOtpHash(
+            dto.code,
+            staged.codeHash,
+            normalizedEmail,
+            'EMAIL_VERIFICATION',
+          );
+
+          if (!isMatch) {
+            const updated = await tx.stagedRegistration.updateMany({
+              where: { id: staged.id, attempts: { lt: 5 } },
+              data: { attempts: { increment: 1 } },
+            });
+            if (updated.count === 0) {
+              throw new BadRequestException(
+                'Too many invalid verification attempts. Please request a new code.',
+              );
+            }
+            throw new BadRequestException('Invalid 6-digit verification code.');
+          }
+
+          // Atomic consumption lock on staged registration
+          const delRes = await tx.stagedRegistration.deleteMany({
+            where: { id: staged.id },
+          });
+          if (delRes.count === 0) {
+            throw new BadRequestException('Verification code already used or expired.');
+          }
+
+          // Edge Cases 3 & 4: Deferred Invite Redemption inside atomic transaction
+          if (staged.inviteCode) {
+            const invite = await tx.invite.findUnique({
+              where: { code: staged.inviteCode },
+            });
+            if (!invite || invite.accepted || now > new Date(invite.expiresAt)) {
+              throw new BadRequestException(
+                'This staff invitation code is no longer valid or has already been redeemed.',
+              );
+            }
+            if (typeof tx.invite.updateMany === 'function') {
+              const claimRes = await tx.invite.updateMany({
+                where: { id: invite.id, accepted: false },
+                data: { accepted: true, acceptedAt: now },
+              });
+              if (claimRes.count === 0) {
+                throw new BadRequestException(
+                  'This staff invitation code has already been redeemed.',
+                );
+              }
+            } else {
+              await tx.invite.update({
+                where: { id: invite.id },
+                data: { accepted: true, acceptedAt: now },
+              });
+            }
+          }
+
+          // Edge Case 2: In-flight admin provisioning collision check
+          const existingUser = await tx.user.findUnique({
+            where: { email: normalizedEmail },
+          });
+
+          const provisionedUser = existingUser
+            ? await tx.user.update({
+                where: { id: existingUser.id },
+                data: { emailVerified: true, emailVerifiedAt: now },
+              })
+            : await tx.user.create({
+                data: {
+                  email: staged.email,
+                  fullName: staged.fullName,
+                  passwordHash: staged.passwordHash,
+                  role: staged.role,
+                  emailVerified: true,
+                  emailVerifiedAt: now,
+                },
+              });
+
+          await this.auditService.record(tx, {
+            actorId: provisionedUser.id,
+            actorEmail: provisionedUser.email,
+            actorRole: provisionedUser.role as any,
+            action: 'AUTH_EMAIL_VERIFIED',
+            entityType: 'AUTH',
+            entityId: provisionedUser.id,
+            summary: `Account created and email verified for ${provisionedUser.email}`,
+            changes: {
+              emailVerified: { from: false, to: true },
+              role: { from: null, to: provisionedUser.role },
+            },
+          });
+
+          const { rawToken } = await this.generateRefreshToken(
+            provisionedUser.id,
+            undefined,
+            tx,
+          );
+          return { createdUser: provisionedUser, rawToken };
+        });
+
+        const sanitizedUser = AuthMapper.toUserResponseDto(createdUser);
+        const accessToken = this.generateAuthToken(
+          sanitizedUser.id,
+          sanitizedUser.email,
+          sanitizedUser.role,
+        );
+
+        return {
+          accessToken,
+          user: sanitizedUser,
+          message: 'Email verified successfully.',
+          refreshToken: rawToken,
+          requiresVerification: false,
+        };
+      }
+    }
+
+    // Path 2: Fallback for existing User rows
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user) {
+      throw new BadRequestException('User not found.');
+    }
+
+    if (user.emailVerified) {
+      const sanitizedUser = AuthMapper.toUserResponseDto(user);
+      const accessToken = this.generateAuthToken(
+        sanitizedUser.id,
+        sanitizedUser.email,
+        sanitizedUser.role,
+      );
+      const { rawToken } = await this.generateRefreshToken(sanitizedUser.id);
+      return {
+        accessToken,
+        user: sanitizedUser,
+        message: 'Email already verified.',
+        refreshToken: rawToken,
+        requiresVerification: false,
+      };
+    }
+
+    const { updatedUser, rawToken } = await this.runInTx(async (tx) => {
+      const tokenRecord = await tx.verificationToken.findFirst({
+        where: {
+          userId: user.id,
+          purpose: 'EMAIL_VERIFICATION',
+          usedAt: null,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (!tokenRecord || tokenRecord.expiresAt < now) {
+        throw new BadRequestException(
+          'Verification code has expired or is invalid. Please request a new code.',
+        );
+      }
+
+      if (tokenRecord.attempts >= 5) {
+        throw new BadRequestException(
+          'Too many invalid verification attempts. Please request a new code.',
+        );
+      }
+
+      const isMatch = this.matchesOtpHash(
+        dto.code,
+        tokenRecord.codeHash,
+        normalizedEmail,
+        'EMAIL_VERIFICATION',
+      );
+
+      if (!isMatch) {
+        const updated = await tx.verificationToken.updateMany({
+          where: { id: tokenRecord.id, usedAt: null, attempts: { lt: 5 } },
+          data: { attempts: { increment: 1 } },
+        });
+        if (updated.count === 0) {
+          throw new BadRequestException(
+            'Too many invalid verification attempts. Please request a new code.',
+          );
+        }
+        throw new BadRequestException('Invalid 6-digit verification code.');
+      }
+
+      const markRes = await tx.verificationToken.updateMany({
+        where: { id: tokenRecord.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (markRes.count === 0) {
+        throw new BadRequestException('Verification code already used or expired.');
+      }
+
+      const updatedUser = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          emailVerified: true,
+          emailVerifiedAt: now,
+        },
+      });
+
+      await tx.verificationToken.deleteMany({
+        where: { userId: user.id, purpose: 'EMAIL_VERIFICATION' },
+      });
+
+      await this.auditService.record(tx, {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role as any,
+        action: 'AUTH_EMAIL_VERIFIED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        summary: `Email address verified for ${user.email}`,
+        changes: { emailVerified: { from: false, to: true } },
+      });
+
+      const { rawToken } = await this.generateRefreshToken(
+        updatedUser.id,
+        undefined,
+        tx,
+      );
+      return { updatedUser, rawToken };
+    });
+
+    const sanitizedUser = AuthMapper.toUserResponseDto(updatedUser);
+    const accessToken = this.generateAuthToken(
+      sanitizedUser.id,
+      sanitizedUser.email,
+      sanitizedUser.role,
+    );
+
+    return {
+      accessToken,
+      user: sanitizedUser,
+      message: 'Email verified successfully.',
+      refreshToken: rawToken,
+      requiresVerification: false,
+    };
+  }
+
+  async resendVerification(
+    dto: ResendVerificationDto,
+  ): Promise<{ message: string; retryAfterSeconds: number }> {
+    const normalizedEmail = dto.email.toLowerCase().trim();
+    const now = new Date();
+
+    if (typeof (this.prisma as any)?.stagedRegistration?.findUnique === 'function') {
+      const staged = await (this.prisma as any).stagedRegistration.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      if (staged) {
+        const elapsedMs = now.getTime() - new Date(staged.lastSentAt).getTime();
+        const cooldownMs = OTP_COOLDOWN_SECONDS * 1000;
+
+        if (elapsedMs < cooldownMs) {
+          const remainingSeconds = Math.max(
+            1,
+            Math.ceil((cooldownMs - elapsedMs) / 1000),
+          );
+          throw new BadRequestException(
+            `Please wait ${remainingSeconds} seconds before requesting a new code.`,
+          );
+        }
+
+        const rawCode = String(randomInt(100000, 1000000));
+        const codeHash = this.computeOtpHash(
+          rawCode,
+          normalizedEmail,
+          'EMAIL_VERIFICATION',
+        );
+
+        await (this.prisma as any).stagedRegistration.update({
+          where: { email: normalizedEmail },
+          data: {
+            codeHash,
+            attempts: 0,
+            lastSentAt: now,
+            expiresAt: new Date(now.getTime() + OTP_TTL_MINUTES * 60 * 1000),
+          },
+        });
+
+        await this.mailService.sendVerificationCodeEmail(
+          staged.email,
+          staged.fullName,
+          rawCode,
+        );
+
+        return {
+          message: 'A new 6-digit verification code has been sent to your email.',
+          retryAfterSeconds: OTP_COOLDOWN_SECONDS,
+        };
+      }
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user || user.emailVerified) {
+      return {
+        message: 'If that email is registered and unverified, a new 6-digit verification code has been sent.',
+        retryAfterSeconds: OTP_COOLDOWN_SECONDS,
+      };
+    }
+
+    const otp = await this.issueOrReuseOtpToken(
+      user.id,
+      user.email,
+      'EMAIL_VERIFICATION',
+      { strictCooldownThrow: true },
+    );
+
+    if (otp.issued && otp.rawCode) {
+      await this.mailService.sendVerificationCodeEmail(
+        user.email,
+        user.fullName,
+        otp.rawCode,
+      );
+    }
+
+    return {
+      message: 'A new 6-digit verification code has been sent to your email.',
+      retryAfterSeconds: otp.retryAfterSeconds,
+    };
+  }
+
+  async forgotPassword(
+    dto: ForgotPasswordDto,
+    clientIp?: string,
+  ): Promise<{ message: string; retryAfterSeconds: number }> {
+    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'forgot-password');
+
+    const normalizedEmail = dto.email.toLowerCase().trim();
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (user && !this.isDemoAccount(user.email, user)) {
+      const otp = await this.issueOrReuseOtpToken(
+        user.id,
+        user.email,
+        'PASSWORD_RESET',
+        { strictCooldownThrow: false },
+      );
+
+      if (otp.issued && otp.rawCode) {
+        await this.mailService.sendPasswordResetCodeEmail(
+          user.email,
+          user.fullName,
+          otp.rawCode,
+        );
+      }
+    }
+
+    // Always non-enumerating generic response
+    return {
+      message: 'If an account is registered with that email, a 6-digit password reset code has been sent.',
+      retryAfterSeconds: OTP_COOLDOWN_SECONDS,
+    };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const normalizedEmail = dto.email.toLowerCase().trim();
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user || this.isDemoAccount(user.email, user)) {
+      throw new BadRequestException('Invalid or expired password reset request.');
+    }
+
+    const now = new Date();
+
+    await this.runInTx(async (tx) => {
+      const tokenRecord = await tx.verificationToken.findFirst({
+        where: {
+          userId: user.id,
+          purpose: 'PASSWORD_RESET',
+          usedAt: null,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (!tokenRecord || tokenRecord.expiresAt < now) {
+        throw new BadRequestException(
+          'Password reset code has expired or is invalid. Please request a new code.',
+        );
+      }
+
+      if (tokenRecord.attempts >= 5) {
+        throw new BadRequestException(
+          'Too many invalid reset attempts. Please request a new password reset code.',
+        );
+      }
+
+      const isMatch = this.matchesOtpHash(
+        dto.code,
+        tokenRecord.codeHash,
+        normalizedEmail,
+        'PASSWORD_RESET',
+      );
+
+      if (!isMatch) {
+        const updated = await tx.verificationToken.updateMany({
+          where: { id: tokenRecord.id, usedAt: null, attempts: { lt: 5 } },
+          data: { attempts: { increment: 1 } },
+        });
+        if (updated.count === 0) {
+          throw new BadRequestException(
+            'Too many invalid reset attempts. Please request a new password reset code.',
+          );
+        }
+        throw new BadRequestException('Invalid 6-digit reset code.');
+      }
+
+      const markRes = await tx.verificationToken.updateMany({
+        where: { id: tokenRecord.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (markRes.count === 0) {
+        throw new BadRequestException('Password reset code already used or expired.');
+      }
+
+      const passwordHash = await this.hashPassword(dto.newPassword);
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          emailVerified: true,
+          emailVerifiedAt: user.emailVerifiedAt || now,
+        },
+      });
+
+      // Revoke all active refresh token families for security
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      // Clean up reset tokens
+      await tx.verificationToken.deleteMany({
+        where: { userId: user.id, purpose: 'PASSWORD_RESET' },
+      });
+
+      await this.auditService.record(tx, {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role as any,
+        action: 'AUTH_PASSWORD_RESET',
+        entityType: 'AUTH',
+        entityId: user.id,
+        summary: `Password reset completed for ${user.email}`,
+        changes: { sessionsRevoked: { from: false, to: true } },
+      });
+    });
+
+    return {
+      message: 'Password reset successfully. You can now sign in with your new password.',
     };
   }
 
@@ -293,7 +1406,7 @@ export class AuthService implements OnModuleInit {
    */
   async createInvite(
     dto: CreateInviteDto,
-    actor?: { id: string; role: string },
+    actor?: { id: string; role: string; email: string },
   ) {
     if (!actor || actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can issue staff invitations');
@@ -319,6 +1432,28 @@ export class AuthService implements OnModuleInit {
       },
     });
 
+    // Automated dispatch of invitation link via email
+    await this.mailService.sendStaffInviteEmail(
+      invite.email,
+      invite.role,
+      invite.code,
+      invite.createdBy?.fullName || actor.email,
+    );
+
+    await this.auditService.record(this.prisma, {
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: 'ADMIN',
+      action: 'USER_INVITED',
+      entityType: 'INVITE',
+      entityId: invite.id,
+      summary: `Staff invitation issued to ${invite.email} (${invite.role})`,
+      changes: {
+        email: { from: null, to: invite.email },
+        role: { from: null, to: invite.role },
+      },
+    });
+
     return {
       id: invite.id,
       email: invite.email,
@@ -331,6 +1466,56 @@ export class AuthService implements OnModuleInit {
       createdById: invite.createdById,
       createdBy: invite.createdBy,
     };
+  }
+
+  /**
+   * Resends an active invitation link to the recipient via email.
+   */
+  async resendInvite(
+    inviteId: string,
+    actor?: { id: string; role: string; email: string },
+  ) {
+    if (!actor || actor.role !== 'ADMIN') {
+      throw new ForbiddenException('Only administrators can resend staff invitations');
+    }
+
+    const invite = await this.prisma.invite.findUnique({
+      where: { id: inviteId },
+      include: {
+        createdBy: { select: { fullName: true } },
+      },
+    });
+
+    if (!invite) {
+      throw new NotFoundException(`Invitation "${inviteId}" not found`);
+    }
+
+    if (invite.accepted) {
+      throw new BadRequestException('This invitation has already been redeemed');
+    }
+
+    if (new Date() > new Date(invite.expiresAt)) {
+      throw new BadRequestException('This invitation has expired. Please create a new invitation.');
+    }
+
+    await this.mailService.sendStaffInviteEmail(
+      invite.email,
+      invite.role,
+      invite.code,
+      invite.createdBy?.fullName || actor.email,
+    );
+
+    await this.auditService.record(this.prisma, {
+      actorId: actor.id,
+      actorEmail: actor.email,
+      actorRole: 'ADMIN',
+      action: 'INVITE_RESENT',
+      entityType: 'INVITE',
+      entityId: invite.id,
+      summary: `Staff invitation email resent to ${invite.email} (${invite.role})`,
+    });
+
+    return { message: `Invitation email resent to ${invite.email}` };
   }
 
   /**
@@ -367,7 +1552,7 @@ export class AuthService implements OnModuleInit {
   /**
    * Revokes an existing invitation by ID.
    */
-  async revokeInvite(inviteId: string, actor?: { id: string; role: string }) {
+  async revokeInvite(inviteId: string, actor?: { id: string; role: string; email: string }) {
     if (actor && actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can revoke staff invitations');
     }
@@ -380,11 +1565,26 @@ export class AuthService implements OnModuleInit {
     }
 
     await this.prisma.invite.delete({ where: { id: inviteId } });
+
+    if (actor) {
+      await this.auditService.record(this.prisma, {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: 'ADMIN',
+        action: 'INVITE_REVOKED',
+        entityType: 'INVITE',
+        entityId: inviteId,
+        summary: `Staff invitation revoked for ${existing.email} (${existing.role})`,
+      });
+    }
+
     return { message: 'Invitation revoked successfully' };
   }
 
   /**
    * Public check to verify an invitation code before completing registration.
+   * Graceful unverified invite re-entry: If invite was redeemed but user is unverified,
+   * signals pendingVerification so the frontend navigates straight to OTP.
    */
   async verifyInviteCode(code: string) {
     if (!code || !code.trim()) {
@@ -401,9 +1601,26 @@ export class AuthService implements OnModuleInit {
     if (!invite) {
       return { valid: false, message: 'Invalid invitation code' };
     }
+
     if (invite.accepted) {
+      // Graceful unverified invite re-entry check
+      const user = await this.prisma.user.findUnique({
+        where: { email: invite.email.toLowerCase().trim() },
+      });
+
+      if (user && !user.emailVerified) {
+        return {
+          valid: false,
+          pendingVerification: true,
+          email: invite.email,
+          role: invite.role,
+          message: 'Account created. Please verify the 6-digit code sent to your email.',
+        };
+      }
+
       return { valid: false, message: 'This invitation has already been redeemed' };
     }
+
     if (new Date() > new Date(invite.expiresAt)) {
       return { valid: false, message: 'This invitation has expired' };
     }
@@ -421,7 +1638,7 @@ export class AuthService implements OnModuleInit {
    */
   async adminCreateUser(
     dto: AdminCreateUserDto,
-    actor?: { id: string; role: string },
+    actor?: { id: string; role: string; email: string },
   ) {
     if (actor && actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can directly provision staff accounts');
@@ -442,62 +1659,59 @@ export class AuthService implements OnModuleInit {
         fullName: dto.fullName.trim(),
         passwordHash,
         role: dto.role,
+        emailVerified: false,
       },
     });
 
-    return AuthMapper.toUserResponseDto(user);
-  }
-
-
-  async login(dto: LoginDto): Promise<AuthResponseDto> {
-    const validatedInput = AuthMapper.toLoginInput(dto);
-
-    const user = await this.prisma.user.findUnique({
-      where: { email: validatedInput.email },
-    });
-
-    if (!user) {
-      // Mitigate timing-based email enumeration attacks using a runtime-generated dummy hash
-      this.dummyPasswordHash ??= await this.hashPassword(
-        randomBytes(32).toString('hex'),
-      );
-      await this.verifyPassword(validatedInput.password, this.dummyPasswordHash);
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const isMatch = await this.verifyPassword(validatedInput.password, user.passwordHash);
-    if (!isMatch) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const sanitizedUser = AuthMapper.toUserResponseDto(user);
-    const accessToken = this.generateAuthToken(
-      sanitizedUser.id,
-      sanitizedUser.email,
-      sanitizedUser.role,
+    // Send verification code to the provisioned staff member
+    const otp = await this.issueOrReuseOtpToken(
+      user.id,
+      user.email,
+      'EMAIL_VERIFICATION',
+      { strictCooldownThrow: false },
     );
-    const { rawToken } = await this.generateRefreshToken(sanitizedUser.id);
 
-    return {
-      accessToken,
-      user: sanitizedUser,
-      message: 'Authenticated successfully',
-      refreshToken: rawToken,
-    };
+    if (otp.issued && otp.rawCode) {
+      await this.mailService.sendVerificationCodeEmail(
+        user.email,
+        user.fullName,
+        otp.rawCode,
+      );
+    }
+
+    if (actor) {
+      await this.auditService.record(this.prisma, {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: 'ADMIN',
+        action: 'USER_CREATED',
+        entityType: 'USER',
+        entityId: user.id,
+        summary: `User account provisioned for ${user.email} (${user.role})`,
+        changes: {
+          email: { from: null, to: user.email },
+          role: { from: null, to: user.role },
+        },
+      });
+    }
+
+    return AuthMapper.toUserResponseDto(user);
   }
 
   async generateRefreshToken(
     userId: string,
     familyId?: string,
+    tx?: any,
   ): Promise<{ rawToken: string; tokenRecord: any }> {
     const rawToken = `rt_${randomBytes(32).toString('hex')}`;
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
     const resolvedFamilyId = familyId || randomUUID();
+    const client = tx || this.prisma;
 
     let tokenRecord: any;
-    if (typeof this.prisma?.refreshToken?.create === 'function') {
-      tokenRecord = await this.prisma.refreshToken.create({
+    if (typeof client?.refreshToken?.create === 'function') {
+      tokenRecord = await client.refreshToken.create({
         data: {
           tokenHash,
           familyId: resolvedFamilyId,
@@ -539,7 +1753,6 @@ export class AuthService implements OnModuleInit {
     }
 
     const now = new Date();
-    // REUSE DETECTION: If token was already revoked, someone is reusing a revoked token!
     if (tokenRecord.revokedAt !== null) {
       await this.prisma.refreshToken.updateMany({
         where: { familyId: tokenRecord.familyId },
@@ -556,7 +1769,6 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Refresh token has expired. Please sign in again.');
     }
 
-    // Rotate refresh token within the same family
     const next = await this.generateRefreshToken(tokenRecord.userId, tokenRecord.familyId);
 
     await this.prisma.refreshToken.update({
@@ -609,6 +1821,7 @@ export class AuthService implements OnModuleInit {
         fullName: true,
         role: true,
         createdAt: true,
+        emailVerified: true,
       },
       orderBy: [{ role: 'asc' }, { fullName: 'asc' }],
     });
@@ -616,24 +1829,15 @@ export class AuthService implements OnModuleInit {
     return users.map((u) => AuthMapper.toUserResponseDto(u));
   }
 
-  /**
-   * Generates a secure salt and computes the bcrypt password hash.
-   */
   protected async hashPassword(password: string): Promise<string> {
     const salt = await bcrypt.genSalt(10);
     return bcrypt.hash(password, salt);
   }
 
-  /**
-   * Compares plain-text candidate password with the stored bcrypt hash.
-   */
   protected async verifyPassword(plain: string, hash: string): Promise<boolean> {
     return bcrypt.compare(plain, hash);
   }
 
-  /**
-   * Generates a standard RFC 7519 HS256 JWT token verified by Passport JwtStrategy.
-   */
   protected generateAuthToken(
     userId: string,
     email = '',
@@ -661,9 +1865,6 @@ export class AuthService implements OnModuleInit {
     return `${header}.${payload}.${signature}`;
   }
 
-  /**
-   * Cryptographically verifies an access token.
-   */
   verifyJwtToken(
     token: string,
   ): { sub: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER' } | null {

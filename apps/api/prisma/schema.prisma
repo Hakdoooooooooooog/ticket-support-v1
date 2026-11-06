@@ -12,6 +12,11 @@ enum Role {
   CUSTOMER
 }
 
+enum VerificationPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum NotificationType {
   TICKET_CREATED
   TICKET_FOLLOW_UP_REQUESTED
@@ -58,6 +63,9 @@ model User {
   department      Department?    @default(TECHNICAL_SUPPORT)
   specialties     String[]       @default([])
   lastAssignedAt  DateTime?
+  emailVerified   Boolean        @default(false)
+  emailVerifiedAt DateTime?
+  isDemo          Boolean        @default(false)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -74,6 +82,7 @@ model User {
   deflections       ArticleDeflection[]
   createdIncidentBanners IncidentBanner[] @relation("CreatedIncidentBanners")
   auditLogs         AuditLog[]          @relation("UserAuditLogs")
+  verificationTokens VerificationToken[]
 
   @@index([role, fullName])
   @@map("users")
@@ -405,9 +414,58 @@ model SystemSettings {
   discordEnabled              Boolean  @default(false)
   discordWebhookUrl           String?
   discordRedactPii            Boolean  @default(false)
+  turnstileEnabled            Boolean  @default(false)
+  turnstileSiteKey            String?
+  turnstileSecretKey          String?
+  smtpHost                    String?
+  smtpPort                    Int?     @default(587)
+  smtpUser                    String?
+  smtpPass                    String?
+  smtpFrom                    String?
+  emailProvider               String   @default("smtp")
+  sendgridApiKey              String?
+  sendgridVerifyTemplateId    String?
+  sendgridResetTemplateId     String?
+  sendgridInviteTemplateId    String?
   updatedAt                   DateTime @updatedAt
   createdAt                   DateTime @default(now())
 
   @@map("system_settings")
+}
+
+model StagedRegistration {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  fullName     String
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  inviteCode   String?
+  codeHash     String
+  attempts     Int      @default(0)
+  lastSentAt   DateTime @default(now())
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([email, expiresAt])
+  @@index([expiresAt])
+  @@map("staged_registrations")
+}
+
+model VerificationToken {
+  id        String              @id @default(cuid())
+  userId    String
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  codeHash  String
+  purpose   VerificationPurpose
+  attempts  Int                 @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  @@index([email, purpose, expiresAt])
+  @@index([userId, purpose])
+  @@map("verification_tokens")
 }
 

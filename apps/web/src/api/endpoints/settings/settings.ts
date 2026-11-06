@@ -31,6 +31,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  OperationalSettingsResponseDto,
+  TestEmailDto,
   UpdateOperationalSettingsDto
 } from '../../model';
 
@@ -65,7 +67,7 @@ export const settingsControllerGetOperationalSettings = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<OperationalSettingsResponseDto>(
       {url: `/settings/operational`, method: 'GET', signal
     },
       options);
@@ -254,7 +256,7 @@ export const settingsControllerUpdateOperationalSettings = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<OperationalSettingsResponseDto>(
       {url: `/settings/operational`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: updateOperationalSettingsDto, signal
@@ -311,4 +313,71 @@ export const useSettingsControllerUpdateOperationalSettings = <TError = void,
         TContext
       > => {
       return useMutation(getSettingsControllerUpdateOperationalSettingsMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Send a test email to verify SMTP configuration (Admin only)
+ */
+export const settingsControllerSendTestEmail = (
+    testEmailDto: TestEmailDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/settings/operational/test-email`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: testEmailDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerSendTestEmailMutationKey = () => ['settingsControllerSendTestEmail'] as const;
+
+export const getSettingsControllerSendTestEmailMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestEmail>>, TError,SettingsControllerSendTestEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestEmail>>, TError,SettingsControllerSendTestEmailMutationVariables, TContext> => {
+
+const mutationKey = getSettingsControllerSendTestEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settingsControllerSendTestEmail>>, SettingsControllerSendTestEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  settingsControllerSendTestEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettingsControllerSendTestEmailMutationResult = NonNullable<Awaited<ReturnType<typeof settingsControllerSendTestEmail>>>
+    export type SettingsControllerSendTestEmailMutationBody = TestEmailDto
+    export type SettingsControllerSendTestEmailMutationError = void
+    export type SettingsControllerSendTestEmailMutationVariables = {data: TestEmailDto}
+
+    /**
+ * @summary Send a test email to verify SMTP configuration (Admin only)
+ */
+export const useSettingsControllerSendTestEmail = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestEmail>>, TError,SettingsControllerSendTestEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof settingsControllerSendTestEmail>>,
+        TError,
+        SettingsControllerSendTestEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSettingsControllerSendTestEmailMutationOptions(options), queryClient);
     }

@@ -29,6 +29,7 @@ import {
   authControllerCreateInvite,
   authControllerAdminCreateUser,
   authControllerRevokeInvite,
+  authControllerResendInvite,
 } from "../../api/endpoints/authentication/authentication";
 import {
   getStoredSession,
@@ -44,10 +45,10 @@ import {
 } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
 import { useRealtimeEvents } from "@hooks/use-realtime-events";
-import { useMounted } from "@hooks/use-mounted";
 import { useDebounce } from "@hooks/use-debounce";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
+import { toast } from "@store/toast.store";
 import { useAdminStore } from "@store/admin.store";
 import {
   AdminSidebar,
@@ -76,7 +77,6 @@ import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 export default function AdminDashboardPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const isMounted = useMounted();
 
   const {
     user,
@@ -599,6 +599,23 @@ export default function AdminDashboardPage() {
     },
     onSuccess: () => {
       refetchInvites();
+    },
+  });
+
+  const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
+  const resendInviteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      setResendingInviteId(id);
+      return await authControllerResendInvite(id);
+    },
+    onSuccess: (data: any) => {
+      setResendingInviteId(null);
+      toast.success(data?.message || 'Staff invitation email resent successfully.');
+      refetchInvites();
+    },
+    onError: (err: unknown) => {
+      setResendingInviteId(null);
+      toast.error(extractApiErrorMessage(err, 'Failed to resend invitation email.'));
     },
   });
 
@@ -1267,6 +1284,8 @@ export default function AdminDashboardPage() {
               onCopyInviteLink={handleCopyInviteLink}
               copiedLink={copiedLink}
               onRevokeInvite={(id) => revokeInviteMutation.mutate(id)}
+              onResendInvite={(id) => resendInviteMutation.mutate(id)}
+              isResendingId={resendingInviteId}
               onProvisionUser={(dto) => adminCreateUserMutation.mutate(dto)}
               isProvisioning={adminCreateUserMutation.isPending}
               provisionSuccessMessage={provisionSuccessMessage}

@@ -63,9 +63,10 @@ describe('AuthController', () => {
         password: 'Password123!',
       };
 
-      const result = await controller.register(dto as any);
+      const req = { ip: '127.0.0.1' };
+      const result = await controller.register(dto as any, req as any);
 
-      expect(service.register).toHaveBeenCalledWith(dto);
+      expect(service.register).toHaveBeenCalledWith(dto, '127.0.0.1');
       expect(result).toEqual(mockResult);
     });
   });
@@ -90,9 +91,10 @@ describe('AuthController', () => {
         password: 'Password123!',
       };
 
-      const result = await controller.login(dto as any);
+      const req = { ip: '127.0.0.1' };
+      const result = await controller.login(dto as any, req as any);
 
-      expect(service.login).toHaveBeenCalledWith(dto);
+      expect(service.login).toHaveBeenCalledWith(dto, '127.0.0.1');
       expect(result).toEqual(mockAuthResult);
     });
   });

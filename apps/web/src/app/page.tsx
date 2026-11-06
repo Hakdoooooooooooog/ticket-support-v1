@@ -3,18 +3,24 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ThemeToggle } from "@components/theme-toggle";
-import { AuthCard } from "@components/auth/auth-card";
-import { LoginForm } from "@components/auth/login-form";
+import { AuthCard, type AuthMode } from "@components/auth/auth-card";
+import { LoginForm, type LoginFormValues } from "@components/auth/login-form";
 import {
   RegisterForm,
+  type RegisterFormValues,
   VerifiedInviteInfo,
 } from "@components/auth/register-form";
+import { VerifyEmailForm } from "@components/auth/verify-email-form";
+import { ForgotPasswordForm } from "@components/auth/forgot-password-form";
 import { DemoAccountsBar } from "@components/auth/demo-accounts-bar";
 import {
   authControllerVerifyInvite,
   authControllerLogin,
   authControllerRegister,
+  useGetAuthControllerGetSecurityConfigQueryData,
 } from "../api/endpoints/authentication/authentication";
+import { useQuery } from "@tanstack/react-query";
+import { customInstance } from "../lib/custom-instance";
 import { APP_VERSION } from "@lib/constants";
 import {
   verifyPassportSession,
@@ -24,6 +30,7 @@ import {
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
 import { useState, useCallback, useEffect, type SubmitEvent, Suspense } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 
 function AuthContainer() {
   const router = useRouter();
@@ -39,7 +46,7 @@ function AuthContainer() {
     ensureSessionVerified,
   } = useAuthStore();
 
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -51,6 +58,20 @@ function AuthContainer() {
   const [isVerifyingInvite, setIsVerifyingInvite] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [cfToken, setCfToken] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState(60);
+
+  // Fetch public bot security configuration
+  const { data: securityConfig } = useQuery({
+    queryKey: ['/auth/security-config'],
+    queryFn: () =>
+      customInstance<{ turnstileEnabled: boolean; turnstileSiteKey: string | null }>({
+        url: '/auth/security-config',
+        method: 'GET',
+      }),
+    staleTime: 5 * 60 * 1000,
+  });
 
   const redirectByUserRole = useCallback(
     (user: AuthUser) => {
@@ -118,38 +139,29 @@ function AuthContainer() {
     );
   }
 
-  const handleAuthSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleLoginSubmit = async (values: LoginFormValues) => {
     setError(null);
     setIsSubmitting(true);
+    setEmail(values.email);
 
     try {
-      if (mode === "login") {
-        const res = (await authControllerLogin({ email, password })) as any;
-        const { accessToken, user } = res;
-        const verified = (await verifyPassportSession(accessToken)) || user;
-        setSession({ accessToken, user: verified });
-        redirectByUserRole(verified);
-      } else {
-        const payload: {
-          fullName: string;
-          email: string;
-          password: string;
-          inviteCode?: string;
-        } = {
-          fullName,
-          email,
-          password,
-        };
-        if (inviteCode.trim()) {
-          payload.inviteCode = inviteCode.trim();
-        }
-        const res = (await authControllerRegister(payload as any)) as any;
-        const { accessToken, user } = res;
-        const verified = (await verifyPassportSession(accessToken)) || user;
-        setSession({ accessToken, user: verified });
-        redirectByUserRole(verified);
+      const res = (await authControllerLogin({
+        email: values.email.trim().toLowerCase(),
+        password: values.password,
+        cfTurnstileToken: cfToken || undefined,
+      })) as any;
+
+      if (res?.requiresVerification) {
+        setVerificationEmail(values.email.trim().toLowerCase());
+        setRetryAfterSeconds(res.retryAfterSeconds || 60);
+        setMode("verify-email");
+        return;
       }
+
+      const { accessToken, user } = res;
+      const verified = (await verifyPassportSession(accessToken)) || user;
+      setSession({ accessToken, user: verified });
+      redirectByUserRole(verified);
     } catch (err: unknown) {
       setError(
         extractApiErrorMessage(
@@ -157,6 +169,55 @@ function AuthContainer() {
           "Authentication failed. Check your credentials.",
         ),
       );
+      setCfToken(null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRegisterSubmit = async (values: RegisterFormValues) => {
+    setError(null);
+    setIsSubmitting(true);
+    setEmail(values.email);
+    setFullName(values.fullName);
+
+    try {
+      const payload: {
+        fullName: string;
+        email: string;
+        password: string;
+        inviteCode?: string;
+        cfTurnstileToken?: string;
+      } = {
+        fullName: values.fullName.trim(),
+        email: values.email.trim().toLowerCase(),
+        password: values.password,
+        cfTurnstileToken: cfToken || undefined,
+      };
+      if (values.inviteCode?.trim() || inviteCode.trim()) {
+        payload.inviteCode = (values.inviteCode || inviteCode).trim();
+      }
+      const res = (await authControllerRegister(payload as any)) as any;
+
+      if (res?.requiresVerification) {
+        setVerificationEmail(values.email.trim().toLowerCase());
+        setRetryAfterSeconds(res.retryAfterSeconds || 60);
+        setMode("verify-email");
+        return;
+      }
+
+      const { accessToken, user } = res;
+      const verified = (await verifyPassportSession(accessToken)) || user;
+      setSession({ accessToken, user: verified });
+      redirectByUserRole(verified);
+    } catch (err: unknown) {
+      setError(
+        extractApiErrorMessage(
+          err,
+          "Authentication failed. Check your credentials.",
+        ),
+      );
+      setCfToken(null);
     } finally {
       setIsSubmitting(false);
     }
@@ -166,6 +227,7 @@ function AuthContainer() {
     setEmail(devEmail);
     setPassword(devPass);
     setError(null);
+    setCfToken(null);
   };
 
   return (
@@ -190,7 +252,7 @@ function AuthContainer() {
       <div className="max-w-md w-full mx-auto space-y-7 relative z-10">
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-spruce-800 dark:text-spruce-300 bg-spruce-100 dark:bg-spruce-900/90 rounded-full border border-spruce-200 dark:border-spruce-700/80 shadow-sm backdrop-blur-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-spruce-500 dark:bg-spruce-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-spruce-500 dark:spruce-400 animate-pulse" />
             <span>Support desk</span>
           </div>
           <h1 className="text-4xl font-extrabold tracking-tight text-spruce-950 dark:text-white drop-shadow-sm">
@@ -210,42 +272,102 @@ function AuthContainer() {
           isStaffInvite={inviteInfo?.valid}
           staffRole={inviteInfo?.role}
         >
-          {mode === "login" ? (
-            <LoginForm
-              email={email}
-              setEmail={setEmail}
-              password={password}
-              setPassword={setPassword}
-              error={error}
-              isSubmitting={isSubmitting}
-              onSubmit={handleAuthSubmit}
-            >
-              <DemoAccountsBar
-                onSelectAccount={handleSelectDevAccount}
-                disabled={isSubmitting}
-              />
-            </LoginForm>
-          ) : (
-            <RegisterForm
-              fullName={fullName}
-              setFullName={setFullName}
-              email={email}
-              setEmail={setEmail}
-              password={password}
-              setPassword={setPassword}
-              inviteCode={inviteCode}
-              setInviteCode={setInviteCode}
-              showInviteInput={showInviteInput}
-              setShowInviteInput={setShowInviteInput}
-              inviteInfo={inviteInfo}
-              setInviteInfo={setInviteInfo}
-              isVerifyingInvite={isVerifyingInvite}
-              onVerifyInvite={verifyCode}
-              error={error}
-              isSubmitting={isSubmitting}
-              onSubmit={handleAuthSubmit}
-            />
-          )}
+          <AnimatePresence mode="wait">
+            {mode === "login" ? (
+              <motion.div
+                key="mode-login"
+                initial={{ opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 12 }}
+                transition={{ duration: 0.2 }}
+              >
+                <LoginForm
+                  initialEmail={email}
+                  initialPassword={password}
+                  error={error}
+                  isSubmitting={isSubmitting}
+                  onSubmit={handleLoginSubmit}
+                  onForgotPassword={() => setMode("forgot-password")}
+                  turnstileEnabled={securityConfig?.turnstileEnabled}
+                  turnstileSiteKey={securityConfig?.turnstileSiteKey}
+                  onTurnstileVerify={(token) => setCfToken(token)}
+                  onTurnstileExpire={() => setCfToken(null)}
+                >
+                  <DemoAccountsBar
+                    onSelectAccount={handleSelectDevAccount}
+                    disabled={isSubmitting}
+                  />
+                </LoginForm>
+              </motion.div>
+            ) : mode === "register" ? (
+              <motion.div
+                key="mode-register"
+                initial={{ opacity: 0, x: 12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -12 }}
+                transition={{ duration: 0.2 }}
+              >
+                <RegisterForm
+                  initialFullName={fullName}
+                  initialEmail={email}
+                  initialPassword={password}
+                  initialInviteCode={inviteCode}
+                  showInviteInput={showInviteInput}
+                  setShowInviteInput={setShowInviteInput}
+                  inviteInfo={inviteInfo}
+                  setInviteInfo={setInviteInfo}
+                  isVerifyingInvite={isVerifyingInvite}
+                  onVerifyInvite={verifyCode}
+                  error={error}
+                  isSubmitting={isSubmitting}
+                  onSubmit={handleRegisterSubmit}
+                  turnstileEnabled={securityConfig?.turnstileEnabled}
+                  turnstileSiteKey={securityConfig?.turnstileSiteKey}
+                  onTurnstileVerify={(token) => setCfToken(token)}
+                  onTurnstileExpire={() => setCfToken(null)}
+                />
+              </motion.div>
+            ) : mode === "verify-email" ? (
+              <motion.div
+                key="mode-verify-email"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.2 }}
+                className="p-6 pt-2"
+              >
+                <VerifyEmailForm
+                  email={verificationEmail || email}
+                  initialRetryAfter={retryAfterSeconds}
+                  onSuccess={() => {
+                    const verifiedUser = useAuthStore.getState().user;
+                    if (verifiedUser) {
+                      redirectByUserRole(verifiedUser);
+                    } else {
+                      setMode("login");
+                    }
+                  }}
+                  onBackToLogin={() => setMode("login")}
+                  onEditRegistration={() => setMode("register")}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="mode-forgot-password"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.2 }}
+                className="p-6 pt-2"
+              >
+                <ForgotPasswordForm
+                  onBackToLogin={() => setMode("login")}
+                  turnstileEnabled={securityConfig?.turnstileEnabled}
+                  turnstileSiteKey={securityConfig?.turnstileSiteKey}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </AuthCard>
 
         <p className="text-center font-mono text-[11px] text-spruce-500/80 dark:text-spruce-400/60 pt-2">

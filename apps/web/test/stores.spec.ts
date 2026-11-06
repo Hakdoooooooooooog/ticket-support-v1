@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
 import { useTicketsStore } from '../src/store/tickets.store';
 import { useAdminStore } from '../src/store/admin.store';
 import { useAuthStore } from '../src/store/auth.store';
+import { useToastStore, toast } from '../src/store/toast.store';
 import type { Ticket } from '../src/components/ticket-list';
 
 // Provide a mock sessionStorage & localStorage for zustand persist middleware in Node environment
@@ -377,6 +378,51 @@ describe('Web State Management Stores (Zustand)', () => {
       expect(cleared.user).toBeNull();
       expect(cleared.accessToken).toBeNull();
       expect(cleared.isSessionVerified).toBe(false);
+    });
+  });
+
+  describe('ToastStore', () => {
+    beforeEach(() => {
+      useToastStore.getState().clearAll();
+    });
+
+    it('adds toasts with appropriate variants and durations', () => {
+      toast.success('Ticket submitted successfully');
+      toast.error('Network failure');
+      toast.warning('Approaching SLA warning');
+      toast.info('Session auto-extended');
+
+      const toasts = useToastStore.getState().toasts;
+      expect(toasts).toHaveLength(4);
+      expect(toasts[0].type).toBe('success');
+      expect(toasts[0].message).toBe('Ticket submitted successfully');
+      expect(toasts[1].type).toBe('error');
+      expect(toasts[1].duration).toBe(6000);
+      expect(toasts[2].type).toBe('warning');
+      expect(toasts[3].type).toBe('info');
+    });
+
+    it('deduplicates identical toasts dispatched within the deduplication window', () => {
+      const id1 = toast.error('Invalid OTP verification code');
+      const id2 = toast.error('Invalid OTP verification code');
+
+      expect(id1).toBeTruthy();
+      expect(id2).toBe(''); // Rejected by deduplication
+      expect(useToastStore.getState().toasts).toHaveLength(1);
+    });
+
+    it('dismisses individual toast by ID and clears all', () => {
+      const id1 = toast.success('Action 1');
+      const id2 = toast.info('Action 2');
+
+      expect(useToastStore.getState().toasts).toHaveLength(2);
+
+      toast.dismiss(id1);
+      expect(useToastStore.getState().toasts).toHaveLength(1);
+      expect(useToastStore.getState().toasts[0].id).toBe(id2);
+
+      toast.clearAll();
+      expect(useToastStore.getState().toasts).toHaveLength(0);
     });
   });
 });

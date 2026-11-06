@@ -19,6 +19,7 @@ import { IncidentBannersModule } from './incident-banners/incident-banners.modul
 import { AuditModule } from './audit/audit.module.js';
 import { SlaModule } from './sla/sla.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { DiscordIntegrationModule } from './integrations/discord/discord-integration.module.js';
 import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storage.js';
 
@@ -61,6 +62,7 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storag
     StorageModule,
     IncidentBannersModule,
     SettingsModule,
+    MailModule,
     DiscordIntegrationModule,
   ],
   controllers: [AppController],

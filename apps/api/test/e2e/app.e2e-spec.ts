@@ -39,12 +39,18 @@ describe('TicketSupport API (e2e)', () => {
     prisma = app.get<PrismaService>(PrismaService);
     await app.init();
 
+    await prisma.systemSettings.upsert({
+      where: { id: 'singleton' },
+      update: { turnstileEnabled: false },
+      create: { id: 'singleton', turnstileEnabled: false },
+    });
+
     const adminPasswordHash = await bcrypt.hash('AdminPassword123!', 10);
     await prisma.user.upsert({
-      where: { email: 'admin@ticketsupport.local' },
+      where: { email: 'e2e.admin@ticketsupport.local' },
       update: { role: 'ADMIN', passwordHash: adminPasswordHash },
       create: {
-        email: 'admin@ticketsupport.local',
+        email: 'e2e.admin@ticketsupport.local',
         fullName: 'IT Administrator',
         passwordHash: adminPasswordHash,
         role: 'ADMIN',
@@ -66,7 +72,7 @@ describe('TicketSupport API (e2e)', () => {
     const adminLogin = await request(app.getHttpServer())
       .post('/auth/login')
       .send({
-        email: 'admin@ticketsupport.local',
+        email: 'e2e.admin@ticketsupport.local',
         password: 'AdminPassword123!',
       });
     adminToken = adminLogin.body.accessToken;
@@ -78,7 +84,7 @@ describe('TicketSupport API (e2e)', () => {
     }
     await prisma.user.deleteMany({
       where: {
-        email: { in: [testEmail, otherCustomerEmail, 'admin@ticketsupport.local', 'e2e.agent@ticketsupport.local'] },
+        email: { in: [testEmail, otherCustomerEmail, 'e2e.admin@ticketsupport.local', 'e2e.agent@ticketsupport.local'] },
       },
     });
     await app.close();
@@ -105,7 +111,7 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.errors.length).toBeGreaterThanOrEqual(3);
     });
 
-    it('POST /auth/register -> should register a new customer and set rt cookie', async () => {
+    it('POST /auth/register -> should stage a new customer registration without creating User row until verified', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/register')
         .send({
@@ -115,20 +121,77 @@ describe('TicketSupport API (e2e)', () => {
         })
         .expect(201);
 
-      expect(res.body.message).toBe('User registered successfully');
+      expect(res.body.message).toBe('Account created. Please check your email for the 6-digit verification code.');
       expect(res.body.user.email).toBe(testEmail);
       expect(res.body.user.fullName).toBe('E2E Test Customer');
       expect(res.body.user.role).toBe('CUSTOMER');
       expect(res.body.user.passwordHash).toBeUndefined();
-      expect(res.body.accessToken).toBeDefined();
+      expect(res.body.requiresVerification).toBe(true);
 
-      const cookies = extractCookies(res);
-      expect(cookies.length).toBeGreaterThan(0);
-      const rtCookie = cookies.find((c: string) => c.startsWith('rt='));
-      expect(rtCookie).toBeDefined();
+      // Invariant: User row must NOT exist in users table prior to OTP verification
+      const unverifiedUserRow = await prisma.user.findUnique({
+        where: { email: testEmail },
+      });
+      expect(unverifiedUserRow).toBeNull();
+
+      const stagedRow = await prisma.stagedRegistration.findUnique({
+        where: { email: testEmail },
+      });
+      expect(stagedRow).not.toBeNull();
     });
 
-    it('POST /auth/register -> should return 409 Conflict on duplicate email', async () => {
+    it('POST /auth/login -> should gate staged unverified user from logging in and prompt verification', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: testEmail,
+          password: 'SecurePassword123!',
+        })
+        .expect(200);
+
+      expect(res.body.requiresVerification).toBe(true);
+      expect(res.body.message).toBe('Please verify your email address to continue.');
+      expect(res.body.accessToken).toBeFalsy();
+    });
+
+    it('POST /auth/verify-email -> should verify customer email with 6-digit OTP and atomically create User row', async () => {
+      const code = '123456';
+      const codeHash = createHash('sha256').update(code).digest('hex');
+      await prisma.stagedRegistration.update({
+        where: { email: testEmail },
+        data: {
+          codeHash,
+          attempts: 0,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        },
+      });
+
+      const res = await request(app.getHttpServer())
+        .post('/auth/verify-email')
+        .send({
+          email: testEmail,
+          code,
+        })
+        .expect(200);
+
+      expect(res.body.user.emailVerified).toBe(true);
+      expect(res.body.requiresVerification).toBe(false);
+      expect(res.body.accessToken).toBeDefined();
+      expect(res.body.message).toContain('Email verified successfully');
+
+      // Invariant: Staged row is deleted and User row now exists with emailVerified: true
+      const stagedAfter = await prisma.stagedRegistration.findUnique({
+        where: { email: testEmail },
+      });
+      expect(stagedAfter).toBeNull();
+
+      const verifiedUserRow = await prisma.user.findUnique({
+        where: { email: testEmail },
+      });
+      expect(verifiedUserRow?.emailVerified).toBe(true);
+    });
+
+    it('POST /auth/register -> should return 409 Conflict on already-verified email', async () => {
       await request(app.getHttpServer())
         .post('/auth/register')
         .send({
@@ -160,7 +223,7 @@ describe('TicketSupport API (e2e)', () => {
       customerRefreshToken = rtCookie!.split(';')[0]; // e.g. "rt=rt_..."
 
       // Register second customer for cross-tenant isolation testing
-      const otherRes = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post('/auth/register')
         .send({
           fullName: 'Other Customer',
@@ -168,7 +231,25 @@ describe('TicketSupport API (e2e)', () => {
           password: 'OtherPassword123!',
         })
         .expect(201);
-      otherCustomerToken = otherRes.body.accessToken;
+
+      const otherCode = '654321';
+      await prisma.stagedRegistration.update({
+        where: { email: otherCustomerEmail },
+        data: {
+          codeHash: createHash('sha256').update(otherCode).digest('hex'),
+          attempts: 0,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        },
+      });
+
+      const otherVerifyRes = await request(app.getHttpServer())
+        .post('/auth/verify-email')
+        .send({
+          email: otherCustomerEmail,
+          code: otherCode,
+        })
+        .expect(200);
+      otherCustomerToken = otherVerifyRes.body.accessToken;
 
       const meRes = await request(app.getHttpServer())
         .get('/auth/me')

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
+import { emailSchema } from '../../common/schemas/common.schema.js';
 
 export const updateOperationalSettingsSchema = z.object({
   maxActiveTicketsPerAgent: z.number().int().min(1).max(50).optional(),
@@ -9,7 +10,7 @@ export const updateOperationalSettingsSchema = z.object({
   discordEnabled: z.boolean().optional(),
   discordWebhookUrl: z
     .union([
-      z.string().url().refine(
+      z.url().refine(
         (url) =>
           url.startsWith('https://discord.com/api/webhooks/') ||
           url.startsWith('https://discordapp.com/api/webhooks/'),
@@ -21,6 +22,95 @@ export const updateOperationalSettingsSchema = z.object({
     .transform((val) => (!val ? null : val))
     .optional(),
   discordRedactPii: z.boolean().optional(),
+
+  // Cloudflare Turnstile bot protection
+  turnstileEnabled: z.boolean().optional(),
+  turnstileSiteKey: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  turnstileSecretKey: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+
+  // Outbound SMTP configuration
+  smtpHost: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  smtpPort: z.number().int().min(1).max(65535).nullable().optional(),
+  smtpUser: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  smtpPass: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  smtpFrom: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+
+  // Multi-provider email & SendGrid Dynamic Templates
+  emailProvider: z.enum(['smtp', 'sendgrid']).optional(),
+  sendgridApiKey: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  sendgridVerifyTemplateId: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  sendgridResetTemplateId: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  sendgridInviteTemplateId: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
 });
 
-export class UpdateOperationalSettingsDto extends createZodDto(updateOperationalSettingsSchema) {}
+export class UpdateOperationalSettingsDto extends createZodDto(
+  updateOperationalSettingsSchema,
+) {}
+
+export const testEmailSchema = z.object({
+  toEmail: emailSchema
+    .optional()
+    .describe('Optional target recipient email for testing. Defaults to caller admin email.'),
+});
+
+export class TestEmailDto extends createZodDto(testEmailSchema) {}
+
+export const operationalSettingsResponseSchema = z.object({
+  id: z.string(),
+  maxActiveTicketsPerAgent: z.number(),
+  autoAssignEnabled: z.boolean(),
+  offHoursSlaDeferralEnabled: z.boolean(),
+  autoEscalateOnBreachEnabled: z.boolean(),
+  discordEnabled: z.boolean(),
+  discordWebhookUrl: z.string().nullable(),
+  discordRedactPii: z.boolean(),
+  turnstileEnabled: z.boolean(),
+  turnstileSiteKey: z.string().nullable(),
+  hasTurnstileSecretKey: z.boolean(),
+  smtpHost: z.string().nullable(),
+  smtpPort: z.number().nullable(),
+  smtpUser: z.string().nullable(),
+  hasSmtpPass: z.boolean(),
+  smtpFrom: z.string().nullable(),
+  emailProvider: z.enum(['smtp', 'sendgrid']),
+  hasSendgridApiKey: z.boolean(),
+  sendgridVerifyTemplateId: z.string().nullable(),
+  sendgridResetTemplateId: z.string().nullable(),
+  sendgridInviteTemplateId: z.string().nullable(),
+  updatedAt: z.string(),
+  createdAt: z.string(),
+});
+
+export class OperationalSettingsResponseDto extends createZodDto(
+  operationalSettingsResponseSchema,
+) {}
