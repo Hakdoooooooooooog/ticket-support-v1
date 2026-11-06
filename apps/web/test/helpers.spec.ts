@@ -22,6 +22,7 @@ import {
   setStoredSession,
   clearStoredSession,
   interpolateCannedResponse,
+  isSafeImageDataUrl,
 } from '../src/lib/helpers';
 import type { Ticket } from '../src/components/ticket-list';
 
@@ -594,6 +595,25 @@ describe('Web Helpers & Domain Functions', () => {
 
     it('handles empty template string gracefully', () => {
       expect(interpolateCannedResponse('')).toBe('');
+    });
+  });
+
+  describe('isSafeImageDataUrl', () => {
+    it('accepts valid data:image/ URIs and blob URIs', () => {
+      expect(isSafeImageDataUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
+      expect(isSafeImageDataUrl('data:image/jpeg;base64,/9j/4AAQSkZJRg==')).toBe(true);
+      expect(isSafeImageDataUrl('data:image/webp;base64,UklGR')).toBe(true);
+      expect(isSafeImageDataUrl('blob:http://localhost:3000/1234-5678')).toBe(true);
+    });
+
+    it('rejects dangerous and non-image URI schemes', () => {
+      expect(isSafeImageDataUrl('javascript:alert(1)')).toBe(false);
+      expect(isSafeImageDataUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
+      expect(isSafeImageDataUrl('data:text/plain;base64,SGVsbG8=')).toBe(false);
+      expect(isSafeImageDataUrl('http://malicious.com/evil.exe')).toBe(false);
+      expect(isSafeImageDataUrl('')).toBe(false);
+      expect(isSafeImageDataUrl(null)).toBe(false);
+      expect(isSafeImageDataUrl(undefined)).toBe(false);
     });
   });
 });

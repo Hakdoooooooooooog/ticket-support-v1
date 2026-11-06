@@ -10,7 +10,7 @@ import {
   Download,
   X,
 } from 'lucide-react';
-import { formatByteSize, DecryptedAttachmentResult } from '@lib/helpers';
+import { formatByteSize, isSafeImageDataUrl, DecryptedAttachmentResult } from '@lib/helpers';
 import { LightboxControllerState } from './lightbox-types';
 
 export interface LightboxToolbarProps {
@@ -196,10 +196,11 @@ export function LightboxToolbar({
         <div className="h-4 w-px bg-spruce-300 dark:bg-spruce-700 mx-1 hidden sm:block" />
 
         {/* Download Link */}
-        {config.features.allowDownload && (
+        {config.features.allowDownload && isSafeImageDataUrl(image.dataUrl) && (
           <a
             href={image.dataUrl}
             download={image.fileName || 'attachment.png'}
+            rel="noopener noreferrer"
             className="inline-flex items-center justify-center h-8 px-2.5 rounded-md border border-spruce-300 dark:border-spruce-700 bg-transparent text-xs font-medium text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
             title="Download Image"
           >

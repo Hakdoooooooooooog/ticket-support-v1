@@ -177,7 +177,8 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     try {
       const payload = await compressAndEncryptImageFile(file);
       setEncryptedAttachment(payload);
-    } catch {
+    } catch (err) {
+      console.error("Failed to process attachment:", err);
       setAttachmentError("Could not attach the selected image.");
       setEncryptedAttachment(null);
     } finally {

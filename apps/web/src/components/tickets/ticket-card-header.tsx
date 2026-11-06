@@ -72,14 +72,19 @@ export function TicketCardHeader({
 
   // Gather previewable images for this ticket
   const previewImages: DecryptedAttachmentResult[] = [];
-  if (decryptedAttachments[`${ticket.id}_ticket`]?.dataUrl) {
-    previewImages.push(decryptedAttachments[`${ticket.id}_ticket`]);
+  const ticketImg =
+    decryptedAttachments[`${ticket.id}_ticket`] ||
+    decryptedAttachments[`ticket:${ticket.id}`];
+  if (ticketImg?.dataUrl) {
+    previewImages.push(ticketImg);
   }
   if (ticket.comments?.length) {
     for (const c of ticket.comments) {
-      const key = `${ticket.id}_comment_${c.id}`;
-      if (decryptedAttachments[key]?.dataUrl) {
-        previewImages.push(decryptedAttachments[key]);
+      const commentImg =
+        decryptedAttachments[`${ticket.id}_comment_${c.id}`] ||
+        decryptedAttachments[`comment:${c.id}`];
+      if (commentImg?.dataUrl) {
+        previewImages.push(commentImg);
       }
     }
   }

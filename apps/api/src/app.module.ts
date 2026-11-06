@@ -29,8 +29,11 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storag
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: [
-        path.resolve(process.cwd(), '../../.env'),
         path.resolve(process.cwd(), '.env'),
+        path.resolve(process.cwd(), '../../.env'),
+        path.resolve(process.cwd(), '../.env'),
+        path.resolve(import.meta.dirname, '../../../.env'),
+        path.resolve(import.meta.dirname, '../../.env'),
       ],
     }),
     ThrottlerModule.forRootAsync({

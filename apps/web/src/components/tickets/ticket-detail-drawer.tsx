@@ -285,6 +285,7 @@ export function TicketDetailDrawer({
     if (!ticket) return [];
     const media: Array<{
       key: string;
+      id?: string;
       name: string;
       url?: string;
       source: string;
@@ -294,6 +295,7 @@ export function TicketDetailDrawer({
       const key = `${ticket.id}_ticket`;
       media.push({
         key,
+        id: ticket.id,
         name: ticket.attachmentName || "Ticket attachment",
         source: "Initial request",
       });
@@ -305,6 +307,7 @@ export function TicketDetailDrawer({
           const key = `${ticket.id}_comment_${c.id}`;
           media.push({
             key,
+            id: c.id,
             name:
               c.attachmentName ||
               `Attachment (${formatTicketDate(c.createdAt)})`,
@@ -770,7 +773,12 @@ export function TicketDetailDrawer({
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {allMediaAttachments.map((m) => {
-                    const decrypted = decryptedAttachments[m.key];
+                    const decrypted =
+                      decryptedAttachments[m.key] ||
+                      (m.id
+                        ? decryptedAttachments[`comment:${m.id}`] ||
+                          decryptedAttachments[`ticket:${m.id}`]
+                        : undefined);
                     return (
                       <div
                         key={m.key}

@@ -202,7 +202,8 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     try {
       const encrypted = await compressAndEncryptImageFile(file);
       setAmendAttachment(encrypted);
-    } catch {
+    } catch (err) {
+      console.error("Failed to process amend attachment:", err);
       setAmendError("Could not attach the selected image.");
     } finally {
       setIsPreparingAmendImage(false);

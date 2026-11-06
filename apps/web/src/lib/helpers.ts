@@ -765,6 +765,16 @@ export interface EncryptedAttachmentPayload {
   compressedSize?: number;
 }
 
+/**
+ * Validates that a decrypted data URL represents a safe image scheme (data:image/... or blob:),
+ * preventing script/payload execution or dangerous URI schemes (javascript:, data:text/html, etc.).
+ */
+export function isSafeImageDataUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith('data:image/') || trimmed.startsWith('blob:');
+}
+
 export interface DecryptedAttachmentResult {
   ticketId: string;
   fileName: string;
@@ -773,7 +783,10 @@ export interface DecryptedAttachmentResult {
   dataUrl: string;
 }
 
-const ATTACHMENT_TRANSPORT_SECRET = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+function getAttachmentKey(): string {
+  const secret = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+  return secret?.trim() || '';
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -794,7 +807,8 @@ function base64ToBytes(base64: string): Uint8Array {
 }
 
 async function deriveBrowserAesKey(): Promise<CryptoKey> {
-  if (!ATTACHMENT_TRANSPORT_SECRET || !ATTACHMENT_TRANSPORT_SECRET.trim()) {
+  const secret = getAttachmentKey();
+  if (!secret) {
     throw new Error(
       'NEXT_PUBLIC_ATTACHMENT_KEY environment variable is required and not configured',
     );
@@ -802,7 +816,7 @@ async function deriveBrowserAesKey(): Promise<CryptoKey> {
   const encoder = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.digest(
     'SHA-256',
-    encoder.encode(ATTACHMENT_TRANSPORT_SECRET.trim()),
+    encoder.encode(secret),
   );
   return window.crypto.subtle.importKey(
     'raw',
@@ -1012,6 +1026,9 @@ export async function fetchAndDecryptTicketAttachment(
   );
 
   const dataUrl = new TextDecoder().decode(decryptedBuffer);
+  if (!isSafeImageDataUrl(dataUrl)) {
+    throw new Error('Decrypted attachment payload contains an invalid or unsafe media format');
+  }
 
   return {
     ticketId,
@@ -1080,6 +1097,9 @@ export async function fetchAndDecryptCommentAttachment(
   );
 
   const dataUrl = new TextDecoder().decode(decryptedBuffer);
+  if (!isSafeImageDataUrl(dataUrl)) {
+    throw new Error('Decrypted comment attachment payload contains an invalid or unsafe media format');
+  }
 
   return {
     ticketId,
