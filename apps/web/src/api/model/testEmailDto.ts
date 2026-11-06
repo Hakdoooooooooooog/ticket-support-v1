@@ -5,6 +5,7 @@
  * Full REST API documentation for TicketSupport platform
  * OpenAPI spec version: 1.0
  */
+import type { TestEmailDtoTemplateType } from './testEmailDtoTemplateType';
 
 export interface TestEmailDto {
   /**
@@ -12,4 +13,6 @@ export interface TestEmailDto {
      * @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
      */
   toEmail?: string;
+  /** Template type to test dispatch. Defaults to TEST_DELIVERY. */
+  templateType?: TestEmailDtoTemplateType;
 }

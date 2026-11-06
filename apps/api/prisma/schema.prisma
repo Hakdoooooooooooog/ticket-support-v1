@@ -417,6 +417,7 @@ model SystemSettings {
   turnstileEnabled            Boolean  @default(false)
   turnstileSiteKey            String?
   turnstileSecretKey          String?
+  smtpEnabled                 Boolean  @default(true)
   smtpHost                    String?
   smtpPort                    Int?     @default(587)
   smtpUser                    String?
@@ -427,6 +428,7 @@ model SystemSettings {
   sendgridVerifyTemplateId    String?
   sendgridResetTemplateId     String?
   sendgridInviteTemplateId    String?
+  emailTemplates              Json?
   updatedAt                   DateTime @updatedAt
   createdAt                   DateTime @default(now())
 

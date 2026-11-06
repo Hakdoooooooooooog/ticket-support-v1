@@ -34,6 +34,9 @@ const RAW_OPAQUE_FIELDS = new Set([
   'iv',
   'accessToken',
   'attachmentCompressed',
+  'html',
+  'rawHtml',
+  'emailHtml',
 ]);
 
 /**

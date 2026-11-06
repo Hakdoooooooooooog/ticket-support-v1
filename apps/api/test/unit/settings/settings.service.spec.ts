@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { SettingsService } from '../../../src/settings/settings.service.js';
+import { updateOperationalSettingsSchema } from '../../../src/settings/dto/settings.dto.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
 import { AuditService } from '../../../src/audit/audit.service.js';
 import { MailService } from '../../../src/mail/mail.service.js';
@@ -173,16 +174,63 @@ describe('SettingsService', () => {
 
   it('dispatches test email to specified recipient or fallback to actor email', async () => {
     const res = await service.sendTestEmail(
-      { toEmail: 'test@recipient.com' },
+      { toEmail: 'test@recipient.com', templateType: 'TEST_DELIVERY' },
       { email: 'admin@example.com' },
     );
 
     expect(mailService.sendTestEmail).toHaveBeenCalledWith(
       'test@recipient.com',
       'admin@example.com',
+      'TEST_DELIVERY',
     );
     expect(res.recipient).toBe('test@recipient.com');
     expect(res.transport).toBe('console-preview');
+    expect(res.templateType).toBe('TEST_DELIVERY');
+  });
+
+  it('generates email preview with sample interpolated variables', () => {
+    const preview = service.previewEmail({
+      templateType: 'VERIFICATION_CODE',
+      template: {
+        subject: 'Custom Code: {{code}} for {{appName}}',
+        headline: 'Welcome {{fullName}}!',
+        body: 'Your secret code is {{code}}.',
+      },
+    });
+
+    expect(preview.subject).toContain('Custom Code: 482910 for TicketSupport');
+    expect(preview.html).toContain('Welcome Alex Rivera!');
+    expect(preview.html).toContain('Your secret code is 482910.');
+    expect(preview.text).toContain('Custom Code: 482910');
+  });
+
+  it('persists customized emailTemplates and logs diff in audit log', async () => {
+    const customTemplates = {
+      VERIFICATION_CODE: {
+        subject: 'Your code is {{code}}',
+        headline: 'Verify Now',
+        body: 'Please verify with {{code}}',
+      },
+    };
+
+    vi.mocked(prisma.systemSettings.update).mockResolvedValue({
+      ...mockSettings,
+      emailTemplates: customTemplates,
+    } as any);
+
+    const result = await service.updateSettings(
+      { emailTemplates: customTemplates as any },
+      { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+    );
+
+    expect(prisma.systemSettings.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          emailTemplates: customTemplates,
+        }),
+      }),
+    );
+    expect(result.emailTemplates).toEqual(customTemplates);
   });
 
   it('updates SendGrid provider, template IDs, redacts sendgridApiKey in audit diff, and never leaks raw key', async () => {
@@ -223,5 +271,89 @@ describe('SettingsService', () => {
         }),
       }),
     );
+  });
+
+  describe('updateOperationalSettingsSchema validation', () => {
+    it('accepts empty emailTemplates dictionary ({}) when modifying turnstile and smtp settings', () => {
+      const payload = {
+        maxActiveTicketsPerAgent: 5,
+        autoAssignEnabled: true,
+        offHoursSlaDeferralEnabled: true,
+        autoEscalateOnBreachEnabled: true,
+        discordEnabled: false,
+        discordWebhookUrl: null,
+        discordRedactPii: false,
+        turnstileEnabled: true,
+        turnstileSiteKey: '1x00000000000000000000AA',
+        emailProvider: 'smtp',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpUser: 'user@example.com',
+        smtpFrom: 'user@example.com',
+        sendgridVerifyTemplateId: null,
+        sendgridResetTemplateId: null,
+        sendgridInviteTemplateId: null,
+        emailTemplates: {},
+      };
+
+      const parsed = updateOperationalSettingsSchema.parse(payload);
+      expect(parsed.turnstileEnabled).toBe(true);
+      expect(parsed.emailTemplates).toEqual({});
+    });
+
+    it('accepts partial emailTemplates dictionary and preserves custom templates', () => {
+      const payload = {
+        emailTemplates: {
+          TEST_DELIVERY: {
+            subject: 'Custom Subject',
+            accentColor: '#0f766e',
+          },
+        },
+      };
+
+      const parsed = updateOperationalSettingsSchema.parse(payload);
+      expect(parsed.emailTemplates?.TEST_DELIVERY?.subject).toBe('Custom Subject');
+    });
+
+    it('accepts null or undefined emailTemplates', () => {
+      expect(updateOperationalSettingsSchema.parse({ emailTemplates: null }).emailTemplates).toBeNull();
+      expect(updateOperationalSettingsSchema.parse({}).emailTemplates).toBeUndefined();
+    });
+
+    it('rejects invalid Handlebars syntax in email template configurations', () => {
+      const invalidPayload = {
+        emailTemplates: {
+          VERIFICATION_CODE: {
+            body: 'Hello {{fullName}}, code is {{#if unclosed}}',
+          },
+        },
+      };
+
+      const result = updateOperationalSettingsSchema.safeParse(invalidPayload);
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        const bodyError = result.error.issues.find((i) => i.path.includes('body'));
+        expect(bodyError).toBeDefined();
+        expect(bodyError?.message).toContain('Invalid Handlebars syntax in body');
+      }
+    });
+
+    it('rejects invalid accentColor formats (non-hex values)', () => {
+      const invalidColorPayload = {
+        emailTemplates: {
+          PASSWORD_RESET: {
+            accentColor: 'rgb(255,0,0)',
+          },
+        },
+      };
+
+      const result = updateOperationalSettingsSchema.safeParse(invalidColorPayload);
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        const colorError = result.error.issues.find((i) => i.path.includes('accentColor'));
+        expect(colorError).toBeDefined();
+        expect(colorError?.message).toContain('Must be a valid hex color code');
+      }
+    });
   });
 });

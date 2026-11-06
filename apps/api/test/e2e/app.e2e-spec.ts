@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
@@ -9,6 +9,7 @@ import bcrypt from 'bcryptjs';
 import { AppModule } from '../../src/app.module.js';
 import { ZodValidationPipe } from '../../src/common/pipes/zod-validation.pipe.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
+import { MailService } from '../../src/mail/mail.service.js';
 
 describe('TicketSupport API (e2e)', () => {
   let app: INestApplication<App>;
@@ -18,6 +19,7 @@ describe('TicketSupport API (e2e)', () => {
   let customerRefreshToken: string;
   let otherCustomerToken: string;
   let adminToken: string;
+  let originalTurnstileEnabled: boolean | null = null;
   const testEmail = `e2e.user.${Date.now()}@example.com`;
   const otherCustomerEmail = `e2e.other.${Date.now()}@example.com`;
 
@@ -31,13 +33,27 @@ describe('TicketSupport API (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(MailService)
+      .useValue({
+        sendVerificationCodeEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendPasswordResetCodeEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendStaffInviteEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendTestEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendMail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(new ZodValidationPipe());
     prisma = app.get<PrismaService>(PrismaService);
     await app.init();
+
+    const existingSettings = await prisma.systemSettings.findUnique({
+      where: { id: 'singleton' },
+    });
+    originalTurnstileEnabled = existingSettings ? existingSettings.turnstileEnabled : null;
 
     await prisma.systemSettings.upsert({
       where: { id: 'singleton' },
@@ -87,6 +103,12 @@ describe('TicketSupport API (e2e)', () => {
         email: { in: [testEmail, otherCustomerEmail, 'e2e.admin@ticketsupport.local', 'e2e.agent@ticketsupport.local'] },
       },
     });
+    if (originalTurnstileEnabled !== null) {
+      await prisma.systemSettings.update({
+        where: { id: 'singleton' },
+        data: { turnstileEnabled: originalTurnstileEnabled },
+      });
+    }
     await app.close();
   });
 

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 import type { OperationalSettingsResponseDtoEmailProvider } from './operationalSettingsResponseDtoEmailProvider';
+import type { OperationalSettingsResponseDtoEmailTemplates } from './operationalSettingsResponseDtoEmailTemplates';
 
 export interface OperationalSettingsResponseDto {
   id: string;
@@ -19,6 +20,7 @@ export interface OperationalSettingsResponseDto {
   turnstileEnabled: boolean;
   turnstileSiteKey: string[];
   hasTurnstileSecretKey: boolean;
+  smtpEnabled: boolean;
   smtpHost: string[];
   smtpPort: number[];
   smtpUser: string[];
@@ -29,6 +31,7 @@ export interface OperationalSettingsResponseDto {
   sendgridVerifyTemplateId: string[];
   sendgridResetTemplateId: string[];
   sendgridInviteTemplateId: string[];
+  emailTemplates?: OperationalSettingsResponseDtoEmailTemplates;
   updatedAt: string;
   createdAt: string;
 }

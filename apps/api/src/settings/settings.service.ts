@@ -1,11 +1,19 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
 import {
   UpdateOperationalSettingsDto,
   TestEmailDto,
+  PreviewEmailDto,
+  PreviewEmailResponseDto,
 } from './dto/settings.dto.js';
+import {
+  EmailTemplatesDictionary,
+  TEMPLATE_DEFINITIONS,
+} from '../mail/templates/email-template.types.js';
+import { EnterpriseEmailBuilder } from '../mail/templates/enterprise-email-builder.js';
 
 export interface SanitizedOperationalSettings {
   id: string;
@@ -19,6 +27,7 @@ export interface SanitizedOperationalSettings {
   turnstileEnabled: boolean;
   turnstileSiteKey: string | null;
   hasTurnstileSecretKey: boolean;
+  smtpEnabled: boolean;
   smtpHost: string | null;
   smtpPort: number | null;
   smtpUser: string | null;
@@ -29,6 +38,7 @@ export interface SanitizedOperationalSettings {
   sendgridVerifyTemplateId: string | null;
   sendgridResetTemplateId: string | null;
   sendgridInviteTemplateId: string | null;
+  emailTemplates?: EmailTemplatesDictionary | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -45,6 +55,7 @@ const DEFAULT_SETTINGS = {
   turnstileEnabled: false,
   turnstileSiteKey: null,
   turnstileSecretKey: null,
+  smtpEnabled: true,
   smtpHost: null,
   smtpPort: 587,
   smtpUser: null,
@@ -125,6 +136,7 @@ export class SettingsService {
       turnstileEnabled: raw.turnstileEnabled,
       turnstileSiteKey: effectiveSiteKey,
       hasTurnstileSecretKey: Boolean(effectiveSecretKey),
+      smtpEnabled: raw.smtpEnabled ?? true,
       smtpHost: raw.smtpHost || process.env.SMTP_HOST || null,
       smtpPort: raw.smtpPort ?? (process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 587),
       smtpUser: raw.smtpUser || process.env.SMTP_USER || null,
@@ -135,6 +147,7 @@ export class SettingsService {
       sendgridVerifyTemplateId: raw.sendgridVerifyTemplateId || null,
       sendgridResetTemplateId: raw.sendgridResetTemplateId || null,
       sendgridInviteTemplateId: raw.sendgridInviteTemplateId || null,
+      emailTemplates: (raw.emailTemplates as EmailTemplatesDictionary) || null,
       updatedAt: raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : new Date().toISOString(),
       createdAt: raw.createdAt instanceof Date ? raw.createdAt.toISOString() : new Date().toISOString(),
     };
@@ -202,6 +215,9 @@ export class SettingsService {
     if (dto.turnstileSecretKey !== undefined && dto.turnstileSecretKey !== '') {
       updateData.turnstileSecretKey = dto.turnstileSecretKey;
     }
+    if (dto.smtpEnabled !== undefined) {
+      updateData.smtpEnabled = dto.smtpEnabled;
+    }
     if (dto.smtpHost !== undefined) {
       updateData.smtpHost = dto.smtpHost;
     }
@@ -234,6 +250,9 @@ export class SettingsService {
     if (dto.sendgridInviteTemplateId !== undefined) {
       updateData.sendgridInviteTemplateId = dto.sendgridInviteTemplateId;
     }
+    if (dto.emailTemplates !== undefined) {
+      updateData.emailTemplates = dto.emailTemplates ?? Prisma.JsonNull;
+    }
 
     const updated = await this.prisma.systemSettings.update({
       where: { id: 'singleton' },
@@ -252,6 +271,11 @@ export class SettingsService {
           key === 'sendgridApiKey'
         ) {
           changedFields[key] = { from: '[REDACTED]', to: '[REDACTED]' };
+        } else if (key === 'emailTemplates') {
+          changedFields[key] = {
+            from: prevVal ? Object.keys(prevVal) : null,
+            to: nextVal ? Object.keys(nextVal) : null,
+          };
         } else {
           changedFields[key] = { from: prevVal, to: nextVal };
         }
@@ -278,14 +302,44 @@ export class SettingsService {
   async sendTestEmail(
     dto: TestEmailDto,
     actor: { email: string },
-  ): Promise<{ message: string; transport: string; recipient: string }> {
+  ): Promise<{ message: string; transport: string; recipient: string; templateType: string }> {
     const targetEmail = dto.toEmail || actor.email;
-    const result = await this.mailService.sendTestEmail(targetEmail, actor.email);
+    const templateType = dto.templateType || 'TEST_DELIVERY';
+    const result = await this.mailService.sendTestEmail(targetEmail, actor.email, templateType);
 
     return {
-      message: `Test email dispatched to ${targetEmail} via ${result.transport}.`,
+      message: `Test email (${templateType}) dispatched to ${targetEmail} via ${result.transport}.`,
       transport: result.transport,
       recipient: targetEmail,
+      templateType,
+    };
+  }
+
+  previewEmail(dto: PreviewEmailDto): PreviewEmailResponseDto {
+    const def = TEMPLATE_DEFINITIONS[dto.templateType];
+    const sampleVariables: Record<string, unknown> = {
+      appName: 'TicketSupport',
+      timestamp: new Date().toUTCString(),
+      smtpHost: 'smtp.mailgun.org',
+      smtpPort: 587,
+    };
+
+    if (def?.availableVariables) {
+      for (const item of def.availableVariables) {
+        sampleVariables[item.name] = item.sampleValue;
+      }
+    }
+
+    const rendered = EnterpriseEmailBuilder.render({
+      templateKey: dto.templateType,
+      config: dto.template,
+      variables: sampleVariables,
+    });
+
+    return {
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     };
   }
 }

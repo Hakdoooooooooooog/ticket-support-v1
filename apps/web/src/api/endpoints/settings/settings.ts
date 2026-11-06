@@ -32,6 +32,8 @@ import type {
 
 import type {
   OperationalSettingsResponseDto,
+  PreviewEmailDto,
+  PreviewEmailResponseDto,
   TestEmailDto,
   UpdateOperationalSettingsDto
 } from '../../model';
@@ -380,4 +382,71 @@ export const useSettingsControllerSendTestEmail = <TError = void,
         TContext
       > => {
       return useMutation(getSettingsControllerSendTestEmailMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Preview a rendered email template with sample variables (Admin only)
+ */
+export const settingsControllerPreviewEmail = (
+    previewEmailDto: PreviewEmailDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<PreviewEmailResponseDto>(
+      {url: `/settings/operational/preview-email`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: previewEmailDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerPreviewEmailMutationKey = () => ['settingsControllerPreviewEmail'] as const;
+
+export const getSettingsControllerPreviewEmailMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerPreviewEmail>>, TError,SettingsControllerPreviewEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof settingsControllerPreviewEmail>>, TError,SettingsControllerPreviewEmailMutationVariables, TContext> => {
+
+const mutationKey = getSettingsControllerPreviewEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settingsControllerPreviewEmail>>, SettingsControllerPreviewEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  settingsControllerPreviewEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettingsControllerPreviewEmailMutationResult = NonNullable<Awaited<ReturnType<typeof settingsControllerPreviewEmail>>>
+    export type SettingsControllerPreviewEmailMutationBody = PreviewEmailDto
+    export type SettingsControllerPreviewEmailMutationError = void
+    export type SettingsControllerPreviewEmailMutationVariables = {data: PreviewEmailDto}
+
+    /**
+ * @summary Preview a rendered email template with sample variables (Admin only)
+ */
+export const useSettingsControllerPreviewEmail = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerPreviewEmail>>, TError,SettingsControllerPreviewEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof settingsControllerPreviewEmail>>,
+        TError,
+        SettingsControllerPreviewEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSettingsControllerPreviewEmailMutationOptions(options), queryClient);
     }

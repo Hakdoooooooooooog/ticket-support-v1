@@ -94,4 +94,21 @@ describe('ZodSerializerInterceptor', () => {
 
     expect(result).toBeNull();
   });
+
+  it('should preserve rich html and emailHtml fields during response serialization', async () => {
+    vi.spyOn(reflector, 'getAllAndOverride').mockReturnValue(undefined);
+
+    const context = createMockContext();
+    const rawHtml = '<!DOCTYPE html><html><head><style>body{color:#fff}</style></head><body><table><tr><td>Hello</td></tr></table></body></html>';
+    const callHandler: CallHandler = {
+      handle: () => of({ subject: 'Test Email', html: rawHtml, text: 'Hello' }),
+    };
+
+    const observable = interceptor.intercept(context, callHandler);
+    const result = await lastValueFrom(observable);
+
+    expect(result.html).toBe(rawHtml);
+    expect(result.html).toContain('<style>');
+    expect(result.html).toContain('<table>');
+  });
 });
