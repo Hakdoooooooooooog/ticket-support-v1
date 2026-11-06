@@ -12,6 +12,8 @@ describe('Next.js Edge Middleware', () => {
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(res.headers.get('Permissions-Policy')).toContain('camera=()');
+    expect(res.headers.get('Content-Security-Policy')).toContain('https://challenges.cloudflare.com');
+    expect(res.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
   });
 
   it('redirects unauthenticated users trying to access /admin directly to / with redirect query', () => {
