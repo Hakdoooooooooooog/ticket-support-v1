@@ -1,191 +1,231 @@
 # TicketSupport Platform
 
-TicketSupport is an enterprise IT service desk and incident triage platform. It provides dedicated, role-scoped workspaces for customer support requests and IT engineering operations—featuring real-time push updates, client-side zero-knowledge encrypted attachments, database-backed ticket deflection, and automated dispatch.
+TicketSupport is an all-in-one IT service desk and customer support platform designed to bring order, speed, and accountability to technical operations. It bridges the gap between end users needing technical assistance and IT engineering teams resolving incidents, replacing disorganized support channels with a clear, reliable workflow.
+
+![TicketSupport IT Service Desk Queue](docs/assets/it-service-desk-queue.jpg)
 
 ---
 
-## Core Purpose & Architecture
+## Core Feature Showcase
 
-- **End-to-End Incident Lifecycle**: Structured triage from customer ticket submission to automated round-robin assignment, staff resolution notes, internal collaboration, and customer CSAT reviews.
-- **Proactive Ticket Deflection**: Reduces support load by matching incoming inquiries against self-service knowledge base articles in real time before submission.
-- **Zero-Knowledge Security**: Diagnostic attachments and screenshots are compressed and encrypted client-side (AES-GCM 256-bit) before transmission.
-- **Real-Time WebSockets & Collision Avoidance**: Bidirectional Socket.IO events keep ticket queues, notifications, outage banners, typing indicators, and concurrent agent presence synchronized without polling.
-- **Database-Level Immutability**: Critical audit records are protected by PostgreSQL triggers that reject unauthorized updates or deletions.
-- **Bot Defense & Anti-Abuse**: Cloudflare Turnstile verification with single-use replay protection, remote IP binding, and action context verification across all authentication entry points.
-- **Deferred Staged Registration**: 15-minute isolated staging lifecycle (`StagedRegistration`) guaranteeing unverified emails never persist in production user records or leave unverified orphan data.
-- **Dual-Engine Outbound Email & Live Customization**: Flexible dispatch through standard SMTP or SendGrid Web API v3, featuring a master delivery toggle, battle-tested Handlebars compilation, `sanitize-html` security, and in-app live Desktop/Mobile previewing.
-- **Categorized Operational Management**: Centralized administrative console partitioned into focused category workspaces (Operational Rules, External Integrations, Email Templates & Layouts) with unified dirty tracking and atomic saves.
+The IT Service Desk console gives engineering and support teams an operational command center built for rapid incident response, transparency, and collaboration.
+
+### Live Queue Triage & One-Click Claiming
+Support teams monitor active and unassigned incidents with real-time indicators for priority, department categorization, and SLA compliance status. Engineers can claim unassigned tickets with a single click, immediately taking ownership of customer requests without delay.
+
+### Team Workload Balancing
+Managers and team leads can monitor active support capacity across all engineers at a glance. Visual workload summaries show active investigations versus completed resolutions for each team member, preventing burnout and ensuring fair ticket distribution.
+
+### Real-Time Metric Cards & CSAT Quality Tracking
+Key operational indicators stay synchronized live across all browsers without manual refreshes. The console tracks urgent incidents, queue claim states, active investigations, completed cases, and verified 5-star Customer Satisfaction (CSAT) scores.
+
+### Integrated Operational Management
+The console integrates essential service desk utilities into a single sidebar, including pre-written canned response templates, knowledge base article management, global incident outage banners, security audit logs, and Philippine business calendar SLA settings.
 
 ---
 
-## Key Features
+## Why TicketSupport Was Built
 
-- **Outbound Email Delivery Master Toggle & Safety Interceptor**: Instant delivery toggle in Admin Settings (`smtpEnabled`). When paused, notifications, verification codes, and password resets safely divert to console fallbacks without failing authentication or accumulating external bounce penalties. Direct diagnostic testing enforces safety checks and requires active delivery.
-- **Enterprise Templatable Email Builder & Live Preview**: Complete customizable template engine for all 4 core transactional emails (`TEST_DELIVERY`, `VERIFICATION_CODE`, `PASSWORD_RESET`, `STAFF_INVITE`). Powered by Handlebars, strict HTML sanitization via `sanitize-html`, and CSS inlining via `juice` for bulletproof cross-client rendering. Includes customizable subject lines, headlines, body copy with dynamic variable token chips, brand accent colors, and footer notices with real-time debounced Desktop (580px) and Mobile (360px) preview mockups.
-- **Categorized Operational Settings & Unified Save Dock**: Clean tabbed layout separating **Operational Rules** (workload & SLAs), **External Integrations** (SMTP, Turnstile, Discord), and **Email Templates & Layouts**. Features persistent header save status, tab-level dirty badges, an animated floating bottom dock, and a 3-state save confirmation loop (`Settings Saved!`).
-- **Cloudflare Turnstile Bot Protection**: Managed invisible and interactive bot challenge gate guarding customer registration, login, and forgot-password endpoints against automated credential stuffing and spam. Employs single-use token replay guards, remote IP binding, action validation, auto-reset on submission errors, and seamless development bypass for local seed accounts (`@ticketsupport.local`).
-- **Deferred Staged Registration & OTP Verification**: Staged registration architecture where customer accounts remain in a dedicated `StagedRegistration` table (15-minute TTL) until 6-digit email confirmation codes are verified. Verification codes are secured via keyed HMAC-SHA256 hashes (`${email}:${purpose}:${code}`) to prevent rainbow table attacks, protected by 5-attempt brute-force throttling, 60-second anti-bombing cooldown timers, domain typo assistance (`@gmial.com` -> `@gmail.com`), disposable domain filtering, and smart login redirection.
-- **Multi-Provider Email Delivery (SendGrid v3 & Outbound SMTP)**: Robust email delivery service configurable dynamically in Admin Settings. Supports SendGrid Web API v3 (`https://api.sendgrid.com/v3/mail/send`) with SendGrid Dynamic Templates (`template_id: d-...`), automatic Handlebars dynamic data interpolation (`fullName`, `code`, `expiresInMinutes`, `role`, `inviteCode`, `inviteUrl`, `invitedBy`), built-in styled HTML fallbacks, strict RFC-5322 sender validation, write-only credential redaction, and an administrative test email dispatch tester.
-- **Real-Time WebSockets & Collision Avoidance**: Bidirectional Socket.IO communication replaces SSE with live queue sync, ticket typing indicators, and concurrent agent viewing alerts to prevent duplicate triage.
-- **Operational Settings & Dispatch**: Admin-configurable operating hours, next-window SLA deferrals, and least-loaded agent auto-assignment with workload capacity limits.
-- **Discord Webhook Alerts**: Outbound incident notifications and SLA breach warnings dispatched to Discord channels with thread tracking and rate-limit retry backoff.
-- **Interactive Lightbox & Debounced Search**: Full-screen attachment viewer with zoom, rotation, pan-drag, and double-click reset, paired with debounced search filters across all views.
-- **Logging Privacy Safeguards**: Automatic PII/SPII redaction and encrypted image payload truncation in API logs to eliminate log bloat and protect sensitive data.
-- **Role-Based Workspaces**: Customer Portal (`/portal`) for submitting tickets and tracking resolutions; IT Service Desk Console (`/admin`) for queue triage, workload balancing, and SLA tracking.
-- **Staff-Only Internal Notes**: Private collaboration notes on tickets exclusively visible to support engineers and administrators. Internal notes are filtered at the database query level for customers and do not reset SLA response timers.
-- **Immutable Audit Trail & Retention**: System-wide audit logging tracks ticket lifecycle events, authentication anomalies, and administrative mutations. An explicit PostgreSQL trigger (`protect_audit_logs()`) prevents unauthorized modifications or deletions, with configurable retention policies and sensitive PII/credential sanitization.
-- **Configurable SLA Policies & Philippine Calendars**: Tiered SLA targets (First Response & Resolution) configured per priority and department. Business hours are calculated against the Philippine Standard Time calendar (`Asia/Manila`, UTC+8, Mon–Fri 08:00–12:00 & 13:00–17:00) with automatic suspension during official 2026 Philippine public holidays (Proclamation No. 1006). Timers automatically pause when a ticket enters `NEEDS_INFO` and resume when the customer responds.
-- **Automated SLA Sweeper & Alerting**: A background cron sweeper evaluates active tickets every minute, triggering warnings at 75% elapsed duration and breach notifications to assignees and administrators via real-time WebSocket events.
-- **Automated Routing & Escalation**: Fair round-robin assignment across active engineers and automated urgency escalation for high-severity incidents.
-- **Self-Service Knowledge Base**: Full editorial lifecycle (`DRAFT`, `PUBLISHED`, `ARCHIVED`) with customer feedback voting and deflection analytics.
-- **Dual-Token Authentication**: In-memory JWT access tokens, rotating HTTP-only refresh cookies with token family reuse detection, and invite-only staff provisioning.
-- **Reporting & Analytics**: Real-time KPI dashboards, interactive 5-star customer satisfaction (CSAT) ratings, agent leaderboards, and RFC 4180 CSV exports.
-- **Global Incident Banners**: Live broadcast banners for ongoing service disruptions and scheduled maintenance.
-- **Canned Responses**: Pre-built troubleshooting templates embedded in the resolution note composer with dynamic placeholder interpolation (`{{customer_name}}`, `{{ticket_id}}`, `{{ticket_title}}`, `{{agent_name}}`).
-- **Physics-Based Exit Animations & Cached Transitions**: Framer Motion (`<AnimatePresence>`) exit cycles across all modals, drawers, popovers, accordions, and alerts, combined with cached exit state protocols preventing visual DOM unmount blanking.
-- **Session & Notification State Synchronization**: Tab-scoped session isolation, automated unread badge count synchronization, and proactive notification fetching on navigation.
-- **Edge Route Protection**: Server-side route guarding with instant redirection for unauthenticated visitors and pre-paint theme hydration.
+Technical support teams often struggle when customer inquiries arrive through cluttered shared email inboxes, spreadsheets, or informal chat threads. Important requests get lost in the noise, customers are left waiting without clear status updates, and multiple team members often waste time responding to the same inquiry with conflicting guidance.
+
+TicketSupport was created to eliminate this chaos. It establishes a single source of truth where every customer inquiry becomes a tracked ticket with clear ownership, automated routing, and transparent status progression. Customers always know where their request stands, while support teams gain the structure and visibility needed to resolve issues promptly.
+
+---
+
+## How It Was Built
+
+The platform is designed around four architectural pillars that balance user convenience, team productivity, and operational integrity.
+
+### 1. Dedicated Workspaces for Customers and Staff
+Rather than forcing all users into a single confusing interface, TicketSupport separates concerns into two distinct workspaces.
+
+The Customer Portal (`/portal`) gives clients a focused, distraction-free environment to submit requests, search self-help guides, track progress in real time, and rate completed service.
+
+The IT Service Desk Console (`/admin`) equips support engineers and administrators with queue triage tools, automated round-robin dispatch, canned responses, internal collaboration notes, and workload analytics.
+
+### 2. Real-Time Collaboration and Collision Avoidance
+To prevent team members from working against each other, the platform uses bidirectional WebSockets (Socket.IO). Ticket queues, status badges, and notifications update immediately across all connected browsers without manual page refreshes. When an engineer opens a ticket or drafts a response, active presence indicators alert other team members in real time, stopping accidental duplicate replies before they happen.
+
+### 3. Automated Business Rules and Philippine SLA Calendars
+Operational efficiency relies on dependable automation. Incoming tickets are automatically routed to available engineers based on department specialization. Service Level Agreement (SLA) timers track response and resolution targets against official Philippine business hours (`Asia/Manila`, UTC+8, Monday through Friday, 08:00–12:00 and 13:00–17:00). Timers automatically pause outside working hours, during official Philippine public holidays, and whenever a ticket is waiting for customer feedback (`NEEDS_INFO`).
+
+### 4. Privacy, Security, and System Hygiene
+Customer trust depends on data protection. Diagnostic screenshots and files are compressed and encrypted directly in the user's browser before upload, ensuring sensitive error logs remain private during transit and storage. Registration and login forms are protected by Cloudflare Turnstile challenges to block automated spam bots and credential stuffing. At the database level, critical audit logs are permanently locked with PostgreSQL triggers to ensure an untampered historical record of system activity.
+
+---
+
+## How a Support Request Flows
+
+Every customer request moves through a predictable four-stage lifecycle designed for speed, collaboration, and quality assurance.
+
+### Stage 1: Submission & Instant Deflection
+A user begins drafting an inquiry in the Customer Portal (`/portal`). As they type the title and details, the deflection engine searches published knowledge base articles in real time. If a matching article solves the problem, the customer resolves it immediately without creating a ticket. If further assistance is needed, the user attaches diagnostic files (compressed and encrypted client-side) and submits the ticket.
+
+### Stage 2: Automated Dispatch & SLA Timer Activation
+The backend assigns the new ticket to the least-loaded engineer specializing in that department through fair round-robin dispatch. The SLA engine calculates first-response and resolution deadlines strictly against official Philippine business hours (`Asia/Manila`, UTC+8, Monday through Friday, 08:00–12:00 and 13:00–17:00), automatically skipping weekends and official public holidays.
+
+### Stage 3: Collaborative Investigation & Internal Notes
+When the assigned engineer opens the ticket in the IT Service Desk Console (`/admin`), active viewer alerts inform colleagues in real time. The engineer inspects encrypted attachments, consults senior teammates using private staff-only internal notes, and drafts public resolution instructions using pre-written canned response templates.
+
+### Stage 4: Resolution & Customer Satisfaction Rating
+Once the issue is marked resolved, the customer receives an automated email notification with resolution details. The customer reviews the explanation, confirms the solution, and rates the overall experience with a 1 to 5 star Customer Satisfaction (CSAT) review, providing leadership with actionable service quality metrics.
+
+---
+
+## Delivering Value to Your Business
+
+TicketSupport translates modern engineering into direct business outcomes:
+
+| Business Need | How TicketSupport Delivers Value |
+|:---|:---|
+| **Faster Response Times** | Smart round-robin dispatch assigns tickets to available department specialists within seconds, removing manual triage bottlenecks. |
+| **Lower Support Ticket Volume** | As customers type their ticket title, the system instantly suggests relevant knowledge base articles, answering common questions before a ticket is submitted. |
+| **Zero Duplicate Agent Work** | Live agent collision detection alerts staff when a colleague is already viewing or answering a ticket, saving hours of redundant effort. |
+| **Accountability & SLA Tracking** | Background monitors evaluate active tickets every minute, dispatching warning alerts at 75% elapsed duration before deadlines slip. |
+| **Private Internal Collaboration** | Support staff can leave private internal notes on tickets to consult senior engineers without exposing sensitive technical discussions to the client. |
+| **Measurable Customer Satisfaction** | Verified 5-star customer satisfaction (CSAT) ratings allow leadership to monitor service quality and identify areas for improvement. |
+
+---
+
+## External Integrations & Status
+
+TicketSupport connects with external providers to manage communications and security:
+
+| Integration | Purpose | Operational Status |
+|:---|:---|:---|
+| **Transactional Email (SendGrid v3 & Outbound SMTP)** | Dispatches verification codes, password resets, staff invites, and ticket notifications. Includes an administrative safety toggle and live email template previewer. | Fully Supported & Production Ready |
+| **Cloudflare Turnstile** | Guards sign-in, registration, and recovery endpoints against automated bots and credential abuse. | Fully Supported & Production Ready |
+| **Discord Webhooks** | Outbound incident notifications and SLA breach alerts sent to dedicated team channels. | **Work in Progress / Untested** (Currently experimental and under active development) |
+
+---
+
+## Product Roadmap & Upcoming Milestones
+
+TicketSupport is an actively evolving platform. Planned upcoming milestones include:
+
+| Milestone | Description | Operational Focus |
+|:---|:---|:---|
+| **Outbound Discord Webhook Pipeline** | Finalizing and stress-testing automated incident broadcasts and SLA breach warnings into team Discord channels. | Team Alerting |
+| **Multi-Language Knowledge Base** | Article localization supporting multi-lingual deflection and regional customer support portals. | Global Accessibility |
+| **Automated SLA Escalation Rules** | Configurable reassignment workflows that automatically re-route unacknowledged tickets to secondary on-call engineers. | SLA Enforcement |
+| **Additional Email Delivery Providers** | Native API drivers for Amazon SES and Postmark alongside existing SendGrid and SMTP support. | Infrastructure Flexibility |
+
+---
+
+## Role Permissions Overview
+
+Access is governed through three primary roles to ensure proper data boundaries:
+
+| Capability | Customer | Support Agent | Administrator |
+|:---|:---:|:---:|:---:|
+| Submit support tickets & attach encrypted files | Yes | Yes | Yes |
+| View & manage own submitted tickets | Yes | Yes | Yes |
+| Submit ticket follow-up replies | Yes | No | No |
+| Rate resolved tickets (1–5 Star CSAT) | Yes | No | No |
+| Access IT Service Desk Console (`/admin`) | No | Yes | Yes |
+| Claim unassigned tickets & update statuses | No | Yes | Yes |
+| Trigger automated round-robin assignment | No | Yes | Yes |
+| Post public resolution notes with canned templates | No | Yes | Yes |
+| Post staff-only internal notes | No | Yes | Yes |
+| Reassign tickets across engineers | No | No | Yes |
+| Publish, archive, or delete Knowledge Base articles | No | No | Yes |
+| Generate staff invitations (Agent / Admin) | No | No | Yes |
+| Manage global incident & outage banners | No | No | Yes |
+| View & filter security audit logs | No | No | Yes |
+| Configure operational settings, email delivery & bot defense | No | No | Yes |
+| Configure SLA policies & business calendars | No | View Only | Yes |
+| Access reporting dashboards & export CSV data | No | Yes | Yes |
 
 ---
 
 ## Technology Stack
 
+The platform is structured as a monorepo managed with Turborepo:
+
 | Layer | Technologies |
 |:---|:---|
-| **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Socket.IO Client, `@marsidev/react-turnstile`, Orval, Zustand, Radix UI, Lucide Icons |
-| **Backend** | NestJS 12 (Node.js ESM), Socket.IO (@nestjs/websockets), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), Handlebars, `sanitize-html`, `juice`, AWS SDK v3, SendGrid Web API v3, Cloudflare Turnstile API, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
-| **Database & Cache** | PostgreSQL 16, Redis 7 (rate limiting & cache) |
-| **Object Storage** | S3 / MinIO (`pgsty/silo`) for encrypted diagnostic attachments |
-| **Tooling & Monorepo** | Turborepo, Docker Compose, Orval OpenAPI code generator |
-| **Testing & Quality** | Vitest 4, Supertest, ESLint 9, Oxlint, strict TypeScript |
+| **Frontend Web App** | Next.js 16 (App Router, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Socket.IO Client, Radix UI, Lucide Icons, Orval API Client |
+| **Backend API Engine** | NestJS 12 (Node.js ESM), Socket.IO WebSockets, Passport JWT, Prisma ORM 7, Handlebars, SendGrid Web API v3, Cloudflare Turnstile API, Zod |
+| **Database & Cache** | PostgreSQL 16 (relational data & immutable audit logs), Redis 7 (rate limiting & cache) |
+| **Storage Infrastructure** | S3-compatible Object Storage (MinIO) for encrypted diagnostic attachments |
+| **Testing & Quality** | Vitest 4, Supertest, ESLint 9, Oxlint, strict TypeScript compiler |
 
 ---
 
-## Monorepo Structure
+## Quick Start Guide
 
-```
-TicketSupport/
-├── apps/
-│   ├── web/                 # Next.js frontend (Customer Portal, Admin Console, Edge Proxy)
-│   └── api/                 # NestJS backend API (Auth, Tickets, SLA, Audit, WebSockets, KB, Settings, Reports)
-├── docker-compose.yml       # Local container services (PostgreSQL 16, Redis 7, MinIO/S3)
-├── turbo.json               # Turborepo task pipeline configuration
-└── AGENTS.md                # Repository engineering standards & branch protection rules
-```
+Follow these numbered steps to run TicketSupport locally for development or evaluation.
 
----
+### 1. Check Prerequisites
+Ensure your local workstation has the required runtimes and tooling installed: Node.js version 20 or higher, npm version 10 or higher, and Docker Desktop for running PostgreSQL 16, Redis 7, and MinIO storage.
 
-## Role Permissions Matrix
-
-| Capability | Customer | Agent | Admin |
-|:---|:---:|:---:|:---:|
-| Submit support tickets & attach encrypted files | ✓ | ✓ | ✓ |
-| View & manage own submitted tickets | ✓ | ✓ | ✓ |
-| Submit ticket follow-up replies & extra files | ✓ | — | — |
-| Rate resolved tickets (1–5 Star CSAT) | ✓ | — | — |
-| Access IT Service Desk Console (`/admin`) | — | ✓ | ✓ |
-| Claim unassigned tickets & update statuses | — | ✓ | ✓ |
-| Trigger automated round-robin assignment | — | ✓ | ✓ |
-| Post public resolution notes with canned responses | — | ✓ | ✓ |
-| Post staff-only internal notes | — | ✓ | ✓ |
-| Reassign tickets across engineers | — | — | ✓ |
-| Publish, archive, or delete Knowledge Base articles | — | — | ✓ |
-| Generate staff invitations (Agent / Admin) | — | — | ✓ |
-| Manage global incident & outage banners | — | — | ✓ |
-| View & filter security audit logs | — | — | ✓ |
-| Configure audit log retention policies | — | — | ✓ |
-| Configure operational settings, email delivery & Turnstile bot defense | — | — | ✓ |
-| View & configure SLA policies & business calendars | — | View | ✓ |
-| Access executive reports & export CSV data | — | ✓ | ✓ |
-
----
-
-## Environment Configuration
-
-Copy the sample environment file to `.env`:
+### 2. Configure Environment Variables
+Copy the sample environment configuration file into the project root:
 
 ```bash
 cp .env.example .env
 ```
 
-Key environment configurations include:
+The default values in `.env.example` work out of the box with the local Docker containers.
 
-| Variable | Description | Default / Example |
-|:---|:---|:---|
-| `DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/ticketsupport?schema=public` |
-| `REDIS_URL` | Redis instance for rate limiting | `redis://localhost:6379` |
-| `JWT_SECRET` | Secret key for signing access tokens (min 32 chars) | Random 32+ character string |
-| `S3_ENDPOINT` | Object storage endpoint for attachments | `http://localhost:9000` (MinIO) |
-| `NEXT_PUBLIC_API_URL` | Backend API URL for frontend client | `http://localhost:3001` |
-| `NEXT_PUBLIC_ATTACHMENT_KEY` | Client transit encryption key for files | 32-character AES key |
-| `DISCORD_WEBHOOK_URL` | Optional fallback webhook URL for outbound alerts | `https://discord.com/api/webhooks/...` |
-| `TURNSTILE_SITE_KEY` | Public Cloudflare Turnstile site key | `1x00000000000000000000AA` (test key) |
-| `TURNSTILE_SECRET_KEY` | Secret Cloudflare Turnstile key for server validation | `1x0000000000000000000000000000000AA` (test key) |
-| `SENDGRID_API_KEY` | SendGrid Web API v3 key (`SG.xxx`) for transactional emails | `SG.your_api_key_here` |
-| `SMTP_HOST` | Fallback outbound SMTP server host | `smtp.sendgrid.net` / `smtp.mailgun.org` |
-| `SMTP_PORT` | Outbound SMTP server port | `587` |
-| `SMTP_USER` | Outbound SMTP authentication username | `apikey` / `postmaster@domain.com` |
-| `SMTP_PASS` | Outbound SMTP authentication password | Password or SendGrid API token |
-| `SMTP_FROM` | Sender display name and address | `TicketSupport <no-reply@domain.com>` |
+### 3. Start Local Container Services
+Launch the background PostgreSQL database, Redis cache, and MinIO object storage services using Docker Compose:
 
----
-
-## API Documentation (Swagger)
-
-All REST API endpoints, request schemas, DTOs, and error responses are documented interactively:
-
-- **Swagger UI**: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
-- **OpenAPI 3.1 Spec**: [http://localhost:3001/api-json](http://localhost:3001/api-json)
-
----
-
-## Quick Start
-
-### 1. Prerequisites
-- **Node.js**: v20+ & **npm**: v10+
-- **Docker Desktop**: for PostgreSQL 16, Redis 7, and MinIO/S3
-
-### 2. Environment & Services
 ```bash
-# Copy environment configuration
-cp .env.example .env
-
-# Start database, cache, and object storage containers
 docker compose up -d
 ```
 
-### 3. Setup & Database Seeding
+### 4. Install Dependencies & Seed the Database
+Install all monorepo packages, run database migrations, and seed default demonstration accounts, SLA policies, and Philippine business calendars:
+
 ```bash
-# Install dependencies across monorepo
+# Install dependencies across all workspaces
 npm install
 
-# Run database migrations and seed default dev accounts, Philippine calendar, and default SLAs
+# Apply database schema and seed initial records
 npm run db:setup
 
-# (Optional) Standalone database commands:
-# npm run db:migrate       # Apply pending migrations (prisma migrate deploy)
-# npm run db:migrate:dev   # Create and apply migrations in development (prisma migrate dev)
-# npm run db:seed          # Seed/upsert dev accounts, Philippine calendar, and SLA policies
-
-# Generate typed API client hooks (Orval + TanStack Query v5)
+# Generate typed frontend API client hooks
 npm run codegen
 ```
 
-### 4. Run Development Servers
+### 5. Launch the Development Servers
+Start both the Next.js frontend and NestJS backend concurrently:
+
 ```bash
 npm run dev
 ```
 
-- **Frontend Web App**: [http://localhost:3000](http://localhost:3000)
-- **Backend API**: [http://localhost:3001](http://localhost:3001)
-- **Swagger OpenAPI Docs**: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
+Once running, access the services in your browser:
+1. Customer Support Portal & Staff Login: [http://localhost:3000](http://localhost:3000)
+2. Backend API Service: [http://localhost:3001](http://localhost:3001)
+3. Interactive Swagger API Documentation: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
 
-### 5. Running Tests
+### 6. Test with Seeded Demonstration Accounts
+The database setup script initializes demonstration accounts to test all platform roles immediately. By default, `seed.local.json` files are excluded from version control (`.gitignore`) so local test passwords are never committed to public repositories.
+
+You can customize seed accounts in two ways:
+1. Define custom credentials in your root `.env` file using `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_AGENT_*`, and `SEED_CUSTOMER_*`.
+2. Configure a local `apps/api/seed.local.json` file. The database seeder reads this file automatically during `npm run db:setup`.
+
+If neither `.env` overrides nor an `apps/api/seed.local.json` file are provided on a fresh clone, the database setup script automatically seeds these safe default accounts:
+
+| Role | Account Name | Email | Default Password | Primary Interface & Capabilities |
+|:---|:---|:---|:---|:---|
+| **Administrator** | Alex Rivera | `admin@ticketsupport.local` | `LocalDevAdminPassword123!` | `/admin` (Manage SLA policies, team invites, audit logs, and settings) |
+| **Support Engineer** | Sam Chen | `agent@ticketsupport.local` | `LocalDevAgentPassword123!` | `/admin` (Queue triage, claim tickets, canned replies, internal notes) |
+| **Customer** | Jane Doe | `customer@ticketsupport.local` | `LocalDevCustomerPassword123!` | `/portal` (Ticket drafting, self-service deflection, tracking, CSAT rating) |
+
+### 7. Verify with Tests
+Run the automated test suites and compiler checks across all workspaces:
+
 ```bash
-# Run all unit and integration test suites across monorepo
+# Run unit and integration tests
 npm test
 
-# Typecheck and lint validation
+# Run TypeScript compiler checks across all workspaces
 npm run typecheck
+
+# Run linting
 npm run lint
 ```

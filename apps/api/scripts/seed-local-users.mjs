@@ -67,7 +67,51 @@ async function main() {
     }
   }
 
-  // Fallback defaults if seed.local.json is missing on a fresh clone
+  // 1b. Check .env seed account overrides if no seed.local.json was found
+  if (rawAccounts.length === 0) {
+    const isPlaceholder = (val) =>
+      !val || val.includes('your_') || val.endsWith('@example.com');
+
+    if (
+      !isPlaceholder(process.env.SEED_ADMIN_EMAIL) &&
+      !isPlaceholder(process.env.SEED_ADMIN_PASSWORD)
+    ) {
+      rawAccounts.push({
+        email: process.env.SEED_ADMIN_EMAIL.toLowerCase().trim(),
+        fullName: process.env.SEED_ADMIN_NAME || 'Alex Rivera (IT Admin)',
+        password: process.env.SEED_ADMIN_PASSWORD,
+        role: 'ADMIN',
+      });
+    }
+    if (
+      !isPlaceholder(process.env.SEED_AGENT_EMAIL) &&
+      !isPlaceholder(process.env.SEED_AGENT_PASSWORD)
+    ) {
+      rawAccounts.push({
+        email: process.env.SEED_AGENT_EMAIL.toLowerCase().trim(),
+        fullName: process.env.SEED_AGENT_NAME || 'Sam Chen (Support Engineer)',
+        password: process.env.SEED_AGENT_PASSWORD,
+        role: 'AGENT',
+      });
+    }
+    if (
+      !isPlaceholder(process.env.SEED_CUSTOMER_EMAIL) &&
+      !isPlaceholder(process.env.SEED_CUSTOMER_PASSWORD)
+    ) {
+      rawAccounts.push({
+        email: process.env.SEED_CUSTOMER_EMAIL.toLowerCase().trim(),
+        fullName: process.env.SEED_CUSTOMER_NAME || 'Jane Doe',
+        password: process.env.SEED_CUSTOMER_PASSWORD,
+        role: 'CUSTOMER',
+      });
+    }
+
+    if (rawAccounts.length > 0) {
+      console.log('Loaded seed accounts from .env configuration');
+    }
+  }
+
+  // Fallback defaults if neither seed.local.json nor .env credentials are provided
   if (rawAccounts.length === 0) {
     rawAccounts = [
       {
