@@ -1,3 +1,24 @@
+import dotenv from 'dotenv';
+import path from 'path';
+import fs from 'fs';
+
+// Resolve and load root or local .env file before anything else
+const possibleEnvPaths = [
+  path.resolve(process.cwd(), '.env'),
+  path.resolve(process.cwd(), '../../.env'),
+  path.resolve(process.cwd(), '../.env'),
+  path.resolve(import.meta.dirname, '../../../.env'),
+  path.resolve(import.meta.dirname, '../../.env'),
+  path.resolve(import.meta.dirname, '../.env'),
+];
+
+for (const envPath of possibleEnvPaths) {
+  if (fs.existsSync(envPath)) {
+    dotenv.config({ path: envPath });
+    break;
+  }
+}
+
 import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';

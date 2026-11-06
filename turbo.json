@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalDependencies": [".env"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -28,6 +29,18 @@
       "outputLogs": "new-only"
     },
     "dev": {
+      "cache": false,
+      "persistent": true,
+      "interactive": false
+    },
+    "start": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true,
+      "interactive": false
+    },
+    "start:prod": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true,
       "interactive": false

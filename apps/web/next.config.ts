@@ -1,36 +1,29 @@
 import type { NextConfig } from "next";
+import { loadEnvConfig } from "@next/env";
 import fs from "node:fs";
 import path from "node:path";
 
-function loadRootPublicEnv(): Record<string, string> {
+function loadMonorepoEnv(): Record<string, string> {
+  const candidateRoots = [
+    path.resolve(process.cwd(), "../.."),
+    path.resolve(process.cwd(), ".."),
+    process.cwd(),
+  ];
+
+  const monorepoRoot = candidateRoots.find((dir) => fs.existsSync(path.join(dir, ".env"))) || process.cwd();
+  const loaded = loadEnvConfig(monorepoRoot);
+
   const envMap: Record<string, string> = {};
-  const rootEnvPath = path.resolve(process.cwd(), "../../.env");
-  if (!fs.existsSync(rootEnvPath)) {
-    return envMap;
-  }
-  const content = fs.readFileSync(rootEnvPath, "utf8");
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#")) continue;
-    const eqIdx = line.indexOf("=");
-    if (eqIdx === -1) continue;
-    const key = line.slice(0, eqIdx).trim();
-    let val = line.slice(eqIdx + 1).trim();
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
-      val = val.slice(1, -1);
-    }
-    if (key.startsWith("NEXT_PUBLIC_") && !process.env[key]) {
-      process.env[key] = val;
+  const combined = { ...loaded.combinedEnv, ...process.env };
+  for (const [key, val] of Object.entries(combined)) {
+    if (key.startsWith("NEXT_PUBLIC_") && typeof val === "string") {
       envMap[key] = val;
     }
   }
   return envMap;
 }
 
-const rootPublicEnv = loadRootPublicEnv();
+const rootPublicEnv = loadMonorepoEnv();
 
 const nextConfig: NextConfig = {
   output: "standalone",
