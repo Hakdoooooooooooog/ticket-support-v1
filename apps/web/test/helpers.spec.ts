@@ -67,6 +67,20 @@ describe('Web Helpers & Domain Functions', () => {
       expect(cleaned.metadata.count).toBe(5);
       expect(cleaned.metadata.active).toBe(true);
     });
+
+    it('preserves rich html and emailHtml fields for live preview rendering', () => {
+      const emailResponse = {
+        subject: 'TicketSupport Verification Code',
+        html: '<!DOCTYPE html><html><head><style>body{color:#000}</style></head><body><h1>Hello</h1><table role="presentation"><tr><td>Code</td></tr></table></body></html>',
+        text: 'Hello Code',
+      };
+
+      const cleaned = sanitizePayload(emailResponse);
+      expect(cleaned.html).toBe(emailResponse.html);
+      expect(cleaned.html).toContain('<table role="presentation">');
+      expect(cleaned.html).toContain('<style>');
+      expect(cleaned.subject).toBe('TicketSupport Verification Code');
+    });
   });
 
   describe('computeTicketKpis', () => {
