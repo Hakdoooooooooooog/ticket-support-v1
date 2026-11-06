@@ -24,6 +24,9 @@ function loadMonorepoRootEnv(): Record<string, string> {
     const eqIdx = line.indexOf("=");
     if (eqIdx === -1) continue;
     const key = line.slice(0, eqIdx).trim();
+    if (!key || key === "__proto__" || key === "constructor" || key === "prototype") {
+      continue;
+    }
     let val = line.slice(eqIdx + 1).trim();
     if (
       (val.startsWith('"') && val.endsWith('"')) ||
@@ -31,10 +34,13 @@ function loadMonorepoRootEnv(): Record<string, string> {
     ) {
       val = val.slice(1, -1);
     }
-    // Explicitly inject into process.env so Turbopack compiler can inline NEXT_PUBLIC_* variables
-    process.env[key] = val;
+    // Explicitly inject into process.env if not already set by host/CI
+    if (process.env[key] === undefined || process.env[key] === "") {
+      process.env[key] = val;
+    }
+    const resolvedVal = process.env[key] || val;
     if (key.startsWith("NEXT_PUBLIC_")) {
-      envMap[key] = val;
+      envMap[key] = resolvedVal;
     }
   }
 

@@ -60,14 +60,39 @@ export function proxy(request: NextRequest) {
     } catch {}
   }
 
+  const imgSources = new Set<string>([
+    "'self'",
+    'data:',
+    'blob:',
+    'https:',
+    'http://localhost:9000',
+    'http://127.0.0.1:9000',
+    'http://localhost:3001',
+    'http://127.0.0.1:3001',
+  ]);
+
+  if (s3Endpoint) {
+    try {
+      const s3Url = new URL(s3Endpoint);
+      imgSources.add(s3Url.origin);
+    } catch {}
+  }
+
+  if (apiUrl) {
+    try {
+      const parsedApi = new URL(apiUrl);
+      imgSources.add(parsedApi.origin);
+    } catch {}
+  }
+
   const cspHeader = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
     "frame-src 'self' https://challenges.cloudflare.com",
     `connect-src ${Array.from(connectSources).join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https: http://localhost:9000 http://127.0.0.1:9000 http://localhost:3001 http://127.0.0.1:3001",
-    "media-src 'self' data: blob: https: http://localhost:9000 http://127.0.0.1:9000",
+    `img-src ${Array.from(imgSources).join(' ')}`,
+    `media-src ${Array.from(imgSources).join(' ')}`,
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -81,7 +106,7 @@ export function proxy(request: NextRequest) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+    'camera=(), microphone=(), geolocation=()',
   );
 
   return response;

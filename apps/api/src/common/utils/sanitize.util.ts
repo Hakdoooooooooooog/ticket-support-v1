@@ -73,6 +73,9 @@ export function sanitizeDeep<T>(value: T, fieldKey?: string, seen = new WeakSet<
 
   const sanitizedObj: Record<string, unknown> = {};
   for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      continue;
+    }
     sanitizedObj[key] = sanitizeDeep(val, key, seen);
   }
   return sanitizedObj as T;

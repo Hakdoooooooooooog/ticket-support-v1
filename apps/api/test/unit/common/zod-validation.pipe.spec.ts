@@ -117,5 +117,19 @@ describe('ZodValidationPipe', () => {
         expect(result.username).toBe('darenz');
       }).not.toThrow();
     });
+
+    it('should prevent prototype pollution properties (__proto__, constructor, prototype)', () => {
+      const maliciousPayload = JSON.parse(
+        '{"username": "darenz", "age": 30, "__proto__": {"polluted": true}}',
+      );
+      const result = pipe.transform(maliciousPayload, {
+        type: 'body',
+        metatype: SampleZodDto,
+      }) as Record<string, unknown>;
+
+      expect(result.username).toBe('darenz');
+      expect(({} as any).polluted).toBeUndefined();
+      expect(Object.prototype.hasOwnProperty.call(result, '__proto__')).toBe(false);
+    });
   });
 });

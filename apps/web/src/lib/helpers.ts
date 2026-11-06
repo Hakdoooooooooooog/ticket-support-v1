@@ -765,6 +765,16 @@ export interface EncryptedAttachmentPayload {
   compressedSize?: number;
 }
 
+/**
+ * Validates that a decrypted data URL represents a safe image scheme (data:image/... or blob:),
+ * preventing script/payload execution or dangerous URI schemes (javascript:, data:text/html, etc.).
+ */
+export function isSafeImageDataUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith('data:image/') || trimmed.startsWith('blob:');
+}
+
 export interface DecryptedAttachmentResult {
   ticketId: string;
   fileName: string;
@@ -1016,6 +1026,9 @@ export async function fetchAndDecryptTicketAttachment(
   );
 
   const dataUrl = new TextDecoder().decode(decryptedBuffer);
+  if (!isSafeImageDataUrl(dataUrl)) {
+    throw new Error('Decrypted attachment payload contains an invalid or unsafe media format');
+  }
 
   return {
     ticketId,
@@ -1084,6 +1097,9 @@ export async function fetchAndDecryptCommentAttachment(
   );
 
   const dataUrl = new TextDecoder().decode(decryptedBuffer);
+  if (!isSafeImageDataUrl(dataUrl)) {
+    throw new Error('Decrypted comment attachment payload contains an invalid or unsafe media format');
+  }
 
   return {
     ticketId,
