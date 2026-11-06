@@ -33,9 +33,17 @@ import type {
 
 import type {
   AdminCreateUserDto,
+  AuthResponseDto,
   CreateInviteDto,
+  ForgotPasswordDto,
   LoginDto,
-  RegisterDto
+  RegisterDto,
+  ResendVerificationDto,
+  ResetPasswordDto,
+  SecurityConfigResponseDto,
+  UserResponseDto,
+  VerifyEmailDto,
+  VerifyInviteResponseDto
 } from '../../model';
 
 import { customInstance } from '../../../lib/custom-instance';
@@ -61,6 +69,195 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
+ * @summary Get public security configuration for bot protection
+ */
+export const authControllerGetSecurityConfig = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SecurityConfigResponseDto>(
+      {url: `/auth/security-config`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerGetSecurityConfigQueryKey = () => {
+    return [
+    `/auth/security-config`
+    ] as const;
+    }
+
+
+export const getAuthControllerGetSecurityConfigQueryOptions = <TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerGetSecurityConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>> = ({ signal }) => authControllerGetSecurityConfig(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuthControllerGetSecurityConfigQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>>
+export type AuthControllerGetSecurityConfigQueryError = unknown
+
+
+export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerGetSecurityConfig>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerGetSecurityConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerGetSecurityConfig>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerGetSecurityConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get public security configuration for bot protection
+ */
+
+export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerGetSecurityConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Get public security configuration for bot protection
+ */
+export const prefetchAuthControllerGetSecurityConfigQuery = async <TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+ queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getAuthControllerGetSecurityConfigQueryOptions(options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useAuthControllerGetSecurityConfig} query
+ */
+export const invalidateAuthControllerGetSecurityConfig = async (
+ queryClient: QueryClient,  options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getAuthControllerGetSecurityConfigQueryKey() }, options);
+
+  return queryClient;
+}
+
+/**
+ * @summary Get public security configuration for bot protection
+ */
+export const useSetAuthControllerGetSecurityConfigQueryData = () => {
+  const queryClient = useQueryClient();
+  return (updater: Awaited<ReturnType<typeof authControllerGetSecurityConfig>> | undefined | ((old: Awaited<ReturnType<typeof authControllerGetSecurityConfig>> | undefined) => Awaited<ReturnType<typeof authControllerGetSecurityConfig>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>>({ exact: $exactMatch, queryKey: getAuthControllerGetSecurityConfigQueryKey() }, updater);
+  };
+}
+
+/**
+ * @summary Get public security configuration for bot protection
+ */
+export const useGetAuthControllerGetSecurityConfigQueryData = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>>(getAuthControllerGetSecurityConfigQueryKey());
+}
+
+
+export const getAuthControllerGetSecurityConfigSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerGetSecurityConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>> = ({ signal }) => authControllerGetSecurityConfig(requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type AuthControllerGetSecurityConfigSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>>
+export type AuthControllerGetSecurityConfigSuspenseQueryError = unknown
+
+
+export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get public security configuration for bot protection
+ */
+
+export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerGetSecurityConfigSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Register a new customer account or staff member with an invite code
  */
 export const authControllerRegister = (
@@ -69,7 +266,7 @@ export const authControllerRegister = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<AuthResponseDto>(
       {url: `/auth/register`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: registerDto, signal
@@ -136,7 +333,7 @@ export const authControllerLogin = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<AuthResponseDto>(
       {url: `/auth/login`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: loginDto, signal
@@ -193,6 +390,274 @@ export const useAuthControllerLogin = <TError = void,
         TContext
       > => {
       return useMutation(getAuthControllerLoginMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Verify email address with 6-digit OTP code
+ */
+export const authControllerVerifyEmail = (
+    verifyEmailDto: VerifyEmailDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<AuthResponseDto>(
+      {url: `/auth/verify-email`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: verifyEmailDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerVerifyEmailMutationKey = () => ['authControllerVerifyEmail'] as const;
+
+export const getAuthControllerVerifyEmailMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmail>>, TError,AuthControllerVerifyEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmail>>, TError,AuthControllerVerifyEmailMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerVerifyEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerVerifyEmail>>, AuthControllerVerifyEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerVerifyEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerVerifyEmailMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerVerifyEmail>>>
+    export type AuthControllerVerifyEmailMutationBody = VerifyEmailDto
+    export type AuthControllerVerifyEmailMutationError = void
+    export type AuthControllerVerifyEmailMutationVariables = {data: VerifyEmailDto}
+
+    /**
+ * @summary Verify email address with 6-digit OTP code
+ */
+export const useAuthControllerVerifyEmail = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmail>>, TError,AuthControllerVerifyEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerVerifyEmail>>,
+        TError,
+        AuthControllerVerifyEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerVerifyEmailMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Request a new 6-digit email verification code
+ */
+export const authControllerResendVerification = (
+    resendVerificationDto: ResendVerificationDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/auth/resend-verification`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: resendVerificationDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerResendVerificationMutationKey = () => ['authControllerResendVerification'] as const;
+
+export const getAuthControllerResendVerificationMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResendVerification>>, TError,AuthControllerResendVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerResendVerification>>, TError,AuthControllerResendVerificationMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerResendVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerResendVerification>>, AuthControllerResendVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerResendVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerResendVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerResendVerification>>>
+    export type AuthControllerResendVerificationMutationBody = ResendVerificationDto
+    export type AuthControllerResendVerificationMutationError = void
+    export type AuthControllerResendVerificationMutationVariables = {data: ResendVerificationDto}
+
+    /**
+ * @summary Request a new 6-digit email verification code
+ */
+export const useAuthControllerResendVerification = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResendVerification>>, TError,AuthControllerResendVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerResendVerification>>,
+        TError,
+        AuthControllerResendVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerResendVerificationMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Request a 6-digit password reset code via email
+ */
+export const authControllerForgotPassword = (
+    forgotPasswordDto: ForgotPasswordDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/auth/forgot-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: forgotPasswordDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerForgotPasswordMutationKey = () => ['authControllerForgotPassword'] as const;
+
+export const getAuthControllerForgotPasswordMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerForgotPassword>>, TError,AuthControllerForgotPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerForgotPassword>>, TError,AuthControllerForgotPasswordMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerForgotPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerForgotPassword>>, AuthControllerForgotPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerForgotPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerForgotPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerForgotPassword>>>
+    export type AuthControllerForgotPasswordMutationBody = ForgotPasswordDto
+    export type AuthControllerForgotPasswordMutationError = unknown
+    export type AuthControllerForgotPasswordMutationVariables = {data: ForgotPasswordDto}
+
+    /**
+ * @summary Request a 6-digit password reset code via email
+ */
+export const useAuthControllerForgotPassword = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerForgotPassword>>, TError,AuthControllerForgotPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerForgotPassword>>,
+        TError,
+        AuthControllerForgotPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerForgotPasswordMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Reset account password using 6-digit OTP code
+ */
+export const authControllerResetPassword = (
+    resetPasswordDto: ResetPasswordDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/auth/reset-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: resetPasswordDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerResetPasswordMutationKey = () => ['authControllerResetPassword'] as const;
+
+export const getAuthControllerResetPasswordMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResetPassword>>, TError,AuthControllerResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerResetPassword>>, TError,AuthControllerResetPasswordMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerResetPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerResetPassword>>, AuthControllerResetPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerResetPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerResetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerResetPassword>>>
+    export type AuthControllerResetPasswordMutationBody = ResetPasswordDto
+    export type AuthControllerResetPasswordMutationError = void
+    export type AuthControllerResetPasswordMutationVariables = {data: ResetPasswordDto}
+
+    /**
+ * @summary Reset account password using 6-digit OTP code
+ */
+export const useAuthControllerResetPassword = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResetPassword>>, TError,AuthControllerResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerResetPassword>>,
+        TError,
+        AuthControllerResetPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerResetPasswordMutationOptions(options), queryClient);
     }
     /**
  * @summary Rotate refresh token and issue a fresh 15-minute access token
@@ -333,7 +798,7 @@ export const authControllerGetProfile = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<UserResponseDto>(
       {url: `/auth/me`, method: 'GET', signal
     },
       options);
@@ -522,7 +987,7 @@ export const authControllerGetAgents = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<UserResponseDto[]>(
       {url: `/auth/agents`, method: 'GET', signal
     },
       options);
@@ -711,7 +1176,7 @@ export const authControllerVerifyInvite = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<VerifyInviteResponseDto>(
       {url: `/auth/invites/verify/${code}`, method: 'GET', signal
     },
       options);
@@ -892,7 +1357,7 @@ export function useAuthControllerVerifyInviteSuspense<TData = Awaited<ReturnType
 
 
 /**
- * @summary Generate a new staff invitation code (Admin only)
+ * @summary Generate and send a new staff invitation (Admin only)
  */
 export const authControllerCreateInvite = (
     createInviteDto: CreateInviteDto,
@@ -951,7 +1416,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerCreateInviteMutationVariables = {data: CreateInviteDto}
 
     /**
- * @summary Generate a new staff invitation code (Admin only)
+ * @summary Generate and send a new staff invitation (Admin only)
  */
 export const useAuthControllerCreateInvite = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerCreateInvite>>, TError,AuthControllerCreateInviteMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
@@ -1154,6 +1619,71 @@ export function useAuthControllerListInvitesSuspense<TData = Awaited<ReturnType<
 
 
 /**
+ * @summary Resend an active staff invitation email (Admin only)
+ */
+export const authControllerResendInvite = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/auth/admin/invites/${id}/resend`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerResendInviteMutationKey = () => ['authControllerResendInvite'] as const;
+
+export const getAuthControllerResendInviteMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResendInvite>>, TError,AuthControllerResendInviteMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerResendInvite>>, TError,AuthControllerResendInviteMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerResendInviteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerResendInvite>>, AuthControllerResendInviteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  authControllerResendInvite(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerResendInviteMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerResendInvite>>>
+
+    export type AuthControllerResendInviteMutationError = void
+    export type AuthControllerResendInviteMutationVariables = {id: string}
+
+    /**
+ * @summary Resend an active staff invitation email (Admin only)
+ */
+export const useAuthControllerResendInvite = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResendInvite>>, TError,AuthControllerResendInviteMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerResendInvite>>,
+        TError,
+        AuthControllerResendInviteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerResendInviteMutationOptions(options), queryClient);
+    }
+    /**
  * @summary Revoke an invitation by ID (Admin only)
  */
 export const authControllerRevokeInvite = (
@@ -1233,7 +1763,7 @@ export const authControllerAdminCreateUser = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<UserResponseDto>(
       {url: `/auth/admin/users`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: adminCreateUserDto, signal

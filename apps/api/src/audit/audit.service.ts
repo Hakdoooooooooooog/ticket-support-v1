@@ -30,7 +30,7 @@ export interface RecordAuditEntryInput {
 }
 
 const REDACTED_KEYS =
-  /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey|ciphertext|attachmentcompressed|iv|ssn|creditcard|cvv|cvc|pin|privatekey|secretkey|jwt)$/i;
+  /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey|ciphertext|attachmentcompressed|iv|ssn|creditcard|cvv|cvc|pin|privatekey|secretkey|jwt|turnstilesecretkey|smtppass)$/i;
 
 @Injectable()
 export class AuditService implements OnModuleInit {

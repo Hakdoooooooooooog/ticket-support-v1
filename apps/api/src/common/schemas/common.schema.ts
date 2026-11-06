@@ -4,16 +4,15 @@ import { z } from 'zod';
  * Shared transformation schema that safely converts Date instances, ISO strings,
  * or raw timestamps into a valid ISO-8601 string, defaulting to now() if missing or invalid.
  */
-export const dateToIsoString = z
-  .union([z.instanceof(Date), z.string()])
-  .transform((val) => {
-    if (val instanceof Date) return val.toISOString();
-    if (typeof val === 'string' && val.length > 0) {
-      const parsed = new Date(val);
-      return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
-    }
-    return new Date().toISOString();
-  });
+export const dateToIsoString = z.preprocess((val) => {
+  if (val === null || val === undefined) return val;
+  if (val instanceof Date) return val.toISOString();
+  if (typeof val === 'string' && val.length > 0) {
+    const parsed = new Date(val);
+    return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+  }
+  return new Date().toISOString();
+}, z.string());
 
 /**
  * Standard normalized email schema (trimmed, lowercase, RFC-compliant).

@@ -1,40 +1,93 @@
 "use client";
 
+import { useEffect, ReactNode } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 import { CardContent, CardFooter } from "@ui/card";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
 import { Button } from "@ui/button";
-import { ReactNode, type SubmitEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { TurnstileWidget } from "./turnstile-widget";
+
+export const loginFormSchema = z.object({
+  email: z.string().trim().email({ message: "Must be a valid email address" }),
+  password: z.string().min(1, { message: "Password is required" }),
+});
+
+export type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export interface LoginFormProps {
-  email: string;
-  setEmail: (val: string) => void;
-  password: string;
-  setPassword: (val: string) => void;
+  initialEmail?: string;
+  initialPassword?: string;
   error: string | null;
   isSubmitting: boolean;
-  onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
+  onSubmit: (values: LoginFormValues) => void;
+  onForgotPassword?: () => void;
+  turnstileSiteKey?: string | null;
+  turnstileEnabled?: boolean;
+  onTurnstileVerify?: (token: string) => void;
   children?: ReactNode;
 }
 
 export function LoginForm({
-  email,
-  setEmail,
-  password,
-  setPassword,
+  initialEmail = "",
+  initialPassword = "",
   error,
   isSubmitting,
   onSubmit,
+  onForgotPassword,
+  turnstileSiteKey,
+  turnstileEnabled = false,
+  onTurnstileVerify,
   children,
 }: LoginFormProps) {
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginFormSchema),
+    defaultValues: {
+      email: initialEmail,
+      password: initialPassword,
+    },
+  });
+
+  useEffect(() => {
+    setValue("email", initialEmail);
+  }, [initialEmail, setValue]);
+
+  useEffect(() => {
+    setValue("password", initialPassword);
+  }, [initialPassword, setValue]);
+
+  const watchedEmail = watch("email") || "";
+  const isDemoAccount =
+    watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
+    watchedEmail.toLowerCase().includes("demo");
+
+  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey && !isDemoAccount);
+
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={handleSubmit(onSubmit)}>
       <CardContent className="space-y-4">
-        {error && (
-          <div className="p-3 text-xs font-medium rounded-md bg-red-50 text-red-800 border border-red-200 dark:bg-red-950 dark:text-red-200 dark:border-red-800">
-            {error}
-          </div>
-        )}
+        <AnimatePresence mode="wait">
+          {error ? (
+            <motion.div
+              key="login-error"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="p-3 text-xs font-medium rounded-xl bg-rose-50/90 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:border-rose-800"
+            >
+              {error}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
         <div className="space-y-1.5">
           <Label htmlFor="login-email">Email Address</Label>
@@ -42,30 +95,67 @@ export function LoginForm({
             id="login-email"
             type="email"
             placeholder="name@company.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
+            {...register("email")}
             autoComplete="email"
+            aria-invalid={Boolean(errors.email)}
           />
+          {errors.email?.message && (
+            <p className="text-[11px] text-rose-600 dark:text-rose-400">
+              {errors.email.message}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="login-password">Password</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="login-password">Password</Label>
+            {onForgotPassword && (
+              <button
+                type="button"
+                onClick={onForgotPassword}
+                className="text-xs text-spruce-600 dark:text-spruce-400 hover:underline font-medium"
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
           <Input
             id="login-password"
             type="password"
             placeholder="Enter your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
+            {...register("password")}
             autoComplete="current-password"
+            aria-invalid={Boolean(errors.password)}
           />
+          {errors.password?.message && (
+            <p className="text-[11px] text-rose-600 dark:text-rose-400">
+              {errors.password.message}
+            </p>
+          )}
         </div>
+
+        {requiresTurnstile && turnstileSiteKey ? (
+          <div className="pt-1">
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              onVerify={(token) => {
+                if (onTurnstileVerify) onTurnstileVerify(token);
+              }}
+            />
+          </div>
+        ) : null}
       </CardContent>
 
       <CardFooter className="flex flex-col gap-4">
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Authenticating..." : "Sign In"}
+        <Button type="submit" className="w-full h-11" disabled={isSubmitting}>
+          {isSubmitting ? (
+            <div className="flex items-center justify-center gap-2">
+              <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-orbit" />
+              <span>Authenticating...</span>
+            </div>
+          ) : (
+            "Sign In"
+          )}
         </Button>
         {children}
       </CardFooter>

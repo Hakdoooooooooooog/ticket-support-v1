@@ -7,6 +7,7 @@ export const userResponseSchema = z.object({
   email: z.string().default(''),
   fullName: z.string().default('User'),
   role: z.enum(['ADMIN', 'AGENT', 'CUSTOMER']).default('CUSTOMER'),
+  emailVerified: z.boolean().default(true),
   createdAt: dateToIsoString.default(() => new Date().toISOString()),
 });
 
@@ -15,6 +16,8 @@ export const authResponseSchema = z.object({
   user: userResponseSchema,
   message: z.string().optional().default('Success'),
   refreshToken: z.string().optional(),
+  requiresVerification: z.boolean().optional().default(false),
+  retryAfterSeconds: z.number().int().optional(),
 });
 
 export class UserResponseDto extends createZodDto(userResponseSchema) {}

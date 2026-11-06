@@ -17,4 +17,6 @@ export interface LoginDto {
      * @minLength 1
      */
   password: string;
+  /** Cloudflare Turnstile verification token */
+  cfTurnstileToken?: string;
 }

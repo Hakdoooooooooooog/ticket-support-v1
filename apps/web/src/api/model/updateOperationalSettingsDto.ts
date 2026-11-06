@@ -18,4 +18,12 @@ export interface UpdateOperationalSettingsDto {
   discordEnabled?: boolean;
   discordWebhookUrl?: string | '' | null;
   discordRedactPii?: boolean;
+  turnstileEnabled?: boolean;
+  turnstileSiteKey?: string | '' | null;
+  turnstileSecretKey?: string | '' | null;
+  smtpHost?: string | '' | null;
+  smtpPort?: number | null;
+  smtpUser?: string | '' | null;
+  smtpPass?: string | '' | null;
+  smtpFrom?: string | '' | null;
 }

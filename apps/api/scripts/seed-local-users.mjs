@@ -111,6 +111,9 @@ async function main() {
         role: acc.role,
         passwordHash,
         specialties: defaultSpecialties,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
+        isDemo: true,
       },
       create: {
         email,
@@ -118,6 +121,9 @@ async function main() {
         role: acc.role,
         passwordHash,
         specialties: defaultSpecialties,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
+        isDemo: true,
       },
     });
 

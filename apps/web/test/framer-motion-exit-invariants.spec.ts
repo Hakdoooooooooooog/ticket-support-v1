@@ -126,4 +126,41 @@ describe('Framer Motion Exit Animation Invariants', () => {
     expect(ticketForm).toContain('AnimatePresence');
     expect(ticketForm).toContain('exit={{');
   });
+
+  it('verifies auth & feedback components (Toaster, TurnstileWidget, VerifyEmailForm, ForgotPasswordForm, AdminOperationalSettings) use AnimatePresence with exit animations', () => {
+    const toaster = fs.readFileSync(
+      path.join(componentsDir, 'ui/toaster.tsx'),
+      'utf-8',
+    );
+    expect(toaster).toContain('AnimatePresence');
+    expect(toaster).toContain('exit={{');
+
+    const turnstileWidget = fs.readFileSync(
+      path.join(componentsDir, 'auth/turnstile-widget.tsx'),
+      'utf-8',
+    );
+    expect(turnstileWidget).toContain('AnimatePresence');
+    expect(turnstileWidget).toContain('exit={{');
+
+    const verifyEmailForm = fs.readFileSync(
+      path.join(componentsDir, 'auth/verify-email-form.tsx'),
+      'utf-8',
+    );
+    expect(verifyEmailForm).toContain('AnimatePresence');
+    expect(verifyEmailForm).toContain('exit={{');
+
+    const forgotPasswordForm = fs.readFileSync(
+      path.join(componentsDir, 'auth/forgot-password-form.tsx'),
+      'utf-8',
+    );
+    expect(forgotPasswordForm).toContain('AnimatePresence');
+    expect(forgotPasswordForm).toContain('exit={{');
+
+    const operationalSettings = fs.readFileSync(
+      path.join(componentsDir, 'admin/admin-operational-settings.tsx'),
+      'utf-8',
+    );
+    expect(operationalSettings).toContain('AnimatePresence');
+    expect(operationalSettings).toContain('exit={{');
+  });
 });

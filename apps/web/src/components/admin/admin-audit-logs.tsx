@@ -45,6 +45,28 @@ export interface AuditLogsResponse {
   };
 }
 
+function formatAuditChanges(changes?: Record<string, unknown> | null): string {
+  if (!changes || typeof changes !== "object") return "—";
+
+  const diffs: string[] = [];
+  for (const [key, val] of Object.entries(changes)) {
+    if (val && typeof val === "object") {
+      const v = val as Record<string, unknown>;
+      if ("from" in v || "to" in v) {
+        diffs.push(`${key}: ${String(v.from ?? "none")} → ${String(v.to ?? "none")}`);
+        continue;
+      }
+      if ("before" in v || "after" in v) {
+        diffs.push(`${key}: ${String(v.before ?? "none")} → ${String(v.after ?? "none")}`);
+        continue;
+      }
+    }
+    diffs.push(`${key}: ${JSON.stringify(val)}`);
+  }
+
+  return diffs.length > 0 ? diffs.join("; ") : "—";
+}
+
 export function AdminAuditLogs() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -162,10 +184,17 @@ export function AdminAuditLogs() {
             className="h-8 px-2 text-xs rounded-md border border-spruce-200 dark:border-spruce-700 bg-white dark:bg-spruce-900 text-spruce-800 dark:text-spruce-200"
           >
             <option value="">All actions</option>
+            <option value="USER_CREATED">User created</option>
+            <option value="USER_INVITED">Staff invited</option>
+            <option value="INVITE_RESENT">Invite resent</option>
+            <option value="INVITE_REVOKED">Invite revoked</option>
+            <option value="AUTH_EMAIL_VERIFIED">Email verified</option>
+            <option value="AUTH_PASSWORD_RESET">Password reset</option>
+            <option value="SYSTEM_SETTINGS_UPDATED">System settings updated</option>
             <option value="TICKET_CREATED">Ticket created</option>
             <option value="TICKET_UPDATED">Ticket updated</option>
             <option value="TICKET_DELETED">Ticket deleted</option>
-            <option value="AUDIT_SETTINGS_UPDATED">Settings updated</option>
+            <option value="AUDIT_SETTINGS_UPDATED">Audit settings updated</option>
             <option value="AUDIT_LOGS_PURGED">Retention purged</option>
           </select>
         </div>
@@ -226,8 +255,8 @@ export function AdminAuditLogs() {
                     <td className="py-2.5 px-3 text-spruce-800 dark:text-spruce-200">
                       {log.summary}
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[10px] text-spruce-600 dark:text-spruce-400 max-w-xs truncate">
-                      {log.changes ? JSON.stringify(log.changes) : "—"}
+                    <td className="py-2.5 px-3 font-mono text-[10px] text-spruce-600 dark:text-spruce-400 max-w-xs truncate" title={formatAuditChanges(log.changes as any)}>
+                      {formatAuditChanges(log.changes as any)}
                     </td>
                   </tr>
                 ))

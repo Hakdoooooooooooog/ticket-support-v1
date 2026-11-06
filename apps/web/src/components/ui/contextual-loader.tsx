@@ -13,7 +13,10 @@ export interface ContextualLoaderProps {
     | 'ticket-submission'
     | 'triage-update'
     | 'comment-post'
-    | 'ticket-delete';
+    | 'ticket-delete'
+    | 'operational-settings'
+    | 'email-verification'
+    | 'password-reset';
   label?: string;
   sublabel?: string;
   count?: number;
@@ -52,6 +55,12 @@ export function ContextualLoader({
     case 'comment-post':
     case 'ticket-delete':
       return <InlineMutationBadgeLoader variant={context} label={label} />;
+    case 'operational-settings':
+      return <OperationalSettingsLoader label={label} sublabel={sublabel} />;
+    case 'email-verification':
+      return <EmailVerificationLoader label={label} sublabel={sublabel} />;
+    case 'password-reset':
+      return <PasswordResetLoader label={label} sublabel={sublabel} />;
     default:
       return null;
   }
@@ -410,5 +419,128 @@ function InlineMutationBadgeLoader({
       <span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-orbit" />
       <span>{label || config.defaultText}</span>
     </span>
+  );
+}
+
+/**
+ * 7. OPERATIONAL SETTINGS SKELETON LOADER
+ * Renders an animated pulse skeleton for system settings sections (Turnstile, SMTP, SLA).
+ */
+function OperationalSettingsLoader({
+  label,
+  sublabel,
+}: {
+  label?: string;
+  sublabel?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="loader-operational-settings"
+      className="space-y-6"
+    >
+      <div className="flex items-center justify-between pb-2 border-b border-spruce-200 dark:border-spruce-800">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="h-4 w-4 rounded-full border-2 border-spruce-400 border-t-transparent animate-orbit" />
+            <h3 className="text-sm font-semibold text-spruce-900 dark:text-spruce-100">
+              {label || 'Loading system configuration...'}
+            </h3>
+          </div>
+          <p className="text-xs text-spruce-500 dark:text-spruce-400">
+            {sublabel || 'Synchronizing Cloudflare Turnstile, SMTP, and queue parameters...'}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {[1, 2, 3, 4].map((idx) => (
+          <div
+            key={idx}
+            className="rounded-xl border border-spruce-200/70 dark:border-spruce-800/70 bg-white/50 dark:bg-spruce-950/40 p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <div className="h-4 w-32 bg-spruce-200/60 dark:bg-spruce-800/60 rounded animate-pulse" />
+              <div className="h-5 w-10 bg-spruce-200/50 dark:bg-spruce-800/50 rounded-full animate-pulse" />
+            </div>
+            <div className="h-3 w-48 bg-spruce-100 dark:bg-spruce-900/60 rounded animate-pulse" />
+            <div className="h-9 w-full bg-spruce-100/70 dark:bg-spruce-900/40 rounded-lg animate-pulse" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 8. EMAIL VERIFICATION OTP LOADER
+ * Renders an orbital security ring with numeric OTP indicator.
+ */
+function EmailVerificationLoader({
+  label,
+  sublabel,
+}: {
+  label?: string;
+  sublabel?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="loader-email-verification"
+      className="flex flex-col items-center justify-center p-6 space-y-4 text-center"
+    >
+      <div className="relative flex items-center justify-center">
+        <div className="h-12 w-12 rounded-full border-2 border-emerald-500/20 border-t-emerald-500 animate-spin" />
+        <span className="absolute text-xs font-bold text-emerald-600 dark:text-emerald-400 tracking-wider">
+          OTP
+        </span>
+      </div>
+      <div className="space-y-1">
+        <h4 className="text-sm font-semibold text-spruce-900 dark:text-spruce-100">
+          {label || 'Verifying security code...'}
+        </h4>
+        <p className="text-xs text-spruce-500 dark:text-spruce-400">
+          {sublabel || 'Confirming email authenticity and establishing secure session...'}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 9. PASSWORD RESET SECURITY LOADER
+ * Renders a cryptographic lock animation for password recovery requests.
+ */
+function PasswordResetLoader({
+  label,
+  sublabel,
+}: {
+  label?: string;
+  sublabel?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="loader-password-reset"
+      className="flex flex-col items-center justify-center p-6 space-y-4 text-center"
+    >
+      <div className="relative flex items-center justify-center">
+        <div className="h-12 w-12 rounded-full border-2 border-spruce-400/20 border-t-spruce-500 animate-spin" />
+        <span className="absolute text-[10px] font-mono font-bold text-spruce-600 dark:text-spruce-400">
+          SEC
+        </span>
+      </div>
+      <div className="space-y-1">
+        <h4 className="text-sm font-semibold text-spruce-900 dark:text-spruce-100">
+          {label || 'Securing password reset...'}
+        </h4>
+        <p className="text-xs text-spruce-500 dark:text-spruce-400">
+          {sublabel || 'Invalidating prior sessions and updating cryptographic credentials...'}
+        </p>
+      </div>
+    </div>
   );
 }

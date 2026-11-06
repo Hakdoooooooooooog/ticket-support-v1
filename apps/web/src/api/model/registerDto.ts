@@ -27,4 +27,6 @@ export interface RegisterDto {
   role?: RegisterDtoRole;
   /** Admin invite code for provisioning IT agent or administrator accounts */
   inviteCode?: string;
+  /** Cloudflare Turnstile verification token */
+  cfTurnstileToken?: string;
 }

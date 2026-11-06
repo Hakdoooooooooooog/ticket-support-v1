@@ -9,6 +9,10 @@ export const loginSchema = z.object({
     .string()
     .min(1, { message: 'Password is required' })
     .describe('User password'),
+  cfTurnstileToken: z
+    .string()
+    .optional()
+    .describe('Cloudflare Turnstile verification token'),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

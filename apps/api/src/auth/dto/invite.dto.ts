@@ -53,3 +53,16 @@ export const inviteResponseSchema = z.object({
 });
 
 export type InviteResponse = z.infer<typeof inviteResponseSchema>;
+
+export const verifyInviteResponseSchema = z.object({
+  valid: z.boolean(),
+  email: z.string().optional(),
+  role: z.enum(['AGENT', 'ADMIN']).optional(),
+  invitedBy: z.string().optional(),
+  message: z.string().optional(),
+  pendingVerification: z.boolean().optional(),
+});
+
+export type VerifyInviteResponse = z.infer<typeof verifyInviteResponseSchema>;
+export class VerifyInviteResponseDto extends createZodDto(verifyInviteResponseSchema) {}
+

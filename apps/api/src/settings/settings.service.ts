@@ -1,9 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { UpdateOperationalSettingsDto } from './dto/settings.dto.js';
+import { MailService } from '../mail/mail.service.js';
+import {
+  UpdateOperationalSettingsDto,
+  TestEmailDto,
+} from './dto/settings.dto.js';
 
-export interface SystemSettingsData {
+export interface SanitizedOperationalSettings {
   id: string;
   maxActiveTicketsPerAgent: number;
   autoAssignEnabled: boolean;
@@ -12,8 +16,16 @@ export interface SystemSettingsData {
   discordEnabled: boolean;
   discordWebhookUrl: string | null;
   discordRedactPii: boolean;
-  updatedAt: Date;
-  createdAt: Date;
+  turnstileEnabled: boolean;
+  turnstileSiteKey: string | null;
+  hasTurnstileSecretKey: boolean;
+  smtpHost: string | null;
+  smtpPort: number | null;
+  smtpUser: string | null;
+  hasSmtpPass: boolean;
+  smtpFrom: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 
 const DEFAULT_SETTINGS = {
@@ -25,6 +37,14 @@ const DEFAULT_SETTINGS = {
   discordEnabled: false,
   discordWebhookUrl: null,
   discordRedactPii: false,
+  turnstileEnabled: false,
+  turnstileSiteKey: null,
+  turnstileSecretKey: null,
+  smtpHost: null,
+  smtpPort: 587,
+  smtpUser: null,
+  smtpPass: null,
+  smtpFrom: null,
 };
 
 @Injectable()
@@ -34,57 +54,170 @@ export class SettingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly mailService: MailService,
   ) {}
 
-  async getSettings(): Promise<SystemSettingsData> {
-    const settings = await this.prisma.systemSettings.upsert({
+  /**
+   * Internal retrieval of raw settings including secrets for backend operations.
+   */
+  async getRawSettings() {
+    return this.prisma.systemSettings.upsert({
       where: { id: 'singleton' },
       update: {},
       create: DEFAULT_SETTINGS,
     });
-    return settings;
+  }
+
+  /**
+   * Public security configuration for the login, register, and forgot password pages.
+   */
+  async getPublicSecurityConfig(): Promise<{
+    turnstileEnabled: boolean;
+    turnstileSiteKey: string | null;
+  }> {
+    const raw = await this.getRawSettings();
+    const siteKey =
+      raw.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY || null;
+
+    return {
+      turnstileEnabled: Boolean(raw.turnstileEnabled && siteKey),
+      turnstileSiteKey: siteKey,
+    };
+  }
+
+  /**
+   * Returns sanitized operational settings for the Admin Console, never leaking raw secret keys.
+   */
+  async getSettings(): Promise<SanitizedOperationalSettings> {
+    const raw = await this.getRawSettings();
+    return this.sanitizeSettings(raw);
+  }
+
+  private sanitizeSettings(raw: any): SanitizedOperationalSettings {
+    const effectiveSiteKey =
+      raw.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY || null;
+    const effectiveSecretKey =
+      raw.turnstileSecretKey || process.env.TURNSTILE_SECRET_KEY || null;
+    const effectiveSmtpPass =
+      raw.smtpPass || process.env.SMTP_PASS || null;
+
+    return {
+      id: raw.id,
+      maxActiveTicketsPerAgent: raw.maxActiveTicketsPerAgent,
+      autoAssignEnabled: raw.autoAssignEnabled,
+      offHoursSlaDeferralEnabled: raw.offHoursSlaDeferralEnabled,
+      autoEscalateOnBreachEnabled: raw.autoEscalateOnBreachEnabled,
+      discordEnabled: raw.discordEnabled,
+      discordWebhookUrl: raw.discordWebhookUrl,
+      discordRedactPii: raw.discordRedactPii,
+      turnstileEnabled: raw.turnstileEnabled,
+      turnstileSiteKey: effectiveSiteKey,
+      hasTurnstileSecretKey: Boolean(effectiveSecretKey),
+      smtpHost: raw.smtpHost || process.env.SMTP_HOST || null,
+      smtpPort: raw.smtpPort ?? (process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 587),
+      smtpUser: raw.smtpUser || process.env.SMTP_USER || null,
+      hasSmtpPass: Boolean(effectiveSmtpPass),
+      smtpFrom: raw.smtpFrom || process.env.SMTP_FROM || 'TicketSupport <no-reply@ticketsupport.local>',
+      updatedAt: raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : new Date().toISOString(),
+      createdAt: raw.createdAt instanceof Date ? raw.createdAt.toISOString() : new Date().toISOString(),
+    };
   }
 
   async updateSettings(
     dto: UpdateOperationalSettingsDto,
     actor: { id?: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER'; ip?: string },
-  ): Promise<SystemSettingsData> {
-    const current = await this.getSettings();
+  ): Promise<SanitizedOperationalSettings> {
+    const current = await this.getRawSettings();
+
+    // Lockout Prevention Guard: Cannot enable Turnstile without both site key and secret key configured
+    const targetTurnstileEnabled =
+      dto.turnstileEnabled !== undefined
+        ? dto.turnstileEnabled
+        : current.turnstileEnabled;
+
+    if (targetTurnstileEnabled) {
+      const candidateSiteKey =
+        dto.turnstileSiteKey !== undefined
+          ? dto.turnstileSiteKey
+          : current.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY;
+      const candidateSecretKey =
+        dto.turnstileSecretKey !== undefined
+          ? dto.turnstileSecretKey
+          : current.turnstileSecretKey || process.env.TURNSTILE_SECRET_KEY;
+
+      if (!candidateSiteKey || !candidateSiteKey.trim() || !candidateSecretKey || !candidateSecretKey.trim()) {
+        throw new BadRequestException(
+          'Both Turnstile Site Key and Secret Key must be configured before enabling Cloudflare Turnstile protection.',
+        );
+      }
+    }
+
+    const updateData: Record<string, unknown> = {};
+
+    if (dto.maxActiveTicketsPerAgent !== undefined) {
+      updateData.maxActiveTicketsPerAgent = dto.maxActiveTicketsPerAgent;
+    }
+    if (dto.autoAssignEnabled !== undefined) {
+      updateData.autoAssignEnabled = dto.autoAssignEnabled;
+    }
+    if (dto.offHoursSlaDeferralEnabled !== undefined) {
+      updateData.offHoursSlaDeferralEnabled = dto.offHoursSlaDeferralEnabled;
+    }
+    if (dto.autoEscalateOnBreachEnabled !== undefined) {
+      updateData.autoEscalateOnBreachEnabled = dto.autoEscalateOnBreachEnabled;
+    }
+    if (dto.discordEnabled !== undefined) {
+      updateData.discordEnabled = dto.discordEnabled;
+    }
+    if (dto.discordWebhookUrl !== undefined) {
+      updateData.discordWebhookUrl = dto.discordWebhookUrl;
+    }
+    if (dto.discordRedactPii !== undefined) {
+      updateData.discordRedactPii = dto.discordRedactPii;
+    }
+    if (dto.turnstileEnabled !== undefined) {
+      updateData.turnstileEnabled = dto.turnstileEnabled;
+    }
+    if (dto.turnstileSiteKey !== undefined) {
+      updateData.turnstileSiteKey = dto.turnstileSiteKey;
+    }
+    // Write-only preservation: only update secret if explicitly supplied
+    if (dto.turnstileSecretKey !== undefined && dto.turnstileSecretKey !== '') {
+      updateData.turnstileSecretKey = dto.turnstileSecretKey;
+    }
+    if (dto.smtpHost !== undefined) {
+      updateData.smtpHost = dto.smtpHost;
+    }
+    if (dto.smtpPort !== undefined) {
+      updateData.smtpPort = dto.smtpPort;
+    }
+    if (dto.smtpUser !== undefined) {
+      updateData.smtpUser = dto.smtpUser;
+    }
+    // Write-only preservation: only update password if explicitly supplied
+    if (dto.smtpPass !== undefined && dto.smtpPass !== '') {
+      updateData.smtpPass = dto.smtpPass;
+    }
+    if (dto.smtpFrom !== undefined) {
+      updateData.smtpFrom = dto.smtpFrom;
+    }
 
     const updated = await this.prisma.systemSettings.update({
       where: { id: 'singleton' },
-      data: {
-        ...(dto.maxActiveTicketsPerAgent !== undefined && {
-          maxActiveTicketsPerAgent: dto.maxActiveTicketsPerAgent,
-        }),
-        ...(dto.autoAssignEnabled !== undefined && {
-          autoAssignEnabled: dto.autoAssignEnabled,
-        }),
-        ...(dto.offHoursSlaDeferralEnabled !== undefined && {
-          offHoursSlaDeferralEnabled: dto.offHoursSlaDeferralEnabled,
-        }),
-        ...(dto.autoEscalateOnBreachEnabled !== undefined && {
-          autoEscalateOnBreachEnabled: dto.autoEscalateOnBreachEnabled,
-        }),
-        ...(dto.discordEnabled !== undefined && {
-          discordEnabled: dto.discordEnabled,
-        }),
-        ...(dto.discordWebhookUrl !== undefined && {
-          discordWebhookUrl: dto.discordWebhookUrl,
-        }),
-        ...(dto.discordRedactPii !== undefined && {
-          discordRedactPii: dto.discordRedactPii,
-        }),
-      },
+      data: updateData,
     });
 
-    const changedFields: Record<string, { before: unknown; after: unknown }> = {};
-    for (const key of Object.keys(dto) as Array<keyof UpdateOperationalSettingsDto>) {
-      if (dto[key] !== undefined && dto[key] !== (current as any)[key]) {
-        changedFields[key] = {
-          before: (current as any)[key],
-          after: dto[key],
-        };
+    // Standardized Audit Diff Formatting
+    const changedFields: Record<string, { from: unknown; to: unknown }> = {};
+    for (const key of Object.keys(updateData)) {
+      const prevVal = (current as any)[key];
+      const nextVal = (updated as any)[key];
+      if (prevVal !== nextVal) {
+        if (key === 'turnstileSecretKey' || key === 'smtpPass') {
+          changedFields[key] = { from: '[REDACTED]', to: '[REDACTED]' };
+        } else {
+          changedFields[key] = { from: prevVal, to: nextVal };
+        }
       }
     }
 
@@ -93,15 +226,29 @@ export class SettingsService {
         actorId: actor.id || null,
         actorEmail: actor.email,
         actorRole: actor.role,
-        action: 'UPDATE_SYSTEM_SETTINGS',
-        entityType: 'SystemSettings',
+        action: 'SYSTEM_SETTINGS_UPDATED',
+        entityType: 'SETTINGS',
         entityId: 'singleton',
-        summary: `Updated operational settings: ${Object.keys(changedFields).join(', ')}`,
+        summary: `Operational system settings updated (${Object.keys(changedFields).join(', ')})`,
         changes: changedFields,
         ip: actor.ip || null,
       });
     }
 
-    return updated;
+    return this.sanitizeSettings(updated);
+  }
+
+  async sendTestEmail(
+    dto: TestEmailDto,
+    actor: { email: string },
+  ): Promise<{ message: string; transport: string; recipient: string }> {
+    const targetEmail = dto.toEmail || actor.email;
+    const result = await this.mailService.sendTestEmail(targetEmail, actor.email);
+
+    return {
+      message: `Test email dispatched to ${targetEmail} via ${result.transport}.`,
+      transport: result.transport,
+      recipient: targetEmail,
+    };
   }
 }

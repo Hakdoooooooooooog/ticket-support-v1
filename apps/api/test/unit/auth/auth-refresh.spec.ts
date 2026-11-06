@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { UnauthorizedException } from '@nestjs/common';
 import { AuthService } from '../../../src/auth/auth.service.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
-import { createHash } from 'node:crypto';
 
 describe('AuthService - Refresh Token Rotation & Session Security', () => {
   let service: AuthService;
@@ -73,7 +71,12 @@ describe('AuthService - Refresh Token Rotation & Session Security', () => {
       },
     };
 
-    service = new AuthService(mockPrisma as unknown as PrismaService);
+    service = new AuthService(
+      mockPrisma as unknown as PrismaService,
+      {} as any,
+      {} as any,
+      {} as any,
+    );
   });
 
   it('generates a cryptographically secure refresh token', async () => {
