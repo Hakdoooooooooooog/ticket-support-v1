@@ -459,7 +459,7 @@ export function EmailTemplatesCustomizer({
         <div className="lg:col-span-7 flex flex-col items-center">
           <div
             className={`w-full transition-all duration-300 ${
-              previewViewport === 'mobile' ? 'max-w-[380px]' : 'max-w-full'
+              previewViewport === 'mobile' ? 'max-w-[400px]' : 'max-w-full'
             }`}
           >
             {/* Email Client Mockup Window */}
@@ -506,7 +506,7 @@ export function EmailTemplatesCustomizer({
                   <iframe
                     srcDoc={previewData.html}
                     title="Email Inbox Live Preview"
-                    className="w-full h-[540px] border-0 rounded-lg bg-white shadow-xs"
+                    className="w-full h-[620px] border-0 rounded-lg bg-white shadow-xs"
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center h-64 text-spruce-500 text-xs gap-2">

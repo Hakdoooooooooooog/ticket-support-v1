@@ -156,22 +156,53 @@ export class EnterpriseEmailBuilder {
       text-decoration: none;
     }
     @media only screen and (max-width: 620px) {
+      .outer-table {
+        padding: 12px 6px !important;
+      }
       .email-container {
         width: 100% !important;
-        border-radius: 0 !important;
-      }
-      .email-content {
-        padding: 24px 20px !important;
+        max-width: 100% !important;
+        border-radius: 10px !important;
       }
       .email-header {
-        padding: 20px 20px !important;
+        padding: 18px 16px !important;
+      }
+      .email-header-table, .email-header-table tbody, .email-header-table tr {
+        display: block !important;
+        width: 100% !important;
+      }
+      .email-header-brand-td {
+        display: block !important;
+        width: 100% !important;
+        text-align: left !important;
+      }
+      .email-header-badge-td {
+        display: block !important;
+        width: 100% !important;
+        text-align: left !important;
+        padding-top: 10px !important;
+      }
+      .email-content {
+        padding: 22px 16px 18px 16px !important;
+      }
+      .email-feature-table td {
+        display: block !important;
+        width: 100% !important;
+        padding: 2px 0 !important;
+      }
+      .email-otp-code {
+        font-size: 28px !important;
+        letter-spacing: 5px !important;
+      }
+      .email-footer {
+        padding: 18px 16px !important;
       }
     }
   </style>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
   <!-- Outer Wrapper Table -->
-  <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #f1f5f9; width: 100%; margin: 0; padding: 32px 12px;">
+  <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="outer-table" style="background-color: #f1f5f9; width: 100%; margin: 0; padding: 32px 12px;">
     <tr>
       <td align="center" valign="top">
         <!-- Main Card Container -->
@@ -180,9 +211,9 @@ export class EnterpriseEmailBuilder {
           <!-- Gradient Brand Header -->
           <tr>
             <td class="email-header" style="background: linear-gradient(135deg, #042f2e 0%, ${effectiveAccentColor} 100%); padding: 26px 32px; text-align: left;">
-              <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+              <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-header-table">
                 <tr>
-                  <td>
+                  <td class="email-header-brand-td" valign="middle">
                     <!-- Brand Mark -->
                     <div style="font-size: 21px; font-weight: 800; letter-spacing: -0.4px; color: #ffffff; display: inline-block;">
                       Ticket<span style="color: #2dd4bf;">Support</span>
@@ -191,9 +222,9 @@ export class EnterpriseEmailBuilder {
                       Enterprise IT Service Desk
                     </div>
                   </td>
-                  <td align="right" valign="middle">
+                  <td class="email-header-badge-td" align="right" valign="middle">
                     <!-- Category Badge -->
-                    <span style="display: inline-block; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; padding: 4px 10px; border-radius: 9999px;">
+                    <span style="display: inline-block; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; padding: 4px 10px; border-radius: 9999px; white-space: nowrap;">
                       ${Handlebars.escapeExpression(badgeLabel)}
                     </span>
                   </td>
@@ -223,7 +254,7 @@ export class EnterpriseEmailBuilder {
 
           <!-- Footer -->
           <tr>
-            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 32px; text-align: center;">
+            <td class="email-footer" style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 32px; text-align: center;">
               <p style="margin: 0 0 6px 0; font-size: 12px; font-weight: 600; color: #475569;">
                 ${Handlebars.escapeExpression(renderedFooterNote)}
               </p>
@@ -298,7 +329,7 @@ TicketSupport Enterprise IT Helpdesk Platform
             <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #166534; margin-bottom: 8px;">
               Your 6-Digit One-Time Code
             </div>
-            <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #15803d; line-height: 1;">
+            <div class="email-otp-code" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #15803d; line-height: 1;">
               ${Handlebars.escapeExpression(code)}
             </div>
             <div style="font-size: 12px; font-weight: 500; color: #16a34a; margin-top: 10px;">
@@ -316,7 +347,7 @@ TicketSupport Enterprise IT Helpdesk Platform
             <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #1e40af; margin-bottom: 8px;">
               Your Password Reset Security Code
             </div>
-            <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #1d4ed8; line-height: 1;">
+            <div class="email-otp-code" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #1d4ed8; line-height: 1;">
               ${Handlebars.escapeExpression(code)}
             </div>
             <div style="font-size: 12px; font-weight: 500; color: #2563eb; margin-top: 10px;">
@@ -359,7 +390,7 @@ TicketSupport Enterprise IT Helpdesk Platform
               <span style="display: inline-block; width: 8px; height: 8px; background-color: #10b981; border-radius: 50%; margin-right: 8px;"></span>
               <strong style="font-size: 12px; color: #047857; text-transform: uppercase; letter-spacing: 0.5px;">SMTP Connection Verified</strong>
             </div>
-            <table role="presentation" width="100%" border="0" cellpadding="4" cellspacing="0" style="font-size: 12px; color: #475569;">
+            <table role="presentation" width="100%" border="0" cellpadding="4" cellspacing="0" class="email-feature-table" style="font-size: 12px; color: #475569;">
               <tr>
                 <td style="color: #64748b; width: 35%;"><strong>Server Host:</strong></td>
                 <td style="color: #0f172a; font-family: monospace;">${Handlebars.escapeExpression(smtpHost)}:${Handlebars.escapeExpression(smtpPort)}</td>
