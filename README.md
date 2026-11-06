@@ -11,11 +11,17 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 - **Zero-Knowledge Security**: Diagnostic attachments and screenshots are compressed and encrypted client-side (AES-GCM 256-bit) before transmission.
 - **Real-Time WebSockets & Collision Avoidance**: Bidirectional Socket.IO events keep ticket queues, notifications, outage banners, typing indicators, and concurrent agent presence synchronized without polling.
 - **Database-Level Immutability**: Critical audit records are protected by PostgreSQL triggers that reject unauthorized updates or deletions.
+- **Bot Defense & Anti-Abuse**: Cloudflare Turnstile verification with single-use replay protection, remote IP binding, and action context verification across all authentication entry points.
+- **Deferred Staged Registration**: 15-minute isolated staging lifecycle (`StagedRegistration`) guaranteeing unverified emails never persist in production user records or leave unverified orphan data.
+- **Dual-Engine Outbound Email**: Flexible dispatch through either standard SMTP or SendGrid Web API v3 with SendGrid Dynamic Templates (`template_id`) and automatic responsive HTML fallback.
 
 ---
 
 ## Key Features
 
+- **Cloudflare Turnstile Bot Protection**: Managed invisible and interactive bot challenge gate guarding customer registration, login, and forgot-password endpoints against automated credential stuffing and spam. Employs single-use token replay guards, remote IP binding, action validation, auto-reset on submission errors, and seamless development bypass for local seed accounts (`@ticketsupport.local`).
+- **Deferred Staged Registration & OTP Verification**: Staged registration architecture where customer accounts remain in a dedicated `StagedRegistration` table (15-minute TTL) until 6-digit email confirmation codes are verified. Verification codes are secured via keyed HMAC-SHA256 hashes (`${email}:${purpose}:${code}`) to prevent rainbow table attacks, protected by 5-attempt brute-force throttling, 60-second anti-bombing cooldown timers, domain typo assistance (`@gmial.com` -> `@gmail.com`), disposable domain filtering, and smart login redirection.
+- **Multi-Provider Email Delivery (SendGrid v3 & Outbound SMTP)**: Robust email delivery service configurable dynamically in Admin Settings. Supports SendGrid Web API v3 (`https://api.sendgrid.com/v3/mail/send`) with SendGrid Dynamic Templates (`template_id: d-...`), automatic Handlebars dynamic data interpolation (`fullName`, `code`, `expiresInMinutes`, `role`, `inviteCode`, `inviteUrl`, `invitedBy`), built-in styled HTML fallbacks, strict RFC-5322 sender validation, write-only credential redaction, and an administrative test email dispatch tester.
 - **Real-Time WebSockets & Collision Avoidance**: Bidirectional Socket.IO communication replaces SSE with live queue sync, ticket typing indicators, and concurrent agent viewing alerts to prevent duplicate triage.
 - **Operational Settings & Dispatch**: Admin-configurable operating hours, next-window SLA deferrals, and least-loaded agent auto-assignment with workload capacity limits.
 - **Discord Webhook Alerts**: Outbound incident notifications and SLA breach warnings dispatched to Discord channels with thread tracking and rate-limit retry backoff.
@@ -42,8 +48,8 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 
 | Layer | Technologies |
 |:---|:---|
-| **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Socket.IO Client, Orval, Zustand, Radix UI, Lucide Icons |
-| **Backend** | NestJS 12 (Node.js ESM), Socket.IO (@nestjs/websockets), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), AWS SDK v3, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
+| **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Socket.IO Client, `@marsidev/react-turnstile`, Orval, Zustand, Radix UI, Lucide Icons |
+| **Backend** | NestJS 12 (Node.js ESM), Socket.IO (@nestjs/websockets), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), AWS SDK v3, SendGrid Web API v3, Cloudflare Turnstile API, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
 | **Database & Cache** | PostgreSQL 16, Redis 7 (rate limiting & cache) |
 | **Object Storage** | S3 / MinIO (`pgsty/silo`) for encrypted diagnostic attachments |
 | **Tooling & Monorepo** | Turborepo, Docker Compose, Orval OpenAPI code generator |
@@ -84,7 +90,7 @@ TicketSupport/
 | Manage global incident & outage banners | — | — | ✓ |
 | View & filter security audit logs | — | — | ✓ |
 | Configure audit log retention policies | — | — | ✓ |
-| Configure operational settings & Discord integrations | — | — | ✓ |
+| Configure operational settings, email delivery & Turnstile bot defense | — | — | ✓ |
 | View & configure SLA policies & business calendars | — | View | ✓ |
 | Access executive reports & export CSV data | — | ✓ | ✓ |
 
@@ -109,6 +115,14 @@ Key environment configurations include:
 | `NEXT_PUBLIC_API_URL` | Backend API URL for frontend client | `http://localhost:3001` |
 | `NEXT_PUBLIC_ATTACHMENT_KEY` | Client transit encryption key for files | 32-character AES key |
 | `DISCORD_WEBHOOK_URL` | Optional fallback webhook URL for outbound alerts | `https://discord.com/api/webhooks/...` |
+| `TURNSTILE_SITE_KEY` | Public Cloudflare Turnstile site key | `1x00000000000000000000AA` (test key) |
+| `TURNSTILE_SECRET_KEY` | Secret Cloudflare Turnstile key for server validation | `1x0000000000000000000000000000000AA` (test key) |
+| `SENDGRID_API_KEY` | SendGrid Web API v3 key (`SG.xxx`) for transactional emails | `SG.your_api_key_here` |
+| `SMTP_HOST` | Fallback outbound SMTP server host | `smtp.sendgrid.net` / `smtp.mailgun.org` |
+| `SMTP_PORT` | Outbound SMTP server port | `587` |
+| `SMTP_USER` | Outbound SMTP authentication username | `apikey` / `postmaster@domain.com` |
+| `SMTP_PASS` | Outbound SMTP authentication password | Password or SendGrid API token |
+| `SMTP_FROM` | Sender display name and address | `TicketSupport <no-reply@domain.com>` |
 
 ---
 
