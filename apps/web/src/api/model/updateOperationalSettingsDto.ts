@@ -5,6 +5,7 @@
  * Full REST API documentation for TicketSupport platform
  * OpenAPI spec version: 1.0
  */
+import type { UpdateOperationalSettingsDtoEmailProvider } from './updateOperationalSettingsDtoEmailProvider';
 
 export interface UpdateOperationalSettingsDto {
   /**
@@ -26,4 +27,9 @@ export interface UpdateOperationalSettingsDto {
   smtpUser?: string | '' | null;
   smtpPass?: string | '' | null;
   smtpFrom?: string | '' | null;
+  emailProvider?: UpdateOperationalSettingsDtoEmailProvider;
+  sendgridApiKey?: string | '' | null;
+  sendgridVerifyTemplateId?: string | '' | null;
+  sendgridResetTemplateId?: string | '' | null;
+  sendgridInviteTemplateId?: string | '' | null;
 }

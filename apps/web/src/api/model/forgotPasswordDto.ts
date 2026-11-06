@@ -12,6 +12,10 @@ export interface ForgotPasswordDto {
      * @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
      */
   email: string;
-  /** Cloudflare Turnstile verification token */
+  /**
+     * Cloudflare Turnstile verification token
+     * @maxLength 2048
+     * @pattern ^[A-Za-z0-9_.-]+$
+     */
   cfTurnstileToken?: string;
 }
