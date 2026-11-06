@@ -98,4 +98,54 @@ describe('Operational Settings & Email Templates Form Schemas', () => {
     };
     expect(operationalSettingsFormSchema.safeParse(validWithKey).success).toBe(true);
   });
+
+  it('supports custom template overrides for all supported transactional email keys', () => {
+    const customEmailTemplates = {
+      TEST_DELIVERY: {
+        subject: 'Custom Subject',
+        headline: 'Custom Headline',
+        body: 'Custom Body {{timestamp}}',
+        accentColor: '#1d4ed8',
+        footerNote: 'Custom Footer',
+      },
+      VERIFICATION_CODE: {
+        subject: 'Your OTP Code: {{code}}',
+        headline: 'Confirm Email',
+        body: 'Enter {{code}} within {{expiresInMinutes}}m',
+        accentColor: '#059669',
+        footerNote: 'Security notice',
+      },
+    };
+
+    const parsed = operationalSettingsFormSchema.safeParse({
+      maxActiveTicketsPerAgent: 5,
+      autoAssignEnabled: true,
+      offHoursSlaDeferralEnabled: true,
+      autoEscalateOnBreachEnabled: true,
+      discordEnabled: false,
+      discordWebhookUrl: '',
+      discordRedactPii: false,
+      turnstileEnabled: false,
+      turnstileSiteKey: '',
+      turnstileSecretKey: '',
+      smtpEnabled: true,
+      emailProvider: 'smtp' as const,
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 587,
+      smtpUser: 'test@example.com',
+      smtpPass: '',
+      smtpFrom: 'Test <test@example.com>',
+      sendgridApiKey: '',
+      sendgridVerifyTemplateId: '',
+      sendgridResetTemplateId: '',
+      sendgridInviteTemplateId: '',
+      emailTemplates: customEmailTemplates,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.emailTemplates?.['TEST_DELIVERY']?.subject).toBe('Custom Subject');
+      expect(parsed.data.emailTemplates?.['VERIFICATION_CODE']?.accentColor).toBe('#059669');
+    }
+  });
 });

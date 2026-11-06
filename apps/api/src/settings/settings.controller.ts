@@ -15,6 +15,7 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -102,6 +103,7 @@ export class SettingsController {
 
   @Post('operational/preview-email')
   @Roles('ADMIN')
+  @Throttle({ default: { limit: 300, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(previewEmailSchema))
   @ApiOperation({ summary: 'Preview a rendered email template with sample variables (Admin only)' })
   @ApiResponse({

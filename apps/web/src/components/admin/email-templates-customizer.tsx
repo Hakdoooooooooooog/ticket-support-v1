@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Card, CardContent } from '@ui/card';
 import { Button } from '@ui/button';
 import { Input } from '@ui/input';
@@ -153,7 +153,31 @@ export function EmailTemplatesCustomizer({
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [copiedVariable, setCopiedVariable] = useState<string | null>(null);
 
-  const previewMutation = useSettingsControllerPreviewEmail();
+  // Keep a per-template cache of successfully compiled previews for instant, flicker-free rendering
+  const [previewCache, setPreviewCache] = useState<
+    Partial<Record<EmailTemplateKey, { subject: string; html: string }>>
+  >({});
+
+  // Suppress global mutation error toasts for preview compilation to avoid jarring toasts on keystroke/network interruptions
+  const previewMutation = useSettingsControllerPreviewEmail({
+    mutation: {
+      meta: {
+        suppressGlobalToast: true,
+      },
+      onSuccess: (data, variables) => {
+        if (data?.html && variables?.data?.templateType) {
+          const tKey = variables.data.templateType as EmailTemplateKey;
+          setPreviewCache((prev) => ({
+            ...prev,
+            [tKey]: {
+              subject: data.subject,
+              html: data.html,
+            },
+          }));
+        }
+      },
+    },
+  });
 
   const meta = TEMPLATE_METADATA[selectedKey];
   const currentConfig: EmailTemplateConfig = value[selectedKey] || {};
@@ -190,31 +214,67 @@ export function EmailTemplatesCustomizer({
         value[selectedKey]?.footerNote !== undefined)
   );
 
-  // Trigger preview fetch whenever active template configuration changes
-  useEffect(() => {
-    previewMutation.mutate({
-      data: {
-        templateType: selectedKey,
-        template: {
-          subject: effectiveSubject,
-          headline: effectiveHeadline,
-          body: effectiveBody,
-          accentColor: effectiveAccentColor,
-          footerNote: effectiveFooterNote,
-        },
-      },
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    selectedKey,
-    effectiveSubject,
-    effectiveHeadline,
-    effectiveBody,
-    effectiveAccentColor,
-    effectiveFooterNote,
-  ]);
+  // Debounced preview trigger:
+  // - Immediate on initial mount and when switching template tabs (0ms)
+  // - Debounced by 350ms when editing text or picking colors to prevent server rate-limiting (429)
+  const prevSelectedKeyRef = useRef<EmailTemplateKey>(selectedKey);
+  const isInitialMountRef = useRef<boolean>(true);
 
-  const previewData = previewMutation.data as any;
+  const currentPayload = useMemo(
+    () => ({
+      templateType: selectedKey,
+      template: {
+        subject: effectiveSubject,
+        headline: effectiveHeadline,
+        body: effectiveBody,
+        accentColor: effectiveAccentColor,
+        footerNote: effectiveFooterNote,
+      },
+    }),
+    [
+      selectedKey,
+      effectiveSubject,
+      effectiveHeadline,
+      effectiveBody,
+      effectiveAccentColor,
+      effectiveFooterNote,
+    ]
+  );
+
+  const { mutate } = previewMutation;
+
+  useEffect(() => {
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      mutate({ data: currentPayload });
+      return;
+    }
+
+    const isTabSwitch = prevSelectedKeyRef.current !== selectedKey;
+    prevSelectedKeyRef.current = selectedKey;
+
+    if (isTabSwitch) {
+      mutate({ data: currentPayload });
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      mutate({ data: currentPayload });
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [currentPayload, selectedKey, mutate]);
+
+  // Determine active preview content (current mutation or fallback to cached preview)
+  const cachedForCurrent = previewCache[selectedKey];
+  const activePreviewData =
+    previewMutation.data?.html &&
+    (previewMutation.variables as { data?: { templateType?: string } } | undefined)?.data?.templateType === selectedKey
+      ? previewMutation.data
+      : cachedForCurrent;
+
+  const displayHtml = activePreviewData?.html;
+  const displaySubject = activePreviewData?.subject || effectiveSubject;
 
   const handleInsertVariable = (varName: string) => {
     const token = `{{${varName}}}`;
@@ -474,9 +534,17 @@ export function EmailTemplatesCustomizer({
                     Email Inbox Live Preview
                   </span>
                 </div>
-                <span className="text-[10px] text-spruce-500 uppercase">
-                  {previewViewport} view
-                </span>
+                <div className="flex items-center gap-2">
+                  {previewMutation.isPending && (
+                    <span className="inline-flex items-center gap-1 text-[10px] text-spruce-600 dark:text-spruce-300 font-sans">
+                      <Sparkles className="size-3 animate-pulse text-spruce-500" />
+                      <span>Compiling...</span>
+                    </span>
+                  )}
+                  <span className="text-[10px] text-spruce-500 uppercase">
+                    {previewViewport} view
+                  </span>
+                </div>
               </div>
 
               {/* Email Envelope Header */}
@@ -484,7 +552,7 @@ export function EmailTemplatesCustomizer({
                 <div className="flex gap-2">
                   <span className="font-semibold text-spruce-500 w-14 shrink-0">Subject:</span>
                   <span className="font-semibold text-spruce-900 dark:text-spruce-100 truncate">
-                    {previewData?.subject || effectiveSubject}
+                    {displaySubject}
                   </span>
                 </div>
                 <div className="flex gap-2 text-spruce-500 text-[10px]">
@@ -496,18 +564,18 @@ export function EmailTemplatesCustomizer({
               </div>
 
               {/* Rendered HTML Container in Iframe */}
-              <div className="p-2 bg-spruce-100/40 dark:bg-spruce-950 min-h-[460px] flex items-center justify-center">
-                {previewMutation.isPending && !previewData ? (
+              <div className="p-2 bg-spruce-100/40 dark:bg-spruce-950 min-h-[460px] flex items-center justify-center relative">
+                {displayHtml ? (
+                  <iframe
+                    srcDoc={displayHtml}
+                    title="Email Inbox Live Preview"
+                    className="w-full h-[620px] border-0 rounded-lg bg-white shadow-xs"
+                  />
+                ) : previewMutation.isPending ? (
                   <div className="flex flex-col items-center justify-center h-64 text-spruce-500 text-xs gap-2">
                     <Sparkles className="size-5 animate-pulse text-spruce-600" />
                     <span>Compiling email preview...</span>
                   </div>
-                ) : previewData?.html ? (
-                  <iframe
-                    srcDoc={previewData.html}
-                    title="Email Inbox Live Preview"
-                    className="w-full h-[620px] border-0 rounded-lg bg-white shadow-xs"
-                  />
                 ) : (
                   <div className="flex flex-col items-center justify-center h-64 text-spruce-500 text-xs gap-2">
                     <Mail className="size-6 text-spruce-400" />
