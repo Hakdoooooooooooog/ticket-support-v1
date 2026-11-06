@@ -43,7 +43,7 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.15 } }}
-              className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400"
+              className="absolute inset-0 flex items-center justify-between px-4 py-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 pointer-events-none z-10"
             >
               <div className="flex items-center gap-2.5">
                 <span className="h-4 w-4 rounded-full border-2 border-spruce-400 border-t-transparent animate-orbit" />
@@ -54,11 +54,7 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
           ) : null}
         </AnimatePresence>
 
-        <div
-          className={`w-full flex justify-center transition-opacity duration-300 ${
-            isWidgetLoaded ? 'opacity-100' : 'opacity-0 h-0 overflow-hidden'
-          }`}
-        >
+        <div className="w-full flex justify-center">
           <Turnstile
             ref={turnstileRef}
             siteKey={siteKey}

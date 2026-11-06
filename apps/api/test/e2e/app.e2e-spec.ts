@@ -39,12 +39,18 @@ describe('TicketSupport API (e2e)', () => {
     prisma = app.get<PrismaService>(PrismaService);
     await app.init();
 
+    await prisma.systemSettings.upsert({
+      where: { id: 'singleton' },
+      update: { turnstileEnabled: false },
+      create: { id: 'singleton', turnstileEnabled: false },
+    });
+
     const adminPasswordHash = await bcrypt.hash('AdminPassword123!', 10);
     await prisma.user.upsert({
-      where: { email: 'admin@ticketsupport.local' },
+      where: { email: 'e2e.admin@ticketsupport.local' },
       update: { role: 'ADMIN', passwordHash: adminPasswordHash },
       create: {
-        email: 'admin@ticketsupport.local',
+        email: 'e2e.admin@ticketsupport.local',
         fullName: 'IT Administrator',
         passwordHash: adminPasswordHash,
         role: 'ADMIN',
@@ -66,7 +72,7 @@ describe('TicketSupport API (e2e)', () => {
     const adminLogin = await request(app.getHttpServer())
       .post('/auth/login')
       .send({
-        email: 'admin@ticketsupport.local',
+        email: 'e2e.admin@ticketsupport.local',
         password: 'AdminPassword123!',
       });
     adminToken = adminLogin.body.accessToken;
@@ -78,7 +84,7 @@ describe('TicketSupport API (e2e)', () => {
     }
     await prisma.user.deleteMany({
       where: {
-        email: { in: [testEmail, otherCustomerEmail, 'admin@ticketsupport.local', 'e2e.agent@ticketsupport.local'] },
+        email: { in: [testEmail, otherCustomerEmail, 'e2e.admin@ticketsupport.local', 'e2e.agent@ticketsupport.local'] },
       },
     });
     await app.close();

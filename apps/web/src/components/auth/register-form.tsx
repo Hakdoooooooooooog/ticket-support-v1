@@ -116,7 +116,7 @@ export function RegisterForm({
     watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
     watchedEmail.toLowerCase().includes("demo");
 
-  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey && !isDemoAccount);
+  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
