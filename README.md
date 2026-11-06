@@ -54,6 +54,24 @@ Customer trust depends on data protection. Diagnostic screenshots and files are 
 
 ---
 
+## How a Support Request Flows
+
+Every customer request moves through a predictable four-stage lifecycle designed for speed, collaboration, and quality assurance.
+
+### Stage 1: Submission & Instant Deflection
+A user begins drafting an inquiry in the Customer Portal (`/portal`). As they type the title and details, the deflection engine searches published knowledge base articles in real time. If a matching article solves the problem, the customer resolves it immediately without creating a ticket. If further assistance is needed, the user attaches diagnostic files (compressed and encrypted client-side) and submits the ticket.
+
+### Stage 2: Automated Dispatch & SLA Timer Activation
+The backend assigns the new ticket to the least-loaded engineer specializing in that department through fair round-robin dispatch. The SLA engine calculates first-response and resolution deadlines strictly against official Philippine business hours (`Asia/Manila`, UTC+8, Monday through Friday, 08:00–12:00 and 13:00–17:00), automatically skipping weekends and official public holidays.
+
+### Stage 3: Collaborative Investigation & Internal Notes
+When the assigned engineer opens the ticket in the IT Service Desk Console (`/admin`), active viewer alerts inform colleagues in real time. The engineer inspects encrypted attachments, consults senior teammates using private staff-only internal notes, and drafts public resolution instructions using pre-written canned response templates.
+
+### Stage 4: Resolution & Customer Satisfaction Rating
+Once the issue is marked resolved, the customer receives an automated email notification with resolution details. The customer reviews the explanation, confirms the solution, and rates the overall experience with a 1 to 5 star Customer Satisfaction (CSAT) review, providing leadership with actionable service quality metrics.
+
+---
+
 ## Delivering Value to Your Business
 
 TicketSupport translates modern engineering into direct business outcomes:
@@ -78,6 +96,19 @@ TicketSupport connects with external providers to manage communications and secu
 | **Transactional Email (SendGrid v3 & Outbound SMTP)** | Dispatches verification codes, password resets, staff invites, and ticket notifications. Includes an administrative safety toggle and live email template previewer. | Fully Supported & Production Ready |
 | **Cloudflare Turnstile** | Guards sign-in, registration, and recovery endpoints against automated bots and credential abuse. | Fully Supported & Production Ready |
 | **Discord Webhooks** | Outbound incident notifications and SLA breach alerts sent to dedicated team channels. | **Work in Progress / Untested** (Currently experimental and under active development) |
+
+---
+
+## Product Roadmap & Upcoming Milestones
+
+TicketSupport is an actively evolving platform. Planned upcoming milestones include:
+
+| Milestone | Description | Operational Focus |
+|:---|:---|:---|
+| **Outbound Discord Webhook Pipeline** | Finalizing and stress-testing automated incident broadcasts and SLA breach warnings into team Discord channels. | Team Alerting |
+| **Multi-Language Knowledge Base** | Article localization supporting multi-lingual deflection and regional customer support portals. | Global Accessibility |
+| **Automated SLA Escalation Rules** | Configurable reassignment workflows that automatically re-route unacknowledged tickets to secondary on-call engineers. | SLA Enforcement |
+| **Additional Email Delivery Providers** | Native API drivers for Amazon SES and Postmark alongside existing SendGrid and SMTP support. | Infrastructure Flexibility |
 
 ---
 
@@ -170,7 +201,16 @@ Once running, access the services in your browser:
 2. Backend API Service: [http://localhost:3001](http://localhost:3001)
 3. Interactive Swagger API Documentation: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
 
-### 6. Verify with Tests
+### 6. Test with Seeded Demonstration Accounts
+The database setup script pre-configures three ready-to-use demonstration accounts to test all platform roles immediately:
+
+| Role | Account Name | Email | Default Password | Primary Interface & Capabilities |
+|:---|:---|:---|:---|:---|
+| **Administrator** | Alex Rivera | `admin@ticketsupport.local` | `LocalDevAdminPassword123!` | `/admin` (Manage SLA policies, team invites, audit logs, and settings) |
+| **Support Engineer** | Sam Chen | `agent@ticketsupport.local` | `LocalDevAgentPassword123!` | `/admin` (Queue triage, claim tickets, canned replies, internal notes) |
+| **Customer** | Jane Doe | `customer@ticketsupport.local` | `LocalDevCustomerPassword123!` | `/portal` (Ticket drafting, self-service deflection, tracking, CSAT rating) |
+
+### 7. Verify with Tests
 Run the automated test suites and compiler checks across all workspaces:
 
 ```bash
