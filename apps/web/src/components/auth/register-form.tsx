@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { Eye, EyeOff } from "lucide-react";
 import { CardContent, CardFooter } from "@ui/card";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
@@ -12,12 +13,18 @@ import { Badge } from "@ui/badge";
 import { AnimatePresence, motion } from "framer-motion";
 import { TurnstileWidget } from "./turnstile-widget";
 
-export const registerFormSchema = z.object({
-  fullName: z.string().trim().min(2, { message: "Full name must be at least 2 characters" }),
-  email: z.email({ message: "Must be a valid email address" }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
-  inviteCode: z.string().trim().optional(),
-});
+export const registerFormSchema = z
+  .object({
+    fullName: z.string().trim().min(2, { message: "Full name must be at least 2 characters" }),
+    email: z.email({ message: "Must be a valid email address" }),
+    password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+    confirmPassword: z.string().min(1, { message: "Please confirm your password" }),
+    inviteCode: z.string().trim().optional(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 
 export type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
@@ -66,6 +73,9 @@ export function RegisterForm({
   turnstileEnabled = false,
   onTurnstileVerify,
 }: RegisterFormProps) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -78,6 +88,7 @@ export function RegisterForm({
       fullName: initialFullName,
       email: initialEmail,
       password: initialPassword,
+      confirmPassword: initialPassword,
       inviteCode: initialInviteCode,
     },
   });
@@ -186,17 +197,56 @@ export function RegisterForm({
 
         <div className="space-y-1.5">
           <Label htmlFor="register-password">Password</Label>
-          <Input
-            id="register-password"
-            type="password"
-            placeholder="Minimum 6 characters"
-            {...register("password")}
-            autoComplete="new-password"
-            aria-invalid={Boolean(errors.password)}
-          />
+          <div className="relative">
+            <Input
+              id="register-password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Minimum 6 characters"
+              {...register("password")}
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.password)}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
           {errors.password?.message && (
             <p className="text-[11px] text-rose-600 dark:text-rose-400">
               {errors.password.message}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="register-confirmPassword">Confirm Password</Label>
+          <div className="relative">
+            <Input
+              id="register-confirmPassword"
+              type={showConfirmPassword ? "text" : "password"}
+              placeholder="Re-enter your password"
+              {...register("confirmPassword")}
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.confirmPassword)}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+            >
+              {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          {errors.confirmPassword?.message && (
+            <p className="text-[11px] text-rose-600 dark:text-rose-400">
+              {errors.confirmPassword.message}
             </p>
           )}
         </div>

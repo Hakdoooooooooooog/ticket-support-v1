@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, ReactNode } from "react";
+import { useEffect, useState, ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { Eye, EyeOff } from "lucide-react";
 import { CardContent, CardFooter } from "@ui/card";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
@@ -43,6 +44,7 @@ export function LoginForm({
   onTurnstileVerify,
   children,
 }: LoginFormProps) {
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -119,14 +121,25 @@ export function LoginForm({
               </button>
             )}
           </div>
-          <Input
-            id="login-password"
-            type="password"
-            placeholder="Enter your password"
-            {...register("password")}
-            autoComplete="current-password"
-            aria-invalid={Boolean(errors.password)}
-          />
+          <div className="relative">
+            <Input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Enter your password"
+              {...register("password")}
+              autoComplete="current-password"
+              aria-invalid={Boolean(errors.password)}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
           {errors.password?.message && (
             <p className="text-[11px] text-rose-600 dark:text-rose-400">
               {errors.password.message}

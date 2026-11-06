@@ -35,6 +35,7 @@ describe('AuthService', () => {
       findFirst: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
       deleteMany: ReturnType<typeof vi.fn>;
     };
     refreshToken: {
@@ -83,6 +84,7 @@ describe('AuthService', () => {
         findFirst: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         deleteMany: vi.fn(),
       },
       refreshToken: {
@@ -436,9 +438,9 @@ describe('AuthService', () => {
 
       expect(res.requiresVerification).toBe(false);
       expect(res.accessToken.split('.')).toHaveLength(3);
-      expect(prisma.verificationToken.update).toHaveBeenCalledWith(
+      expect(prisma.verificationToken.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'vt-123' },
+          where: { id: 'vt-123', usedAt: null },
           data: expect.objectContaining({ usedAt: expect.any(Date) }),
         }),
       );
@@ -472,10 +474,12 @@ describe('AuthService', () => {
         service.verifyEmail({ email: 'verify@example.com', code: '000000' }),
       ).rejects.toThrow(BadRequestException);
 
-      expect(prisma.verificationToken.update).toHaveBeenCalledWith({
-        where: { id: 'vt-123' },
-        data: { attempts: { increment: 1 } },
-      });
+      expect(prisma.verificationToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'vt-123', usedAt: null, attempts: { lt: 5 } },
+          data: { attempts: { increment: 1 } },
+        }),
+      );
     });
   });
 

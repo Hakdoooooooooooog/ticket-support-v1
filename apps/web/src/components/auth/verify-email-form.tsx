@@ -109,6 +109,7 @@ export function VerifyEmailForm({
 
     setErrorMessage(null);
     setStatusMessage(null);
+    setValue('code', '');
 
     try {
       const res = await resendMutation.mutateAsync({

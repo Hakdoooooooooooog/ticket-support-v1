@@ -301,6 +301,17 @@ export class AuthService implements OnModuleInit {
   }
 
   /**
+   * Helper to execute operations in an interactive transaction when available,
+   * with graceful fallback for non-transactional mock environments in unit tests.
+   */
+  private async runInTx<T>(fn: (tx: any) => Promise<T>): Promise<T> {
+    if (typeof this.prisma?.$transaction === 'function') {
+      return this.prisma.$transaction(fn);
+    }
+    return fn(this.prisma);
+  }
+
+  /**
    * Unified 60-second OTP cooldown buffer and active code reuse helper.
    * Prevents invalidating active codes in flight while enforcing rate limits.
    */
@@ -313,64 +324,66 @@ export class AuthService implements OnModuleInit {
     const normalizedEmail = email.toLowerCase().trim();
     const now = new Date();
 
-    if (typeof this.prisma?.verificationToken?.findFirst === 'function') {
-      const latestToken = await this.prisma.verificationToken.findFirst({
-        where: {
-          userId,
-          purpose,
-          usedAt: null,
-          expiresAt: { gt: now },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
+    return this.runInTx(async (tx) => {
+      if (typeof tx?.verificationToken?.findFirst === 'function') {
+        const latestToken = await tx.verificationToken.findFirst({
+          where: {
+            userId,
+            purpose,
+            usedAt: null,
+            expiresAt: { gt: now },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
 
-      if (latestToken) {
-        const elapsedMs = now.getTime() - latestToken.createdAt.getTime();
-        const cooldownMs = OTP_COOLDOWN_SECONDS * 1000;
+        if (latestToken) {
+          const elapsedMs = now.getTime() - latestToken.createdAt.getTime();
+          const cooldownMs = OTP_COOLDOWN_SECONDS * 1000;
 
-        if (elapsedMs < cooldownMs) {
-          const remainingSeconds = Math.max(
-            1,
-            Math.ceil((cooldownMs - elapsedMs) / 1000),
-          );
-
-          if (options.strictCooldownThrow) {
-            throw new BadRequestException(
-              `Please wait ${remainingSeconds} seconds before requesting a new code.`,
+          if (elapsedMs < cooldownMs) {
+            const remainingSeconds = Math.max(
+              1,
+              Math.ceil((cooldownMs - elapsedMs) / 1000),
             );
-          }
 
-          return { issued: false, retryAfterSeconds: remainingSeconds };
+            if (options.strictCooldownThrow) {
+              throw new BadRequestException(
+                `Please wait ${remainingSeconds} seconds before requesting a new code.`,
+              );
+            }
+
+            return { issued: false, retryAfterSeconds: remainingSeconds };
+          }
         }
+
+        // Buffer elapsed or no active token: prune prior tokens for this purpose
+        await tx.verificationToken.deleteMany({
+          where: { userId, purpose },
+        });
       }
 
-      // Buffer elapsed or no active token: prune prior tokens for this purpose
-      await this.prisma.verificationToken.deleteMany({
-        where: { userId, purpose },
-      });
-    }
+      const rawCode = String(randomInt(100000, 1000000));
+      const codeHash = createHash('sha256').update(rawCode).digest('hex');
+      const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
 
-    const rawCode = String(randomInt(100000, 1000000));
-    const codeHash = createHash('sha256').update(rawCode).digest('hex');
-    const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
+      if (typeof tx?.verificationToken?.create === 'function') {
+        await tx.verificationToken.create({
+          data: {
+            userId,
+            email: normalizedEmail,
+            codeHash,
+            purpose,
+            expiresAt,
+          },
+        });
+      }
 
-    if (typeof this.prisma?.verificationToken?.create === 'function') {
-      await this.prisma.verificationToken.create({
-        data: {
-          userId,
-          email: normalizedEmail,
-          codeHash,
-          purpose,
-          expiresAt,
-        },
-      });
-    }
-
-    return {
-      issued: true,
-      rawCode,
-      retryAfterSeconds: OTP_COOLDOWN_SECONDS,
-    };
+      return {
+        issued: true,
+        rawCode,
+        retryAfterSeconds: OTP_COOLDOWN_SECONDS,
+      };
+    });
   }
 
   async getSecurityConfig(): Promise<SecurityConfigResponseDto> {
@@ -601,67 +614,82 @@ export class AuthService implements OnModuleInit {
     }
 
     const now = new Date();
-    const tokenRecord = await this.prisma.verificationToken.findFirst({
-      where: {
-        userId: user.id,
-        purpose: 'EMAIL_VERIFICATION',
-        usedAt: null,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
 
-    if (!tokenRecord || tokenRecord.expiresAt < now) {
-      throw new BadRequestException(
-        'Verification code has expired or is invalid. Please request a new code.',
-      );
-    }
-
-    if (tokenRecord.attempts >= 5) {
-      throw new BadRequestException(
-        'Too many invalid verification attempts. Please request a new code.',
-      );
-    }
-
-    const candidateHash = createHash('sha256').update(dto.code.trim()).digest('hex');
-    const isMatch =
-      candidateHash.length === tokenRecord.codeHash.length &&
-      timingSafeEqual(Buffer.from(candidateHash), Buffer.from(tokenRecord.codeHash));
-
-    if (!isMatch) {
-      await this.prisma.verificationToken.update({
-        where: { id: tokenRecord.id },
-        data: { attempts: { increment: 1 } },
+    const { updatedUser, rawToken } = await this.runInTx(async (tx) => {
+      const tokenRecord = await tx.verificationToken.findFirst({
+        where: {
+          userId: user.id,
+          purpose: 'EMAIL_VERIFICATION',
+          usedAt: null,
+        },
+        orderBy: { createdAt: 'desc' },
       });
-      throw new BadRequestException('Invalid 6-digit verification code.');
-    }
 
-    // Mark verified and prune old tokens
-    await this.prisma.verificationToken.update({
-      where: { id: tokenRecord.id },
-      data: { usedAt: now },
-    });
+      if (!tokenRecord || tokenRecord.expiresAt < now) {
+        throw new BadRequestException(
+          'Verification code has expired or is invalid. Please request a new code.',
+        );
+      }
 
-    const updatedUser = await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        emailVerified: true,
-        emailVerifiedAt: now,
-      },
-    });
+      if (tokenRecord.attempts >= 5) {
+        throw new BadRequestException(
+          'Too many invalid verification attempts. Please request a new code.',
+        );
+      }
 
-    await this.prisma.verificationToken.deleteMany({
-      where: { userId: user.id, purpose: 'EMAIL_VERIFICATION' },
-    });
+      const candidateHash = createHash('sha256').update(dto.code.trim()).digest('hex');
+      const isMatch =
+        candidateHash.length === tokenRecord.codeHash.length &&
+        timingSafeEqual(Buffer.from(candidateHash), Buffer.from(tokenRecord.codeHash));
 
-    await this.auditService.record(this.prisma, {
-      actorId: user.id,
-      actorEmail: user.email,
-      actorRole: user.role as any,
-      action: 'AUTH_EMAIL_VERIFIED',
-      entityType: 'AUTH',
-      entityId: user.id,
-      summary: `Email address verified for ${user.email}`,
-      changes: { emailVerified: { from: false, to: true } },
+      if (!isMatch) {
+        // Atomic conditional increment to prevent concurrent attempt exhaustion bypass
+        const updated = await tx.verificationToken.updateMany({
+          where: { id: tokenRecord.id, usedAt: null, attempts: { lt: 5 } },
+          data: { attempts: { increment: 1 } },
+        });
+        if (updated.count === 0) {
+          throw new BadRequestException(
+            'Too many invalid verification attempts. Please request a new code.',
+          );
+        }
+        throw new BadRequestException('Invalid 6-digit verification code.');
+      }
+
+      // Mark verified atomically where usedAt is still null to prevent race condition
+      const markRes = await tx.verificationToken.updateMany({
+        where: { id: tokenRecord.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (markRes.count === 0) {
+        throw new BadRequestException('Verification code already used or expired.');
+      }
+
+      const updatedUser = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          emailVerified: true,
+          emailVerifiedAt: now,
+        },
+      });
+
+      await tx.verificationToken.deleteMany({
+        where: { userId: user.id, purpose: 'EMAIL_VERIFICATION' },
+      });
+
+      await this.auditService.record(tx, {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role as any,
+        action: 'AUTH_EMAIL_VERIFIED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        summary: `Email address verified for ${user.email}`,
+        changes: { emailVerified: { from: false, to: true } },
+      });
+
+      const { rawToken } = await this.generateRefreshToken(updatedUser.id);
+      return { updatedUser, rawToken };
     });
 
     const sanitizedUser = AuthMapper.toUserResponseDto(updatedUser);
@@ -670,7 +698,6 @@ export class AuthService implements OnModuleInit {
       sanitizedUser.email,
       sanitizedUser.role,
     );
-    const { rawToken } = await this.generateRefreshToken(sanitizedUser.id);
 
     return {
       accessToken,
@@ -766,71 +793,87 @@ export class AuthService implements OnModuleInit {
     }
 
     const now = new Date();
-    const tokenRecord = await this.prisma.verificationToken.findFirst({
-      where: {
-        userId: user.id,
-        purpose: 'PASSWORD_RESET',
-        usedAt: null,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
 
-    if (!tokenRecord || tokenRecord.expiresAt < now) {
-      throw new BadRequestException(
-        'Password reset code has expired or is invalid. Please request a new code.',
-      );
-    }
-
-    if (tokenRecord.attempts >= 5) {
-      throw new BadRequestException(
-        'Too many invalid reset attempts. Please request a new password reset code.',
-      );
-    }
-
-    const candidateHash = createHash('sha256').update(dto.code.trim()).digest('hex');
-    const isMatch =
-      candidateHash.length === tokenRecord.codeHash.length &&
-      timingSafeEqual(Buffer.from(candidateHash), Buffer.from(tokenRecord.codeHash));
-
-    if (!isMatch) {
-      await this.prisma.verificationToken.update({
-        where: { id: tokenRecord.id },
-        data: { attempts: { increment: 1 } },
+    await this.runInTx(async (tx) => {
+      const tokenRecord = await tx.verificationToken.findFirst({
+        where: {
+          userId: user.id,
+          purpose: 'PASSWORD_RESET',
+          usedAt: null,
+        },
+        orderBy: { createdAt: 'desc' },
       });
-      throw new BadRequestException('Invalid 6-digit reset code.');
-    }
 
-    const passwordHash = await this.hashPassword(dto.newPassword);
+      if (!tokenRecord || tokenRecord.expiresAt < now) {
+        throw new BadRequestException(
+          'Password reset code has expired or is invalid. Please request a new code.',
+        );
+      }
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        passwordHash,
-        emailVerified: true,
-        emailVerifiedAt: user.emailVerifiedAt || now,
-      },
-    });
+      if (tokenRecord.attempts >= 5) {
+        throw new BadRequestException(
+          'Too many invalid reset attempts. Please request a new password reset code.',
+        );
+      }
 
-    // Revoke all active refresh token families for security
-    await this.prisma.refreshToken.updateMany({
-      where: { userId: user.id, revokedAt: null },
-      data: { revokedAt: now },
-    });
+      const candidateHash = createHash('sha256').update(dto.code.trim()).digest('hex');
+      const isMatch =
+        candidateHash.length === tokenRecord.codeHash.length &&
+        timingSafeEqual(Buffer.from(candidateHash), Buffer.from(tokenRecord.codeHash));
 
-    // Clean up reset tokens
-    await this.prisma.verificationToken.deleteMany({
-      where: { userId: user.id, purpose: 'PASSWORD_RESET' },
-    });
+      if (!isMatch) {
+        const updated = await tx.verificationToken.updateMany({
+          where: { id: tokenRecord.id, usedAt: null, attempts: { lt: 5 } },
+          data: { attempts: { increment: 1 } },
+        });
+        if (updated.count === 0) {
+          throw new BadRequestException(
+            'Too many invalid reset attempts. Please request a new password reset code.',
+          );
+        }
+        throw new BadRequestException('Invalid 6-digit reset code.');
+      }
 
-    await this.auditService.record(this.prisma, {
-      actorId: user.id,
-      actorEmail: user.email,
-      actorRole: user.role as any,
-      action: 'AUTH_PASSWORD_RESET',
-      entityType: 'AUTH',
-      entityId: user.id,
-      summary: `Password reset completed for ${user.email}`,
-      changes: { sessionsRevoked: { from: false, to: true } },
+      const markRes = await tx.verificationToken.updateMany({
+        where: { id: tokenRecord.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (markRes.count === 0) {
+        throw new BadRequestException('Password reset code already used or expired.');
+      }
+
+      const passwordHash = await this.hashPassword(dto.newPassword);
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          emailVerified: true,
+          emailVerifiedAt: user.emailVerifiedAt || now,
+        },
+      });
+
+      // Revoke all active refresh token families for security
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      // Clean up reset tokens
+      await tx.verificationToken.deleteMany({
+        where: { userId: user.id, purpose: 'PASSWORD_RESET' },
+      });
+
+      await this.auditService.record(tx, {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role as any,
+        action: 'AUTH_PASSWORD_RESET',
+        entityType: 'AUTH',
+        entityId: user.id,
+        summary: `Password reset completed for ${user.email}`,
+        changes: { sessionsRevoked: { from: false, to: true } },
+      });
     });
 
     return {
