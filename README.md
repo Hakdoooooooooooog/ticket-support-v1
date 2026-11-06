@@ -13,12 +13,16 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 - **Database-Level Immutability**: Critical audit records are protected by PostgreSQL triggers that reject unauthorized updates or deletions.
 - **Bot Defense & Anti-Abuse**: Cloudflare Turnstile verification with single-use replay protection, remote IP binding, and action context verification across all authentication entry points.
 - **Deferred Staged Registration**: 15-minute isolated staging lifecycle (`StagedRegistration`) guaranteeing unverified emails never persist in production user records or leave unverified orphan data.
-- **Dual-Engine Outbound Email**: Flexible dispatch through either standard SMTP or SendGrid Web API v3 with SendGrid Dynamic Templates (`template_id`) and automatic responsive HTML fallback.
+- **Dual-Engine Outbound Email & Live Customization**: Flexible dispatch through standard SMTP or SendGrid Web API v3, featuring a master delivery toggle, battle-tested Handlebars compilation, `sanitize-html` security, and in-app live Desktop/Mobile previewing.
+- **Categorized Operational Management**: Centralized administrative console partitioned into focused category workspaces (Operational Rules, External Integrations, Email Templates & Layouts) with unified dirty tracking and atomic saves.
 
 ---
 
 ## Key Features
 
+- **Outbound Email Delivery Master Toggle & Safety Interceptor**: Instant delivery toggle in Admin Settings (`smtpEnabled`). When paused, notifications, verification codes, and password resets safely divert to console fallbacks without failing authentication or accumulating external bounce penalties. Direct diagnostic testing enforces safety checks and requires active delivery.
+- **Enterprise Templatable Email Builder & Live Preview**: Complete customizable template engine for all 4 core transactional emails (`TEST_DELIVERY`, `VERIFICATION_CODE`, `PASSWORD_RESET`, `STAFF_INVITE`). Powered by Handlebars, strict HTML sanitization via `sanitize-html`, and CSS inlining via `juice` for bulletproof cross-client rendering. Includes customizable subject lines, headlines, body copy with dynamic variable token chips, brand accent colors, and footer notices with real-time debounced Desktop (580px) and Mobile (360px) preview mockups.
+- **Categorized Operational Settings & Unified Save Dock**: Clean tabbed layout separating **Operational Rules** (workload & SLAs), **External Integrations** (SMTP, Turnstile, Discord), and **Email Templates & Layouts**. Features persistent header save status, tab-level dirty badges, an animated floating bottom dock, and a 3-state save confirmation loop (`Settings Saved!`).
 - **Cloudflare Turnstile Bot Protection**: Managed invisible and interactive bot challenge gate guarding customer registration, login, and forgot-password endpoints against automated credential stuffing and spam. Employs single-use token replay guards, remote IP binding, action validation, auto-reset on submission errors, and seamless development bypass for local seed accounts (`@ticketsupport.local`).
 - **Deferred Staged Registration & OTP Verification**: Staged registration architecture where customer accounts remain in a dedicated `StagedRegistration` table (15-minute TTL) until 6-digit email confirmation codes are verified. Verification codes are secured via keyed HMAC-SHA256 hashes (`${email}:${purpose}:${code}`) to prevent rainbow table attacks, protected by 5-attempt brute-force throttling, 60-second anti-bombing cooldown timers, domain typo assistance (`@gmial.com` -> `@gmail.com`), disposable domain filtering, and smart login redirection.
 - **Multi-Provider Email Delivery (SendGrid v3 & Outbound SMTP)**: Robust email delivery service configurable dynamically in Admin Settings. Supports SendGrid Web API v3 (`https://api.sendgrid.com/v3/mail/send`) with SendGrid Dynamic Templates (`template_id: d-...`), automatic Handlebars dynamic data interpolation (`fullName`, `code`, `expiresInMinutes`, `role`, `inviteCode`, `inviteUrl`, `invitedBy`), built-in styled HTML fallbacks, strict RFC-5322 sender validation, write-only credential redaction, and an administrative test email dispatch tester.
@@ -49,7 +53,7 @@ TicketSupport is an enterprise IT service desk and incident triage platform. It 
 | Layer | Technologies |
 |:---|:---|
 | **Frontend** | Next.js 16 (App Router, Turbopack, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Socket.IO Client, `@marsidev/react-turnstile`, Orval, Zustand, Radix UI, Lucide Icons |
-| **Backend** | NestJS 12 (Node.js ESM), Socket.IO (@nestjs/websockets), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), AWS SDK v3, SendGrid Web API v3, Cloudflare Turnstile API, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
+| **Backend** | NestJS 12 (Node.js ESM), Socket.IO (@nestjs/websockets), Passport JWT, Prisma ORM 7 (`@prisma/adapter-pg`), Handlebars, `sanitize-html`, `juice`, AWS SDK v3, SendGrid Web API v3, Cloudflare Turnstile API, `@nestjs/throttler`, `@nestjs/schedule`, Zod |
 | **Database & Cache** | PostgreSQL 16, Redis 7 (rate limiting & cache) |
 | **Object Storage** | S3 / MinIO (`pgsty/silo`) for encrypted diagnostic attachments |
 | **Tooling & Monorepo** | Turborepo, Docker Compose, Orval OpenAPI code generator |
