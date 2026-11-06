@@ -1,5 +1,7 @@
 # TicketSupport Platform
 
+*Built by Darenz Jasper Hicap, 2026*
+
 TicketSupport is an all-in-one IT service desk and customer support platform designed to bring order, speed, and accountability to technical operations. It bridges the gap between end users needing technical assistance and IT engineering teams resolving incidents, replacing disorganized support channels with a clear, reliable workflow.
 
 ![TicketSupport IT Service Desk Queue](docs/assets/it-service-desk-queue.jpg)
@@ -96,19 +98,6 @@ TicketSupport connects with external providers to manage communications and secu
 | **Transactional Email (SendGrid v3 & Outbound SMTP)** | Dispatches verification codes, password resets, staff invites, and ticket notifications. Includes an administrative safety toggle and live email template previewer. | Fully Supported & Production Ready |
 | **Cloudflare Turnstile** | Guards sign-in, registration, and recovery endpoints against automated bots and credential abuse. | Fully Supported & Production Ready |
 | **Discord Webhooks** | Outbound incident notifications and SLA breach alerts sent to dedicated team channels. | **Work in Progress / Untested** (Currently experimental and under active development) |
-
----
-
-## Product Roadmap & Upcoming Milestones
-
-TicketSupport is an actively evolving platform. Planned upcoming milestones include:
-
-| Milestone | Description | Operational Focus |
-|:---|:---|:---|
-| **Outbound Discord Webhook Pipeline** | Finalizing and stress-testing automated incident broadcasts and SLA breach warnings into team Discord channels. | Team Alerting |
-| **Multi-Language Knowledge Base** | Article localization supporting multi-lingual deflection and regional customer support portals. | Global Accessibility |
-| **Automated SLA Escalation Rules** | Configurable reassignment workflows that automatically re-route unacknowledged tickets to secondary on-call engineers. | SLA Enforcement |
-| **Additional Email Delivery Providers** | Native API drivers for Amazon SES and Postmark alongside existing SendGrid and SMTP support. | Infrastructure Flexibility |
 
 ---
 
@@ -229,3 +218,11 @@ npm run typecheck
 # Run linting
 npm run lint
 ```
+
+---
+
+## License
+
+This project is protected by a proprietary, source-available license. The codebase is publicly viewable for portfolio demonstration, educational, and architectural review purposes only. The copyright holder (**Darenz Jasper Hicap**) retains the sole and exclusive right to market, monetize, commercialize, or offer this platform as a service. Unauthorized copying, commercial deployment, marketing, or redistribution of this software is strictly prohibited.
+
+For complete terms and conditions, please see the [LICENSE](LICENSE) file.
