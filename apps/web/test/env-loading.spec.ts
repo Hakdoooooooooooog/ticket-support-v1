@@ -46,4 +46,15 @@ describe('Root .env Loading & Monorepo Start Command Invariants', () => {
     expect(content.scripts.start).toBe('node dist/main');
     expect(content.scripts['start:prod']).toBe('node dist/main');
   });
+
+  it('verifies apps/web package.json defines standalone production start script', () => {
+    const webPkgPath = path.resolve(process.cwd(), 'package.json');
+    const content = JSON.parse(fs.readFileSync(webPkgPath, 'utf8'));
+
+    expect(content.scripts.start).toBe('node scripts/start-standalone.mjs');
+    expect(content.scripts['start:prod']).toBe('node scripts/start-standalone.mjs');
+
+    const runnerScript = path.resolve(process.cwd(), 'scripts/start-standalone.mjs');
+    expect(fs.existsSync(runnerScript)).toBe(true);
+  });
 });
