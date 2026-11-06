@@ -49,9 +49,16 @@ export function TicketCommentThread({
   const renderCommentCard = (comment: TicketComment, isLatest = false) => {
     const parsed = parseTimelineComment(comment.content);
     const commentAttachmentKey = `comment:${comment.id}`;
-    const decryptedCommentImg = decryptedAttachments[commentAttachmentKey];
-    const isLoadingCommentImg = Boolean(loadingAttachmentKeys[commentAttachmentKey]);
-    const isCommentImgHidden = Boolean(hiddenAttachmentKeys[commentAttachmentKey]);
+    const altCommentKey = `${ticketId}_comment_${comment.id}`;
+    const decryptedCommentImg =
+      decryptedAttachments[commentAttachmentKey] ||
+      decryptedAttachments[altCommentKey];
+    const isLoadingCommentImg =
+      Boolean(loadingAttachmentKeys[commentAttachmentKey]) ||
+      Boolean(loadingAttachmentKeys[altCommentKey]);
+    const isCommentImgHidden =
+      Boolean(hiddenAttachmentKeys[commentAttachmentKey]) ||
+      Boolean(hiddenAttachmentKeys[altCommentKey]);
 
     const cardTone = comment.isInternal
       ? 'bg-amber-50 dark:bg-amber-500/10 border-dashed border-amber-400/70 text-amber-950 dark:text-amber-100'

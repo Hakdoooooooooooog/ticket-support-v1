@@ -280,8 +280,9 @@ export const useTicketsStore = create<TicketsState>()(
 
       loadTicketAttachment: async (ticketId: string) => {
         const key = `ticket:${ticketId}`;
+        const altKey = `${ticketId}_ticket`;
         const state = get();
-        if (state.decryptedAttachments[key] || state.loadingAttachmentKeys[key]) {
+        if (state.decryptedAttachments[key] || state.decryptedAttachments[altKey] || state.loadingAttachmentKeys[key]) {
           return;
         }
 
@@ -289,6 +290,7 @@ export const useTicketsStore = create<TicketsState>()(
           loadingAttachmentKeys: {
             ...get().loadingAttachmentKeys,
             [key]: true,
+            [altKey]: true,
           },
         });
 
@@ -298,6 +300,7 @@ export const useTicketsStore = create<TicketsState>()(
             decryptedAttachments: {
               ...get().decryptedAttachments,
               [key]: result,
+              [altKey]: result,
             },
           });
         } catch {
@@ -307,6 +310,7 @@ export const useTicketsStore = create<TicketsState>()(
             loadingAttachmentKeys: {
               ...get().loadingAttachmentKeys,
               [key]: false,
+              [altKey]: false,
             },
           });
         }
@@ -314,8 +318,9 @@ export const useTicketsStore = create<TicketsState>()(
 
       loadCommentAttachment: async (ticketId: string, commentId: string) => {
         const key = `comment:${commentId}`;
+        const altKey = `${ticketId}_comment_${commentId}`;
         const state = get();
-        if (state.decryptedAttachments[key] || state.loadingAttachmentKeys[key]) {
+        if (state.decryptedAttachments[key] || state.decryptedAttachments[altKey] || state.loadingAttachmentKeys[key]) {
           return;
         }
 
@@ -323,6 +328,7 @@ export const useTicketsStore = create<TicketsState>()(
           loadingAttachmentKeys: {
             ...get().loadingAttachmentKeys,
             [key]: true,
+            [altKey]: true,
           },
         });
 
@@ -332,6 +338,7 @@ export const useTicketsStore = create<TicketsState>()(
             decryptedAttachments: {
               ...get().decryptedAttachments,
               [key]: result,
+              [altKey]: result,
             },
           });
         } catch {
@@ -341,6 +348,7 @@ export const useTicketsStore = create<TicketsState>()(
             loadingAttachmentKeys: {
               ...get().loadingAttachmentKeys,
               [key]: false,
+              [altKey]: false,
             },
           });
         }

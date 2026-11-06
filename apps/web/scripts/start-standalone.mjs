@@ -26,6 +26,31 @@ if (!serverJs) {
 
 const standaloneAppDir = path.dirname(serverJs);
 
+// Load root .env file so standalone server and runtime receive all environment variables
+const monorepoRoot = path.resolve(webRoot, '../..');
+const rootEnvPath = path.join(monorepoRoot, '.env');
+const envVars = { ...process.env };
+
+if (fs.existsSync(rootEnvPath)) {
+  const content = fs.readFileSync(rootEnvPath, 'utf8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIdx = line.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = line.slice(0, eqIdx).trim();
+    let val = line.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    envVars[key] = val;
+    process.env[key] = val;
+  }
+}
+
 // Next.js standalone does not automatically copy .next/static or public folders.
 // Copy them to ensure CSS, JS chunks, and public assets are properly served.
 const staticSrc = path.join(webRoot, '.next', 'static');
@@ -48,7 +73,7 @@ const hostname = process.env.HOSTNAME || '0.0.0.0';
 const child = spawn(process.execPath, [serverJs], {
   cwd: standaloneAppDir,
   env: {
-    ...process.env,
+    ...envVars,
     NODE_ENV: 'production',
     PORT: port,
     HOSTNAME: hostname,

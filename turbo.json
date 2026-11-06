@@ -2,6 +2,21 @@
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
   "globalDependencies": [".env"],
+  "globalEnv": [
+    "NEXT_PUBLIC_API_URL",
+    "NEXT_PUBLIC_ATTACHMENT_KEY",
+    "NODE_ENV"
+  ],
+  "globalPassThroughEnv": [
+    "NEXT_PUBLIC_API_URL",
+    "NEXT_PUBLIC_ATTACHMENT_KEY",
+    "NODE_ENV",
+    "PORT",
+    "JWT_SECRET",
+    "DATABASE_URL",
+    "S3_ENDPOINT",
+    "REDIS_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

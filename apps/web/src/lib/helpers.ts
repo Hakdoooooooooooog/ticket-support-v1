@@ -773,7 +773,10 @@ export interface DecryptedAttachmentResult {
   dataUrl: string;
 }
 
-const ATTACHMENT_TRANSPORT_SECRET = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+function getAttachmentKey(): string {
+  const secret = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+  return secret?.trim() || '';
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -794,7 +797,8 @@ function base64ToBytes(base64: string): Uint8Array {
 }
 
 async function deriveBrowserAesKey(): Promise<CryptoKey> {
-  if (!ATTACHMENT_TRANSPORT_SECRET || !ATTACHMENT_TRANSPORT_SECRET.trim()) {
+  const secret = getAttachmentKey();
+  if (!secret) {
     throw new Error(
       'NEXT_PUBLIC_ATTACHMENT_KEY environment variable is required and not configured',
     );
@@ -802,7 +806,7 @@ async function deriveBrowserAesKey(): Promise<CryptoKey> {
   const encoder = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.digest(
     'SHA-256',
-    encoder.encode(ATTACHMENT_TRANSPORT_SECRET.trim()),
+    encoder.encode(secret),
   );
   return window.crypto.subtle.importKey(
     'raw',

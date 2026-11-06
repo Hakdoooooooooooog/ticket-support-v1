@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
-import { loadEnvConfig } from "@next/env";
 import fs from "node:fs";
 import path from "node:path";
 
-function loadMonorepoEnv(): Record<string, string> {
+function loadMonorepoRootEnv(): Record<string, string> {
   const candidateRoots = [
     path.resolve(process.cwd(), "../.."),
     path.resolve(process.cwd(), ".."),
@@ -11,19 +10,38 @@ function loadMonorepoEnv(): Record<string, string> {
   ];
 
   const monorepoRoot = candidateRoots.find((dir) => fs.existsSync(path.join(dir, ".env"))) || process.cwd();
-  const loaded = loadEnvConfig(monorepoRoot);
-
+  const envFilePath = path.join(monorepoRoot, ".env");
   const envMap: Record<string, string> = {};
-  const combined = { ...loaded.combinedEnv, ...process.env };
-  for (const [key, val] of Object.entries(combined)) {
-    if (key.startsWith("NEXT_PUBLIC_") && typeof val === "string") {
+
+  if (!fs.existsSync(envFilePath)) {
+    return envMap;
+  }
+
+  const content = fs.readFileSync(envFilePath, "utf8");
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eqIdx = line.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = line.slice(0, eqIdx).trim();
+    let val = line.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    // Explicitly inject into process.env so Turbopack compiler can inline NEXT_PUBLIC_* variables
+    process.env[key] = val;
+    if (key.startsWith("NEXT_PUBLIC_")) {
       envMap[key] = val;
     }
   }
+
   return envMap;
 }
 
-const rootPublicEnv = loadMonorepoEnv();
+const rootPublicEnv = loadMonorepoRootEnv();
 
 const nextConfig: NextConfig = {
   output: "standalone",
