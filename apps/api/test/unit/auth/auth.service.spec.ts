@@ -481,6 +481,71 @@ describe('AuthService', () => {
         }),
       );
     });
+
+    it('should reject if verification code has expired', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-to-verify',
+        email: 'verify@example.com',
+        emailVerified: false,
+      });
+
+      prisma.verificationToken.findFirst.mockResolvedValue({
+        id: 'vt-expired',
+        userId: 'user-to-verify',
+        codeHash: createHash('sha256').update('123456').digest('hex'),
+        attempts: 0,
+        expiresAt: new Date(Date.now() - 1000), // Expired 1 second ago
+      });
+
+      await expect(
+        service.verifyEmail({ email: 'verify@example.com', code: '123456' }),
+      ).rejects.toThrow(/expired or is invalid/i);
+    });
+
+    it('should reject if max attempts (5) have been exceeded', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-to-verify',
+        email: 'verify@example.com',
+        emailVerified: false,
+      });
+
+      prisma.verificationToken.findFirst.mockResolvedValue({
+        id: 'vt-throttled',
+        userId: 'user-to-verify',
+        codeHash: createHash('sha256').update('123456').digest('hex'),
+        attempts: 5, // Exhausted
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+
+      await expect(
+        service.verifyEmail({ email: 'verify@example.com', code: '123456' }),
+      ).rejects.toThrow(/too many invalid verification attempts/i);
+    });
+
+    it('should reject if token was consumed concurrently by another request (race condition guard)', async () => {
+      const codeHash = createHash('sha256').update('123456').digest('hex');
+
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-to-verify',
+        email: 'verify@example.com',
+        emailVerified: false,
+      });
+
+      prisma.verificationToken.findFirst.mockResolvedValue({
+        id: 'vt-concurrent',
+        userId: 'user-to-verify',
+        codeHash,
+        attempts: 0,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+
+      // Simulate concurrent winner: updateMany returned 0 affected rows because another request marked it usedAt
+      prisma.verificationToken.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(
+        service.verifyEmail({ email: 'verify@example.com', code: '123456' }),
+      ).rejects.toThrow(/already used or expired/i);
+    });
   });
 
   describe('resendVerification', () => {
@@ -596,6 +661,80 @@ describe('AuthService', () => {
           actorEmail: 'reset@example.com',
         }),
       );
+    });
+
+    it('should reject resetPassword if code has expired', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-reset',
+        email: 'reset@example.com',
+        role: 'CUSTOMER',
+      });
+
+      prisma.verificationToken.findFirst.mockResolvedValue({
+        id: 'vt-pw-expired',
+        userId: 'user-reset',
+        codeHash: createHash('sha256').update('654321').digest('hex'),
+        attempts: 0,
+        expiresAt: new Date(Date.now() - 5000), // Expired
+      });
+
+      await expect(
+        service.resetPassword({
+          email: 'reset@example.com',
+          code: '654321',
+          newPassword: 'NewPassword123!',
+        }),
+      ).rejects.toThrow(/expired or is invalid/i);
+    });
+
+    it('should reject resetPassword if attempts limit is reached', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-reset',
+        email: 'reset@example.com',
+        role: 'CUSTOMER',
+      });
+
+      prisma.verificationToken.findFirst.mockResolvedValue({
+        id: 'vt-pw-max',
+        userId: 'user-reset',
+        codeHash: createHash('sha256').update('654321').digest('hex'),
+        attempts: 5,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+
+      await expect(
+        service.resetPassword({
+          email: 'reset@example.com',
+          code: '654321',
+          newPassword: 'NewPassword123!',
+        }),
+      ).rejects.toThrow(/too many invalid reset attempts/i);
+    });
+
+    it('should reject resetPassword if token was consumed concurrently', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-reset',
+        email: 'reset@example.com',
+        role: 'CUSTOMER',
+      });
+
+      prisma.verificationToken.findFirst.mockResolvedValue({
+        id: 'vt-pw-race',
+        userId: 'user-reset',
+        codeHash: createHash('sha256').update('654321').digest('hex'),
+        attempts: 0,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+
+      prisma.verificationToken.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(
+        service.resetPassword({
+          email: 'reset@example.com',
+          code: '654321',
+          newPassword: 'NewPassword123!',
+        }),
+      ).rejects.toThrow(/already used or expired/i);
     });
   });
 

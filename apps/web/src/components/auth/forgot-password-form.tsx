@@ -14,11 +14,11 @@ import { OtpCodeInput } from './otp-code-input';
 import { TurnstileWidget } from './turnstile-widget';
 import { toast } from '../../store/toast.store';
 
-const step1Schema = z.object({
+export const forgotPasswordStep1Schema = z.object({
   email: z.email({ message: 'Please enter a valid email address.' }),
 });
 
-const step2Schema = z
+export const forgotPasswordStep2Schema = z
   .object({
     code: z.string().trim().regex(/^\d{6}$/, 'Please enter the full 6-digit reset code.'),
     newPassword: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
@@ -29,8 +29,8 @@ const step2Schema = z
     path: ['confirmPassword'],
   });
 
-type Step1Values = z.infer<typeof step1Schema>;
-type Step2Values = z.infer<typeof step2Schema>;
+export type ForgotPasswordStep1Values = z.infer<typeof forgotPasswordStep1Schema>;
+export type ForgotPasswordStep2Values = z.infer<typeof forgotPasswordStep2Schema>;
 
 interface ForgotPasswordFormProps {
   onBackToLogin: () => void;
@@ -52,13 +52,13 @@ export function ForgotPasswordForm({
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const formStep1 = useForm<Step1Values>({
-    resolver: zodResolver(step1Schema),
+  const formStep1 = useForm<ForgotPasswordStep1Values>({
+    resolver: zodResolver(forgotPasswordStep1Schema),
     defaultValues: { email: '' },
   });
 
-  const formStep2 = useForm<Step2Values>({
-    resolver: zodResolver(step2Schema),
+  const formStep2 = useForm<ForgotPasswordStep2Values>({
+    resolver: zodResolver(forgotPasswordStep2Schema),
     defaultValues: { code: '', newPassword: '', confirmPassword: '' },
   });
 
@@ -89,7 +89,7 @@ export function ForgotPasswordForm({
     return () => clearInterval(timer);
   }, [step, countdown]);
 
-  const onStep1Submit = async (values: Step1Values) => {
+  const onStep1Submit = async (values: ForgotPasswordStep1Values) => {
     if (requiresTurnstile && !cfToken) {
       setErrorMessage('Please complete the security bot verification.');
       return;
@@ -119,7 +119,7 @@ export function ForgotPasswordForm({
     }
   };
 
-  const onStep2Submit = async (values: Step2Values) => {
+  const onStep2Submit = async (values: ForgotPasswordStep2Values) => {
     setErrorMessage(null);
 
     try {
