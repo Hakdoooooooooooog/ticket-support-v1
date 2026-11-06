@@ -42,11 +42,16 @@ export const operationalSettingsFormSchema = z.object({
   turnstileEnabled: z.boolean(),
   turnstileSiteKey: z.string().optional(),
   turnstileSecretKey: z.string().optional(),
+  emailProvider: z.enum(['smtp', 'sendgrid']),
   smtpHost: z.string().optional(),
   smtpPort: z.number().int().min(1).max(65535),
   smtpUser: z.string().optional(),
   smtpPass: z.string().optional(),
   smtpFrom: z.string().optional(),
+  sendgridApiKey: z.string().optional(),
+  sendgridVerifyTemplateId: z.string().optional(),
+  sendgridResetTemplateId: z.string().optional(),
+  sendgridInviteTemplateId: z.string().optional(),
 });
 
 export type OperationalSettingsFormValues = z.infer<
@@ -69,7 +74,9 @@ export function AdminOperationalSettings() {
 
   const [hasTurnstileSecretKey, setHasTurnstileSecretKey] = useState(false);
   const [hasSmtpPass, setHasSmtpPass] = useState(false);
+  const [hasSendgridApiKey, setHasSendgridApiKey] = useState(false);
   const [isTestEmailOpen, setIsTestEmailOpen] = useState(false);
+  const [showSendgridTemplates, setShowSendgridTemplates] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
@@ -81,6 +88,7 @@ export function AdminOperationalSettings() {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<OperationalSettingsFormValues>({
     resolver: zodResolver(operationalSettingsFormSchema),
@@ -95,11 +103,16 @@ export function AdminOperationalSettings() {
       turnstileEnabled: false,
       turnstileSiteKey: '',
       turnstileSecretKey: '',
+      emailProvider: 'smtp',
       smtpHost: '',
       smtpPort: 587,
       smtpUser: '',
       smtpPass: '',
       smtpFrom: '',
+      sendgridApiKey: '',
+      sendgridVerifyTemplateId: '',
+      sendgridResetTemplateId: '',
+      sendgridInviteTemplateId: '',
     },
   });
 
@@ -122,16 +135,24 @@ export function AdminOperationalSettings() {
         turnstileEnabled: s.turnstileEnabled ?? false,
         turnstileSiteKey: s.turnstileSiteKey ?? '',
         turnstileSecretKey: '',
+        emailProvider: s.emailProvider === 'sendgrid' ? 'sendgrid' : 'smtp',
         smtpHost: s.smtpHost ?? '',
         smtpPort: s.smtpPort ?? 587,
         smtpUser: s.smtpUser ?? '',
         smtpPass: '',
         smtpFrom: s.smtpFrom ?? '',
+        sendgridApiKey: '',
+        sendgridVerifyTemplateId: s.sendgridVerifyTemplateId ?? '',
+        sendgridResetTemplateId: s.sendgridResetTemplateId ?? '',
+        sendgridInviteTemplateId: s.sendgridInviteTemplateId ?? '',
       });
       setHasTurnstileSecretKey(Boolean(s.hasTurnstileSecretKey));
       setHasSmtpPass(Boolean(s.hasSmtpPass));
+      setHasSendgridApiKey(Boolean(s.hasSendgridApiKey));
     }
   }, [rawSettings, reset]);
+
+  const selectedProvider = watch('emailProvider') || 'smtp';
 
   const onValidSettingsSubmit = async (data: OperationalSettingsFormValues) => {
     setFeedback(null);
@@ -170,10 +191,14 @@ export function AdminOperationalSettings() {
         discordRedactPii: data.discordRedactPii,
         turnstileEnabled: data.turnstileEnabled,
         turnstileSiteKey: trimmedSiteKey || null,
+        emailProvider: data.emailProvider,
         smtpHost: (data.smtpHost || '').trim() || null,
         smtpPort: Number(data.smtpPort) || 587,
         smtpUser: (data.smtpUser || '').trim() || null,
         smtpFrom: (data.smtpFrom || '').trim() || null,
+        sendgridVerifyTemplateId: (data.sendgridVerifyTemplateId || '').trim() || null,
+        sendgridResetTemplateId: (data.sendgridResetTemplateId || '').trim() || null,
+        sendgridInviteTemplateId: (data.sendgridInviteTemplateId || '').trim() || null,
       };
 
       // Write-only preservation: only send secrets if explicitly modified
@@ -183,6 +208,10 @@ export function AdminOperationalSettings() {
       const trimmedSmtpPass = (data.smtpPass || '').trim();
       if (trimmedSmtpPass) {
         payload.smtpPass = trimmedSmtpPass;
+      }
+      const trimmedSendgridApiKey = (data.sendgridApiKey || '').trim();
+      if (trimmedSendgridApiKey) {
+        payload.sendgridApiKey = trimmedSendgridApiKey;
       }
 
       await updateSettingsMutation.mutateAsync({
@@ -398,81 +427,235 @@ export function AdminOperationalSettings() {
               ) : null}
             </AnimatePresence>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor="smtpHost" className="text-xs font-semibold">
-                  SMTP Host
-                </Label>
-                <Input
-                  id="smtpHost"
-                  type="text"
-                  placeholder="smtp.mailgun.org / smtp.sendgrid.net"
-                  {...register('smtpHost')}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="smtpPort" className="text-xs font-semibold">
-                  SMTP Port
-                </Label>
-                <Input
-                  id="smtpPort"
-                  type="number"
-                  placeholder="587"
-                  {...register('smtpPort', { valueAsNumber: true })}
-                  className="h-8 text-xs font-mono"
-                />
-                {errors.smtpPort?.message && (
-                  <p className="text-[11px] text-rose-600">{errors.smtpPort.message}</p>
-                )}
+            {/* Email Provider Mode Selector */}
+            <div className="space-y-1.5 pt-1">
+              <Label className="text-xs font-semibold">Delivery Mechanism</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 rounded-xl bg-spruce-100/70 dark:bg-spruce-900/50 border border-spruce-200 dark:border-spruce-800">
+                <button
+                  type="button"
+                  onClick={() => setValue('emailProvider', 'smtp')}
+                  className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                    selectedProvider === 'smtp'
+                      ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-sm'
+                      : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white'
+                  }`}
+                >
+                  Standard Outbound SMTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setValue('emailProvider', 'sendgrid')}
+                  className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                    selectedProvider === 'sendgrid'
+                      ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-sm'
+                      : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white'
+                  }`}
+                >
+                  SendGrid Web API v3
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="smtpUser" className="text-xs font-semibold">
-                  SMTP Username
-                </Label>
-                <Input
-                  id="smtpUser"
-                  type="text"
-                  placeholder="postmaster@company.com"
-                  {...register('smtpUser')}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
+            {selectedProvider === 'sendgrid' ? (
+              <div className="space-y-4 pt-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="sendgridApiKey" className="text-xs font-semibold">
+                    SendGrid API Key (Write-Only)
+                  </Label>
+                  <Input
+                    id="sendgridApiKey"
+                    type="password"
+                    placeholder={
+                      hasSendgridApiKey
+                        ? '•••••••••••• (configured - leave empty to keep)'
+                        : 'SG.xxxxxxxxxxxxxxxxxxxxxxxx...'
+                    }
+                    {...register('sendgridApiKey')}
+                    className="h-8 text-xs font-mono"
+                  />
+                  <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                    SendGrid requires a Mail Send API Key starting with <code className="font-mono text-[10px]">SG.</code> from your SendGrid API Keys dashboard.
+                  </p>
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="smtpPass" className="text-xs font-semibold">
-                  SMTP Password (Write-Only)
-                </Label>
-                <Input
-                  id="smtpPass"
-                  type="password"
-                  placeholder={
-                    hasSmtpPass
-                      ? '•••••••••••• (configured - leave empty to keep)'
-                      : 'Enter SMTP password'
-                  }
-                  {...register('smtpPass')}
-                  className="h-8 text-xs font-mono"
-                />
-              </div>
-            </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="smtpFrom" className="text-xs font-semibold">
+                    Sender Address (From)
+                  </Label>
+                  <Input
+                    id="smtpFrom"
+                    type="text"
+                    placeholder="TicketSupport <verified@company.com>"
+                    {...register('smtpFrom')}
+                    className="h-8 text-xs font-mono"
+                  />
+                  <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                    Must match a verified Single Sender Identity or Authenticated Domain in SendGrid (e.g. <code className="font-mono text-[10px]">Support &lt;verified@domain.com&gt;</code>).
+                  </p>
+                </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="smtpFrom" className="text-xs font-semibold">
-                Sender Address (From)
-              </Label>
-              <Input
-                id="smtpFrom"
-                type="text"
-                placeholder="TicketSupport <no-reply@company.com>"
-                {...register('smtpFrom')}
-                className="h-8 text-xs"
-              />
-            </div>
+                {/* Collapsible SendGrid Dynamic Templates */}
+                <div className="pt-3 border-t border-spruce-100 dark:border-spruce-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-semibold text-spruce-900 dark:text-spruce-100">
+                        SendGrid Dynamic Templates (Optional)
+                      </h4>
+                      <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                        Leave blank to automatically use TicketSupport&apos;s built-in styled HTML templates.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowSendgridTemplates(!showSendgridTemplates)}
+                      className="text-xs h-7 px-2"
+                    >
+                      {showSendgridTemplates ? 'Hide Template IDs' : 'Configure Template IDs'}
+                    </Button>
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    {showSendgridTemplates ? (
+                      <motion.div
+                        key="sendgrid-template-ids"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="space-y-3 pt-1 overflow-hidden"
+                      >
+                        <div className="space-y-1">
+                          <Label htmlFor="sendgridVerifyTemplateId" className="text-xs font-medium">
+                            Verification OTP Template ID (<code className="font-mono">d-...</code>)
+                          </Label>
+                          <Input
+                            id="sendgridVerifyTemplateId"
+                            type="text"
+                            placeholder="d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                            {...register('sendgridVerifyTemplateId')}
+                            className="h-8 text-xs font-mono"
+                          />
+                          <p className="text-[10px] text-spruce-500">
+                            Available Handlebars tags: <code className="font-mono">{'{{fullName}}'}</code>, <code className="font-mono">{'{{code}}'}</code>, <code className="font-mono">{'{{expiresInMinutes}}'}</code>
+                          </p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label htmlFor="sendgridResetTemplateId" className="text-xs font-medium">
+                            Password Reset Template ID (<code className="font-mono">d-...</code>)
+                          </Label>
+                          <Input
+                            id="sendgridResetTemplateId"
+                            type="text"
+                            placeholder="d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                            {...register('sendgridResetTemplateId')}
+                            className="h-8 text-xs font-mono"
+                          />
+                          <p className="text-[10px] text-spruce-500">
+                            Available Handlebars tags: <code className="font-mono">{'{{fullName}}'}</code>, <code className="font-mono">{'{{code}}'}</code>, <code className="font-mono">{'{{expiresInMinutes}}'}</code>
+                          </p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label htmlFor="sendgridInviteTemplateId" className="text-xs font-medium">
+                            Staff Invitation Template ID (<code className="font-mono">d-...</code>)
+                          </Label>
+                          <Input
+                            id="sendgridInviteTemplateId"
+                            type="text"
+                            placeholder="d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                            {...register('sendgridInviteTemplateId')}
+                            className="h-8 text-xs font-mono"
+                          />
+                          <p className="text-[10px] text-spruce-500">
+                            Available Handlebars tags: <code className="font-mono">{'{{role}}'}</code>, <code className="font-mono">{'{{inviteCode}}'}</code>, <code className="font-mono">{'{{inviteUrl}}'}</code>, <code className="font-mono">{'{{invitedBy}}'}</code>
+                          </p>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 pt-2">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="space-y-1.5 md:col-span-2">
+                    <Label htmlFor="smtpHost" className="text-xs font-semibold">
+                      SMTP Host
+                    </Label>
+                    <Input
+                      id="smtpHost"
+                      type="text"
+                      placeholder="smtp.mailgun.org / smtp.gmail.com"
+                      {...register('smtpHost')}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="smtpPort" className="text-xs font-semibold">
+                      SMTP Port
+                    </Label>
+                    <Input
+                      id="smtpPort"
+                      type="number"
+                      placeholder="587"
+                      {...register('smtpPort', { valueAsNumber: true })}
+                      className="h-8 text-xs font-mono"
+                    />
+                    {errors.smtpPort?.message && (
+                      <p className="text-[11px] text-rose-600">{errors.smtpPort.message}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="smtpUser" className="text-xs font-semibold">
+                      SMTP Username
+                    </Label>
+                    <Input
+                      id="smtpUser"
+                      type="text"
+                      placeholder="postmaster@company.com"
+                      {...register('smtpUser')}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="smtpPass" className="text-xs font-semibold">
+                      SMTP Password (Write-Only)
+                    </Label>
+                    <Input
+                      id="smtpPass"
+                      type="password"
+                      placeholder={
+                        hasSmtpPass
+                          ? '•••••••••••• (configured - leave empty to keep)'
+                          : 'Enter SMTP password'
+                      }
+                      {...register('smtpPass')}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="smtpFrom" className="text-xs font-semibold">
+                    Sender Address (From)
+                  </Label>
+                  <Input
+                    id="smtpFrom"
+                    type="text"
+                    placeholder="TicketSupport <no-reply@company.com>"
+                    {...register('smtpFrom')}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 

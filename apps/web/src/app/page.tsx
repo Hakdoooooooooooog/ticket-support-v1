@@ -348,6 +348,7 @@ function AuthContainer() {
                     }
                   }}
                   onBackToLogin={() => setMode("login")}
+                  onEditRegistration={() => setMode("register")}
                 />
               </motion.div>
             ) : (

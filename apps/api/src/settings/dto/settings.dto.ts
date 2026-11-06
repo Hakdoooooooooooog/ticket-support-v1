@@ -52,6 +52,25 @@ export const updateOperationalSettingsSchema = z.object({
     .union([z.string().trim(), z.literal(''), z.null()])
     .transform((val) => (!val ? null : val))
     .optional(),
+
+  // Multi-provider email & SendGrid Dynamic Templates
+  emailProvider: z.enum(['smtp', 'sendgrid']).optional(),
+  sendgridApiKey: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  sendgridVerifyTemplateId: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  sendgridResetTemplateId: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
+  sendgridInviteTemplateId: z
+    .union([z.string().trim(), z.literal(''), z.null()])
+    .transform((val) => (!val ? null : val))
+    .optional(),
 });
 
 export class UpdateOperationalSettingsDto extends createZodDto(
@@ -83,6 +102,11 @@ export const operationalSettingsResponseSchema = z.object({
   smtpUser: z.string().nullable(),
   hasSmtpPass: z.boolean(),
   smtpFrom: z.string().nullable(),
+  emailProvider: z.enum(['smtp', 'sendgrid']),
+  hasSendgridApiKey: z.boolean(),
+  sendgridVerifyTemplateId: z.string().nullable(),
+  sendgridResetTemplateId: z.string().nullable(),
+  sendgridInviteTemplateId: z.string().nullable(),
   updatedAt: z.string(),
   createdAt: z.string(),
 });

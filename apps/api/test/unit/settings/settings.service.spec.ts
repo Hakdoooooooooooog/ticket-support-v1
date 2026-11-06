@@ -28,6 +28,11 @@ describe('SettingsService', () => {
     smtpUser: null,
     smtpPass: null,
     smtpFrom: null,
+    emailProvider: 'smtp',
+    sendgridApiKey: null,
+    sendgridVerifyTemplateId: null,
+    sendgridResetTemplateId: null,
+    sendgridInviteTemplateId: null,
     updatedAt: new Date('2026-11-06T00:00:00.000Z'),
     createdAt: new Date('2026-11-06T00:00:00.000Z'),
   };
@@ -178,5 +183,45 @@ describe('SettingsService', () => {
     );
     expect(res.recipient).toBe('test@recipient.com');
     expect(res.transport).toBe('console-preview');
+  });
+
+  it('updates SendGrid provider, template IDs, redacts sendgridApiKey in audit diff, and never leaks raw key', async () => {
+    const updatedSendgrid = {
+      ...mockSettings,
+      emailProvider: 'sendgrid',
+      sendgridApiKey: 'SG.secret_api_key',
+      sendgridVerifyTemplateId: 'd-verify123',
+      sendgridResetTemplateId: 'd-reset456',
+      sendgridInviteTemplateId: 'd-invite789',
+    };
+    vi.mocked(prisma.systemSettings.update).mockResolvedValue(updatedSendgrid as any);
+
+    const result = await service.updateSettings(
+      {
+        emailProvider: 'sendgrid',
+        sendgridApiKey: 'SG.secret_api_key',
+        sendgridVerifyTemplateId: 'd-verify123',
+        sendgridResetTemplateId: 'd-reset456',
+        sendgridInviteTemplateId: 'd-invite789',
+      } as any,
+      { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+    );
+
+    expect((result as any).sendgridApiKey).toBeUndefined();
+    expect(result.hasSendgridApiKey).toBe(true);
+    expect(result.emailProvider).toBe('sendgrid');
+    expect(result.sendgridVerifyTemplateId).toBe('d-verify123');
+    expect(result.sendgridResetTemplateId).toBe('d-reset456');
+    expect(result.sendgridInviteTemplateId).toBe('d-invite789');
+
+    expect(auditService.record).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({
+        changes: expect.objectContaining({
+          sendgridApiKey: { from: '[REDACTED]', to: '[REDACTED]' },
+          emailProvider: { from: 'smtp', to: 'sendgrid' },
+        }),
+      }),
+    );
   });
 });

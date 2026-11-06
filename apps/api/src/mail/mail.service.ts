@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
@@ -6,8 +6,18 @@ import { PrismaService } from '../database/prisma.service.js';
 
 export interface EmailDeliveryResult {
   delivered: boolean;
-  transport: 'smtp' | 'console-fallback';
+  transport: 'smtp' | 'sendgrid-api' | 'console-fallback';
   messageId?: string;
+}
+
+export interface SendMailOptions {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  templateId?: string | null;
+  dynamicTemplateData?: Record<string, unknown>;
+  strictThrow?: boolean;
 }
 
 @Injectable()
@@ -31,10 +41,36 @@ export class MailService {
       // Ignore fallback when settings table not initialized
     }
 
-    const host = settings?.smtpHost || this.configService.get<string>('SMTP_HOST') || process.env.SMTP_HOST;
-    const port = settings?.smtpPort || Number(this.configService.get<string>('SMTP_PORT')) || Number(process.env.SMTP_PORT) || 587;
-    const user = settings?.smtpUser || this.configService.get<string>('SMTP_USER') || process.env.SMTP_USER;
-    const pass = settings?.smtpPass || this.configService.get<string>('SMTP_PASS') || process.env.SMTP_PASS;
+    const emailProvider: 'smtp' | 'sendgrid' =
+      settings?.emailProvider === 'sendgrid' ? 'sendgrid' : 'smtp';
+
+    const sendgridApiKey =
+      settings?.sendgridApiKey ||
+      this.configService.get<string>('SENDGRID_API_KEY') ||
+      process.env.SENDGRID_API_KEY ||
+      null;
+
+    const sendgridVerifyTemplateId = settings?.sendgridVerifyTemplateId?.trim() || null;
+    const sendgridResetTemplateId = settings?.sendgridResetTemplateId?.trim() || null;
+    const sendgridInviteTemplateId = settings?.sendgridInviteTemplateId?.trim() || null;
+
+    const host =
+      settings?.smtpHost ||
+      this.configService.get<string>('SMTP_HOST') ||
+      process.env.SMTP_HOST;
+    const port =
+      settings?.smtpPort ||
+      Number(this.configService.get<string>('SMTP_PORT')) ||
+      Number(process.env.SMTP_PORT) ||
+      587;
+    const user =
+      settings?.smtpUser ||
+      this.configService.get<string>('SMTP_USER') ||
+      process.env.SMTP_USER;
+    const pass =
+      settings?.smtpPass ||
+      this.configService.get<string>('SMTP_PASS') ||
+      process.env.SMTP_PASS;
     const from =
       settings?.smtpFrom ||
       this.configService.get<string>('SMTP_FROM') ||
@@ -42,12 +78,44 @@ export class MailService {
       'TicketSupport <no-reply@ticketsupport.local>';
 
     return {
+      emailProvider,
+      sendgridApiKey: sendgridApiKey?.trim() || null,
+      sendgridVerifyTemplateId,
+      sendgridResetTemplateId,
+      sendgridInviteTemplateId,
       host: host?.trim() || null,
       port,
       user: user?.trim() || null,
       pass: pass?.trim() || null,
       from: from?.trim() || 'TicketSupport <no-reply@ticketsupport.local>',
     };
+  }
+
+  /**
+   * Parses RFC-5322 "Display Name <email@domain.com>" or raw "email@domain.com".
+   * Throws BadRequestException if no valid email address is present.
+   */
+  parseSenderAddress(rawFrom: string): { email: string; name?: string } {
+    const trimmed = rawFrom.trim();
+    const bracketMatch = trimmed.match(/^(.*?)<([^<>]+)>$/);
+    if (bracketMatch) {
+      const name = bracketMatch[1].trim().replace(/^["']|["']$/g, '');
+      const email = bracketMatch[2].trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new BadRequestException(
+          `Sender Address (From) contains an invalid email: "${email}". Use format "TicketSupport <verified@yourdomain.com>".`,
+        );
+      }
+      return name ? { email, name } : { email };
+    }
+
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      return { email: trimmed };
+    }
+
+    throw new BadRequestException(
+      `Sender Address (From) must include a valid email address (e.g. "TicketSupport <no-reply@yourdomain.com>"), received: "${trimmed}".`,
+    );
   }
 
   private getFrontendUrl(): string {
@@ -58,25 +126,123 @@ export class MailService {
     ).replace(/\/$/, '');
   }
 
-  async sendMail(options: {
-    to: string;
-    subject: string;
-    text: string;
-    html?: string;
-  }): Promise<EmailDeliveryResult> {
+  private async sendViaSendGridApi(
+    options: SendMailOptions,
+    config: Awaited<ReturnType<typeof this.getSmtpConfig>>,
+  ): Promise<EmailDeliveryResult> {
+    if (!config.sendgridApiKey) {
+      if (options.strictThrow) {
+        throw new BadRequestException(
+          'SendGrid API Key is not configured. Please enter your SG.xxx API Key in Operational Settings.',
+        );
+      }
+      return this.logConsoleFallback(options, 'SENDGRID API KEY NOT CONFIGURED');
+    }
+
+    const sender = this.parseSenderAddress(config.from);
+    const activeTemplateId = options.templateId?.trim() || null;
+
+    const payload: Record<string, unknown> = {
+      from: sender.name
+        ? { email: sender.email, name: sender.name }
+        : { email: sender.email },
+      personalizations: [
+        {
+          to: [{ email: options.to }],
+          ...(activeTemplateId && options.dynamicTemplateData
+            ? { dynamic_template_data: options.dynamicTemplateData }
+            : {}),
+        },
+      ],
+    };
+
+    if (activeTemplateId) {
+      payload.template_id = activeTemplateId;
+    } else {
+      payload.subject = options.subject;
+      payload.content = [
+        { type: 'text/plain', value: options.text },
+        ...(options.html ? [{ type: 'text/html', value: options.html }] : []),
+      ];
+    }
+
+    try {
+      const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.sendgridApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!response.ok) {
+        let errorDetail = `HTTP ${response.status}`;
+        try {
+          const errJson = (await response.json()) as {
+            errors?: Array<{ message?: string; field?: string }>;
+          };
+          if (Array.isArray(errJson?.errors) && errJson.errors.length > 0) {
+            errorDetail = errJson.errors
+              .map((e) => (e.field ? `${e.message} (field: ${e.field})` : e.message))
+              .join('; ');
+          }
+        } catch {
+          // Ignore non-JSON body
+        }
+
+        throw new BadRequestException(`SendGrid delivery failed: ${errorDetail}`);
+      }
+
+      const messageId =
+        response.headers?.get?.('x-message-id') || undefined;
+
+      return {
+        delivered: true,
+        transport: 'sendgrid-api',
+        messageId,
+      };
+    } catch (err: any) {
+      this.logger.error(`Failed to send email via SendGrid Web API v3: ${err.message}`);
+      if (options.strictThrow || process.env.NODE_ENV === 'production') {
+        if (err instanceof BadRequestException) {
+          throw err;
+        }
+        throw new BadRequestException(`SendGrid delivery error: ${err.message}`);
+      }
+      return this.logConsoleFallback(options, 'DEV EMAIL FALLBACK ON SENDGRID ERROR');
+    }
+  }
+
+  private logConsoleFallback(
+    options: SendMailOptions,
+    headerLabel: string,
+  ): EmailDeliveryResult {
+    this.logger.log(
+      `\n============================================================\n` +
+        `[${headerLabel}]\n` +
+        `To: ${options.to}\n` +
+        `Subject: ${options.subject}\n` +
+        `Message:\n${options.text}\n` +
+        `============================================================\n`,
+    );
+    return { delivered: true, transport: 'console-fallback' };
+  }
+
+  async sendMail(options: SendMailOptions): Promise<EmailDeliveryResult> {
     const config = await this.getSmtpConfig();
 
-    if (!config.host) {
-      this.logger.log(
-        `\n============================================================\n` +
-          `[DEV EMAIL LOG - SMTP NOT CONFIGURED]\n` +
-          `To: ${options.to}\n` +
-          `Subject: ${options.subject}\n` +
-          `Message:\n${options.text}\n` +
-          `============================================================\n`,
-      );
-      return { delivered: true, transport: 'console-fallback' };
+    if (config.emailProvider === 'sendgrid') {
+      return this.sendViaSendGridApi(options, config);
     }
+
+    if (!config.host) {
+      return this.logConsoleFallback(options, 'DEV EMAIL LOG - SMTP NOT CONFIGURED');
+    }
+
+    // Validate From address format before sending over SMTP
+    this.parseSenderAddress(config.from);
 
     try {
       const transporter: Transporter = nodemailer.createTransport({
@@ -106,20 +272,13 @@ export class MailService {
       };
     } catch (err: any) {
       this.logger.error(`Failed to send email via SMTP (${config.host}): ${err.message}`);
-      // In development / test, fallback to console log so developer workflow is never blocked
-      if (process.env.NODE_ENV !== 'production') {
-        this.logger.warn(`Fallback to console email log for: ${options.to}`);
-        this.logger.log(
-          `\n============================================================\n` +
-            `[DEV EMAIL FALLBACK ON SMTP ERROR]\n` +
-            `To: ${options.to}\n` +
-            `Subject: ${options.subject}\n` +
-            `Message:\n${options.text}\n` +
-            `============================================================\n`,
+      if (options.strictThrow || process.env.NODE_ENV === 'production') {
+        throw new BadRequestException(
+          `SMTP delivery failed (${config.host}:${config.port}): ${err.message}`,
         );
-        return { delivered: true, transport: 'console-fallback' };
       }
-      throw err;
+      this.logger.warn(`Fallback to console email log for: ${options.to}`);
+      return this.logConsoleFallback(options, 'DEV EMAIL FALLBACK ON SMTP ERROR');
     }
   }
 
@@ -128,6 +287,7 @@ export class MailService {
     fullName: string,
     code: string,
   ): Promise<EmailDeliveryResult> {
+    const config = await this.getSmtpConfig();
     const subject = `${code} is your TicketSupport verification code`;
     const text =
       `Hello ${fullName || 'there'},\n\n` +
@@ -150,7 +310,19 @@ export class MailService {
       </div>
     `;
 
-    return this.sendMail({ to, subject, text, html });
+    return this.sendMail({
+      to,
+      subject,
+      text,
+      html,
+      templateId: config.sendgridVerifyTemplateId,
+      dynamicTemplateData: {
+        fullName: fullName || 'there',
+        code,
+        expiresInMinutes: 15,
+        appName: 'TicketSupport',
+      },
+    });
   }
 
   async sendPasswordResetCodeEmail(
@@ -158,6 +330,7 @@ export class MailService {
     fullName: string,
     code: string,
   ): Promise<EmailDeliveryResult> {
+    const config = await this.getSmtpConfig();
     const subject = `${code} is your TicketSupport password reset code`;
     const text =
       `Hello ${fullName || 'there'},\n\n` +
@@ -181,7 +354,19 @@ export class MailService {
       </div>
     `;
 
-    return this.sendMail({ to, subject, text, html });
+    return this.sendMail({
+      to,
+      subject,
+      text,
+      html,
+      templateId: config.sendgridResetTemplateId,
+      dynamicTemplateData: {
+        fullName: fullName || 'there',
+        code,
+        expiresInMinutes: 15,
+        appName: 'TicketSupport',
+      },
+    });
   }
 
   async sendStaffInviteEmail(
@@ -190,6 +375,7 @@ export class MailService {
     inviteCode: string,
     invitedBy: string,
   ): Promise<EmailDeliveryResult> {
+    const config = await this.getSmtpConfig();
     const frontendUrl = this.getFrontendUrl();
     const inviteUrl = `${frontendUrl}/?invite=${inviteCode}`;
     const roleLabel = role === 'ADMIN' ? 'Administrator' : 'IT Support Engineer';
@@ -219,21 +405,35 @@ export class MailService {
       </div>
     `;
 
-    return this.sendMail({ to, subject, text, html });
+    return this.sendMail({
+      to,
+      subject,
+      text,
+      html,
+      templateId: config.sendgridInviteTemplateId,
+      dynamicTemplateData: {
+        role: roleLabel,
+        inviteCode,
+        inviteUrl,
+        invitedBy,
+        expiresInDays: 7,
+        appName: 'TicketSupport',
+      },
+    });
   }
 
   async sendTestEmail(to: string, triggeredByEmail: string): Promise<EmailDeliveryResult> {
     const subject = `TicketSupport SMTP Test Email`;
     const text =
       `Hello,\n\n` +
-      `This is a test email sent from TicketSupport Operational Settings to verify that outbound SMTP delivery is working properly.\n\n` +
+      `This is a test email sent from TicketSupport Operational Settings to verify that outbound email delivery is working properly.\n\n` +
       `Triggered by administrator: ${triggeredByEmail}\n` +
       `Timestamp: ${new Date().toUTCString()}\n\n` +
       `Best regards,\nThe TicketSupport Team`;
 
     const html = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1e293b; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;">
-        <h2 style="color: #0f172a; margin-top: 0;">SMTP Test Successful</h2>
+        <h2 style="color: #0f172a; margin-top: 0;">Email Delivery Test Successful</h2>
         <p>This email confirms that your TicketSupport outbound email settings are properly configured and operational.</p>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; font-size: 13px; color: #475569; margin: 20px 0;">
           <p style="margin: 0 0 6px 0;"><strong>Triggered by:</strong> ${triggeredByEmail}</p>
@@ -244,6 +444,6 @@ export class MailService {
       </div>
     `;
 
-    return this.sendMail({ to, subject, text, html });
+    return this.sendMail({ to, subject, text, html, strictThrow: true });
   }
 }

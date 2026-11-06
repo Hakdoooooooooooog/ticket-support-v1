@@ -111,7 +111,7 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.errors.length).toBeGreaterThanOrEqual(3);
     });
 
-    it('POST /auth/register -> should register a new customer requiring email verification', async () => {
+    it('POST /auth/register -> should stage a new customer registration without creating User row until verified', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/register')
         .send({
@@ -127,20 +127,20 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.user.role).toBe('CUSTOMER');
       expect(res.body.user.passwordHash).toBeUndefined();
       expect(res.body.requiresVerification).toBe(true);
+
+      // Invariant: User row must NOT exist in users table prior to OTP verification
+      const unverifiedUserRow = await prisma.user.findUnique({
+        where: { email: testEmail },
+      });
+      expect(unverifiedUserRow).toBeNull();
+
+      const stagedRow = await prisma.stagedRegistration.findUnique({
+        where: { email: testEmail },
+      });
+      expect(stagedRow).not.toBeNull();
     });
 
-    it('POST /auth/register -> should return 409 Conflict on duplicate email', async () => {
-      await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({
-          fullName: 'Duplicate User',
-          email: testEmail,
-          password: 'SecurePassword123!',
-        })
-        .expect(409);
-    });
-
-    it('POST /auth/login -> should block unverified user from logging in', async () => {
+    it('POST /auth/login -> should gate staged unverified user from logging in and prompt verification', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/login')
         .send({
@@ -154,14 +154,11 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.accessToken).toBeFalsy();
     });
 
-    it('POST /auth/verify-email -> should verify customer email with 6-digit OTP', async () => {
+    it('POST /auth/verify-email -> should verify customer email with 6-digit OTP and atomically create User row', async () => {
       const code = '123456';
       const codeHash = createHash('sha256').update(code).digest('hex');
-      await prisma.verificationToken.updateMany({
-        where: {
-          email: testEmail,
-          purpose: 'EMAIL_VERIFICATION',
-        },
+      await prisma.stagedRegistration.update({
+        where: { email: testEmail },
         data: {
           codeHash,
           attempts: 0,
@@ -181,6 +178,28 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.requiresVerification).toBe(false);
       expect(res.body.accessToken).toBeDefined();
       expect(res.body.message).toContain('Email verified successfully');
+
+      // Invariant: Staged row is deleted and User row now exists with emailVerified: true
+      const stagedAfter = await prisma.stagedRegistration.findUnique({
+        where: { email: testEmail },
+      });
+      expect(stagedAfter).toBeNull();
+
+      const verifiedUserRow = await prisma.user.findUnique({
+        where: { email: testEmail },
+      });
+      expect(verifiedUserRow?.emailVerified).toBe(true);
+    });
+
+    it('POST /auth/register -> should return 409 Conflict on already-verified email', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({
+          fullName: 'Duplicate User',
+          email: testEmail,
+          password: 'SecurePassword123!',
+        })
+        .expect(409);
     });
 
     it('POST /auth/login -> should authenticate and return 15m accessToken and set httpOnly rt cookie', async () => {
@@ -213,19 +232,24 @@ describe('TicketSupport API (e2e)', () => {
         })
         .expect(201);
 
-      await prisma.user.update({
+      const otherCode = '654321';
+      await prisma.stagedRegistration.update({
         where: { email: otherCustomerEmail },
-        data: { emailVerified: true, emailVerifiedAt: new Date() },
+        data: {
+          codeHash: createHash('sha256').update(otherCode).digest('hex'),
+          attempts: 0,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        },
       });
 
-      const otherLoginRes = await request(app.getHttpServer())
-        .post('/auth/login')
+      const otherVerifyRes = await request(app.getHttpServer())
+        .post('/auth/verify-email')
         .send({
           email: otherCustomerEmail,
-          password: 'OtherPassword123!',
+          code: otherCode,
         })
         .expect(200);
-      otherCustomerToken = otherLoginRes.body.accessToken;
+      otherCustomerToken = otherVerifyRes.body.accessToken;
 
       const meRes = await request(app.getHttpServer())
         .get('/auth/me')

@@ -27,6 +27,7 @@ interface VerifyEmailFormProps {
   email: string;
   onSuccess?: () => void;
   onBackToLogin: () => void;
+  onEditRegistration?: () => void;
   initialRetryAfter?: number;
 }
 
@@ -34,6 +35,7 @@ export function VerifyEmailForm({
   email,
   onSuccess,
   onBackToLogin,
+  onEditRegistration,
   initialRetryAfter = 60,
 }: VerifyEmailFormProps) {
   const [countdown, setCountdown] = useState(initialRetryAfter);
@@ -242,14 +244,25 @@ export function VerifyEmailForm({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onBackToLogin}
-          className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors focus:outline-none"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to sign in</span>
-        </button>
+        <div className="flex items-center justify-center gap-4">
+          {onEditRegistration && (
+            <button
+              type="button"
+              onClick={onEditRegistration}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-spruce-600 hover:text-spruce-700 dark:text-spruce-400 hover:underline transition-colors focus:outline-none cursor-pointer"
+            >
+              <span>Wrong email? Edit registration</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onBackToLogin}
+            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors focus:outline-none cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to sign in</span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -24,6 +24,11 @@ export interface SanitizedOperationalSettings {
   smtpUser: string | null;
   hasSmtpPass: boolean;
   smtpFrom: string | null;
+  emailProvider: 'smtp' | 'sendgrid';
+  hasSendgridApiKey: boolean;
+  sendgridVerifyTemplateId: string | null;
+  sendgridResetTemplateId: string | null;
+  sendgridInviteTemplateId: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -45,6 +50,11 @@ const DEFAULT_SETTINGS = {
   smtpUser: null,
   smtpPass: null,
   smtpFrom: null,
+  emailProvider: 'smtp',
+  sendgridApiKey: null,
+  sendgridVerifyTemplateId: null,
+  sendgridResetTemplateId: null,
+  sendgridInviteTemplateId: null,
 };
 
 @Injectable()
@@ -100,6 +110,8 @@ export class SettingsService {
       raw.turnstileSecretKey || process.env.TURNSTILE_SECRET_KEY || null;
     const effectiveSmtpPass =
       raw.smtpPass || process.env.SMTP_PASS || null;
+    const effectiveSendgridApiKey =
+      raw.sendgridApiKey || process.env.SENDGRID_API_KEY || null;
 
     return {
       id: raw.id,
@@ -118,6 +130,11 @@ export class SettingsService {
       smtpUser: raw.smtpUser || process.env.SMTP_USER || null,
       hasSmtpPass: Boolean(effectiveSmtpPass),
       smtpFrom: raw.smtpFrom || process.env.SMTP_FROM || 'TicketSupport <no-reply@ticketsupport.local>',
+      emailProvider: raw.emailProvider === 'sendgrid' ? 'sendgrid' : 'smtp',
+      hasSendgridApiKey: Boolean(effectiveSendgridApiKey),
+      sendgridVerifyTemplateId: raw.sendgridVerifyTemplateId || null,
+      sendgridResetTemplateId: raw.sendgridResetTemplateId || null,
+      sendgridInviteTemplateId: raw.sendgridInviteTemplateId || null,
       updatedAt: raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : new Date().toISOString(),
       createdAt: raw.createdAt instanceof Date ? raw.createdAt.toISOString() : new Date().toISOString(),
     };
@@ -201,6 +218,22 @@ export class SettingsService {
     if (dto.smtpFrom !== undefined) {
       updateData.smtpFrom = dto.smtpFrom;
     }
+    if (dto.emailProvider !== undefined) {
+      updateData.emailProvider = dto.emailProvider;
+    }
+    // Write-only preservation: only update SendGrid API key if explicitly supplied
+    if (dto.sendgridApiKey !== undefined && dto.sendgridApiKey !== '') {
+      updateData.sendgridApiKey = dto.sendgridApiKey;
+    }
+    if (dto.sendgridVerifyTemplateId !== undefined) {
+      updateData.sendgridVerifyTemplateId = dto.sendgridVerifyTemplateId;
+    }
+    if (dto.sendgridResetTemplateId !== undefined) {
+      updateData.sendgridResetTemplateId = dto.sendgridResetTemplateId;
+    }
+    if (dto.sendgridInviteTemplateId !== undefined) {
+      updateData.sendgridInviteTemplateId = dto.sendgridInviteTemplateId;
+    }
 
     const updated = await this.prisma.systemSettings.update({
       where: { id: 'singleton' },
@@ -213,7 +246,11 @@ export class SettingsService {
       const prevVal = (current as any)[key];
       const nextVal = (updated as any)[key];
       if (prevVal !== nextVal) {
-        if (key === 'turnstileSecretKey' || key === 'smtpPass') {
+        if (
+          key === 'turnstileSecretKey' ||
+          key === 'smtpPass' ||
+          key === 'sendgridApiKey'
+        ) {
           changedFields[key] = { from: '[REDACTED]', to: '[REDACTED]' };
         } else {
           changedFields[key] = { from: prevVal, to: nextVal };

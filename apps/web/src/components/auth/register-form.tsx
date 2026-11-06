@@ -13,10 +13,60 @@ import { Badge } from "@ui/badge";
 import { AnimatePresence, motion } from "framer-motion";
 import { TurnstileWidget } from "./turnstile-widget";
 
+export const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  "mailinator.com",
+  "tempmail.com",
+  "temp-mail.org",
+  "10minutemail.com",
+  "guerrillamail.com",
+  "yopmail.com",
+  "trashmail.com",
+  "sharklasers.com",
+  "throwawaymail.com",
+  "getnada.com",
+  "maildrop.cc",
+]);
+
+const DOMAIN_TYPO_SUGGESTIONS: Record<string, string> = {
+  "gmial.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gnail.com": "gmail.com",
+  "yaho.com": "yahoo.com",
+  "yahooo.com": "yahoo.com",
+  "hotmial.com": "hotmail.com",
+  "hotmal.com": "hotmail.com",
+  "outlok.com": "outlook.com",
+  "oulook.com": "outlook.com",
+  "iclod.com": "icloud.com",
+};
+
+export function getEmailTypoSuggestion(email: string): string | null {
+  const trimmed = email.trim();
+  const atIndex = trimmed.lastIndexOf("@");
+  if (atIndex <= 0) return null;
+  const localPart = trimmed.slice(0, atIndex);
+  const domainPart = trimmed.slice(atIndex + 1).toLowerCase();
+  if (domainPart === "ticketsupport.local") return null;
+  const correctedDomain = DOMAIN_TYPO_SUGGESTIONS[domainPart];
+  return correctedDomain ? `${localPart}@${correctedDomain}` : null;
+}
+
 export const registerFormSchema = z
   .object({
     fullName: z.string().trim().min(2, { message: "Full name must be at least 2 characters" }),
-    email: z.email({ message: "Must be a valid email address" }),
+    email: z
+      .email({ message: "Must be a valid email address" })
+      .refine(
+        (email) => {
+          const normalized = email.trim().toLowerCase();
+          if (normalized.endsWith("@ticketsupport.local")) return true;
+          const domain = normalized.split("@")[1] || "";
+          return !DISPOSABLE_EMAIL_DOMAINS.has(domain);
+        },
+        { message: "Disposable or temporary email addresses are not permitted" },
+      ),
     password: z.string().min(6, { message: "Password must be at least 6 characters" }),
     confirmPassword: z.string().min(1, { message: "Please confirm your password" }),
     inviteCode: z.string().trim().optional(),
@@ -113,6 +163,7 @@ export function RegisterForm({
 
   const watchedEmail = watch("email") || "";
   const watchedInviteCode = watch("inviteCode") || "";
+  const emailTypoSuggestion = getEmailTypoSuggestion(watchedEmail);
 
   const isDemoAccount =
     watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
@@ -195,6 +246,30 @@ export function RegisterForm({
               {errors.email.message}
             </p>
           )}
+          <AnimatePresence mode="wait">
+            {emailTypoSuggestion ? (
+              <motion.div
+                key="email-typo-suggestion"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200"
+              >
+                <span>
+                  Did you mean <strong className="font-mono">{emailTypoSuggestion}</strong>?
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValue("email", emailTypoSuggestion, { shouldValidate: true })
+                  }
+                  className="font-semibold underline hover:text-amber-950 dark:hover:text-white cursor-pointer shrink-0"
+                >
+                  Apply fix
+                </button>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
 
         <div className="space-y-1.5">

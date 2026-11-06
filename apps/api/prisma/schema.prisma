@@ -422,10 +422,34 @@ model SystemSettings {
   smtpUser                    String?
   smtpPass                    String?
   smtpFrom                    String?
+  emailProvider               String   @default("smtp")
+  sendgridApiKey              String?
+  sendgridVerifyTemplateId    String?
+  sendgridResetTemplateId     String?
+  sendgridInviteTemplateId    String?
   updatedAt                   DateTime @updatedAt
   createdAt                   DateTime @default(now())
 
   @@map("system_settings")
+}
+
+model StagedRegistration {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  fullName     String
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  inviteCode   String?
+  codeHash     String
+  attempts     Int      @default(0)
+  lastSentAt   DateTime @default(now())
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([email, expiresAt])
+  @@index([expiresAt])
+  @@map("staged_registrations")
 }
 
 model VerificationToken {
