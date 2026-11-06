@@ -47,6 +47,20 @@ runs:
       shell: bash
       run: npm install --prefer-offline --no-audit --no-fund
 
+    - name: Initialize Root Environment File
+      shell: bash
+      run: |
+        if [ -f .env.example ] && [ ! -f .env ]; then
+          cp .env.example .env
+        fi
+
+    - name: Ensure Next.js is accessible to root ESLint
+      shell: bash
+      run: |
+        if [ ! -d node_modules/next ] && [ -d apps/web/node_modules/next ]; then
+          ln -s ../apps/web/node_modules/next node_modules/next
+        fi
+
     - name: Generate Prisma 7 Client Types
       if: ${{ inputs.prisma-generate == 'true' }}
       shell: bash
