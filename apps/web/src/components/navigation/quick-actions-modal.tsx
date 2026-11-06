@@ -86,8 +86,8 @@ export function QuickActionsModal({
     // Global actions
     actions.push({
       id: 'settings',
-      title: 'Settings & Control Customization',
-      subtitle: 'Customize rate limits, zoom steps, and view profile overview',
+      title: 'Settings',
+      subtitle: 'View your profile and keyboard shortcuts',
       icon: SlidersHorizontal,
       category: 'Global',
       keys: ['G', 'S'],
@@ -236,7 +236,7 @@ export function QuickActionsModal({
       actions.push({
         id: 'admin-audit',
         title: 'Admin: Security Audit Logs',
-        subtitle: 'Inspect immutable cryptographic compliance logs',
+        subtitle: 'Inspect system activity and security logs',
         icon: ShieldCheck,
         category: 'Admin Governance',
         keys: ['Alt', '9'],
@@ -313,7 +313,7 @@ export function QuickActionsModal({
                 className="flex-1 bg-transparent text-sm text-spruce-950 dark:text-white placeholder-spruce-400 focus:outline-hidden"
               />
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-spruce-200/80 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-300 dark:border-spruce-700">
-                {user?.role || 'USER'} Scope
+                {user?.role || 'USER'}
               </span>
               <button
                 type="button"
@@ -379,7 +379,7 @@ export function QuickActionsModal({
               <div className="pt-3">
                 <div className="flex items-center justify-between mb-2.5 px-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-spruce-400 dark:text-spruce-500">
-                    Keyboard Shortcuts Reference ({user?.role || 'USER'})
+                    Keyboard Shortcuts
                   </span>
                   <button
                     type="button"
@@ -389,7 +389,7 @@ export function QuickActionsModal({
                     }}
                     className="text-[11px] text-spruce-600 dark:text-spruce-400 hover:underline flex items-center gap-1"
                   >
-                    <span>Customize in /settings</span>
+                    <span>View all in Settings</span>
                     <ArrowRight className="size-3" />
                   </button>
                 </div>

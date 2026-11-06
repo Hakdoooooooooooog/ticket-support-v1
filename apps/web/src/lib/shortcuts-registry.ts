@@ -24,8 +24,8 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   // 1. Global Navigation & Modals (All Roles: USER, AGENT, ADMIN)
   {
     id: 'global-quick-actions',
-    label: 'Quick actions & command palette',
-    description: 'Open the quick actions command bar and shortcut helper cheat-sheet',
+    label: 'Quick actions',
+    description: 'Search commands and open quick actions',
     keys: ['Ctrl', 'K'],
     category: 'Global',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -36,7 +36,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'global-shortcuts-help',
     label: 'Show keyboard shortcuts',
-    description: 'Open shortcut helper modal from anywhere',
+    description: 'Open shortcuts cheat sheet',
     keys: ['?'],
     category: 'Global',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -46,8 +46,8 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   },
   {
     id: 'global-settings',
-    label: 'Open Settings & Preferences',
-    description: 'Navigate to user profile, account details, and control customization',
+    label: 'Settings',
+    description: 'View profile and keyboard shortcuts',
     keys: ['G', 'S'],
     category: 'Global',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -58,7 +58,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'global-close-modal',
     label: 'Close active dialog or drawer',
-    description: 'Dismiss top-level modal, drawer, or image preview',
+    description: 'Close the current modal, drawer, or image viewer',
     keys: ['Esc'],
     category: 'Global',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -70,7 +70,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'portal-my-tickets',
     label: 'Switch to My Tickets',
-    description: 'Select the tickets list view in the customer portal',
+    description: 'Go to My Tickets view',
     keys: ['1'],
     category: 'Customer Portal',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -92,7 +92,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'portal-report-ticket',
     label: 'Report a ticket / compose',
-    description: 'Open the floating quick report drawer',
+    description: 'Open quick report ticket drawer',
     keys: ['C'],
     category: 'Customer Portal',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -116,7 +116,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'lightbox-scale-toggle',
     label: 'Toggle scale (100% ↔ 200%)',
-    description: 'Snap view between original fit and zoomed magnification (Hold Alt to snap straight to max 400%)',
+    description: 'Zoom to 200% or reset to 100% (Hold Alt for 400%)',
     keys: ['S'],
     category: 'Image Lightbox',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -126,7 +126,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'lightbox-zoom-in',
     label: 'Zoom in (+)',
-    description: 'Continuous zoom in while held (Hold Shift for fine 10% step; Hold Alt to invert to zoom out)',
+    description: 'Zoom in (Hold Shift for smaller steps)',
     keys: ['+'],
     category: 'Image Lightbox',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -136,7 +136,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'lightbox-zoom-out',
     label: 'Zoom out (-)',
-    description: 'Continuous zoom out while held (Hold Shift for fine 10% step)',
+    description: 'Zoom out (Hold Shift for smaller steps)',
     keys: ['-'],
     category: 'Image Lightbox',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -145,8 +145,8 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   },
   {
     id: 'lightbox-rotate-cw',
-    label: 'Rotate 90° clockwise',
-    description: 'Turn image 90° right (Hold Shift to reverse left)',
+    label: 'Rotate clockwise',
+    description: 'Turn image 90° right (Hold Shift to turn left)',
     keys: ['T'],
     category: 'Image Lightbox',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -155,7 +155,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   },
   {
     id: 'lightbox-rotate-ccw',
-    label: 'Rotate 90° counter-clockwise',
+    label: 'Rotate counter-clockwise',
     description: 'Turn image 90° left',
     keys: ['['],
     category: 'Image Lightbox',
@@ -165,8 +165,8 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   },
   {
     id: 'lightbox-reset',
-    label: 'Reset zoom, rotation & pan',
-    description: 'Return viewport immediately to center (100% scale, 0° rotation)',
+    label: 'Reset view',
+    description: 'Reset zoom, rotation, and pan to default',
     keys: ['0', 'R'],
     category: 'Image Lightbox',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -175,8 +175,8 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   },
   {
     id: 'lightbox-pan',
-    label: 'Pan canvas (Arrows / Drag)',
-    description: 'Continuous panning when zoomed (Hold Shift for turbo 120px speed; Hold Space to drag canvas anywhere)',
+    label: 'Pan image',
+    description: 'Pan image when zoomed (or hold Space to drag)',
     keys: ['Arrows'],
     category: 'Image Lightbox',
     allowedRoles: ['USER', 'AGENT', 'ADMIN'],
@@ -189,7 +189,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'agent-triage-prev',
     label: 'Previous ticket in list',
-    description: 'Navigate up to previous ticket while in detail drawer (Throttled repeat while held)',
+    description: 'Go to previous ticket in list',
     keys: ['K', '↑'],
     category: 'Agent Console',
     allowedRoles: ['AGENT', 'ADMIN'],
@@ -200,7 +200,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'agent-triage-next',
     label: 'Next ticket in list',
-    description: 'Navigate down to next ticket while in detail drawer (Throttled repeat while held)',
+    description: 'Go to next ticket in list',
     keys: ['J', '↓'],
     category: 'Agent Console',
     allowedRoles: ['AGENT', 'ADMIN'],
@@ -211,7 +211,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'agent-view-dashboard',
     label: 'Dashboard overview',
-    description: 'Jump to IT console triage overview',
+    description: 'Jump to dashboard overview',
     keys: ['Alt', '1'],
     category: 'Agent Console',
     allowedRoles: ['AGENT', 'ADMIN'],
@@ -301,7 +301,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'admin-audit-logs',
     label: 'Security & Audit logs',
-    description: 'Inspect compliance audit trail records',
+    description: 'View activity and security audit logs',
     keys: ['Alt', '9'],
     category: 'Admin Governance',
     allowedRoles: ['ADMIN'],
@@ -323,7 +323,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'admin-system-settings',
     label: 'System & Security settings',
-    description: 'Configure encryption, retention, and maintenance modes',
+    description: 'Configure security, retention, and maintenance',
     keys: ['Alt', 'S'],
     category: 'Admin Governance',
     allowedRoles: ['ADMIN'],
