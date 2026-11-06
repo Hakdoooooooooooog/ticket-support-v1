@@ -22,7 +22,7 @@ export interface StaffInviteRecord {
 }
 
 const inviteFormSchema = z.object({
-  email: z.string().trim().email({ message: "Must be a valid email address" }),
+  email: z.email({ message: "Must be a valid email address" }),
   role: z.enum(["AGENT", "ADMIN"]),
 });
 
@@ -30,7 +30,7 @@ type InviteFormValues = z.infer<typeof inviteFormSchema>;
 
 const provisionFormSchema = z.object({
   fullName: z.string().trim().min(2, { message: "Full name must be at least 2 characters" }),
-  email: z.string().trim().email({ message: "Must be a valid email address" }),
+  email: z.email({ message: "Must be a valid email address" }),
   password: z.string().min(6, { message: "Password must be at least 6 characters" }),
   role: z.enum(["AGENT", "ADMIN"]),
 });

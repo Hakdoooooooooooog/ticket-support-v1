@@ -17,11 +17,10 @@ export const dateToIsoString = z.preprocess((val) => {
 /**
  * Standard normalized email schema (trimmed, lowercase, RFC-compliant).
  */
-export const emailSchema = z
-  .string()
-  .trim()
-  .email({ message: 'Must be a valid email address' })
-  .transform((val) => val.toLowerCase());
+export const emailSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val),
+  z.email({ message: 'Must be a valid email address' }),
+);
 
 /**
  * Helper to build trimmed string schemas with custom length constraints.

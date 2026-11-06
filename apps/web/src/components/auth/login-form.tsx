@@ -12,7 +12,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { TurnstileWidget } from "./turnstile-widget";
 
 export const loginFormSchema = z.object({
-  email: z.string().trim().email({ message: "Must be a valid email address" }),
+  email: z.email({ message: "Must be a valid email address" }),
   password: z.string().min(1, { message: "Password is required" }),
 });
 

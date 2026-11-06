@@ -15,7 +15,7 @@ import { TurnstileWidget } from './turnstile-widget';
 import { toast } from '../../store/toast.store';
 
 const step1Schema = z.object({
-  email: z.string().trim().email({ message: 'Please enter a valid email address.' }),
+  email: z.email({ message: 'Please enter a valid email address.' }),
 });
 
 const step2Schema = z

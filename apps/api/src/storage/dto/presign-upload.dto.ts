@@ -10,7 +10,7 @@ export const presignUploadSchema = z.object({
 export class PresignUploadDto extends createZodDto(presignUploadSchema) {}
 
 export const presignUploadResponseSchema = z.object({
-  uploadUrl: z.string().url(),
+  uploadUrl: z.url(),
   storageKey: z.string(),
   bucket: z.string(),
   expiresIn: z.number().default(900),

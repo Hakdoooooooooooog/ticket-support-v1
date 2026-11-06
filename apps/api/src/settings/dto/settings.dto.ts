@@ -10,7 +10,7 @@ export const updateOperationalSettingsSchema = z.object({
   discordEnabled: z.boolean().optional(),
   discordWebhookUrl: z
     .union([
-      z.string().url().refine(
+      z.url().refine(
         (url) =>
           url.startsWith('https://discord.com/api/webhooks/') ||
           url.startsWith('https://discordapp.com/api/webhooks/'),

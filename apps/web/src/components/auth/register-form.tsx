@@ -14,7 +14,7 @@ import { TurnstileWidget } from "./turnstile-widget";
 
 export const registerFormSchema = z.object({
   fullName: z.string().trim().min(2, { message: "Full name must be at least 2 characters" }),
-  email: z.string().trim().email({ message: "Must be a valid email address" }),
+  email: z.email({ message: "Must be a valid email address" }),
   password: z.string().min(6, { message: "Password must be at least 6 characters" }),
   inviteCode: z.string().trim().optional(),
 });
