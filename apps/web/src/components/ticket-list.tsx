@@ -333,6 +333,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-spruce-400" />
         <Input
+          data-search-input="true"
           placeholder="Search tickets by #ID, title, or description..."
           value={localSearch}
           onChange={(e) => setLocalSearch(e.target.value)}

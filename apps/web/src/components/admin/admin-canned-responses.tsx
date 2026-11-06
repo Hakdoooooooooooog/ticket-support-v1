@@ -235,6 +235,7 @@ export function AdminCannedResponses({
         </div>
 
         <Input
+          data-search-input="true"
           placeholder="Search templates by keyword or variable..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}

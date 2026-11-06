@@ -144,6 +144,7 @@ export function AdminAuditLogs() {
       <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Input
+            data-search-input="true"
             placeholder="Filter by actor email..."
             value={emailSearch}
             onChange={(e) => {

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   PlusCircle,
@@ -10,11 +11,17 @@ import {
   Menu,
   X,
   Bell,
+  SlidersHorizontal,
+  Command,
+  Search,
+  ChevronDown,
 } from 'lucide-react';
 import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
 import { NotificationCenter } from '@components/notification-center';
+import { QuickActionsModal } from '@components/navigation/quick-actions-modal';
 import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
+import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
 
 export interface AppHeaderProps {
   user: AuthUser | null;
@@ -37,34 +44,114 @@ export function AppHeader({
   showAdminSwitch = true,
   backLink,
 }: AppHeaderProps) {
+  const router = useRouter();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  // Global listener for Cmd+K / Ctrl+K, G S sequence (Settings), and / (focus search)
+  useKeyHoldRateLimit({
+    enabled: true,
+    shortcuts: [
+      {
+        key: 'k',
+        modifiers: { ctrlOrMeta: true },
+        repeatable: false,
+        handler: () => setIsQuickActionsOpen((prev) => !prev),
+      },
+      {
+        sequence: ['g', 's'],
+        repeatable: false,
+        handler: () => router.push('/settings'),
+      },
+      {
+        key: '/',
+        repeatable: false,
+        handler: (e) => {
+          const inputs = Array.from(
+            document.querySelectorAll<HTMLInputElement>('[data-search-input="true"]')
+          );
+          const target = inputs.find((el) => el.offsetParent !== null) || inputs[0];
+          if (target) {
+            e.preventDefault();
+            target.focus();
+            target.select();
+          }
+        },
+      },
+    ],
+  });
+
+  // Close user dropdown menu when Escape is pressed
+  useKeyHoldRateLimit({
+    enabled: isUserMenuOpen,
+    priority: 'drawer',
+    shortcuts: [
+      {
+        key: 'Escape',
+        repeatable: false,
+        handler: () => setIsUserMenuOpen(false),
+      },
+    ],
+  });
+
+  // Close user menu on click outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        userMenuRef.current &&
+        !userMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsUserMenuOpen(false);
+      }
+    }
+    if (isUserMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isUserMenuOpen]);
+
+  const roleLabel =
+    user?.role === 'ADMIN'
+      ? 'Administrator'
+      : user?.role === 'AGENT'
+        ? 'Support Agent'
+        : 'Customer';
 
   return (
     <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 px-3 sm:px-6 lg:px-8 h-16 flex items-center relative">
-      <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-        {/* Left Side: Brand Logo & Status */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-3 sm:gap-4 min-w-0">
+        {/* Left Side: Brand Logo, Context Badge & Realtime Status */}
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           {backLink && (
             <Link
               href={backLink.href}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white transition-colors py-1.5 px-2 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800/80 hover:bg-spruce-100 dark:hover:bg-spruce-700 shadow-xs shrink-0"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white transition-colors py-1.5 px-2 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800/80 hover:bg-spruce-100 dark:hover:bg-spruce-700 shadow-2xs shrink-0"
             >
               <span aria-hidden="true">&larr;</span>
               <span className="hidden xs:inline">{backLink.label}</span>
             </Link>
           )}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs sm:text-sm shadow-xs shrink-0">
+
+          <Link href="/" className="flex items-center gap-2 shrink-0 group">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs sm:text-sm shadow-2xs group-hover:scale-105 transition-transform shrink-0">
               TS
             </div>
             <span className="font-extrabold text-base sm:text-lg tracking-tight text-spruce-900 dark:text-white">
               TicketSupport
             </span>
           </Link>
+
           {titleBadge && (
-            <span className="hidden md:inline-block text-xs font-medium px-2.5 py-0.5 rounded-md ts-tag-outline shrink-0">
-              {titleBadge}
-            </span>
+            <div className="hidden md:flex items-center gap-2.5">
+              <div className="h-4 w-px bg-spruce-200 dark:bg-spruce-800" />
+              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full ts-tag-outline shrink-0">
+                {titleBadge}
+              </span>
+            </div>
           )}
 
           {/* Realtime Live Dot */}
@@ -93,7 +180,7 @@ export function AppHeader({
             </span>
             <span
               suppressHydrationWarning
-              className="hidden lg:inline text-[11px] font-medium text-spruce-500 dark:text-spruce-400"
+              className="hidden xl:inline text-[11px] font-medium text-spruce-500 dark:text-spruce-400"
             >
               {realtimeStatus === 'connected'
                 ? 'Live connected'
@@ -105,56 +192,155 @@ export function AppHeader({
         </div>
 
         {/* Right Side: Desktop Controls */}
-        <div className="hidden md:flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="hidden md:flex items-center gap-2 shrink-0">
+          {/* Action: Report a Ticket */}
           {onOpenReportTicket && (
             <Button
               type="button"
               size="sm"
               onClick={onOpenReportTicket}
-              className="ts-btn-primary h-8 px-3 text-xs gap-1.5 shadow-xs"
-              title="Report a ticket"
-              aria-label="Report a ticket"
+              className="ts-btn-primary h-8 px-3 text-xs gap-1.5 shadow-2xs cursor-pointer"
+              title="Report a ticket (C)"
+              aria-label="Report a ticket (C)"
             >
-              <PlusCircle className="size-4 shrink-0" />
+              <PlusCircle className="size-3.5 shrink-0" />
               <span>Report a ticket</span>
             </Button>
           )}
 
-          <ThemeToggle />
-          {onSelectTicket && <NotificationCenter onSelectTicket={onSelectTicket} />}
-          {showAdminSwitch && (user?.role === 'ADMIN' || user?.role === 'AGENT') && (
-            <Link href="/admin">
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-xs h-8 px-3 gap-1.5"
-                title="IT Admin console"
-                aria-label="IT Admin console"
-              >
-                <ShieldCheck className="size-3.5 shrink-0" />
-                <span>IT Admin console</span>
-              </Button>
-            </Link>
-          )}
+          {/* Quick Actions Search Pill */}
+          <button
+            type="button"
+            onClick={() => setIsQuickActionsOpen(true)}
+            className="h-8 px-2.5 sm:px-3 text-xs flex items-center gap-2 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/60 hover:bg-spruce-100 dark:hover:bg-spruce-800 text-spruce-500 dark:text-spruce-400 hover:text-spruce-800 dark:hover:text-spruce-200 transition-colors shadow-2xs cursor-pointer"
+            title="Search or quick actions (⌘K)"
+            aria-label="Search or quick actions (⌘K)"
+          >
+            <Search className="size-3.5 shrink-0" />
+            <span className="hidden xl:inline text-xs font-normal">Search or action...</span>
+            <kbd className="hidden sm:inline-flex font-mono text-[10px] px-1.5 py-0.2 rounded bg-white dark:bg-spruce-800 border border-spruce-200 dark:border-spruce-700 text-spruce-600 dark:text-spruce-300 font-semibold shadow-2xs">
+              ⌘K
+            </kbd>
+          </button>
+
+          <div className="h-4 w-px bg-spruce-200 dark:bg-spruce-800 mx-1" />
+
+          {/* Utilities: Theme & Notifications */}
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            {onSelectTicket && <NotificationCenter onSelectTicket={onSelectTicket} />}
+          </div>
+
+          <div className="h-4 w-px bg-spruce-200 dark:bg-spruce-800 mx-1" />
+
+          {/* User Account Menu Dropdown */}
           {user && (
-            <div
-              suppressHydrationWarning
-              className="hidden xl:flex items-center gap-2 text-xs text-spruce-700 dark:text-spruce-300 font-medium"
-            >
-              <span suppressHydrationWarning>{getUserDisplayName(user, 'User')}</span>
+            <div ref={userMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsUserMenuOpen((prev) => !prev)}
+                className="flex items-center gap-2 py-1 px-1.5 sm:px-2 rounded-lg hover:bg-spruce-100 dark:hover:bg-spruce-800/70 border border-transparent hover:border-spruce-200 dark:hover:border-spruce-700/80 transition-colors cursor-pointer group"
+                aria-expanded={isUserMenuOpen}
+                aria-haspopup="true"
+                title="Account menu"
+              >
+                <div className="size-7 rounded-full bg-spruce-800 text-spruce-200 dark:bg-spruce-200 dark:text-spruce-900 font-bold flex items-center justify-center text-xs shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+                  {getUserInitial(user as any)}
+                </div>
+                <span
+                  suppressHydrationWarning
+                  className="hidden lg:inline text-xs font-medium text-spruce-800 dark:text-spruce-200 truncate max-w-[130px]"
+                >
+                  {getUserDisplayName(user, 'User')}
+                </span>
+                <ChevronDown className="size-3.5 text-spruce-400 group-hover:text-spruce-600 dark:group-hover:text-spruce-200 transition-colors shrink-0" />
+              </button>
+
+              <AnimatePresence>
+                {isUserMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95, y: -6 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: -6 }}
+                    transition={{ duration: 0.15, ease: 'easeOut' }}
+                    className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xl z-50 overflow-hidden text-left"
+                  >
+                    {/* User Info Header */}
+                    <div className="p-3.5 border-b border-spruce-100 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-950/40">
+                      <div className="flex items-center gap-2.5">
+                        <div className="size-9 rounded-full bg-spruce-800 text-spruce-200 dark:bg-spruce-200 dark:text-spruce-900 font-bold flex items-center justify-center text-xs shrink-0 shadow-2xs">
+                          {getUserInitial(user as any)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            suppressHydrationWarning
+                            className="text-xs font-bold text-spruce-950 dark:text-white truncate"
+                          >
+                            {getUserDisplayName(user, 'User')}
+                          </p>
+                          <p
+                            suppressHydrationWarning
+                            className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate"
+                          >
+                            {user?.email}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
+                          {roleLabel}
+                        </span>
+                        <span className="text-[10px] text-spruce-400 font-mono">
+                          {user?.role || 'USER'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Navigation Links */}
+                    <div className="p-1.5 space-y-0.5 text-xs">
+                      <Link
+                        href="/settings"
+                        onClick={() => setIsUserMenuOpen(false)}
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white transition-colors group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <SlidersHorizontal className="size-3.5 text-spruce-500 group-hover:text-spruce-700 dark:group-hover:text-spruce-200" />
+                          <span>Settings</span>
+                        </div>
+                        <kbd className="font-mono text-[10px] text-spruce-400 opacity-70">G S</kbd>
+                      </Link>
+
+                      {showAdminSwitch && (user?.role === 'ADMIN' || user?.role === 'AGENT') && (
+                        <Link
+                          href="/admin"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white transition-colors group cursor-pointer"
+                        >
+                          <ShieldCheck className="size-3.5 text-spruce-500 group-hover:text-spruce-700 dark:group-hover:text-spruce-200" />
+                          <span>IT Admin Console</span>
+                        </Link>
+                      )}
+                    </div>
+
+                    {/* Sign Out Button */}
+                    <div className="p-1.5 border-t border-spruce-100 dark:border-spruce-800">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          onSignOut();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="size-3.5" />
+                        <span>Sign out</span>
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onSignOut}
-            className="text-xs h-8 px-2.5 gap-1"
-            title="Sign out"
-            aria-label="Sign out"
-          >
-            <LogOut className="size-3.5 shrink-0" />
-            <span>Sign out</span>
-          </Button>
         </div>
 
         {/* Right Side: Mobile Controls */}
@@ -164,7 +350,7 @@ export function AppHeader({
               type="button"
               size="sm"
               onClick={onOpenReportTicket}
-              className="ts-btn-primary h-8 px-2.5 text-xs gap-1 shadow-xs"
+              className="ts-btn-primary h-8 px-2.5 text-xs gap-1 shadow-2xs"
               title="Report a ticket"
               aria-label="Report a ticket"
             >
@@ -179,7 +365,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="p-1.5 rounded-lg text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
+            className="p-1.5 rounded-lg text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors cursor-pointer"
             title={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={isMobileMenuOpen}
@@ -239,7 +425,7 @@ export function AppHeader({
 
                 {user?.role && (
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 shrink-0">
-                    {user.role}
+                    {roleLabel}
                   </span>
                 )}
               </div>
@@ -253,7 +439,7 @@ export function AppHeader({
                       setIsMobileMenuOpen(false);
                       onOpenReportTicket();
                     }}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-300 dark:text-spruce-950 transition-colors shadow-xs"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-300 dark:text-spruce-950 transition-colors shadow-2xs"
                   >
                     <PlusCircle className="size-4 shrink-0" />
                     <span>Report a ticket</span>
@@ -279,6 +465,27 @@ export function AppHeader({
                   <Bell className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
                   <span>Notification center</span>
                 </Link>
+
+                <Link
+                  href="/settings"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-xs font-semibold border border-spruce-200 dark:border-spruce-700 hover:bg-spruce-50 dark:hover:bg-spruce-800 text-spruce-900 dark:text-spruce-100 transition-colors"
+                >
+                  <SlidersHorizontal className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
+                  <span>Settings</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsQuickActionsOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-xs font-semibold border border-spruce-200 dark:border-spruce-700 hover:bg-spruce-50 dark:hover:bg-spruce-800 text-spruce-900 dark:text-spruce-100 transition-colors"
+                >
+                  <Command className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
+                  <span>Quick actions (⌘K)</span>
+                </button>
               </div>
 
               {/* Theme Toggle in Mobile Menu */}
@@ -307,6 +514,12 @@ export function AppHeader({
           </>
         )}
       </AnimatePresence>
+
+      <QuickActionsModal
+        isOpen={isQuickActionsOpen}
+        onClose={() => setIsQuickActionsOpen(false)}
+        onOpenReportTicket={onOpenReportTicket}
+      />
     </header>
   );
 }

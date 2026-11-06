@@ -36,6 +36,8 @@ import { TicketAmendmentForm } from "./ticket-amendment-form";
 import { CsatRatingWidget } from "@components/csat-rating-widget";
 import { CannedResponsesMenu } from "@components/canned-responses-menu";
 import { useTicketPresence } from "@hooks/use-ticket-presence";
+import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useShortcutsStore } from "@store/shortcuts.store";
 
 export interface TicketDetailDrawerProps {
   ticket: Ticket | null;
@@ -248,42 +250,35 @@ export function TicketDetailDrawer({
     setIsTypingStaff(false);
   }, [ticket?.id]);
 
-  // Keyboard navigation: J/K or Up/Down for next/previous ticket
-  useEffect(() => {
-    if (!isOpen) return;
+  const ticketNavThrottleMs = useShortcutsStore((state) => state.ticketNavThrottleMs);
 
-    function handleKeyDown(e: KeyboardEvent) {
-      const activeEl = document.activeElement;
-      const isInput =
-        activeEl?.tagName === "INPUT" ||
-        activeEl?.tagName === "TEXTAREA" ||
-        activeEl?.tagName === "SELECT" ||
-        (activeEl as HTMLElement)?.isContentEditable;
-
-      if (isInput) return;
-
-      if (e.key === "Escape") {
-        onClose();
-      } else if (
-        (e.key === "k" || e.key === "ArrowUp") &&
-        hasPrev &&
-        onPrevTicket
-      ) {
-        e.preventDefault();
-        onPrevTicket();
-      } else if (
-        (e.key === "j" || e.key === "ArrowDown") &&
-        hasNext &&
-        onNextTicket
-      ) {
-        e.preventDefault();
-        onNextTicket();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, hasPrev, hasNext, onPrevTicket, onNextTicket, onClose]);
+  // Rate-limited keyboard navigation: J/K or Up/Down for next/previous ticket, and discrete Esc
+  useKeyHoldRateLimit({
+    enabled: isOpen,
+    priority: "drawer",
+    defaultThrottleMs: ticketNavThrottleMs,
+    shortcuts: [
+      {
+        key: "Escape",
+        repeatable: false,
+        handler: () => onClose(),
+      },
+      {
+        key: ["k", "ArrowUp"],
+        repeatable: true,
+        throttleMs: ticketNavThrottleMs,
+        enabled: Boolean(hasPrev && onPrevTicket),
+        handler: () => onPrevTicket?.(),
+      },
+      {
+        key: ["j", "ArrowDown"],
+        repeatable: true,
+        throttleMs: ticketNavThrottleMs,
+        enabled: Boolean(hasNext && onNextTicket),
+        handler: () => onNextTicket?.(),
+      },
+    ],
+  });
 
   // Aggregate all attachments from ticket root + comments
   const allMediaAttachments = useMemo(() => {
@@ -438,6 +433,9 @@ export function TicketDetailDrawer({
             </div>
 
             <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] text-spruce-500 dark:text-spruce-400 bg-spruce-100/80 dark:bg-spruce-800/70 px-2 py-0.5 rounded border border-spruce-200 dark:border-spruce-700/80 font-mono">
+                <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">J</kbd>/<kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">K</kbd> nav • <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">Esc</kbd> close
+              </span>
               <button
                 type="button"
                 onClick={onClose}

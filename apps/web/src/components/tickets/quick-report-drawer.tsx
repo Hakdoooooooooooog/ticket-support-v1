@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import { X, PlusCircle, Minus, Maximize2, Minimize2, ChevronUp, GripHorizontal } from "lucide-react";
 import { TicketForm } from "@components/forms/ticket-form";
+import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 
 export interface QuickReportDrawerProps {
   isOpen: boolean;
@@ -36,18 +37,21 @@ export function QuickReportDrawer({
     if (!isOpen) {
       setIsMinimized(false);
       setIsExpanded(false);
-      return;
     }
+  }, [isOpen]);
 
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  // Discrete Escape dismissal with drawer priority
+  useKeyHoldRateLimit({
+    enabled: isOpen,
+    priority: "drawer",
+    shortcuts: [
+      {
+        key: "Escape",
+        repeatable: false,
+        handler: () => onClose(),
+      },
+    ],
+  });
 
   return (
     <AnimatePresence>
@@ -191,8 +195,8 @@ export function QuickReportDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                title="Close composer"
-                aria-label="Close composer"
+                title="Close composer (Esc)"
+                aria-label="Close composer (Esc)"
                 className="p-1.5 rounded-lg text-spruce-500 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-100 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
               >
                 <X className="size-4.5" />

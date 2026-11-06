@@ -183,6 +183,7 @@ export function AdminTicketFilters({
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-spruce-400" />
           <Input
+            data-search-input="true"
             placeholder={
               mode === 'ALL_TICKETS'
                 ? 'Search tickets by #ID, title, description...'
