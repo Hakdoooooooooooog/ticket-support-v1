@@ -238,6 +238,21 @@ export class MailService {
   }
 
   async sendMail(options: SendMailOptions): Promise<EmailDeliveryResult> {
+    // Safety guard: Never dispatch external network emails to dummy/test recipients
+    // or RFC-2606 reserved domains (@example.com, @example.org, @example.net, @test.local)
+    // unless strictThrow is explicitly requested (e.g. live admin diagnostic test dispatch).
+    const isDummyOrTestRecipient =
+      /^(e2e\.|test\.|dummy\.)/i.test(options.to) ||
+      /@(example\.(com|org|net)|test\.local|ticketsupport\.local|\w+\.test|\w+\.example|\w+\.invalid|localhost)$/i.test(
+        options.to,
+      );
+    if (!options.strictThrow && isDummyOrTestRecipient) {
+      return this.logConsoleFallback(
+        options,
+        `DUMMY/TEST RECIPIENT (${options.to}) - NETWORK DISPATCH PREVENTED`,
+      );
+    }
+
     const config = await this.getSmtpConfig();
 
     if (config.emailProvider === 'sendgrid') {

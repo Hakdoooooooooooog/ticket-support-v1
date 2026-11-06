@@ -51,10 +51,10 @@ interface TemplateMetadata {
 export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   TEST_DELIVERY: {
     key: 'TEST_DELIVERY',
-    label: 'SMTP Outbound Delivery Test',
-    shortLabel: 'Delivery Test',
+    label: 'SMTP Gateway Diagnostic Test',
+    shortLabel: 'Gateway Test',
     icon: '🚀',
-    description: 'Verification email dispatched from the Admin Operational Settings console.',
+    description: 'Dispatches a diagnostic test email to verify SMTP gateway connectivity and transport credentials.',
     defaultSubject: 'TicketSupport SMTP Test Email',
     defaultHeadline: 'Email Delivery Test Successful',
     defaultBody:
@@ -72,9 +72,9 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   VERIFICATION_CODE: {
     key: 'VERIFICATION_CODE',
     label: 'Customer Verification OTP',
-    shortLabel: 'Verification Code',
+    shortLabel: 'Verification OTP',
     icon: '✉️',
-    description: 'Sent during registration or email verification with a 6-digit one-time passcode.',
+    description: 'Dispatched during customer registration or email verification with an encrypted 6-digit one-time code.',
     defaultSubject: '{{code}} is your TicketSupport verification code',
     defaultHeadline: 'Verify your email address',
     defaultBody:
@@ -91,10 +91,10 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   },
   PASSWORD_RESET: {
     key: 'PASSWORD_RESET',
-    label: 'Password Reset Request',
+    label: 'Password Reset Security Code',
     shortLabel: 'Password Reset',
     icon: '🔑',
-    description: 'Sent when a customer or staff member requests to reset their password.',
+    description: 'Dispatched when an account owner requests a secure 6-digit code to reset their password.',
     defaultSubject: '{{code}} is your TicketSupport password reset code',
     defaultHeadline: 'Password Reset Request',
     defaultBody:
@@ -112,9 +112,9 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   STAFF_INVITE: {
     key: 'STAFF_INVITE',
     label: 'Staff Team Invitation',
-    shortLabel: 'Staff Invite',
+    shortLabel: 'Staff Invitation',
     icon: '👥',
-    description: 'Sent when an administrator invites a new agent or administrator to the staff console.',
+    description: 'Dispatched when administrators invite a new IT agent or administrator to the staff portal.',
     defaultSubject: "You've been invited to join {{appName}} as {{role}}",
     defaultHeadline: "You're invited to join {{appName}}",
     defaultBody:
@@ -319,7 +319,7 @@ export function EmailTemplatesCustomizer({
           {/* Subject Field */}
           <div className="space-y-1">
             <Label htmlFor="tpl-subject" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
-              Email Subject Line
+              Email Subject
             </Label>
             <Input
               id="tpl-subject"
@@ -334,7 +334,7 @@ export function EmailTemplatesCustomizer({
           {/* Headline Field */}
           <div className="space-y-1">
             <Label htmlFor="tpl-headline" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
-              Headline Title
+              Main Heading
             </Label>
             <Input
               id="tpl-headline"
@@ -350,9 +350,9 @@ export function EmailTemplatesCustomizer({
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <Label htmlFor="tpl-body" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
-                Message Body Copy
+                Email Body Message
               </Label>
-              <span className="text-[10px] text-spruce-400">Supports Handlebars &amp; HTML</span>
+              <span className="text-[10px] text-spruce-400">Supports Handlebars &amp; HTML formatting</span>
             </div>
             <Textarea
               id="tpl-body"
@@ -367,7 +367,7 @@ export function EmailTemplatesCustomizer({
           {/* Dynamic Variable Chips */}
           <div className="space-y-1">
             <span className="text-[10px] font-medium text-spruce-500 dark:text-spruce-400 block">
-              Available Dynamic Tags (click to append):
+              Dynamic Variable Tokens (click to insert):
             </span>
             <div className="flex flex-wrap gap-1">
               {meta.variables.map((v) => (
@@ -393,7 +393,7 @@ export function EmailTemplatesCustomizer({
           <div className="space-y-1 pt-1">
             <Label className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200 flex items-center gap-1.5">
               <Palette className="size-3 text-spruce-600" />
-              <span>Theme Accent Color</span>
+              <span>Brand Theme Accent Color</span>
             </Label>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5">
@@ -426,7 +426,7 @@ export function EmailTemplatesCustomizer({
           {/* Footer Note Field */}
           <div className="space-y-1">
             <Label htmlFor="tpl-footer" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
-              Footer Notice Note
+              Footer Disclaimer &amp; Notes
             </Label>
             <Input
               id="tpl-footer"
@@ -450,7 +450,13 @@ export function EmailTemplatesCustomizer({
                 className="w-full text-xs h-8 flex items-center justify-center gap-1.5 text-spruce-700 dark:text-spruce-300"
               >
                 <Send className="size-3.5 text-spruce-600" />
-                <span>{isSendingTest ? 'Dispatching Test...' : `Send ${meta.shortLabel} Test to My Inbox`}</span>
+                <span>
+                  {isSendingTest
+                    ? 'Dispatching Test Email...'
+                    : selectedKey === 'TEST_DELIVERY'
+                    ? 'Send SMTP Diagnostic Test to My Inbox'
+                    : `Send Sample ${meta.shortLabel} to My Inbox`}
+                </span>
               </Button>
             </div>
           )}
@@ -496,20 +502,22 @@ export function EmailTemplatesCustomizer({
                 </div>
               </div>
 
-              {/* Rendered HTML Container */}
-              <div className="p-3 bg-spruce-100/40 dark:bg-spruce-950 min-h-[360px] max-h-[500px] overflow-y-auto">
+              {/* Rendered HTML Container in Sandboxed Iframe */}
+              <div className="p-2 bg-spruce-100/40 dark:bg-spruce-950 min-h-[460px] flex items-center justify-center">
                 {previewMutation.isPending && !previewData ? (
-                  <div className="flex flex-col items-center justify-center h-48 text-spruce-500 text-xs gap-2">
+                  <div className="flex flex-col items-center justify-center h-64 text-spruce-500 text-xs gap-2">
                     <Sparkles className="size-5 animate-pulse text-spruce-600" />
                     <span>Compiling email preview...</span>
                   </div>
                 ) : previewData?.html ? (
-                  <div
-                    dangerouslySetInnerHTML={{ __html: previewData.html }}
-                    className="email-preview-wrapper pointer-events-none select-text"
+                  <iframe
+                    srcDoc={previewData.html}
+                    title="Email Inbox Live Preview"
+                    sandbox="allow-same-origin"
+                    className="w-full h-[520px] border-0 rounded-lg bg-white shadow-xs"
                   />
                 ) : (
-                  <div className="flex flex-col items-center justify-center h-48 text-spruce-500 text-xs gap-2">
+                  <div className="flex flex-col items-center justify-center h-64 text-spruce-500 text-xs gap-2">
                     <Mail className="size-6 text-spruce-400" />
                     <span>Preview will render here automatically.</span>
                   </div>

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
@@ -9,6 +9,7 @@ import bcrypt from 'bcryptjs';
 import { AppModule } from '../../src/app.module.js';
 import { ZodValidationPipe } from '../../src/common/pipes/zod-validation.pipe.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
+import { MailService } from '../../src/mail/mail.service.js';
 
 describe('TicketSupport API (e2e)', () => {
   let app: INestApplication<App>;
@@ -31,7 +32,16 @@ describe('TicketSupport API (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(MailService)
+      .useValue({
+        sendVerificationCodeEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendPasswordResetCodeEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendStaffInviteEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendTestEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        sendMail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());

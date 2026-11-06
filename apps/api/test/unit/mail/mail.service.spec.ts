@@ -54,7 +54,7 @@ describe('MailService (SendGrid Web API v3, Dynamic Templates & Standard SMTP)',
     global.fetch = fetchMock as unknown as typeof fetch;
 
     const result = await service.sendVerificationCodeEmail(
-      'customer@example.com',
+      'customer@company.com',
       'Alex Rivera',
       '482910',
     );
@@ -74,7 +74,7 @@ describe('MailService (SendGrid Web API v3, Dynamic Templates & Standard SMTP)',
       name: 'TicketSupport',
     });
     expect(body.template_id).toBe('d-1234567890abcdef1234567890abcdef');
-    expect(body.personalizations[0].to).toEqual([{ email: 'customer@example.com' }]);
+    expect(body.personalizations[0].to).toEqual([{ email: 'customer@company.com' }]);
     expect(body.personalizations[0].dynamic_template_data).toMatchObject({
       fullName: 'Alex Rivera',
       code: '482910',
@@ -101,7 +101,7 @@ describe('MailService (SendGrid Web API v3, Dynamic Templates & Standard SMTP)',
     global.fetch = fetchMock as unknown as typeof fetch;
 
     const result = await service.sendVerificationCodeEmail(
-      'customer@example.com',
+      'customer@company.com',
       'Alex Rivera',
       '998877',
     );

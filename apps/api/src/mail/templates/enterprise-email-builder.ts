@@ -217,9 +217,7 @@ export class EnterpriseEmailBuilder {
               ${featureBlock}
 
               <!-- Security Advice Box -->
-              <div style="margin-top: 24px; padding: 12px 14px; background-color: #f8fafc; border-left: 3px solid ${effectiveAccentColor}; border-radius: 0 6px 6px 0; font-size: 12px; line-height: 18px; color: #64748b;">
-                <strong>Security Reminder:</strong> TicketSupport IT staff will never ask for your password or verification codes. If you did not initiate this request, please contact your IT administrator immediately.
-              </div>
+              ${this.getSecurityAdviceHtml(templateKey, effectiveAccentColor)}
             </td>
           </tr>
 
@@ -382,6 +380,33 @@ TicketSupport Enterprise IT Helpdesk Platform
           </div>
         `;
       }
+    }
+  }
+
+  private static getSecurityAdviceHtml(
+    templateKey: EmailTemplateKey,
+    accentColor: string,
+  ): string {
+    switch (templateKey) {
+      case 'VERIFICATION_CODE':
+      case 'PASSWORD_RESET':
+        return `
+          <div style="margin-top: 24px; padding: 12px 14px; background-color: #f8fafc; border-left: 3px solid ${accentColor}; border-radius: 0 6px 6px 0; font-size: 12px; line-height: 18px; color: #64748b;">
+            <strong>Security Notice:</strong> TicketSupport staff will never ask for your security code or password. If you did not initiate this request, your account credentials may be compromised.
+          </div>
+        `;
+      case 'STAFF_INVITE':
+        return `
+          <div style="margin-top: 24px; padding: 12px 14px; background-color: #f8fafc; border-left: 3px solid ${accentColor}; border-radius: 0 6px 6px 0; font-size: 12px; line-height: 18px; color: #64748b;">
+            <strong>Access Notice:</strong> This invitation grants privileged staff console access. Please activate your account promptly before the link expires.
+          </div>
+        `;
+      case 'TEST_DELIVERY':
+        return `
+          <div style="margin-top: 24px; padding: 12px 14px; background-color: #f8fafc; border-left: 3px solid ${accentColor}; border-radius: 0 6px 6px 0; font-size: 12px; line-height: 18px; color: #64748b;">
+            <strong>Diagnostic Confirmation:</strong> Outbound SMTP transport connection is operational and ready to dispatch real-time system notifications.
+          </div>
+        `;
     }
   }
 
