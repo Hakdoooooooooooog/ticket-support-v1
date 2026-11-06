@@ -649,10 +649,10 @@ export function AdminOperationalSettings() {
                         {...testEmailForm.register('templateType')}
                         className="h-8 text-xs w-full rounded-md border border-spruce-300 bg-white dark:bg-spruce-900 px-2 py-1 text-spruce-900 dark:text-spruce-100"
                       >
-                        <option value="TEST_DELIVERY">🚀 SMTP Delivery Test</option>
-                        <option value="VERIFICATION_CODE">✉️ Verification OTP</option>
-                        <option value="PASSWORD_RESET">🔑 Password Reset</option>
-                        <option value="STAFF_INVITE">👥 Staff Invitation</option>
+                        <option value="TEST_DELIVERY">SMTP Diagnostic Test</option>
+                        <option value="VERIFICATION_CODE">Customer Verification OTP</option>
+                        <option value="PASSWORD_RESET">Password Reset</option>
+                        <option value="STAFF_INVITE">Staff Invitation</option>
                       </select>
                     </div>
                   </div>

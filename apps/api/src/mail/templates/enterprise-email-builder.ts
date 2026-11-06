@@ -357,15 +357,15 @@ TicketSupport Enterprise IT Helpdesk Platform
           <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin: 20px 0;">
             <div style="display: flex; align-items: center; margin-bottom: 12px;">
               <span style="display: inline-block; width: 8px; height: 8px; background-color: #10b981; border-radius: 50%; margin-right: 8px;"></span>
-              <strong style="font-size: 12px; color: #047857; text-transform: uppercase; letter-spacing: 0.5px;">Outbound Mail Gateway Operational</strong>
+              <strong style="font-size: 12px; color: #047857; text-transform: uppercase; letter-spacing: 0.5px;">SMTP Connection Verified</strong>
             </div>
             <table role="presentation" width="100%" border="0" cellpadding="4" cellspacing="0" style="font-size: 12px; color: #475569;">
               <tr>
-                <td style="color: #64748b; width: 35%;"><strong>Transport Gateway:</strong></td>
+                <td style="color: #64748b; width: 35%;"><strong>Server Host:</strong></td>
                 <td style="color: #0f172a; font-family: monospace;">${Handlebars.escapeExpression(smtpHost)}:${Handlebars.escapeExpression(smtpPort)}</td>
               </tr>
               <tr>
-                <td style="color: #64748b;"><strong>Triggered By:</strong></td>
+                <td style="color: #64748b;"><strong>Initiated By:</strong></td>
                 <td style="color: #0f172a; font-family: monospace;">${Handlebars.escapeExpression(triggeredBy)}</td>
               </tr>
               <tr>
@@ -373,8 +373,8 @@ TicketSupport Enterprise IT Helpdesk Platform
                 <td style="color: #0f172a;">${Handlebars.escapeExpression(timestamp)}</td>
               </tr>
               <tr>
-                <td style="color: #64748b;"><strong>Delivery Status:</strong></td>
-                <td style="color: #059669; font-weight: 600;">250 OK &bull; Connected &amp; Operational</td>
+                <td style="color: #64748b;"><strong>Status:</strong></td>
+                <td style="color: #059669; font-weight: 600;">250 OK (Connected)</td>
               </tr>
             </table>
           </div>
@@ -404,7 +404,7 @@ TicketSupport Enterprise IT Helpdesk Platform
       case 'TEST_DELIVERY':
         return `
           <div style="margin-top: 24px; padding: 12px 14px; background-color: #f8fafc; border-left: 3px solid ${accentColor}; border-radius: 0 6px 6px 0; font-size: 12px; line-height: 18px; color: #64748b;">
-            <strong>Diagnostic Confirmation:</strong> Outbound SMTP transport connection is operational and ready to dispatch real-time system notifications.
+            <strong>Note:</strong> Outbound email service is verified and ready for production notifications.
           </div>
         `;
     }

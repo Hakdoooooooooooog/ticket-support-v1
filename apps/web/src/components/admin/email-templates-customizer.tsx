@@ -38,7 +38,6 @@ interface TemplateMetadata {
   key: EmailTemplateKey;
   label: string;
   shortLabel: string;
-  icon: string;
   description: string;
   defaultSubject: string;
   defaultHeadline: string;
@@ -51,14 +50,13 @@ interface TemplateMetadata {
 export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   TEST_DELIVERY: {
     key: 'TEST_DELIVERY',
-    label: 'SMTP Gateway Diagnostic Test',
-    shortLabel: 'Gateway Test',
-    icon: '🚀',
-    description: 'Dispatches a diagnostic test email to verify SMTP gateway connectivity and transport credentials.',
+    label: 'SMTP Diagnostic Test',
+    shortLabel: 'Diagnostic Test',
+    description: 'Verifies outbound SMTP connection and server credentials.',
     defaultSubject: 'TicketSupport SMTP Test Email',
     defaultHeadline: 'Email Delivery Test Successful',
     defaultBody:
-      'This email confirms that your TicketSupport outbound email settings are properly configured and operational.',
+      'This email confirms that TicketSupport outbound email settings are properly configured and operational.',
     defaultAccentColor: '#0f766e',
     defaultFooterNote: 'TicketSupport • Enterprise IT Helpdesk Platform',
     variables: [
@@ -73,8 +71,7 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
     key: 'VERIFICATION_CODE',
     label: 'Customer Verification OTP',
     shortLabel: 'Verification OTP',
-    icon: '✉️',
-    description: 'Dispatched during customer registration or email verification with an encrypted 6-digit one-time code.',
+    description: 'Dispatches 6-digit one-time code during customer registration or email verification.',
     defaultSubject: '{{code}} is your TicketSupport verification code',
     defaultHeadline: 'Verify your email address',
     defaultBody:
@@ -93,8 +90,7 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
     key: 'PASSWORD_RESET',
     label: 'Password Reset Security Code',
     shortLabel: 'Password Reset',
-    icon: '🔑',
-    description: 'Dispatched when an account owner requests a secure 6-digit code to reset their password.',
+    description: 'Dispatches 6-digit security code for account password reset.',
     defaultSubject: '{{code}} is your TicketSupport password reset code',
     defaultHeadline: 'Password Reset Request',
     defaultBody:
@@ -113,8 +109,7 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
     key: 'STAFF_INVITE',
     label: 'Staff Team Invitation',
     shortLabel: 'Staff Invitation',
-    icon: '👥',
-    description: 'Dispatched when administrators invite a new IT agent or administrator to the staff portal.',
+    description: 'Invites an administrator or support engineer to the team portal.',
     defaultSubject: "You've been invited to join {{appName}} as {{role}}",
     defaultHeadline: "You're invited to join {{appName}}",
     defaultBody:
@@ -248,7 +243,6 @@ export function EmailTemplatesCustomizer({
                     : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white'
                 }`}
               >
-                <span>{item.icon}</span>
                 <span>{item.shortLabel}</span>
                 {hasCustom && (
                   <span className="size-1.5 rounded-full bg-spruce-500 shrink-0" />
@@ -293,9 +287,8 @@ export function EmailTemplatesCustomizer({
         <div className="lg:col-span-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <div>
-              <h4 className="text-xs font-semibold text-spruce-900 dark:text-spruce-100 flex items-center gap-1.5">
-                <span>{meta.icon}</span>
-                <span>{meta.label}</span>
+              <h4 className="text-xs font-semibold text-spruce-900 dark:text-spruce-100">
+                {meta.label}
               </h4>
               <p className="text-[10px] text-spruce-500 dark:text-spruce-400 mt-0.5">
                 {meta.description}
@@ -502,7 +495,7 @@ export function EmailTemplatesCustomizer({
                 </div>
               </div>
 
-              {/* Rendered HTML Container in Sandboxed Iframe */}
+              {/* Rendered HTML Container in Iframe */}
               <div className="p-2 bg-spruce-100/40 dark:bg-spruce-950 min-h-[460px] flex items-center justify-center">
                 {previewMutation.isPending && !previewData ? (
                   <div className="flex flex-col items-center justify-center h-64 text-spruce-500 text-xs gap-2">
@@ -513,8 +506,7 @@ export function EmailTemplatesCustomizer({
                   <iframe
                     srcDoc={previewData.html}
                     title="Email Inbox Live Preview"
-                    sandbox="allow-same-origin"
-                    className="w-full h-[520px] border-0 rounded-lg bg-white shadow-xs"
+                    className="w-full h-[540px] border-0 rounded-lg bg-white shadow-xs"
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center h-64 text-spruce-500 text-xs gap-2">
