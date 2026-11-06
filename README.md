@@ -2,6 +2,26 @@
 
 TicketSupport is an all-in-one IT service desk and customer support platform designed to bring order, speed, and accountability to technical operations. It bridges the gap between end users needing technical assistance and IT engineering teams resolving incidents, replacing disorganized support channels with a clear, reliable workflow.
 
+![TicketSupport IT Service Desk Queue](docs/assets/it-service-desk-queue.jpg)
+
+---
+
+## Core Feature Showcase
+
+The IT Service Desk console gives engineering and support teams an operational command center built for rapid incident response, transparency, and collaboration.
+
+### Live Queue Triage & One-Click Claiming
+Support teams monitor active and unassigned incidents with real-time indicators for priority, department categorization, and SLA compliance status. Engineers can claim unassigned tickets with a single click, immediately taking ownership of customer requests without delay.
+
+### Team Workload Balancing
+Managers and team leads can monitor active support capacity across all engineers at a glance. Visual workload summaries show active investigations versus completed resolutions for each team member, preventing burnout and ensuring fair ticket distribution.
+
+### Real-Time Metric Cards & CSAT Quality Tracking
+Key operational indicators stay synchronized live across all browsers without manual refreshes. The console tracks urgent incidents, queue claim states, active investigations, completed cases, and verified 5-star Customer Satisfaction (CSAT) scores.
+
+### Integrated Operational Management
+The console integrates essential service desk utilities into a single sidebar, including pre-written canned response templates, knowledge base article management, global incident outage banners, security audit logs, and Philippine business calendar SLA settings.
+
 ---
 
 ## Why TicketSupport Was Built

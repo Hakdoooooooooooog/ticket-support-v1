@@ -14,6 +14,8 @@ The Customer Portal provides a straightforward, uncluttered environment for end 
 ### The IT Service Desk Console (`/admin`)
 The Service Desk Console is designed for support engineers and administrators who need to manage high-volume inquiry queues efficiently. Staff members can claim unassigned tickets with a single click, trigger automated round-robin distribution, insert pre-written canned troubleshooting responses, and collaborate via private internal notes that remain hidden from the customer.
 
+![IT Service Desk Queue](../../docs/assets/it-service-desk-queue.jpg)
+
 ### Collaborative Guardrails and Live Sync
 Support teams waste time when two engineers accidentally work on the same problem simultaneously. The frontend connects to bidirectional WebSockets to update queues, ticket statuses, and notifications instantly. When an engineer views a ticket or begins drafting a resolution, active presence indicators alert colleagues immediately, eliminating duplicate replies.
 
