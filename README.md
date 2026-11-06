@@ -202,7 +202,13 @@ Once running, access the services in your browser:
 3. Interactive Swagger API Documentation: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
 
 ### 6. Test with Seeded Demonstration Accounts
-The database setup script pre-configures three ready-to-use demonstration accounts to test all platform roles immediately:
+The database setup script initializes demonstration accounts to test all platform roles immediately. By default, `seed.local.json` files are excluded from version control (`.gitignore`) so local test passwords are never committed to public repositories.
+
+You can customize seed accounts in two ways:
+1. Define custom credentials in your root `.env` file using `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_AGENT_*`, and `SEED_CUSTOMER_*`.
+2. Create a custom `seed.local.json` file. The seeder supports two locations for developer convenience, checking both the repository root (`./seed.local.json`) and the backend workspace (`apps/api/seed.local.json`) so scripts work whether invoked from the monorepo root or inside the API directory.
+
+If neither `.env` overrides nor a `seed.local.json` file are provided on a fresh clone, the database setup script automatically seeds these safe default accounts:
 
 | Role | Account Name | Email | Default Password | Primary Interface & Capabilities |
 |:---|:---|:---|:---|:---|

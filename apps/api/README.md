@@ -72,6 +72,8 @@ From the repository root, deploy the database schema and seed demonstration data
 npm run db:setup
 ```
 
+By default, `*.local.json` files are excluded from Git to prevent local passwords from being committed. You can supply seed credentials through `.env` (`SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, etc.) or create a `seed.local.json` file. The seeder inspects both the monorepo root (`./seed.local.json`) and the API directory (`apps/api/seed.local.json`) for seamless execution from either location. On a fresh clone without custom overrides, it automatically provisions default local demo accounts (`admin@ticketsupport.local`, `agent@ticketsupport.local`, and `customer@ticketsupport.local`).
+
 ### 4. Launch the NestJS API Server
 Start the development server with file watching and hot reloading enabled:
 
