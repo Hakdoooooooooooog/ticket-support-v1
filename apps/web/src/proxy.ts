@@ -28,13 +28,46 @@ export function proxy(request: NextRequest) {
   // 2. Attach Edge Security Headers
   const response = NextResponse.next();
 
+  // Resolve S3 / MinIO and API origins for CSP directives
+  const s3Endpoint = process.env.S3_ENDPOINT || 'http://localhost:9000';
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
+  const connectSources = new Set<string>([
+    "'self'",
+    'http://localhost:3001',
+    'http://127.0.0.1:3001',
+    'ws://localhost:3001',
+    'ws://127.0.0.1:3001',
+    'http://localhost:9000',
+    'http://127.0.0.1:9000',
+    'https://challenges.cloudflare.com',
+    'https:',
+    'wss:',
+  ]);
+
+  if (s3Endpoint) {
+    try {
+      const s3Url = new URL(s3Endpoint);
+      connectSources.add(s3Url.origin);
+    } catch {}
+  }
+
+  if (apiUrl) {
+    try {
+      const parsedApi = new URL(apiUrl);
+      connectSources.add(parsedApi.origin);
+      connectSources.add(parsedApi.origin.replace(/^http/, 'ws'));
+    } catch {}
+  }
+
   const cspHeader = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
     "frame-src 'self' https://challenges.cloudflare.com",
-    "connect-src 'self' http://localhost:3001 http://127.0.0.1:3001 ws://localhost:3001 ws://127.0.0.1:3001 https://challenges.cloudflare.com https: wss:",
+    `connect-src ${Array.from(connectSources).join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
+    "img-src 'self' data: blob: https: http://localhost:9000 http://127.0.0.1:9000 http://localhost:3001 http://127.0.0.1:3001",
+    "media-src 'self' data: blob: https: http://localhost:9000 http://127.0.0.1:9000",
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",

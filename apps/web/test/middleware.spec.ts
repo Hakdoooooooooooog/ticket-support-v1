@@ -13,6 +13,7 @@ describe('Next.js Edge Middleware', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(res.headers.get('Permissions-Policy')).toContain('camera=()');
     expect(res.headers.get('Content-Security-Policy')).toContain('https://challenges.cloudflare.com');
+    expect(res.headers.get('Content-Security-Policy')).toContain('http://localhost:9000');
     expect(res.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
   });
 
