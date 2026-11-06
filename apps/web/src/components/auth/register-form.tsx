@@ -53,6 +53,7 @@ export interface RegisterFormProps {
   turnstileSiteKey?: string | null;
   turnstileEnabled?: boolean;
   onTurnstileVerify?: (token: string) => void;
+  onTurnstileExpire?: () => void;
 }
 
 export function RegisterForm({
@@ -72,6 +73,7 @@ export function RegisterForm({
   turnstileSiteKey,
   turnstileEnabled = false,
   onTurnstileVerify,
+  onTurnstileExpire,
 }: RegisterFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -312,8 +314,12 @@ export function RegisterForm({
           <div className="pt-1">
             <TurnstileWidget
               siteKey={turnstileSiteKey}
+              action="register"
               onVerify={(token) => {
                 if (onTurnstileVerify) onTurnstileVerify(token);
+              }}
+              onExpire={() => {
+                if (onTurnstileExpire) onTurnstileExpire();
               }}
             />
           </div>

@@ -11,6 +11,7 @@ export interface TurnstileWidgetHandle {
 
 interface TurnstileWidgetProps {
   siteKey: string;
+  action?: 'login' | 'register' | 'forgot-password';
   onVerify: (token: string) => void;
   onError?: (error?: string | null) => void;
   onExpire?: () => void;
@@ -20,7 +21,7 @@ interface TurnstileWidgetProps {
 
 export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidgetProps>(
   function TurnstileWidget(
-    { siteKey, onVerify, onError, onExpire, theme = 'auto', className = '' },
+    { siteKey, action, onVerify, onError, onExpire, theme = 'auto', className = '' },
     ref,
   ) {
     const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
@@ -61,6 +62,7 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
             options={{
               theme,
               size: 'flexible',
+              action,
             }}
             onWidgetLoad={() => setIsWidgetLoaded(true)}
             onSuccess={(token) => {
@@ -72,6 +74,7 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
             }}
             onExpire={() => {
               if (onExpire) onExpire();
+              turnstileRef.current?.reset();
             }}
           />
         </div>

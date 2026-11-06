@@ -169,6 +169,7 @@ function AuthContainer() {
           "Authentication failed. Check your credentials.",
         ),
       );
+      setCfToken(null);
     } finally {
       setIsSubmitting(false);
     }
@@ -216,6 +217,7 @@ function AuthContainer() {
           "Authentication failed. Check your credentials.",
         ),
       );
+      setCfToken(null);
     } finally {
       setIsSubmitting(false);
     }
@@ -289,6 +291,7 @@ function AuthContainer() {
                   turnstileEnabled={securityConfig?.turnstileEnabled}
                   turnstileSiteKey={securityConfig?.turnstileSiteKey}
                   onTurnstileVerify={(token) => setCfToken(token)}
+                  onTurnstileExpire={() => setCfToken(null)}
                 >
                   <DemoAccountsBar
                     onSelectAccount={handleSelectDevAccount}
@@ -321,6 +324,7 @@ function AuthContainer() {
                   turnstileEnabled={securityConfig?.turnstileEnabled}
                   turnstileSiteKey={securityConfig?.turnstileSiteKey}
                   onTurnstileVerify={(token) => setCfToken(token)}
+                  onTurnstileExpire={() => setCfToken(null)}
                 />
               </motion.div>
             ) : mode === "verify-email" ? (

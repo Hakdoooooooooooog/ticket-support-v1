@@ -1,13 +1,10 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { emailSchema } from '../../common/schemas/common.schema.js';
+import { emailSchema, turnstileTokenSchema } from '../../common/schemas/common.schema.js';
 
 export const forgotPasswordSchema = z.object({
   email: emailSchema.describe('User email address to reset password for'),
-  cfTurnstileToken: z
-    .string()
-    .optional()
-    .describe('Cloudflare Turnstile verification token'),
+  cfTurnstileToken: turnstileTokenSchema.describe('Cloudflare Turnstile verification token'),
 });
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;

@@ -237,11 +237,18 @@ export class AuthService implements OnModuleInit {
     return accounts;
   }
 
+  private readonly consumedTurnstileTokens = new Map<string, number>();
+
   /**
    * Cryptographically verifies Cloudflare Turnstile bot challenges when active.
    * Demo accounts are strictly exempt.
    */
-  async verifyTurnstileToken(token?: string, email?: string): Promise<void> {
+  async verifyTurnstileToken(
+    token?: string,
+    email?: string,
+    clientIp?: string,
+    expectedAction?: 'login' | 'register' | 'forgot-password',
+  ): Promise<void> {
     if (this.isDemoAccount(email)) {
       return;
     }
@@ -271,26 +278,74 @@ export class AuthService implements OnModuleInit {
       );
     }
 
+    const trimmedToken = token.trim();
+    const tokenHash = createHash('sha256').update(trimmedToken).digest('hex');
+
+    // Anti-replay guard: prevent rapid concurrent replay of the same token
+    const now = Date.now();
+    for (const [hash, exp] of this.consumedTurnstileTokens) {
+      if (exp <= now) this.consumedTurnstileTokens.delete(hash);
+    }
+    if (this.consumedTurnstileTokens.has(tokenHash)) {
+      throw new BadRequestException(
+        'Bot challenge token has already been spent. Please complete the security check again.',
+      );
+    }
+
     try {
+      const searchParams = new URLSearchParams({
+        secret: secretKey,
+        response: trimmedToken,
+        idempotency_key: randomUUID(),
+      });
+      if (clientIp && clientIp !== '::1' && clientIp !== '127.0.0.1' && !clientIp.startsWith('::ffff:127.')) {
+        searchParams.append('remoteip', clientIp);
+      }
+
       const response = await fetch(
         'https://challenges.cloudflare.com/turnstile/v0/siteverify',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            secret: secretKey,
-            response: token.trim(),
-          }),
+          body: searchParams,
+          signal: AbortSignal.timeout(5000),
         },
       );
 
-      const data = (await response.json()) as { success?: boolean; 'error-codes'?: string[] };
+      const data = (await response.json()) as {
+        success?: boolean;
+        'error-codes'?: string[];
+        action?: string;
+        challenge_ts?: string;
+      };
+
       if (!data.success) {
         this.logger.warn(`Turnstile validation rejected: ${JSON.stringify(data['error-codes'])}`);
         throw new BadRequestException(
           'Bot challenge verification failed. Please complete the security check and try again.',
         );
       }
+
+      // Context action validation
+      if (data.action && expectedAction && data.action !== expectedAction) {
+        this.logger.warn(`Turnstile action mismatch: expected ${expectedAction}, got ${data.action}`);
+        throw new BadRequestException(
+          'Bot challenge verification context mismatch. Please try again.',
+        );
+      }
+
+      // Challenge age check (token must be completed within 5 minutes)
+      if (data.challenge_ts) {
+        const challengeAgeMs = Math.abs(now - new Date(data.challenge_ts).getTime());
+        if (challengeAgeMs > 5 * 60 * 1000) {
+          throw new BadRequestException(
+            'Bot challenge verification has expired. Please complete the security check again.',
+          );
+        }
+      }
+
+      // Mark token consumed in local cache for 5 minutes
+      this.consumedTurnstileTokens.set(tokenHash, now + 5 * 60 * 1000);
     } catch (err: any) {
       if (err instanceof BadRequestException) throw err;
       this.logger.error(`Failed to verify Turnstile challenge: ${err.message}`);
@@ -392,8 +447,9 @@ export class AuthService implements OnModuleInit {
 
   async register(
     dto: RegisterDto,
+    clientIp?: string,
   ): Promise<AuthResponseDto> {
-    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email);
+    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'register');
 
     const validatedInput = AuthMapper.toRegisterInput(dto);
     const passwordHash = await this.hashPassword(validatedInput.password);
@@ -519,8 +575,8 @@ export class AuthService implements OnModuleInit {
     };
   }
 
-  async login(dto: LoginDto): Promise<AuthResponseDto> {
-    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email);
+  async login(dto: LoginDto, clientIp?: string): Promise<AuthResponseDto> {
+    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'login');
 
     const validatedInput = AuthMapper.toLoginInput(dto);
 
@@ -750,8 +806,9 @@ export class AuthService implements OnModuleInit {
 
   async forgotPassword(
     dto: ForgotPasswordDto,
+    clientIp?: string,
   ): Promise<{ message: string; retryAfterSeconds: number }> {
-    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email);
+    await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'forgot-password');
 
     const normalizedEmail = dto.email.toLowerCase().trim();
     const user = await this.prisma.user.findUnique({

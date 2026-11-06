@@ -29,6 +29,7 @@ export interface LoginFormProps {
   turnstileSiteKey?: string | null;
   turnstileEnabled?: boolean;
   onTurnstileVerify?: (token: string) => void;
+  onTurnstileExpire?: () => void;
   children?: ReactNode;
 }
 
@@ -42,6 +43,7 @@ export function LoginForm({
   turnstileSiteKey,
   turnstileEnabled = false,
   onTurnstileVerify,
+  onTurnstileExpire,
   children,
 }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
@@ -151,8 +153,12 @@ export function LoginForm({
           <div className="pt-1">
             <TurnstileWidget
               siteKey={turnstileSiteKey}
+              action="login"
               onVerify={(token) => {
                 if (onTurnstileVerify) onTurnstileVerify(token);
+              }}
+              onExpire={() => {
+                if (onTurnstileExpire) onTurnstileExpire();
               }}
             />
           </div>

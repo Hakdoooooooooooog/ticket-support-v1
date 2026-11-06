@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import {
   LoginDto,
@@ -80,9 +80,10 @@ export class AuthController {
   @ApiResponse({ status: 409, description: 'Email already exists' })
   async register(
     @Body() registerDto: RegisterDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res?: Response,
   ) {
-    const result = await this.authService.register(registerDto);
+    const result = await this.authService.register(registerDto, req?.ip);
     if (result.refreshToken) {
       this.setRefreshTokenCookie(res, result.refreshToken);
     }
@@ -104,9 +105,10 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   async login(
     @Body() loginDto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res?: Response,
   ) {
-    const result = await this.authService.login(loginDto);
+    const result = await this.authService.login(loginDto, req?.ip);
     if (result.refreshToken) {
       this.setRefreshTokenCookie(res, result.refreshToken);
     }
@@ -159,8 +161,8 @@ export class AuthController {
   @UsePipes(new ZodValidationPipe(forgotPasswordSchema))
   @ApiOperation({ summary: 'Request a 6-digit password reset code via email' })
   @ApiResponse({ status: 200, description: 'Password reset code dispatched if account exists' })
-  forgotPassword(@Body() dto: ForgotPasswordDto) {
-    return this.authService.forgotPassword(dto);
+  forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
+    return this.authService.forgotPassword(dto, req?.ip);
   }
 
   @Post('reset-password')

@@ -31,3 +31,13 @@ export const trimmedString = (min = 1, max = 255, message?: string) =>
     .trim()
     .min(min, { message: message || `Must be at least ${min} characters` })
     .max(max, { message: `Cannot exceed ${max} characters` });
+
+/**
+ * Standard sanitized Cloudflare Turnstile token schema.
+ */
+export const turnstileTokenSchema = z
+  .string()
+  .trim()
+  .max(2048, { message: 'Turnstile token exceeds maximum allowed length' })
+  .regex(/^[A-Za-z0-9_.-]+$/, { message: 'Invalid Turnstile token characters' })
+  .optional();

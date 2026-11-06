@@ -235,6 +235,7 @@ export function ForgotPasswordForm({
             {requiresTurnstile && turnstileSiteKey ? (
               <TurnstileWidget
                 siteKey={turnstileSiteKey}
+                action="forgot-password"
                 onVerify={(token) => {
                   setCfToken(token);
                   if (errorMessage) setErrorMessage(null);
