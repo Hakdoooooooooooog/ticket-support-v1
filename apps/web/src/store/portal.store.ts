@@ -34,7 +34,7 @@ export interface PortalState {
 
 export const usePortalStore = create<PortalState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       activeTab: 'tickets',
       departmentFilter: 'ALL',
       knowledgeSearchQuery: '',

@@ -10,11 +10,15 @@ import {
   Menu,
   X,
   Bell,
+  SlidersHorizontal,
+  Command,
 } from 'lucide-react';
 import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
 import { NotificationCenter } from '@components/notification-center';
+import { QuickActionsModal } from '@components/navigation/quick-actions-modal';
 import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
+import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
 
 export interface AppHeaderProps {
   user: AuthUser | null;
@@ -38,6 +42,25 @@ export function AppHeader({
   backLink,
 }: AppHeaderProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
+
+  // Global listener for Cmd+K / Ctrl+K and ? to toggle Quick Actions Modal
+  useKeyHoldRateLimit({
+    enabled: true,
+    shortcuts: [
+      {
+        key: 'k',
+        modifiers: { ctrlOrMeta: true },
+        repeatable: false,
+        handler: () => setIsQuickActionsOpen((prev) => !prev),
+      },
+      {
+        key: '?',
+        repeatable: false,
+        handler: () => setIsQuickActionsOpen((prev) => !prev),
+      },
+    ],
+  });
 
   return (
     <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 px-3 sm:px-6 lg:px-8 h-16 flex items-center relative">
@@ -112,16 +135,45 @@ export function AppHeader({
               size="sm"
               onClick={onOpenReportTicket}
               className="ts-btn-primary h-8 px-3 text-xs gap-1.5 shadow-xs"
-              title="Report a ticket"
-              aria-label="Report a ticket"
+              title="Report a ticket (C)"
+              aria-label="Report a ticket (C)"
             >
               <PlusCircle className="size-4 shrink-0" />
               <span>Report a ticket</span>
             </Button>
           )}
 
+          {/* Quick Actions Palette Trigger */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsQuickActionsOpen(true)}
+            className="h-8 px-2.5 text-xs gap-1.5 border-spruce-300 dark:border-spruce-700"
+            title="Quick actions & shortcuts (⌘K / ?)"
+            aria-label="Quick actions & shortcuts (⌘K / ?)"
+          >
+            <Command className="size-3.5 shrink-0" />
+            <span className="hidden lg:inline text-[11px] font-mono opacity-80">⌘K</span>
+          </Button>
+
           <ThemeToggle />
           {onSelectTicket && <NotificationCenter onSelectTicket={onSelectTicket} />}
+
+          {/* Settings & Controls link */}
+          <Link href="/settings">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs h-8 px-2.5 gap-1.5 border-spruce-300 dark:border-spruce-700"
+              title="Settings & Preferences"
+              aria-label="Settings & Preferences"
+            >
+              <SlidersHorizontal className="size-3.5 shrink-0" />
+              <span className="hidden xl:inline">Settings</span>
+            </Button>
+          </Link>
+
           {showAdminSwitch && (user?.role === 'ADMIN' || user?.role === 'AGENT') && (
             <Link href="/admin">
               <Button
@@ -279,6 +331,27 @@ export function AppHeader({
                   <Bell className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
                   <span>Notification center</span>
                 </Link>
+
+                <Link
+                  href="/settings"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-xs font-semibold border border-spruce-200 dark:border-spruce-700 hover:bg-spruce-50 dark:hover:bg-spruce-800 text-spruce-900 dark:text-spruce-100 transition-colors"
+                >
+                  <SlidersHorizontal className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
+                  <span>Settings &amp; Preferences</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsQuickActionsOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-xs font-semibold border border-spruce-200 dark:border-spruce-700 hover:bg-spruce-50 dark:hover:bg-spruce-800 text-spruce-900 dark:text-spruce-100 transition-colors"
+                >
+                  <Command className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
+                  <span>Quick actions &amp; shortcuts (⌘K)</span>
+                </button>
               </div>
 
               {/* Theme Toggle in Mobile Menu */}
@@ -307,6 +380,12 @@ export function AppHeader({
           </>
         )}
       </AnimatePresence>
+
+      <QuickActionsModal
+        isOpen={isQuickActionsOpen}
+        onClose={() => setIsQuickActionsOpen(false)}
+        onOpenReportTicket={onOpenReportTicket}
+      />
     </header>
   );
 }

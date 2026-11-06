@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import { X, PlusCircle, Minus, Maximize2, Minimize2, ChevronUp, GripHorizontal } from "lucide-react";
 import { TicketForm } from "@components/forms/ticket-form";
+import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 
 export interface QuickReportDrawerProps {
   isOpen: boolean;
@@ -36,18 +37,21 @@ export function QuickReportDrawer({
     if (!isOpen) {
       setIsMinimized(false);
       setIsExpanded(false);
-      return;
     }
+  }, [isOpen]);
 
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  // Discrete Escape dismissal with drawer priority
+  useKeyHoldRateLimit({
+    enabled: isOpen,
+    priority: "drawer",
+    shortcuts: [
+      {
+        key: "Escape",
+        repeatable: false,
+        handler: () => onClose(),
+      },
+    ],
+  });
 
   return (
     <AnimatePresence>

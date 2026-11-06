@@ -70,6 +70,8 @@ import { TicketCard } from "@components/tickets/ticket-card";
 import { TicketDetailDrawer } from "@components/tickets/ticket-detail-drawer";
 import { TicketLightbox } from "@components/tickets/ticket-lightbox";
 import { GlobalIncidentBanner } from "@components/incident-banner";
+import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
+import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -149,6 +151,98 @@ export default function AdminDashboardPage() {
     string | null
   >(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
+
+  // Keyboard navigation & section shortcuts for /admin
+  useKeyHoldRateLimit({
+    enabled: true,
+    activeRoutes: ['/admin'],
+    shortcuts: [
+      {
+        key: 'k',
+        modifiers: { ctrlOrMeta: true },
+        repeatable: false,
+        handler: () => setIsQuickActionsOpen((prev) => !prev),
+      },
+      {
+        key: '?',
+        repeatable: false,
+        handler: () => setIsQuickActionsOpen((prev) => !prev),
+      },
+      {
+        key: '1',
+        modifiers: { alt: true },
+        repeatable: false,
+        handler: () => setActiveSection('DASHBOARD'),
+      },
+      {
+        key: '2',
+        modifiers: { alt: true },
+        repeatable: false,
+        handler: () => setActiveSection('ALL_TICKETS'),
+      },
+      {
+        key: '3',
+        modifiers: { alt: true },
+        repeatable: false,
+        handler: () => setActiveSection('ASSIGNED_TICKETS'),
+      },
+      {
+        key: '4',
+        modifiers: { alt: true },
+        repeatable: false,
+        handler: () => setActiveSection('CANNED_RESPONSES'),
+      },
+      {
+        key: '5',
+        modifiers: { alt: true },
+        repeatable: false,
+        handler: () => setActiveSection('KNOWLEDGE_BASE'),
+      },
+      {
+        key: '6',
+        modifiers: { alt: true },
+        repeatable: false,
+        handler: () => setActiveSection('REPORTS'),
+      },
+      // Admin-only governance sections
+      {
+        key: '7',
+        modifiers: { alt: true },
+        repeatable: false,
+        enabled: () => user?.role === 'ADMIN',
+        handler: () => setActiveSection('INCIDENT_BANNERS'),
+      },
+      {
+        key: '8',
+        modifiers: { alt: true },
+        repeatable: false,
+        enabled: () => user?.role === 'ADMIN',
+        handler: () => setActiveSection('TEAM_MANAGEMENT'),
+      },
+      {
+        key: '9',
+        modifiers: { alt: true },
+        repeatable: false,
+        enabled: () => user?.role === 'ADMIN',
+        handler: () => setActiveSection('AUDIT_LOGS'),
+      },
+      {
+        key: '0',
+        modifiers: { alt: true },
+        repeatable: false,
+        enabled: () => user?.role === 'ADMIN',
+        handler: () => setActiveSection('SLA_POLICIES'),
+      },
+      {
+        key: 's',
+        modifiers: { alt: true },
+        repeatable: false,
+        enabled: () => user?.role === 'ADMIN',
+        handler: () => setActiveSection('SETTINGS'),
+      },
+    ],
+  });
   const [teamManagementSubtab, setTeamManagementSubtab] = useState<
     "MEMBERS" | "INVITE" | "PROVISION"
   >("MEMBERS");
@@ -819,6 +913,7 @@ export default function AdminDashboardPage() {
         realtimeStatus={realtimeStatus}
         onRefresh={() => refetch()}
         onSignOut={handleSignOut}
+        onOpenQuickActions={() => setIsQuickActionsOpen(true)}
       />
 
       {/* 2. Mobile Navbar & Responsive Drawer */}
@@ -1328,6 +1423,11 @@ export default function AdminDashboardPage() {
           setActiveSection("TEAM_MANAGEMENT");
           setTeamManagementSubtab("INVITE");
         }}
+      />
+
+      <QuickActionsModal
+        isOpen={isQuickActionsOpen}
+        onClose={() => setIsQuickActionsOpen(false)}
       />
     </div>
   );

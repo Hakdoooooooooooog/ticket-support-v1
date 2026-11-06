@@ -16,6 +16,8 @@ import { PortalQuickStats } from "@components/portal/portal-quick-stats";
 import { PortalKnowledgeBase } from "@components/portal/portal-knowledge-base";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { QuickReportDrawer } from "@components/tickets/quick-report-drawer";
+import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
+import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, BookOpen, Layers } from "lucide-react";
@@ -35,9 +37,44 @@ export default function CustomerPortalPage() {
   const { activeTab, setActiveTab } = usePortalStore();
 
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
+  const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<
     string | null
   >(null);
+
+  // Portal keyboard shortcuts for route /portal
+  useKeyHoldRateLimit({
+    enabled: true,
+    activeRoutes: ['/portal'],
+    shortcuts: [
+      {
+        key: 'k',
+        modifiers: { ctrlOrMeta: true },
+        repeatable: false,
+        handler: () => setIsQuickActionsOpen((prev) => !prev),
+      },
+      {
+        key: '?',
+        repeatable: false,
+        handler: () => setIsQuickActionsOpen((prev) => !prev),
+      },
+      {
+        key: '1',
+        repeatable: false,
+        handler: () => setActiveTab('tickets'),
+      },
+      {
+        key: '2',
+        repeatable: false,
+        handler: () => setActiveTab('knowledge-base'),
+      },
+      {
+        key: 'c',
+        repeatable: false,
+        handler: () => setIsReportDrawerOpen(true),
+      },
+    ],
+  });
 
   const handleSelectTicket = useCallback(
     (ticketId: string) => {
@@ -165,6 +202,9 @@ export default function CustomerPortalPage() {
                 }`}
               >
                 <span>Tickets & requests</span>
+                <kbd className="hidden sm:inline font-mono text-[10px] px-1.5 py-0.2 rounded bg-spruce-100 dark:bg-spruce-800 text-spruce-600 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                  1
+                </kbd>
                 {activeTicketsCount > 0 && (
                   <span
                     suppressHydrationWarning
@@ -193,6 +233,9 @@ export default function CustomerPortalPage() {
               >
                 <span>Knowledge base</span>
                 <span className="hidden xs:inline">&amp; FAQs</span>
+                <kbd className="hidden sm:inline font-mono text-[10px] px-1.5 py-0.2 rounded bg-spruce-100 dark:bg-spruce-800 text-spruce-600 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                  2
+                </kbd>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-spruce-100 text-spruce-700 dark:bg-spruce-800 dark:text-spruce-300">
                   10 guides
                 </span>
@@ -254,6 +297,12 @@ export default function CustomerPortalPage() {
         isOpen={isReportDrawerOpen}
         onClose={() => setIsReportDrawerOpen(false)}
         creatorId={user?.id}
+      />
+
+      <QuickActionsModal
+        isOpen={isQuickActionsOpen}
+        onClose={() => setIsQuickActionsOpen(false)}
+        onOpenReportTicket={() => setIsReportDrawerOpen(true)}
       />
 
       <footer className="border-t border-spruce-200 dark:border-spruce-800 py-6 px-4 sm:px-6 lg:px-8 text-xs text-spruce-600 dark:text-spruce-400">

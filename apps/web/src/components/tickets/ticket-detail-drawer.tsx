@@ -36,6 +36,8 @@ import { TicketAmendmentForm } from "./ticket-amendment-form";
 import { CsatRatingWidget } from "@components/csat-rating-widget";
 import { CannedResponsesMenu } from "@components/canned-responses-menu";
 import { useTicketPresence } from "@hooks/use-ticket-presence";
+import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useShortcutsStore } from "@store/shortcuts.store";
 
 export interface TicketDetailDrawerProps {
   ticket: Ticket | null;
@@ -248,42 +250,35 @@ export function TicketDetailDrawer({
     setIsTypingStaff(false);
   }, [ticket?.id]);
 
-  // Keyboard navigation: J/K or Up/Down for next/previous ticket
-  useEffect(() => {
-    if (!isOpen) return;
+  const ticketNavThrottleMs = useShortcutsStore((state) => state.ticketNavThrottleMs);
 
-    function handleKeyDown(e: KeyboardEvent) {
-      const activeEl = document.activeElement;
-      const isInput =
-        activeEl?.tagName === "INPUT" ||
-        activeEl?.tagName === "TEXTAREA" ||
-        activeEl?.tagName === "SELECT" ||
-        (activeEl as HTMLElement)?.isContentEditable;
-
-      if (isInput) return;
-
-      if (e.key === "Escape") {
-        onClose();
-      } else if (
-        (e.key === "k" || e.key === "ArrowUp") &&
-        hasPrev &&
-        onPrevTicket
-      ) {
-        e.preventDefault();
-        onPrevTicket();
-      } else if (
-        (e.key === "j" || e.key === "ArrowDown") &&
-        hasNext &&
-        onNextTicket
-      ) {
-        e.preventDefault();
-        onNextTicket();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, hasPrev, hasNext, onPrevTicket, onNextTicket, onClose]);
+  // Rate-limited keyboard navigation: J/K or Up/Down for next/previous ticket, and discrete Esc
+  useKeyHoldRateLimit({
+    enabled: isOpen,
+    priority: "drawer",
+    defaultThrottleMs: ticketNavThrottleMs,
+    shortcuts: [
+      {
+        key: "Escape",
+        repeatable: false,
+        handler: () => onClose(),
+      },
+      {
+        key: ["k", "ArrowUp"],
+        repeatable: true,
+        throttleMs: ticketNavThrottleMs,
+        enabled: Boolean(hasPrev && onPrevTicket),
+        handler: () => onPrevTicket?.(),
+      },
+      {
+        key: ["j", "ArrowDown"],
+        repeatable: true,
+        throttleMs: ticketNavThrottleMs,
+        enabled: Boolean(hasNext && onNextTicket),
+        handler: () => onNextTicket?.(),
+      },
+    ],
+  });
 
   // Aggregate all attachments from ticket root + comments
   const allMediaAttachments = useMemo(() => {

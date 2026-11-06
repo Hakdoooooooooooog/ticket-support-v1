@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SlidersHorizontal, Command } from "lucide-react";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import { APP_VERSION } from "@lib/constants";
@@ -18,6 +19,7 @@ interface AdminSidebarProps {
   realtimeStatus: "connecting" | "connected" | "disconnected" | "error";
   onRefresh: () => void;
   onSignOut: () => void;
+  onOpenQuickActions?: () => void;
 }
 
 export function AdminSidebar({
@@ -31,6 +33,7 @@ export function AdminSidebar({
   realtimeStatus,
   onRefresh,
   onSignOut,
+  onOpenQuickActions,
 }: AdminSidebarProps) {
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 z-20 select-none shadow-sm">
@@ -320,10 +323,39 @@ export function AdminSidebar({
           </button>
         )}
 
-        <div className="pt-3 border-t border-spruce-200 dark:border-spruce-800">
+        <div className="pt-3 border-t border-spruce-200 dark:border-spruce-800 space-y-1">
+          {onOpenQuickActions && (
+            <button
+              type="button"
+              onClick={onOpenQuickActions}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Command className="size-3.5 text-spruce-500" />
+                <span>Quick actions</span>
+              </div>
+              <span className="font-mono text-[10px] px-1 py-0.2 rounded bg-spruce-200/70 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
+                ⌘K
+              </span>
+            </button>
+          )}
+
+          <Link
+            href="/settings"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
+          >
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="size-3.5 text-spruce-500" />
+              <span>User settings</span>
+            </div>
+            <span className="text-[10px] font-medium text-spruce-400">
+              /settings
+            </span>
+          </Link>
+
           <Link
             href="/portal"
-            className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
           >
             <span>Customer portal</span>
             <span className="text-[10px] font-medium text-spruce-400">

@@ -3,6 +3,7 @@
 import { cn } from "@lib/helpers";
 import { ButtonHTMLAttributes, forwardRef, HTMLAttributes, useEffect } from "react";
 import { motion, AnimatePresence, HTMLMotionProps } from "framer-motion";
+import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 
 interface ModalProps extends HTMLAttributes<HTMLDivElement> {
   isOpen: boolean;
@@ -11,22 +12,29 @@ interface ModalProps extends HTMLAttributes<HTMLDivElement> {
 
 const Modal = forwardRef<HTMLDivElement, ModalProps>(
   ({ isOpen, onClose, className, children, ...props }, ref) => {
-    // Close on Escape Key
+    // Lock body scroll when modal is open
     useEffect(() => {
-      const handleKeyDown = (e: globalThis.KeyboardEvent) => {
-        if (e.key === "Escape") onClose();
-      };
-
       if (isOpen) {
         document.body.style.overflow = "hidden";
-        window.addEventListener("keydown", handleKeyDown);
       }
 
       return () => {
         document.body.style.overflow = "auto";
-        window.removeEventListener("keydown", handleKeyDown);
       };
-    }, [onClose, isOpen]);
+    }, [isOpen]);
+
+    // Discrete Escape key dismissal with modal priority
+    useKeyHoldRateLimit({
+      enabled: isOpen,
+      priority: "modal",
+      shortcuts: [
+        {
+          key: "Escape",
+          repeatable: false,
+          handler: () => onClose(),
+        },
+      ],
+    });
 
     return (
       <AnimatePresence>

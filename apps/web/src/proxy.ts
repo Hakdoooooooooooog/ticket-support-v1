@@ -10,7 +10,11 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 1. Edge-Level Route Guarding
-  const isProtectedPath = pathname.startsWith('/admin') || pathname.startsWith('/portal');
+  const isProtectedPath =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/portal') ||
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/notifications');
 
   if (isProtectedPath) {
     const hasRefreshToken = request.cookies.has('rt');

@@ -32,6 +32,27 @@ describe('Next.js Edge Middleware', () => {
     expect(location).toContain('http://localhost:3000/?redirect=%2Fportal');
   });
 
+  it('redirects unauthenticated users trying to access /settings directly to / with redirect query', () => {
+    const req = new NextRequest('http://localhost:3000/settings');
+    const res = middleware(req);
+
+    expect(res.status).toBe(307);
+    const location = res.headers.get('location');
+    expect(location).toContain('http://localhost:3000/?redirect=%2Fsettings');
+  });
+
+  it('allows authenticated users possessing the httpOnly rt cookie to enter /settings', () => {
+    const req = new NextRequest('http://localhost:3000/settings', {
+      headers: {
+        cookie: 'rt=valid_refresh_token_jwt',
+      },
+    });
+    const res = middleware(req);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+  });
+
   it('allows authenticated users possessing the httpOnly rt cookie to enter /admin', () => {
     const req = new NextRequest('http://localhost:3000/admin', {
       headers: {
