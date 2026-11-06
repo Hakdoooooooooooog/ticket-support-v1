@@ -594,6 +594,29 @@ describe('AuthService', () => {
         expect.stringMatching(/^\d{6}$/),
       );
     });
+
+    it('should return generic anti-enumeration response for unregistered user without dispatching email', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      const res = await service.resendVerification({ email: 'nonexistent@example.com' });
+
+      expect(res.message).toContain('If that email is registered');
+      expect(mailService.sendVerificationCodeEmail).not.toHaveBeenCalled();
+    });
+
+    it('should return generic anti-enumeration response for already-verified user without dispatching email', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-verified',
+        email: 'verified@example.com',
+        fullName: 'Verified User',
+        emailVerified: true,
+      });
+
+      const res = await service.resendVerification({ email: 'verified@example.com' });
+
+      expect(res.message).toContain('If that email is registered');
+      expect(mailService.sendVerificationCodeEmail).not.toHaveBeenCalled();
+    });
   });
 
   describe('forgotPassword & resetPassword', () => {

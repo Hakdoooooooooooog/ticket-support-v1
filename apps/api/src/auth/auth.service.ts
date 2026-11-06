@@ -772,15 +772,11 @@ export class AuthService implements OnModuleInit {
       where: { email: normalizedEmail },
     });
 
-    if (!user) {
+    if (!user || user.emailVerified) {
       return {
-        message: 'If that email is registered, a new 6-digit verification code has been sent.',
+        message: 'If that email is registered and unverified, a new 6-digit verification code has been sent.',
         retryAfterSeconds: OTP_COOLDOWN_SECONDS,
       };
-    }
-
-    if (user.emailVerified) {
-      throw new BadRequestException('Email address is already verified. Please sign in.');
     }
 
     const otp = await this.issueOrReuseOtpToken(
