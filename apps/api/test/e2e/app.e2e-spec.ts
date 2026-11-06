@@ -105,7 +105,7 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.errors.length).toBeGreaterThanOrEqual(3);
     });
 
-    it('POST /auth/register -> should register a new customer and set rt cookie', async () => {
+    it('POST /auth/register -> should register a new customer requiring email verification', async () => {
       const res = await request(app.getHttpServer())
         .post('/auth/register')
         .send({
@@ -115,17 +115,12 @@ describe('TicketSupport API (e2e)', () => {
         })
         .expect(201);
 
-      expect(res.body.message).toBe('User registered successfully');
+      expect(res.body.message).toBe('Account created. Please check your email for the 6-digit verification code.');
       expect(res.body.user.email).toBe(testEmail);
       expect(res.body.user.fullName).toBe('E2E Test Customer');
       expect(res.body.user.role).toBe('CUSTOMER');
       expect(res.body.user.passwordHash).toBeUndefined();
-      expect(res.body.accessToken).toBeDefined();
-
-      const cookies = extractCookies(res);
-      expect(cookies.length).toBeGreaterThan(0);
-      const rtCookie = cookies.find((c: string) => c.startsWith('rt='));
-      expect(rtCookie).toBeDefined();
+      expect(res.body.requiresVerification).toBe(true);
     });
 
     it('POST /auth/register -> should return 409 Conflict on duplicate email', async () => {
@@ -137,6 +132,49 @@ describe('TicketSupport API (e2e)', () => {
           password: 'SecurePassword123!',
         })
         .expect(409);
+    });
+
+    it('POST /auth/login -> should block unverified user from logging in', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: testEmail,
+          password: 'SecurePassword123!',
+        })
+        .expect(200);
+
+      expect(res.body.requiresVerification).toBe(true);
+      expect(res.body.message).toBe('Please verify your email address to continue.');
+      expect(res.body.accessToken).toBeFalsy();
+    });
+
+    it('POST /auth/verify-email -> should verify customer email with 6-digit OTP', async () => {
+      const code = '123456';
+      const codeHash = createHash('sha256').update(code).digest('hex');
+      await prisma.verificationToken.updateMany({
+        where: {
+          email: testEmail,
+          purpose: 'EMAIL_VERIFICATION',
+        },
+        data: {
+          codeHash,
+          attempts: 0,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        },
+      });
+
+      const res = await request(app.getHttpServer())
+        .post('/auth/verify-email')
+        .send({
+          email: testEmail,
+          code,
+        })
+        .expect(200);
+
+      expect(res.body.user.emailVerified).toBe(true);
+      expect(res.body.requiresVerification).toBe(false);
+      expect(res.body.accessToken).toBeDefined();
+      expect(res.body.message).toContain('Email verified successfully');
     });
 
     it('POST /auth/login -> should authenticate and return 15m accessToken and set httpOnly rt cookie', async () => {
@@ -160,7 +198,7 @@ describe('TicketSupport API (e2e)', () => {
       customerRefreshToken = rtCookie!.split(';')[0]; // e.g. "rt=rt_..."
 
       // Register second customer for cross-tenant isolation testing
-      const otherRes = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post('/auth/register')
         .send({
           fullName: 'Other Customer',
@@ -168,7 +206,20 @@ describe('TicketSupport API (e2e)', () => {
           password: 'OtherPassword123!',
         })
         .expect(201);
-      otherCustomerToken = otherRes.body.accessToken;
+
+      await prisma.user.update({
+        where: { email: otherCustomerEmail },
+        data: { emailVerified: true, emailVerifiedAt: new Date() },
+      });
+
+      const otherLoginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({
+          email: otherCustomerEmail,
+          password: 'OtherPassword123!',
+        })
+        .expect(200);
+      otherCustomerToken = otherLoginRes.body.accessToken;
 
       const meRes = await request(app.getHttpServer())
         .get('/auth/me')
