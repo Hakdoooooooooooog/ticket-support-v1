@@ -73,6 +73,8 @@ import { TicketLightbox } from "@components/tickets/ticket-lightbox";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useEmailDeliveryLogs, useRetryAllFailedEmails } from "@lib/email-delivery-api";
+import { Mail, RefreshCw, Loader2 } from "lucide-react";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -152,6 +154,23 @@ export default function AdminDashboardPage() {
   >(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
+
+  const { data: emailLogsData } = useEmailDeliveryLogs();
+  const retryAllEmailsMutation = useRetryAllFailedEmails();
+  const failedRetryableCount = emailLogsData?.summary?.failedRetryableCount || 0;
+
+  const handleRetryAllFailedEmails = async () => {
+    try {
+      const res = await retryAllEmailsMutation.mutateAsync();
+      toast.success(
+        `Dispatched retry for ${res.count} failed email${res.count === 1 ? "" : "s"}.`,
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message || "Failed to retry failed emails",
+      );
+    }
+  };
 
   // Keyboard navigation & section shortcuts for /admin
   useKeyHoldRateLimit({
@@ -968,6 +987,50 @@ export default function AdminDashboardPage() {
         <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8 space-y-6 max-w-7xl w-full mx-auto pb-28 lg:pb-8">
           {/* Global Incident Outage & Maintenance Banner */}
           <GlobalIncidentBanner />
+
+          {/* Failed Outbound Email Alert Banner (Admin-only) */}
+          {user?.role === "ADMIN" && failedRetryableCount > 0 && (
+            <div className="rounded-xl border border-rose-300 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="size-8 rounded-lg bg-rose-100 dark:bg-rose-900/50 flex items-center justify-center shrink-0">
+                  <Mail className="size-4 text-rose-600 dark:text-rose-400" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-rose-900 dark:text-rose-200">
+                    {failedRetryableCount} Outbound Email{failedRetryableCount === 1 ? "" : "s"} Failed Delivery
+                  </h4>
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">
+                    Background retry jobs exhausted or delivery errors encountered. Click below to re-queue immediately.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={retryAllEmailsMutation.isPending}
+                  onClick={handleRetryAllFailedEmails}
+                  className="h-7 text-xs px-3 bg-rose-700 hover:bg-rose-800 text-white font-medium shadow-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  {retryAllEmailsMutation.isPending ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="size-3" />
+                  )}
+                  <span>Retry All Failed</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveSection("SETTINGS")}
+                  className="h-7 text-xs px-2.5 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 cursor-pointer"
+                >
+                  View Outbox
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Main Top Header */}
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-spruce-200 dark:border-spruce-800 pb-5">

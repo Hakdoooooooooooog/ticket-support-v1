@@ -62,6 +62,16 @@ export function NotificationItem({
       tagClass =
         'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
       break;
+    case 'SLA_WARNING':
+      IconComponent = AlertTriangle;
+      tagClass =
+        'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+      break;
+    case 'SLA_BREACHED':
+      IconComponent = AlertTriangle;
+      tagClass =
+        'bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-300 border-rose-200 dark:border-rose-800';
+      break;
   }
 
   return (

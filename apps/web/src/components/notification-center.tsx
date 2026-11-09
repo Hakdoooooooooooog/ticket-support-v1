@@ -127,6 +127,10 @@ export function NotificationCenter({
         return { tagClass: "ts-tag-submitted", Icon: UserCheck };
       case "TICKET_STATUS_CHANGED":
         return { tagClass: "ts-tag-success", Icon: RefreshCw };
+      case "SLA_WARNING":
+        return { tagClass: "ts-tag-pending", Icon: AlertTriangle };
+      case "SLA_BREACHED":
+        return { tagClass: "ts-tag-danger", Icon: AlertTriangle };
       default:
         return { tagClass: "ts-tag-neutral", Icon: HelpCircle };
     }

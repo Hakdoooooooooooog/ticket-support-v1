@@ -6,7 +6,6 @@ import { Button } from '@ui/button';
 import { Input } from '@ui/input';
 import { Label } from '@ui/label';
 import { Textarea } from '@ui/textarea';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   Mail,
   Send,
@@ -14,9 +13,10 @@ import {
   Smartphone,
   Monitor,
   Sparkles,
-  Info,
   Check,
   Palette,
+  Shield,
+  LifeBuoy,
 } from 'lucide-react';
 import { useSettingsControllerPreviewEmail } from '@api/endpoints/settings/settings';
 
@@ -24,7 +24,15 @@ export type EmailTemplateKey =
   | 'TEST_DELIVERY'
   | 'VERIFICATION_CODE'
   | 'PASSWORD_RESET'
-  | 'STAFF_INVITE';
+  | 'STAFF_INVITE'
+  | 'TICKET_CREATED'
+  | 'TICKET_ASSIGNED'
+  | 'TICKET_STATUS_CHANGED'
+  | 'TICKET_NOTE_POSTED'
+  | 'TICKET_FOLLOW_UP_REQUESTED'
+  | 'TICKET_CUSTOMER_AMENDED'
+  | 'SLA_WARNING'
+  | 'SLA_BREACHED';
 
 export interface EmailTemplateConfig {
   subject?: string;
@@ -36,6 +44,7 @@ export interface EmailTemplateConfig {
 
 interface TemplateMetadata {
   key: EmailTemplateKey;
+  group: 'auth' | 'lifecycle';
   label: string;
   shortLabel: string;
   description: string;
@@ -50,6 +59,7 @@ interface TemplateMetadata {
 export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   TEST_DELIVERY: {
     key: 'TEST_DELIVERY',
+    group: 'auth',
     label: 'SMTP Diagnostic Test',
     shortLabel: 'Diagnostic Test',
     description: 'Verifies outbound SMTP connection and server credentials.',
@@ -69,6 +79,7 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   },
   VERIFICATION_CODE: {
     key: 'VERIFICATION_CODE',
+    group: 'auth',
     label: 'Customer Verification OTP',
     shortLabel: 'Verification OTP',
     description: 'Dispatches 6-digit one-time code during customer registration or email verification.',
@@ -88,6 +99,7 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   },
   PASSWORD_RESET: {
     key: 'PASSWORD_RESET',
+    group: 'auth',
     label: 'Password Reset Security Code',
     shortLabel: 'Password Reset',
     description: 'Dispatches 6-digit security code for account password reset.',
@@ -107,6 +119,7 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
   },
   STAFF_INVITE: {
     key: 'STAFF_INVITE',
+    group: 'auth',
     label: 'Staff Team Invitation',
     shortLabel: 'Staff Invitation',
     description: 'Invites an administrator or support engineer to the team portal.',
@@ -126,6 +139,193 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
       { name: 'expiresInDays', description: 'Expiration duration (days)', sample: '7' },
     ],
   },
+  TICKET_CREATED: {
+    key: 'TICKET_CREATED',
+    group: 'lifecycle',
+    label: 'Ticket Created Confirmation',
+    shortLabel: 'Ticket Created',
+    description: 'Notifies customers and administrators when a new ticket is opened.',
+    defaultSubject: '[#{{ticketId}}] Ticket Created: {{ticketTitle}}',
+    defaultHeadline: 'Support Ticket Received',
+    defaultBody:
+      'Hello {{recipientName}},\n\nYour support request has been logged into our queue. Our engineering team is currently reviewing your issue details.',
+    defaultAccentColor: '#0f766e',
+    defaultFooterNote:
+      'You can reply directly or update this ticket from your customer portal dashboard.',
+    variables: [
+      { name: 'recipientName', description: 'Recipient user name', sample: 'Alex Rivera' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketStatus', description: 'Current status', sample: 'OPEN' },
+      { name: 'ticketPriority', description: 'Priority level', sample: 'HIGH' },
+      { name: 'ticketDepartment', description: 'Assigned department', sample: 'IT Infrastructure' },
+      { name: 'ticketUrl', description: 'Direct ticket URL', sample: 'https://support.company.com/portal' },
+      { name: 'messageSnippet', description: 'Initial ticket description', sample: 'Unable to connect to internal VPN cluster.' },
+      { name: 'slaDeadline', description: 'SLA target response date', sample: 'Today at 5:00 PM UTC' },
+    ],
+  },
+  TICKET_ASSIGNED: {
+    key: 'TICKET_ASSIGNED',
+    group: 'lifecycle',
+    label: 'Ticket Assignment Notice',
+    shortLabel: 'Ticket Assigned',
+    description: 'Notifies an IT engineer or customer when a ticket is assigned to a specialist.',
+    defaultSubject: '[#{{ticketId}}] Ticket Assigned to {{actorName}}: {{ticketTitle}}',
+    defaultHeadline: 'Specialist Assigned to Your Ticket',
+    defaultBody:
+      'Hello {{recipientName}},\n\n{{actorName}} has been assigned as the primary support engineer on this ticket.',
+    defaultAccentColor: '#4f46e5',
+    defaultFooterNote:
+      'You can monitor progress or communicate with your engineer through the ticket portal.',
+    variables: [
+      { name: 'recipientName', description: 'Recipient user name', sample: 'Alex Rivera' },
+      { name: 'actorName', description: 'Assigned engineer name', sample: 'Sarah Jenkins (Senior Systems)' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketStatus', description: 'Current status', sample: 'IN_PROGRESS' },
+      { name: 'ticketPriority', description: 'Priority level', sample: 'HIGH' },
+      { name: 'ticketDepartment', description: 'Assigned department', sample: 'IT Infrastructure' },
+      { name: 'ticketUrl', description: 'Direct ticket URL', sample: 'https://support.company.com/portal' },
+    ],
+  },
+  TICKET_STATUS_CHANGED: {
+    key: 'TICKET_STATUS_CHANGED',
+    group: 'lifecycle',
+    label: 'Status Transition Update',
+    shortLabel: 'Status Changed',
+    description: 'Alerts customer when a ticket advances, is resolved, or reopened.',
+    defaultSubject: '[#{{ticketId}}] Status Updated to {{ticketStatus}}: {{ticketTitle}}',
+    defaultHeadline: 'Ticket Status Updated',
+    defaultBody:
+      'Hello {{recipientName}},\n\nThe status of your support ticket has transitioned to {{ticketStatus}}.',
+    defaultAccentColor: '#059669',
+    defaultFooterNote:
+      'If you believe this ticket was closed in error, you can reopen it directly from your dashboard.',
+    variables: [
+      { name: 'recipientName', description: 'Recipient user name', sample: 'Alex Rivera' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketStatus', description: 'New ticket status', sample: 'RESOLVED' },
+      { name: 'ticketPriority', description: 'Priority level', sample: 'HIGH' },
+      { name: 'ticketDepartment', description: 'Assigned department', sample: 'IT Infrastructure' },
+      { name: 'ticketUrl', description: 'Direct ticket URL', sample: 'https://support.company.com/portal' },
+      { name: 'messageSnippet', description: 'Resolution explanation note', sample: 'Firewall policy was refreshed; reconnect now operational.' },
+    ],
+  },
+  TICKET_NOTE_POSTED: {
+    key: 'TICKET_NOTE_POSTED',
+    group: 'lifecycle',
+    label: 'Resolution Note / Comment Posted',
+    shortLabel: 'Note Posted',
+    description: 'Dispatched when support staff posts a public update or note on the ticket.',
+    defaultSubject: '[#{{ticketId}}] New Note from {{actorName}}: {{ticketTitle}}',
+    defaultHeadline: 'New Note Posted on Your Ticket',
+    defaultBody:
+      'Hello {{recipientName}},\n\n{{actorName}} added an update to your ticket:',
+    defaultAccentColor: '#0f766e',
+    defaultFooterNote:
+      'You can reply to this message directly in the support portal.',
+    variables: [
+      { name: 'recipientName', description: 'Recipient user name', sample: 'Alex Rivera' },
+      { name: 'actorName', description: 'Note author name', sample: 'IT Support' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketStatus', description: 'Current status', sample: 'IN_PROGRESS' },
+      { name: 'ticketPriority', description: 'Priority level', sample: 'HIGH' },
+      { name: 'ticketUrl', description: 'Direct ticket URL', sample: 'https://support.company.com/portal' },
+      { name: 'messageSnippet', description: 'Comment excerpt', sample: 'We investigated the certificate issue and have pushed an updated tunnel config.' },
+    ],
+  },
+  TICKET_FOLLOW_UP_REQUESTED: {
+    key: 'TICKET_FOLLOW_UP_REQUESTED',
+    group: 'lifecycle',
+    label: 'Follow-Up Info Requested',
+    shortLabel: 'Follow-Up Info',
+    description: 'Dispatches when support staff needs customer diagnostics or additional context.',
+    defaultSubject: '[Action Required] [#{{ticketId}}] Info Needed: {{ticketTitle}}',
+    defaultHeadline: 'Additional Details Needed',
+    defaultBody:
+      'Hello {{recipientName}},\n\nOur team needs additional details from you to continue investigating your support request:',
+    defaultAccentColor: '#d97706',
+    defaultFooterNote:
+      'Please submit your response through your ticket portal so we can proceed with diagnosis.',
+    variables: [
+      { name: 'recipientName', description: 'Recipient user name', sample: 'Alex Rivera' },
+      { name: 'actorName', description: 'Requesting engineer name', sample: 'Support Specialist' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketUrl', description: 'Direct ticket URL', sample: 'https://support.company.com/portal' },
+      { name: 'messageSnippet', description: 'Follow-up question prompt', sample: 'Could you please confirm if this occurs on wired ethernet as well?' },
+    ],
+  },
+  TICKET_CUSTOMER_AMENDED: {
+    key: 'TICKET_CUSTOMER_AMENDED',
+    group: 'lifecycle',
+    label: 'Customer Amendment / Reply',
+    shortLabel: 'Customer Reply',
+    description: 'Notifies assigned engineers when the customer uploads amendments or replies.',
+    defaultSubject: '[#{{ticketId}}] Customer Replied: {{ticketTitle}}',
+    defaultHeadline: 'Customer Response Received',
+    defaultBody:
+      'Hello {{recipientName}},\n\n{{actorName}} provided follow-up details or attachments for ticket #{{ticketId}}.',
+    defaultAccentColor: '#2563eb',
+    defaultFooterNote:
+      'Review the customer response and update ticket status accordingly.',
+    variables: [
+      { name: 'recipientName', description: 'Recipient staff name', sample: 'IT Support Team' },
+      { name: 'actorName', description: 'Customer full name', sample: 'Jordan Lee' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketUrl', description: 'Staff ticket URL', sample: 'https://support.company.com/admin' },
+      { name: 'messageSnippet', description: 'Customer amendment message', sample: 'Uploaded requested traceroute log and screenshots.' },
+    ],
+  },
+  SLA_WARNING: {
+    key: 'SLA_WARNING',
+    group: 'lifecycle',
+    label: 'SLA Deadline Warning',
+    shortLabel: 'SLA Warning',
+    description: 'Proactive warning dispatched when ticket SLA deadline is nearing expiration.',
+    defaultSubject: '[SLA WARNING] [#{{ticketId}}] Approaching Deadline: {{ticketTitle}}',
+    defaultHeadline: 'SLA Deadline Imminent',
+    defaultBody:
+      'Attention {{recipientName}},\n\nTicket #{{ticketId}} has consumed over 75% of its allocated SLA time window without resolution.',
+    defaultAccentColor: '#d97706',
+    defaultFooterNote:
+      'Please prioritize this ticket to avoid SLA breach penalties.',
+    variables: [
+      { name: 'recipientName', description: 'Assigned engineer / admin name', sample: 'Assigned Engineer' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketPriority', description: 'Priority level', sample: 'HIGH' },
+      { name: 'ticketDepartment', description: 'Department', sample: 'IT Infrastructure' },
+      { name: 'ticketUrl', description: 'Staff ticket URL', sample: 'https://support.company.com/admin' },
+      { name: 'slaDeadline', description: 'Expected breach timestamp', sample: 'In 32 minutes (11:45 AM UTC)' },
+    ],
+  },
+  SLA_BREACHED: {
+    key: 'SLA_BREACHED',
+    group: 'lifecycle',
+    label: 'SLA Breach Incident Alert',
+    shortLabel: 'SLA Breach',
+    description: 'High-severity alert dispatched when ticket response or resolution SLA has lapsed.',
+    defaultSubject: '[SLA BREACHED] [#{{ticketId}}] Deadline Exceeded: {{ticketTitle}}',
+    defaultHeadline: 'SLA Commitment Breached',
+    defaultBody:
+      'Urgent: Ticket #{{ticketId}} has exceeded its guaranteed response or resolution timeline.',
+    defaultAccentColor: '#dc2626',
+    defaultFooterNote:
+      'An SLA breach incident has been logged in the audit trail.',
+    variables: [
+      { name: 'recipientName', description: 'Assigned engineer / admin name', sample: 'IT Operations Team' },
+      { name: 'ticketId', description: 'Short ticket ID', sample: 'TCK-4819' },
+      { name: 'ticketTitle', description: 'Ticket summary title', sample: 'VPN Connection Timeout' },
+      { name: 'ticketPriority', description: 'Priority level', sample: 'URGENT' },
+      { name: 'ticketDepartment', description: 'Department', sample: 'IT Infrastructure' },
+      { name: 'ticketUrl', description: 'Staff ticket URL', sample: 'https://support.company.com/admin' },
+      { name: 'slaDeadline', description: 'Breached deadline timestamp', sample: 'Breached at 10:15 AM UTC' },
+    ],
+  },
 };
 
 const COLOR_PRESETS = [
@@ -133,6 +333,8 @@ const COLOR_PRESETS = [
   { label: 'Indigo Enterprise', hex: '#4f46e5' },
   { label: 'Cobalt Blue', hex: '#1d4ed8' },
   { label: 'Emerald Forest', hex: '#059669' },
+  { label: 'Amber Warning', hex: '#d97706' },
+  { label: 'Rose Incident', hex: '#dc2626' },
   { label: 'Midnight Slate', hex: '#334155' },
 ];
 
@@ -141,6 +343,8 @@ export interface EmailTemplatesCustomizerProps {
   onChange: (updated: Record<string, EmailTemplateConfig>) => void;
   onSendTestForTemplate?: (templateKey: EmailTemplateKey) => Promise<void>;
   isSendingTest?: boolean;
+  senderAddress?: string;
+  actorEmail?: string;
 }
 
 export function EmailTemplatesCustomizer({
@@ -148,45 +352,119 @@ export function EmailTemplatesCustomizer({
   onChange,
   onSendTestForTemplate,
   isSendingTest = false,
+  senderAddress,
+  actorEmail,
 }: EmailTemplatesCustomizerProps) {
+  const [activeGroup, setActiveGroup] = useState<'auth' | 'lifecycle'>('auth');
   const [selectedKey, setSelectedKey] = useState<EmailTemplateKey>('TEST_DELIVERY');
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [copiedVariable, setCopiedVariable] = useState<string | null>(null);
+
+  const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const requestSeqRef = useRef<number>(0);
 
   // Keep a per-template cache of successfully compiled previews for instant, flicker-free rendering
   const [previewCache, setPreviewCache] = useState<
     Partial<Record<EmailTemplateKey, { subject: string; html: string }>>
   >({});
 
-  // Suppress global mutation error toasts for preview compilation to avoid jarring toasts on keystroke/network interruptions
+  const meta = TEMPLATE_METADATA[selectedKey];
+  const currentConfig: EmailTemplateConfig = value[selectedKey] || {};
+
+  const effectiveSubject =
+    currentConfig.subject !== undefined ? currentConfig.subject : meta.defaultSubject;
+  const effectiveHeadline =
+    currentConfig.headline !== undefined ? currentConfig.headline : meta.defaultHeadline;
+  const effectiveBody =
+    currentConfig.body !== undefined ? currentConfig.body : meta.defaultBody;
+  const effectiveAccentColor = currentConfig.accentColor || meta.defaultAccentColor;
+  const effectiveFooterNote =
+    currentConfig.footerNote !== undefined ? currentConfig.footerNote : meta.defaultFooterNote;
+
+  const currentPayload = useMemo(
+    () => ({
+      templateType: selectedKey,
+      actorEmail: actorEmail || undefined,
+      template: {
+        subject: effectiveSubject,
+        headline: effectiveHeadline,
+        body: effectiveBody,
+        accentColor: effectiveAccentColor,
+        footerNote: effectiveFooterNote,
+      },
+    }),
+    [
+      selectedKey,
+      actorEmail,
+      effectiveSubject,
+      effectiveHeadline,
+      effectiveBody,
+      effectiveAccentColor,
+      effectiveFooterNote,
+    ],
+  );
+
+  // Suppress global mutation error toasts for preview compilation
   const previewMutation = useSettingsControllerPreviewEmail({
     mutation: {
       meta: {
         suppressGlobalToast: true,
       },
-      onSuccess: (data, variables) => {
-        if (data?.html && variables?.data?.templateType) {
-          const tKey = variables.data.templateType as EmailTemplateKey;
-          setPreviewCache((prev) => ({
-            ...prev,
-            [tKey]: {
-              subject: data.subject,
-              html: data.html,
-            },
-          }));
-        }
-      },
     },
   });
 
-  const meta = TEMPLATE_METADATA[selectedKey];
-  const currentConfig: EmailTemplateConfig = value[selectedKey] || {};
+  const { mutate } = previewMutation;
 
-  const effectiveSubject = currentConfig.subject !== undefined ? currentConfig.subject : meta.defaultSubject;
-  const effectiveHeadline = currentConfig.headline !== undefined ? currentConfig.headline : meta.defaultHeadline;
-  const effectiveBody = currentConfig.body !== undefined ? currentConfig.body : meta.defaultBody;
-  const effectiveAccentColor = currentConfig.accentColor || meta.defaultAccentColor;
-  const effectiveFooterNote = currentConfig.footerNote !== undefined ? currentConfig.footerNote : meta.defaultFooterNote;
+  // Debounced preview compilation with monotonic sequence number to avoid out-of-order race conditions
+  const prevSelectedKeyRef = useRef<EmailTemplateKey>(selectedKey);
+  const isInitialMountRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    const seq = ++requestSeqRef.current;
+
+    const triggerPreview = () => {
+      mutate(
+        { data: currentPayload },
+        {
+          onSuccess: (data, variables) => {
+            if (seq !== requestSeqRef.current) {
+              return; // Discard stale debounced response
+            }
+            if (data?.html && variables?.data?.templateType) {
+              const tKey = variables.data.templateType as EmailTemplateKey;
+              setPreviewCache((prev) => ({
+                ...prev,
+                [tKey]: {
+                  subject: data.subject,
+                  html: data.html,
+                },
+              }));
+            }
+          },
+        },
+      );
+    };
+
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      triggerPreview();
+      return;
+    }
+
+    const isTabSwitch = prevSelectedKeyRef.current !== selectedKey;
+    prevSelectedKeyRef.current = selectedKey;
+
+    if (isTabSwitch) {
+      triggerPreview();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      triggerPreview();
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [currentPayload, selectedKey, mutate]);
 
   const handleFieldChange = (field: keyof EmailTemplateConfig, val: string) => {
     const updatedForSelected: EmailTemplateConfig = {
@@ -211,105 +489,86 @@ export function EmailTemplatesCustomizer({
         value[selectedKey]?.headline !== undefined ||
         value[selectedKey]?.body !== undefined ||
         value[selectedKey]?.accentColor !== undefined ||
-        value[selectedKey]?.footerNote !== undefined)
+        value[selectedKey]?.footerNote !== undefined),
   );
 
-  // Debounced preview trigger:
-  // - Immediate on initial mount and when switching template tabs (0ms)
-  // - Debounced by 350ms when editing text or picking colors to prevent server rate-limiting (429)
-  const prevSelectedKeyRef = useRef<EmailTemplateKey>(selectedKey);
-  const isInitialMountRef = useRef<boolean>(true);
-
-  const currentPayload = useMemo(
-    () => ({
-      templateType: selectedKey,
-      template: {
-        subject: effectiveSubject,
-        headline: effectiveHeadline,
-        body: effectiveBody,
-        accentColor: effectiveAccentColor,
-        footerNote: effectiveFooterNote,
-      },
-    }),
-    [
-      selectedKey,
-      effectiveSubject,
-      effectiveHeadline,
-      effectiveBody,
-      effectiveAccentColor,
-      effectiveFooterNote,
-    ]
-  );
-
-  const { mutate } = previewMutation;
-
-  useEffect(() => {
-    if (isInitialMountRef.current) {
-      isInitialMountRef.current = false;
-      mutate({ data: currentPayload });
-      return;
-    }
-
-    const isTabSwitch = prevSelectedKeyRef.current !== selectedKey;
-    prevSelectedKeyRef.current = selectedKey;
-
-    if (isTabSwitch) {
-      mutate({ data: currentPayload });
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      mutate({ data: currentPayload });
-    }, 350);
-
-    return () => clearTimeout(timer);
-  }, [currentPayload, selectedKey, mutate]);
-
-  // Determine active preview content (current mutation or fallback to cached preview)
   const cachedForCurrent = previewCache[selectedKey];
   const activePreviewData =
     previewMutation.data?.html &&
-    (previewMutation.variables as { data?: { templateType?: string } } | undefined)?.data?.templateType === selectedKey
+    (previewMutation.variables as { data?: { templateType?: string } } | undefined)?.data
+      ?.templateType === selectedKey
       ? previewMutation.data
       : cachedForCurrent;
 
   const displayHtml = activePreviewData?.html;
   const displaySubject = activePreviewData?.subject || effectiveSubject;
 
+  // Insert variable chip at exact cursor position in the body textarea
   const handleInsertVariable = (varName: string) => {
     const token = `{{${varName}}}`;
-    handleFieldChange('body', (effectiveBody ? `${effectiveBody} ` : '') + token);
+    const textarea = bodyTextareaRef.current;
+    if (textarea) {
+      const start = textarea.selectionStart ?? effectiveBody.length;
+      const end = textarea.selectionEnd ?? effectiveBody.length;
+      const newText =
+        effectiveBody.substring(0, start) + token + effectiveBody.substring(end);
+      handleFieldChange('body', newText);
+      setTimeout(() => {
+        textarea.focus();
+        textarea.setSelectionRange(start + token.length, start + token.length);
+      }, 0);
+    } else {
+      handleFieldChange('body', (effectiveBody ? `${effectiveBody} ` : '') + token);
+    }
     setCopiedVariable(token);
     setTimeout(() => setCopiedVariable(null), 2000);
   };
 
+  const currentGroupKeys = useMemo(
+    () =>
+      (Object.keys(TEMPLATE_METADATA) as EmailTemplateKey[]).filter(
+        (k) => TEMPLATE_METADATA[k].group === activeGroup,
+      ),
+    [activeGroup],
+  );
+
   return (
     <div className="space-y-4">
-      {/* Template Selector Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-spruce-200 dark:border-spruce-800 pb-3">
-        <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-spruce-100/70 dark:bg-spruce-900/50 border border-spruce-200 dark:border-spruce-800">
-          {(Object.keys(TEMPLATE_METADATA) as EmailTemplateKey[]).map((key) => {
-            const item = TEMPLATE_METADATA[key];
-            const isActive = selectedKey === key;
-            const hasCustom = Boolean(value[key]);
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedKey(key)}
-                className={`py-1 px-2.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-sm'
-                    : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white'
-                }`}
-              >
-                <span>{item.shortLabel}</span>
-                {hasCustom && (
-                  <span className="size-1.5 rounded-full bg-spruce-500 shrink-0" />
-                )}
-              </button>
-            );
-          })}
+      {/* Category Group Switcher (Auth vs Lifecycle) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-spruce-200 dark:border-spruce-800 pb-3">
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-xl bg-spruce-100 dark:bg-spruce-900/70 p-1 border border-spruce-200 dark:border-spruce-800">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveGroup('auth');
+                setSelectedKey('TEST_DELIVERY');
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                activeGroup === 'auth'
+                  ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
+                  : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white'
+              }`}
+            >
+              <Shield className="size-3.5 text-spruce-600" />
+              <span>Auth &amp; System (4)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveGroup('lifecycle');
+                setSelectedKey('TICKET_CREATED');
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                activeGroup === 'lifecycle'
+                  ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
+                  : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white'
+              }`}
+            >
+              <LifeBuoy className="size-3.5 text-spruce-600" />
+              <span>Ticket Lifecycle (8)</span>
+            </button>
+          </div>
         </div>
 
         {/* Viewport switcher */}
@@ -339,6 +598,30 @@ export function EmailTemplatesCustomizer({
             <Smartphone className="size-3.5" />
           </button>
         </div>
+      </div>
+
+      {/* Template Selector Sub-tabs */}
+      <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-spruce-100/70 dark:bg-spruce-900/50 border border-spruce-200 dark:border-spruce-800">
+        {currentGroupKeys.map((key) => {
+          const item = TEMPLATE_METADATA[key];
+          const isActive = selectedKey === key;
+          const hasCustom = Boolean(value[key]);
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSelectedKey(key)}
+              className={`py-1 px-2.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                isActive
+                  ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
+                  : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white'
+              }`}
+            >
+              <span>{item.shortLabel}</span>
+              {hasCustom && <span className="size-1.5 rounded-full bg-spruce-500 shrink-0" />}
+            </button>
+          );
+        })}
       </div>
 
       {/* Editor & Preview Split Workspace */}
@@ -371,7 +654,10 @@ export function EmailTemplatesCustomizer({
 
           {/* Subject Field */}
           <div className="space-y-1">
-            <Label htmlFor="tpl-subject" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
+            <Label
+              htmlFor="tpl-subject"
+              className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200"
+            >
               Email Subject
             </Label>
             <Input
@@ -386,7 +672,10 @@ export function EmailTemplatesCustomizer({
 
           {/* Headline Field */}
           <div className="space-y-1">
-            <Label htmlFor="tpl-headline" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
+            <Label
+              htmlFor="tpl-headline"
+              className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200"
+            >
               Main Heading
             </Label>
             <Input
@@ -402,12 +691,18 @@ export function EmailTemplatesCustomizer({
           {/* Message Body Field */}
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <Label htmlFor="tpl-body" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
+              <Label
+                htmlFor="tpl-body"
+                className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200"
+              >
                 Email Body Message
               </Label>
-              <span className="text-[10px] text-spruce-400">Supports Handlebars &amp; HTML formatting</span>
+              <span className="text-[10px] text-spruce-400">
+                Supports Handlebars &amp; HTML formatting
+              </span>
             </div>
             <Textarea
+              ref={bodyTextareaRef}
               id="tpl-body"
               rows={4}
               value={effectiveBody}
@@ -420,7 +715,7 @@ export function EmailTemplatesCustomizer({
           {/* Dynamic Variable Chips */}
           <div className="space-y-1">
             <span className="text-[10px] font-medium text-spruce-500 dark:text-spruce-400 block">
-              Dynamic Variable Tokens (click to insert):
+              Dynamic Variable Tokens (click to insert at cursor):
             </span>
             <div className="flex flex-wrap gap-1">
               {meta.variables.map((v) => (
@@ -451,7 +746,8 @@ export function EmailTemplatesCustomizer({
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5">
                 {COLOR_PRESETS.map((p) => {
-                  const isSelected = effectiveAccentColor.toLowerCase() === p.hex.toLowerCase();
+                  const isSelected =
+                    effectiveAccentColor.toLowerCase() === p.hex.toLowerCase();
                   return (
                     <button
                       key={p.hex}
@@ -459,7 +755,9 @@ export function EmailTemplatesCustomizer({
                       title={p.label}
                       onClick={() => handleFieldChange('accentColor', p.hex)}
                       className={`size-6 rounded-full border-2 transition-transform cursor-pointer ${
-                        isSelected ? 'scale-115 ring-2 ring-spruce-500 border-white' : 'border-transparent'
+                        isSelected
+                          ? 'scale-115 ring-2 ring-spruce-500 border-white'
+                          : 'border-transparent'
                       }`}
                       style={{ backgroundColor: p.hex }}
                     />
@@ -478,7 +776,10 @@ export function EmailTemplatesCustomizer({
 
           {/* Footer Note Field */}
           <div className="space-y-1">
-            <Label htmlFor="tpl-footer" className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200">
+            <Label
+              htmlFor="tpl-footer"
+              className="text-[11px] font-semibold text-spruce-800 dark:text-spruce-200"
+            >
               Footer Disclaimer &amp; Notes
             </Label>
             <Input
@@ -558,7 +859,7 @@ export function EmailTemplatesCustomizer({
                 <div className="flex gap-2 text-spruce-500 text-[10px]">
                   <span className="w-14 shrink-0">From:</span>
                   <span className="text-spruce-700 dark:text-spruce-300">
-                    TicketSupport &lt;no-reply@company.com&gt;
+                    {senderAddress || 'TicketSupport <no-reply@company.com>'}
                   </span>
                 </div>
               </div>
@@ -568,6 +869,7 @@ export function EmailTemplatesCustomizer({
                 {displayHtml ? (
                   <iframe
                     srcDoc={displayHtml}
+                    sandbox=""
                     title="Email Inbox Live Preview"
                     className="w-full h-[620px] border-0 rounded-lg bg-white shadow-xs"
                   />

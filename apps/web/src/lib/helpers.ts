@@ -37,6 +37,11 @@ const RAW_OPAQUE_FIELDS = new Set([
   'html',
   'rawHtml',
   'emailHtml',
+  'smtpFrom',
+  'smtpPass',
+  'sendgridApiKey',
+  'turnstileSecretKey',
+  'body',
 ]);
 
 /**
@@ -1124,7 +1129,9 @@ export interface AppNotification {
     | 'TICKET_CUSTOMER_AMENDED'
     | 'TICKET_NOTE_POSTED'
     | 'TICKET_ASSIGNED'
-    | 'TICKET_STATUS_CHANGED';
+    | 'TICKET_STATUS_CHANGED'
+    | 'SLA_WARNING'
+    | 'SLA_BREACHED';
   title: string;
   message: string;
   read: boolean;
@@ -1182,6 +1189,16 @@ export function getNotificationBadge(type: AppNotification['type']): {
       return {
         label: 'ASSIGNED',
         badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 font-bold',
+      };
+    case 'SLA_WARNING':
+      return {
+        label: 'SLA RISK',
+        badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-300 font-bold',
+      };
+    case 'SLA_BREACHED':
+      return {
+        label: 'SLA BREACH',
+        badgeClass: 'border-rose-500/40 bg-rose-500/15 text-rose-300 font-bold',
       };
     case 'TICKET_STATUS_CHANGED':
     default:

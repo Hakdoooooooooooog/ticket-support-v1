@@ -16,6 +16,7 @@ export interface RealtimeMessage {
     | 'COMMENT_ADDED'
     | 'CSAT_SUBMITTED'
     | 'NOTIFICATION'
+    | 'EMAIL_DELIVERY_UPDATED'
     | 'HEARTBEAT';
   payload: any;
   timestamp: string;
@@ -28,6 +29,7 @@ export interface UseRealtimeEventsOptions {
   onCommentAdded?: (payload: any) => void;
   onCsatSubmitted?: (payload: any) => void;
   onNotification?: (payload: any) => void;
+  onEmailDeliveryUpdated?: (payload: any) => void;
 }
 
 /**
@@ -130,6 +132,18 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
         case 'NOTIFICATION': {
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
           optionsRef.current.onNotification?.(envelope.payload);
+          break;
+        }
+
+        case 'EMAIL_DELIVERY_UPDATED': {
+          queryClient.invalidateQueries({ queryKey: ['email-logs'] });
+          const targetTicketId = envelope.payload?.ticketId;
+          if (targetTicketId) {
+            queryClient.invalidateQueries({
+              queryKey: ['ticket-email-logs', targetTicketId],
+            });
+          }
+          optionsRef.current.onEmailDeliveryUpdated?.(envelope.payload);
           break;
         }
       }

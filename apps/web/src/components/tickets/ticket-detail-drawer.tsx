@@ -15,7 +15,12 @@ import {
   Trash2,
   HelpCircle,
   Zap,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
+import { useTicketEmailLogs, useRetryTicketEmail } from "@lib/email-delivery-api";
+import { toast } from "@store/toast.store";
 import { Button } from "@ui/button";
 import { Textarea } from "@ui/textarea";
 import { Input } from "@ui/input";
@@ -225,6 +230,26 @@ export function TicketDetailDrawer({
       onToggleCommentHistory(ticketId);
     } else {
       setInternalHistoryExpanded((prev) => !prev);
+    }
+  };
+
+  const isStaff = currentUserRole === "ADMIN" || currentUserRole === "AGENT";
+  const { data: ticketEmailLogs } = useTicketEmailLogs(
+    isOpen && isStaff ? ticket?.id : undefined,
+  );
+  const retryTicketEmailMutation = useRetryTicketEmail(ticket?.id || "");
+
+  const latestEmailLog =
+    ticketEmailLogs && ticketEmailLogs.length > 0 ? ticketEmailLogs[0] : null;
+
+  const handleRetryTicketEmail = async (logId: string) => {
+    try {
+      await retryTicketEmailMutation.mutateAsync(logId);
+      toast.success("Queued email for immediate re-delivery.");
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message || "Failed to retry email delivery",
+      );
     }
   };
 
@@ -719,6 +744,51 @@ export function TicketDetailDrawer({
                 <StatusTag status={ticket.status} />
                 <PriorityTag priority={ticket.priority} />
                 <DepartmentTag department={ticket.department} />
+
+                {/* Staff-only Email Delivery Status Pill */}
+                {isStaff && latestEmailLog && (
+                  <>
+                    {latestEmailLog.status === "SENT" && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                        title={`Delivered to ${latestEmailLog.recipientEmail} (${latestEmailLog.templateKey})`}
+                      >
+                        <CheckCircle2 className="size-3" />
+                        <span>Email Delivered</span>
+                      </span>
+                    )}
+                    {latestEmailLog.status === "RETRYING" && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
+                        title={`Retrying delivery (${latestEmailLog.attempts}/${latestEmailLog.maxAttempts})`}
+                      >
+                        <RefreshCw className="size-3 animate-spin" />
+                        <span>
+                          Email Retrying ({latestEmailLog.attempts}/
+                          {latestEmailLog.maxAttempts})
+                        </span>
+                      </span>
+                    )}
+                    {latestEmailLog.status === "FAILED" && (
+                      <button
+                        type="button"
+                        disabled={retryTicketEmailMutation.isPending}
+                        onClick={() =>
+                          handleRetryTicketEmail(latestEmailLog.id)
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                        title={
+                          latestEmailLog.lastError
+                            ? `Failed: ${latestEmailLog.lastError}. Click to retry.`
+                            : "Delivery failed. Click to retry."
+                        }
+                      >
+                        <AlertCircle className="size-3" />
+                        <span>Email Failed - Retry</span>
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
 
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-spruce-950 dark:text-spruce-50">
