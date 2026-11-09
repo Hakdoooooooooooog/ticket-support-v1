@@ -52,6 +52,7 @@ describe('SettingsService', () => {
 
     mailService = {
       sendTestEmail: vi.fn().mockResolvedValue({ success: true, transport: 'console-preview' }),
+      invalidateConfigCache: vi.fn(),
     } as unknown as MailService;
 
     service = new SettingsService(prisma, auditService, mailService);

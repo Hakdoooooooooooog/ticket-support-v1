@@ -41,12 +41,21 @@ describe('Operational Settings & Email Templates Form Schemas', () => {
     expect(parsed.success).toBe(true);
   });
 
-  it('provides all 4 core transactional email template metadata definitions', () => {
+  it('provides all 12 core transactional and lifecycle email template metadata definitions', () => {
     const templateKeys = Object.keys(TEMPLATE_METADATA);
+    expect(templateKeys).toHaveLength(12);
     expect(templateKeys).toContain('TEST_DELIVERY');
     expect(templateKeys).toContain('VERIFICATION_CODE');
     expect(templateKeys).toContain('PASSWORD_RESET');
     expect(templateKeys).toContain('STAFF_INVITE');
+    expect(templateKeys).toContain('TICKET_CREATED');
+    expect(templateKeys).toContain('TICKET_ASSIGNED');
+    expect(templateKeys).toContain('TICKET_STATUS_CHANGED');
+    expect(templateKeys).toContain('TICKET_NOTE_POSTED');
+    expect(templateKeys).toContain('TICKET_FOLLOW_UP_REQUESTED');
+    expect(templateKeys).toContain('TICKET_CUSTOMER_AMENDED');
+    expect(templateKeys).toContain('SLA_WARNING');
+    expect(templateKeys).toContain('SLA_BREACHED');
 
     for (const key of templateKeys as Array<keyof typeof TEMPLATE_METADATA>) {
       const item = TEMPLATE_METADATA[key];

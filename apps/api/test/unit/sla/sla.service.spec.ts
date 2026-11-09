@@ -33,6 +33,7 @@ describe('SlaService', () => {
       },
       ticket: {
         update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         findMany: vi.fn(),
       },
       holiday: {
@@ -199,9 +200,9 @@ describe('SlaService', () => {
 
     await service.sweepSlaDeadlines();
 
-    expect(prisma.ticket.update).toHaveBeenCalledWith(
+    expect(prisma.ticket.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'ticket-1' },
+        where: expect.objectContaining({ id: 'ticket-1' }),
         data: expect.objectContaining({
           firstResponseBreachedAt: expect.any(Date),
         }),

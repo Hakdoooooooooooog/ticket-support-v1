@@ -12,6 +12,9 @@ describe('NotificationsService', () => {
         findUnique: vi.fn().mockResolvedValue({ role: 'AGENT' }),
         findMany: vi.fn().mockResolvedValue([]),
       },
+      ticket: {
+        findUnique: vi.fn().mockResolvedValue({ creatorId: 'user-1', assigneeId: 'agent-1' }),
+      },
       notification: {
         findMany: vi.fn(),
         count: vi.fn(),
@@ -112,7 +115,7 @@ describe('NotificationsService', () => {
     expect(result?.type).toBe('TICKET_ASSIGNED');
   });
 
-  it('filters out operational notifications for administrators in getForUser', async () => {
+  it('returns all notifications targeted for user in getForUser without query-level filtering', async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ role: 'ADMIN' });
     mockPrisma.notification.findMany.mockResolvedValue([]);
     mockPrisma.notification.count.mockResolvedValue(0);
@@ -123,7 +126,6 @@ describe('NotificationsService', () => {
       expect.objectContaining({
         where: {
           userId: 'admin-1',
-          type: { in: ['TICKET_CREATED', 'SLA_WARNING', 'SLA_BREACHED'] },
         },
       }),
     );
@@ -157,10 +159,11 @@ describe('NotificationsService', () => {
       message: 'A new ticket #123 was submitted',
     });
 
-    expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
-      where: { role: 'ADMIN' },
-      select: { id: true },
-    });
+    expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { role: 'ADMIN' },
+      }),
+    );
     expect(mockPrisma.notification.create).toHaveBeenCalledTimes(2);
   });
 });
