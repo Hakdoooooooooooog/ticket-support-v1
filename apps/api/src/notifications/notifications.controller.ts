@@ -2,15 +2,18 @@ import {
   Controller,
   Get,
   Patch,
+  Body,
   Param,
   Req,
   UseGuards,
+  UsePipes,
   UnauthorizedException,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { ZodSerializerInterceptor } from '../common/interceptors/zod-serializer.interceptor.js';
 import { Serialize } from '../common/decorators/zod-serializer.decorator.js';
 import {
@@ -19,6 +22,10 @@ import {
   notificationListResponseSchema,
   notificationResponseSchema,
 } from './dto/notification-response.dto.js';
+import {
+  UpdateNotificationPreferencesDto,
+  updateNotificationPreferencesSchema,
+} from './dto/notification-preferences.dto.js';
 
 interface AuthenticatedRequest {
   user?: {
@@ -76,5 +83,29 @@ export class NotificationsController {
       throw new UnauthorizedException('Authentication required');
     }
     return this.notificationsService.markAllAsRead(req.user.id);
+  }
+
+  @Get('preferences')
+  @ApiOperation({ summary: 'Get current user email notification preferences' })
+  @ApiResponse({ status: 200, description: 'Preferences retrieved' })
+  async getPreferences(@Req() req: AuthenticatedRequest) {
+    if (!req.user?.id) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.notificationsService.getUserPreferences(req.user.id);
+  }
+
+  @Patch('preferences')
+  @UsePipes(new ZodValidationPipe(updateNotificationPreferencesSchema))
+  @ApiOperation({ summary: 'Update current user email notification preferences' })
+  @ApiResponse({ status: 200, description: 'Preferences updated' })
+  async updatePreferences(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateNotificationPreferencesDto,
+  ) {
+    if (!req.user?.id) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.notificationsService.updateUserPreferences(req.user.id, dto);
   }
 }

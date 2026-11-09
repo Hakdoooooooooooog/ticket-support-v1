@@ -9,6 +9,7 @@ import {
   AuditLogFilterDto,
   UpdateAuditSettingsDto,
 } from './dto/audit-log.dto.js';
+import { getSystemActorEmail } from '../common/utils/actor.util.js';
 
 export interface AuditActorContext {
   id?: string;
@@ -71,6 +72,13 @@ export class AuditService implements OnModuleInit {
       }
     }
     return clean;
+  }
+
+  /**
+   * Convenience helper to record an audit entry using the default PrismaService instance.
+   */
+  async recordEntry(input: RecordAuditEntryInput) {
+    return this.record(this.prisma, input);
   }
 
   /**
@@ -223,7 +231,7 @@ export class AuditService implements OnModuleInit {
       // 4. Record summary of purge action
       await tx.auditLog.create({
         data: {
-          actorEmail: 'system@ticketsupport.local',
+          actorEmail: getSystemActorEmail(),
           actorRole: 'ADMIN',
           action: 'AUDIT_LOGS_PURGED',
           entityType: 'SETTINGS',

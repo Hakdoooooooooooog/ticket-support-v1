@@ -219,4 +219,25 @@ export class TicketsController {
   remove(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.ticketsService.remove(id, req?.user);
   }
+
+  @Get(':id/email-logs')
+  @Roles('ADMIN', 'AGENT')
+  @ApiOperation({ summary: 'List recent email delivery statuses for a ticket (Staff only)' })
+  @ApiResponse({ status: 200, description: 'Ticket email delivery logs retrieved' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  getEmailLogs(@Param('id') id: string) {
+    return this.ticketsService.listTicketEmailLogs(id);
+  }
+
+  @Post(':id/email-logs/:logId/retry')
+  @Roles('ADMIN', 'AGENT')
+  @ApiOperation({ summary: 'Retry a failed outbound email notification for a ticket (Staff only)' })
+  @ApiResponse({ status: 200, description: 'Ticket email re-queued' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  retryEmailLog(
+    @Param('id') id: string,
+    @Param('logId') logId: string,
+  ) {
+    return this.ticketsService.retryTicketEmail(id, logId);
+  }
 }

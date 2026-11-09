@@ -4,6 +4,8 @@ import {
   Patch,
   Post,
   Body,
+  Param,
+  Query,
   Req,
   UseGuards,
   UsePipes,
@@ -14,6 +16,7 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../common/decorators/roles.decorator.js';
@@ -22,6 +25,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { ZodSerializerInterceptor } from '../common/interceptors/zod-serializer.interceptor.js';
 import { SettingsService } from './settings.service.js';
+import { getAdminActorEmail } from '../common/utils/actor.util.js';
 import {
   UpdateOperationalSettingsDto,
   updateOperationalSettingsSchema,
@@ -80,7 +84,7 @@ export class SettingsController {
   ) {
     return this.settingsService.updateSettings(dto, {
       id: req.user?.id,
-      email: req.user?.email || 'admin@ticketsupport.local',
+      email: req.user?.email || getAdminActorEmail(),
       role: req.user?.role || 'ADMIN',
       ip: req.ip,
     });
@@ -97,7 +101,7 @@ export class SettingsController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.settingsService.sendTestEmail(dto, {
-      email: req.user?.email || 'admin@ticketsupport.local',
+      email: req.user?.email || dto.actorEmail || getAdminActorEmail(),
     });
   }
 
@@ -112,7 +116,54 @@ export class SettingsController {
     type: PreviewEmailResponseDto,
   })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  previewEmail(@Body() dto: PreviewEmailDto) {
+  previewEmail(
+    @Body() dto: PreviewEmailDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    if (!dto.actorEmail && req.user?.email) {
+      dto.actorEmail = req.user.email;
+    }
     return this.settingsService.previewEmail(dto);
+  }
+
+  @Get('operational/email-logs')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Get outbound email delivery logs and summary counts (Admin only)' })
+  @ApiQuery({ name: 'status', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'offset', required: false, type: Number })
+  @ApiResponse({ status: 200, description: 'Email logs retrieved' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  getEmailLogs(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+  ) {
+    return this.settingsService.listEmailLogs({
+      status,
+      search,
+      limit: limit ? Number(limit) : 20,
+      offset: offset ? Number(offset) : 0,
+    });
+  }
+
+  @Post('operational/email-logs/retry-all')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Retry all failed retryable emails in the outbox (Admin only)' })
+  @ApiResponse({ status: 200, description: 'Replay initiated' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  retryAllFailedEmails() {
+    return this.settingsService.retryAllFailedEmails();
+  }
+
+  @Post('operational/email-logs/:id/retry')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Retry a single failed outbound email (Admin only)' })
+  @ApiResponse({ status: 200, description: 'Email re-queued' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  retrySingleEmail(@Param('id') id: string) {
+    return this.settingsService.retrySingleEmail(id);
   }
 }

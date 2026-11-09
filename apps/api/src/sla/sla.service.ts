@@ -12,6 +12,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
+import { getSystemActorEmail } from '../common/utils/actor.util.js';
 import {
   calculateTargetDate,
   isWithinWorkingWindow,
@@ -50,6 +51,7 @@ export const OFFICIAL_2026_PH_HOLIDAYS = [
 @Injectable()
 export class SlaService implements OnModuleInit {
   private readonly logger = new Logger(SlaService.name);
+  private isSweeping = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -393,6 +395,8 @@ export class SlaService implements OnModuleInit {
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async sweepSlaDeadlines() {
+    if (this.isSweeping) return;
+    this.isSweeping = true;
     try {
       const activeTickets = await this.prisma.ticket.findMany({
         where: {
@@ -455,8 +459,8 @@ export class SlaService implements OnModuleInit {
               }
             }
 
-            await this.prisma.ticket.update({
-              where: { id: ticket.id },
+            const claim = await this.prisma.ticket.updateMany({
+              where: { id: ticket.id, firstResponseBreachedAt: null },
               data: {
                 firstResponseBreachedAt: now,
                 ...(autoEscalated && {
@@ -468,36 +472,44 @@ export class SlaService implements OnModuleInit {
               },
             });
 
-            await this.triggerSlaAlert({
-              ticketId: ticket.id,
-              ticketTitle: ticket.title,
-              priority: newPriority,
-              department: ticket.department,
-              assigneeId: ticket.assigneeId,
-              assigneeName: ticket.assignee?.fullName || null,
-              type: 'SLA_BREACHED',
-              targetType: 'First Response',
-              dueAt: ticket.firstResponseDueAt,
-            });
+            if (claim.count === 1) {
+              await this.triggerSlaAlert({
+                ticketId: ticket.id,
+                ticketTitle: ticket.title,
+                priority: newPriority,
+                department: ticket.department,
+                assigneeId: ticket.assigneeId,
+                assigneeName: ticket.assignee?.fullName || null,
+                type: 'SLA_BREACHED',
+                targetType: 'First Response',
+                dueAt: ticket.firstResponseDueAt,
+              });
+            }
           }
           // Check warning
           else if (now.getTime() >= warnMs && !ticket.firstResponseWarnedAt && !ticket.firstResponseBreachedAt) {
-            await this.prisma.ticket.update({
-              where: { id: ticket.id },
+            const claim = await this.prisma.ticket.updateMany({
+              where: {
+                id: ticket.id,
+                firstResponseWarnedAt: null,
+                firstResponseBreachedAt: null,
+              },
               data: { firstResponseWarnedAt: now },
             });
 
-            await this.triggerSlaAlert({
-              ticketId: ticket.id,
-              ticketTitle: ticket.title,
-              priority: ticket.priority,
-              department: ticket.department,
-              assigneeId: ticket.assigneeId,
-              assigneeName: ticket.assignee?.fullName || null,
-              type: 'SLA_WARNING',
-              targetType: 'First Response',
-              dueAt: ticket.firstResponseDueAt,
-            });
+            if (claim.count === 1) {
+              await this.triggerSlaAlert({
+                ticketId: ticket.id,
+                ticketTitle: ticket.title,
+                priority: ticket.priority,
+                department: ticket.department,
+                assigneeId: ticket.assigneeId,
+                assigneeName: ticket.assignee?.fullName || null,
+                type: 'SLA_WARNING',
+                targetType: 'First Response',
+                dueAt: ticket.firstResponseDueAt,
+              });
+            }
           }
         }
 
@@ -508,46 +520,56 @@ export class SlaService implements OnModuleInit {
 
           // Check breach
           if (now.getTime() >= ticket.resolutionDueAt.getTime() && !ticket.resolutionBreachedAt) {
-            await this.prisma.ticket.update({
-              where: { id: ticket.id },
+            const claim = await this.prisma.ticket.updateMany({
+              where: { id: ticket.id, resolutionBreachedAt: null },
               data: { resolutionBreachedAt: now },
             });
 
-            await this.triggerSlaAlert({
-              ticketId: ticket.id,
-              ticketTitle: ticket.title,
-              priority: ticket.priority,
-              department: ticket.department,
-              assigneeId: ticket.assigneeId,
-              assigneeName: ticket.assignee?.fullName || null,
-              type: 'SLA_BREACHED',
-              targetType: 'Resolution',
-              dueAt: ticket.resolutionDueAt,
-            });
+            if (claim.count === 1) {
+              await this.triggerSlaAlert({
+                ticketId: ticket.id,
+                ticketTitle: ticket.title,
+                priority: ticket.priority,
+                department: ticket.department,
+                assigneeId: ticket.assigneeId,
+                assigneeName: ticket.assignee?.fullName || null,
+                type: 'SLA_BREACHED',
+                targetType: 'Resolution',
+                dueAt: ticket.resolutionDueAt,
+              });
+            }
           }
           // Check warning
           else if (now.getTime() >= warnMs && !ticket.resolutionWarnedAt && !ticket.resolutionBreachedAt) {
-            await this.prisma.ticket.update({
-              where: { id: ticket.id },
+            const claim = await this.prisma.ticket.updateMany({
+              where: {
+                id: ticket.id,
+                resolutionWarnedAt: null,
+                resolutionBreachedAt: null,
+              },
               data: { resolutionWarnedAt: now },
             });
 
-            await this.triggerSlaAlert({
-              ticketId: ticket.id,
-              ticketTitle: ticket.title,
-              priority: ticket.priority,
-              department: ticket.department,
-              assigneeId: ticket.assigneeId,
-              assigneeName: ticket.assignee?.fullName || null,
-              type: 'SLA_WARNING',
-              targetType: 'Resolution',
-              dueAt: ticket.resolutionDueAt,
-            });
+            if (claim.count === 1) {
+              await this.triggerSlaAlert({
+                ticketId: ticket.id,
+                ticketTitle: ticket.title,
+                priority: ticket.priority,
+                department: ticket.department,
+                assigneeId: ticket.assigneeId,
+                assigneeName: ticket.assignee?.fullName || null,
+                type: 'SLA_WARNING',
+                targetType: 'Resolution',
+                dueAt: ticket.resolutionDueAt,
+              });
+            }
           }
         }
       }
     } catch (err) {
       this.logger.error(`Error during SLA sweep: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      this.isSweeping = false;
     }
   }
 
@@ -633,7 +655,7 @@ export class SlaService implements OnModuleInit {
     try {
       await this.auditService.record(this.prisma, {
         actorId: null,
-        actorEmail: 'system@ticketsupport.local',
+        actorEmail: getSystemActorEmail(),
         actorRole: 'ADMIN',
         action: isBreach ? 'SLA_BREACH_TRIGGERED' : 'SLA_WARNING_TRIGGERED',
         entityType: 'TICKET',

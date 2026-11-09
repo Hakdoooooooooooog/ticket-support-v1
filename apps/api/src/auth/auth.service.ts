@@ -7,6 +7,7 @@ import {
   NotFoundException,
   OnModuleInit,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import {
   createHash,
@@ -21,6 +22,8 @@ import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { MailQueueService } from '../mail/mail-queue.service.js';
+import { EmailTemplateKey } from '../mail/templates/email-template.types.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
@@ -37,7 +40,7 @@ import {
   SecurityConfigResponseDto,
 } from './dto/index.js';
 import { AuthMapper } from './mappers/auth.mapper.js';
-import { getJwtSecret } from './strategies/jwt.strategy.js';
+import { getJwtSecret, verifyJwtToken as verifyJwtTokenUtil } from './strategies/jwt.strategy.js';
 
 interface SeedAccountConfig {
   email: string;
@@ -60,7 +63,49 @@ export class AuthService implements OnModuleInit {
     private readonly mailService: MailService,
     private readonly settingsService: SettingsService,
     private readonly auditService: AuditService,
+    @Optional() private readonly mailQueueService?: MailQueueService,
   ) {}
+
+  private async dispatchEmail(params: {
+    to: string;
+    templateKey: EmailTemplateKey;
+    variables: Record<string, unknown>;
+    userId?: string | null;
+  }) {
+    if (this.mailQueueService) {
+      return this.mailQueueService.enqueueEmail({
+        recipientEmail: params.to,
+        templateKey: params.templateKey,
+        variables: params.variables,
+        userId: params.userId,
+      });
+    }
+
+    if (params.templateKey === 'VERIFICATION_CODE') {
+      return this.mailService.sendVerificationCodeEmail(
+        params.to,
+        String(params.variables.fullName || ''),
+        String(params.variables.code || ''),
+      );
+    }
+
+    if (params.templateKey === 'PASSWORD_RESET') {
+      return this.mailService.sendPasswordResetCodeEmail(
+        params.to,
+        String(params.variables.fullName || ''),
+        String(params.variables.code || ''),
+      );
+    }
+
+    if (params.templateKey === 'STAFF_INVITE') {
+      return this.mailService.sendStaffInviteEmail(
+        params.to,
+        String(params.variables.role || 'AGENT'),
+        String(params.variables.inviteCode || ''),
+        String(params.variables.invitedBy || 'Administrator'),
+      );
+    }
+  }
 
   async onModuleInit() {
     if (typeof this.prisma?.user?.upsert !== 'function' && typeof this.prisma?.user?.findUnique !== 'function') {
@@ -600,11 +645,12 @@ export class AuthService implements OnModuleInit {
       );
 
       if (otp.issued && otp.rawCode) {
-        await this.mailService.sendVerificationCodeEmail(
-          user.email,
-          user.fullName,
-          otp.rawCode,
-        );
+        await this.dispatchEmail({
+          to: user.email,
+          templateKey: 'VERIFICATION_CODE',
+          variables: { fullName: user.fullName, code: otp.rawCode },
+          userId: user.id,
+        });
       }
 
       return {
@@ -754,11 +800,11 @@ export class AuthService implements OnModuleInit {
     );
 
     if (issued && rawCode) {
-      await this.mailService.sendVerificationCodeEmail(
-        staged.email,
-        staged.fullName,
-        rawCode,
-      );
+      await this.dispatchEmail({
+        to: staged.email,
+        templateKey: 'VERIFICATION_CODE',
+        variables: { fullName: staged.fullName, code: rawCode },
+      });
     }
 
     const sanitizedStagedUser = AuthMapper.toUserResponseDto({
@@ -825,11 +871,11 @@ export class AuthService implements OnModuleInit {
                 expiresAt: new Date(now.getTime() + OTP_TTL_MINUTES * 60 * 1000),
               },
             });
-            await this.mailService.sendVerificationCodeEmail(
-              staged.email,
-              staged.fullName,
-              rawCode,
-            );
+            await this.dispatchEmail({
+              to: staged.email,
+              templateKey: 'VERIFICATION_CODE',
+              variables: { fullName: staged.fullName, code: rawCode },
+            });
           } else {
             retryAfterSeconds = Math.max(
               1,
@@ -879,11 +925,12 @@ export class AuthService implements OnModuleInit {
       );
 
       if (otp.issued && otp.rawCode) {
-        await this.mailService.sendVerificationCodeEmail(
-          user.email,
-          user.fullName,
-          otp.rawCode,
-        );
+        await this.dispatchEmail({
+          to: user.email,
+          templateKey: 'VERIFICATION_CODE',
+          variables: { fullName: user.fullName, code: otp.rawCode },
+          userId: user.id,
+        });
       }
 
       return {
@@ -1220,11 +1267,11 @@ export class AuthService implements OnModuleInit {
           },
         });
 
-        await this.mailService.sendVerificationCodeEmail(
-          staged.email,
-          staged.fullName,
-          rawCode,
-        );
+        await this.dispatchEmail({
+          to: staged.email,
+          templateKey: 'VERIFICATION_CODE',
+          variables: { fullName: staged.fullName, code: rawCode },
+        });
 
         return {
           message: 'A new 6-digit verification code has been sent to your email.',
@@ -1252,11 +1299,12 @@ export class AuthService implements OnModuleInit {
     );
 
     if (otp.issued && otp.rawCode) {
-      await this.mailService.sendVerificationCodeEmail(
-        user.email,
-        user.fullName,
-        otp.rawCode,
-      );
+      await this.dispatchEmail({
+        to: user.email,
+        templateKey: 'VERIFICATION_CODE',
+        variables: { fullName: user.fullName, code: otp.rawCode },
+        userId: user.id,
+      });
     }
 
     return {
@@ -1285,11 +1333,12 @@ export class AuthService implements OnModuleInit {
       );
 
       if (otp.issued && otp.rawCode) {
-        await this.mailService.sendPasswordResetCodeEmail(
-          user.email,
-          user.fullName,
-          otp.rawCode,
-        );
+        await this.dispatchEmail({
+          to: user.email,
+          templateKey: 'PASSWORD_RESET',
+          variables: { fullName: user.fullName, code: otp.rawCode },
+          userId: user.id,
+        });
       }
     }
 
@@ -1433,12 +1482,15 @@ export class AuthService implements OnModuleInit {
     });
 
     // Automated dispatch of invitation link via email
-    await this.mailService.sendStaffInviteEmail(
-      invite.email,
-      invite.role,
-      invite.code,
-      invite.createdBy?.fullName || actor.email,
-    );
+    await this.dispatchEmail({
+      to: invite.email,
+      templateKey: 'STAFF_INVITE',
+      variables: {
+        role: invite.role,
+        inviteCode: invite.code,
+        invitedBy: invite.createdBy?.fullName || actor.email,
+      },
+    });
 
     await this.auditService.record(this.prisma, {
       actorId: actor.id,
@@ -1498,12 +1550,15 @@ export class AuthService implements OnModuleInit {
       throw new BadRequestException('This invitation has expired. Please create a new invitation.');
     }
 
-    await this.mailService.sendStaffInviteEmail(
-      invite.email,
-      invite.role,
-      invite.code,
-      invite.createdBy?.fullName || actor.email,
-    );
+    await this.dispatchEmail({
+      to: invite.email,
+      templateKey: 'STAFF_INVITE',
+      variables: {
+        role: invite.role,
+        inviteCode: invite.code,
+        invitedBy: invite.createdBy?.fullName || actor.email,
+      },
+    });
 
     await this.auditService.record(this.prisma, {
       actorId: actor.id,
@@ -1672,11 +1727,12 @@ export class AuthService implements OnModuleInit {
     );
 
     if (otp.issued && otp.rawCode) {
-      await this.mailService.sendVerificationCodeEmail(
-        user.email,
-        user.fullName,
-        otp.rawCode,
-      );
+      await this.dispatchEmail({
+        to: user.email,
+        templateKey: 'VERIFICATION_CODE',
+        variables: { fullName: user.fullName, code: otp.rawCode },
+        userId: user.id,
+      });
     }
 
     if (actor) {
@@ -1868,30 +1924,6 @@ export class AuthService implements OnModuleInit {
   verifyJwtToken(
     token: string,
   ): { sub: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER' } | null {
-    try {
-      const parts = token.split('.');
-      if (parts.length !== 3) return null;
-      const [header, payload, signature] = parts;
-      const secret = getJwtSecret();
-      const expectedSig = createHmac('sha256', secret)
-        .update(`${header}.${payload}`)
-        .digest('base64url');
-      if (
-        signature.length !== expectedSig.length ||
-        !timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSig))
-      ) {
-        return null;
-      }
-      const decoded = JSON.parse(
-        Buffer.from(payload, 'base64url').toString('utf-8'),
-      ) as { sub: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER'; exp?: number };
-      const now = Math.floor(Date.now() / 1000);
-      if (decoded.exp && decoded.exp < now) {
-        return null;
-      }
-      return decoded;
-    } catch {
-      return null;
-    }
+    return verifyJwtTokenUtil(token);
   }
 }

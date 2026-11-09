@@ -25,16 +25,49 @@ export interface SendMailOptions {
   strictThrow?: boolean;
 }
 
+export interface SmtpConfigSnapshot {
+  emailProvider: 'smtp' | 'sendgrid';
+  sendgridApiKey: string | null;
+  sendgridVerifyTemplateId: string | null;
+  sendgridResetTemplateId: string | null;
+  sendgridInviteTemplateId: string | null;
+  emailTemplates: EmailTemplatesDictionary | null;
+  smtpEnabled: boolean;
+  host: string | null;
+  port: number;
+  user: string | null;
+  pass: string | null;
+  from: string;
+}
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
+
+  // Short-lived 10s config cache to prevent DB query thrashing on high-throughput bursts
+  private cachedConfig: SmtpConfigSnapshot | null = null;
+  private configCacheExpiry = 0;
+
+  // Connection pooling cache for Nodemailer transporters
+  private transporterCache = new Map<string, Transporter>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
   ) {}
 
-  private async getSmtpConfig() {
+  invalidateConfigCache(): void {
+    this.cachedConfig = null;
+    this.configCacheExpiry = 0;
+    this.transporterCache.clear();
+  }
+
+  async getSmtpConfig(): Promise<SmtpConfigSnapshot> {
+    const now = Date.now();
+    if (this.cachedConfig && this.configCacheExpiry > now) {
+      return this.cachedConfig;
+    }
+
     let settings: any = null;
     try {
       if (typeof this.prisma?.systemSettings?.findUnique === 'function') {
@@ -83,7 +116,7 @@ export class MailService {
       process.env.SMTP_FROM ||
       'TicketSupport <no-reply@ticketsupport.local>';
 
-    return {
+    const config: SmtpConfigSnapshot = {
       emailProvider,
       sendgridApiKey: sendgridApiKey?.trim() || null,
       sendgridVerifyTemplateId,
@@ -97,15 +130,43 @@ export class MailService {
       pass: pass?.trim() || null,
       from: from?.trim() || 'TicketSupport <no-reply@ticketsupport.local>',
     };
+
+    this.cachedConfig = config;
+    this.configCacheExpiry = now + 10_000; // 10 seconds cache
+    return config;
+  }
+
+  /**
+   * SSRF Protection: Blocks private networks, AWS metadata, and loopbacks in production
+   */
+  private assertSafeSmtpHost(host: string): void {
+    if (process.env.NODE_ENV !== 'production') return;
+    const lower = host.toLowerCase().trim();
+    if (
+      lower === 'localhost' ||
+      lower.endsWith('.local') ||
+      lower.endsWith('.internal') ||
+      lower.startsWith('127.') ||
+      lower.startsWith('10.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(lower) ||
+      lower.startsWith('192.168.') ||
+      lower.startsWith('169.254.') ||
+      lower === '::1' ||
+      lower === '0.0.0.0'
+    ) {
+      throw new BadRequestException(
+        `Configured SMTP host (${host}) is blocked in production to protect internal network infrastructure.`,
+      );
+    }
   }
 
   /**
    * Parses RFC-5322 "Display Name <email@domain.com>" or raw "email@domain.com".
-   * Throws BadRequestException if no valid email address is present.
+   * Strips CRLF characters to prevent header injection.
    */
   parseSenderAddress(rawFrom: string): { email: string; name?: string } {
-    const trimmed = rawFrom.trim();
-    const bracketMatch = trimmed.match(/^(.*?)<([^<>]+)>$/);
+    const cleanFrom = rawFrom.replace(/[\r\n]+/g, '').trim();
+    const bracketMatch = cleanFrom.match(/^(.*?)<([^<>]+)>$/);
     if (bracketMatch) {
       const name = bracketMatch[1].trim().replace(/^["']|["']$/g, '');
       const email = bracketMatch[2].trim();
@@ -117,16 +178,16 @@ export class MailService {
       return name ? { email, name } : { email };
     }
 
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      return { email: trimmed };
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanFrom)) {
+      return { email: cleanFrom };
     }
 
     throw new BadRequestException(
-      `Sender Address (From) must include a valid email address (e.g. "TicketSupport <no-reply@yourdomain.com>"), received: "${trimmed}".`,
+      `Sender Address (From) must include a valid email address (e.g. "TicketSupport <no-reply@yourdomain.com>"), received: "${cleanFrom}".`,
     );
   }
 
-  private getFrontendUrl(): string {
+  getFrontendUrl(): string {
     return (
       this.configService.get<string>('FRONTEND_URL') ||
       process.env.FRONTEND_URL ||
@@ -134,9 +195,32 @@ export class MailService {
     ).replace(/\/$/, '');
   }
 
+  private getTransporter(config: SmtpConfigSnapshot): Transporter {
+    const key = `${config.host}:${config.port}:${config.user || ''}:${config.pass || ''}`;
+    let transporter = this.transporterCache.get(key);
+    if (!transporter) {
+      transporter = nodemailer.createTransport({
+        host: config.host!,
+        port: config.port,
+        secure: config.port === 465,
+        auth: config.user
+          ? {
+              user: config.user,
+              pass: config.pass || '',
+            }
+          : undefined,
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
+      });
+      this.transporterCache.set(key, transporter);
+    }
+    return transporter;
+  }
+
   private async sendViaSendGridApi(
     options: SendMailOptions,
-    config: Awaited<ReturnType<typeof this.getSmtpConfig>>,
+    config: SmtpConfigSnapshot,
   ): Promise<EmailDeliveryResult> {
     if (!config.sendgridApiKey) {
       if (options.strictThrow) {
@@ -156,7 +240,7 @@ export class MailService {
         : { email: sender.email },
       personalizations: [
         {
-          to: [{ email: options.to }],
+          to: [{ email: options.to.replace(/[\r\n]+/g, '').trim() }],
           ...(activeTemplateId && options.dynamicTemplateData
             ? { dynamic_template_data: options.dynamicTemplateData }
             : {}),
@@ -167,7 +251,7 @@ export class MailService {
     if (activeTemplateId) {
       payload.template_id = activeTemplateId;
     } else {
-      payload.subject = options.subject;
+      payload.subject = options.subject.replace(/[\r\n]+/g, ' ').trim();
       payload.content = [
         { type: 'text/plain', value: options.text },
         ...(options.html ? [{ type: 'text/html', value: options.html }] : []),
@@ -203,8 +287,7 @@ export class MailService {
         throw new BadRequestException(`SendGrid delivery failed: ${errorDetail}`);
       }
 
-      const messageId =
-        response.headers?.get?.('x-message-id') || undefined;
+      const messageId = response.headers?.get?.('x-message-id') || undefined;
 
       return {
         delivered: true,
@@ -240,17 +323,16 @@ export class MailService {
 
   async sendMail(options: SendMailOptions): Promise<EmailDeliveryResult> {
     // Safety guard: Never dispatch external network emails to dummy/test recipients
-    // or RFC-2606 reserved domains (@example.com, @example.org, @example.net, @test.local)
-    // unless strictThrow is explicitly requested (e.g. live admin diagnostic test dispatch).
+    const cleanTo = options.to.replace(/[\r\n]+/g, '').trim();
     const isDummyOrTestRecipient =
-      /^(e2e\.|test\.|dummy\.)/i.test(options.to) ||
+      /^(e2e\.|test\.|dummy\.)/i.test(cleanTo) ||
       /@(example\.(com|org|net)|test\.local|ticketsupport\.local|\w+\.test|\w+\.example|\w+\.invalid|localhost)$/i.test(
-        options.to,
+        cleanTo,
       );
     if (!options.strictThrow && isDummyOrTestRecipient) {
       return this.logConsoleFallback(
         options,
-        `DUMMY/TEST RECIPIENT (${options.to}) - NETWORK DISPATCH PREVENTED`,
+        `DUMMY/TEST RECIPIENT (${cleanTo}) - NETWORK DISPATCH PREVENTED`,
       );
     }
 
@@ -276,26 +358,17 @@ export class MailService {
       return this.logConsoleFallback(options, 'DEV EMAIL LOG - SMTP NOT CONFIGURED');
     }
 
-    // Validate From address format before sending over SMTP
+    this.assertSafeSmtpHost(config.host);
     this.parseSenderAddress(config.from);
 
     try {
-      const transporter: Transporter = nodemailer.createTransport({
-        host: config.host,
-        port: config.port,
-        secure: config.port === 465,
-        auth: config.user
-          ? {
-              user: config.user,
-              pass: config.pass || '',
-            }
-          : undefined,
-      });
+      const transporter = this.getTransporter(config);
+      const cleanSubject = options.subject.replace(/[\r\n]+/g, ' ').trim();
 
       const info = await transporter.sendMail({
         from: config.from,
-        to: options.to,
-        subject: options.subject,
+        to: cleanTo,
+        subject: cleanSubject,
         text: options.text,
         html: options.html || options.text,
       });
@@ -307,12 +380,16 @@ export class MailService {
       };
     } catch (err: any) {
       this.logger.error(`Failed to send email via SMTP (${config.host}): ${err.message}`);
+      // Invalidate cached transporter on failure so socket resets
+      const key = `${config.host}:${config.port}:${config.user || ''}:${config.pass || ''}`;
+      this.transporterCache.delete(key);
+
       if (options.strictThrow || process.env.NODE_ENV === 'production') {
         throw new BadRequestException(
           `SMTP delivery failed (${config.host}:${config.port}): ${err.message}`,
         );
       }
-      this.logger.warn(`Fallback to console email log for: ${options.to}`);
+      this.logger.warn(`Fallback to console email log for: ${cleanTo}`);
       return this.logConsoleFallback(options, 'DEV EMAIL FALLBACK ON SMTP ERROR');
     }
   }
@@ -443,6 +520,7 @@ export class MailService {
     const variables: Record<string, unknown> = {
       appName: 'TicketSupport',
       fullName: 'Administrator',
+      recipientName: 'Administrator',
       code: '829410',
       expiresInMinutes: 15,
       expiresInDays: 7,
@@ -454,6 +532,15 @@ export class MailService {
       timestamp: new Date().toUTCString(),
       smtpHost: config.host || 'smtp.company.com',
       smtpPort: config.port || 587,
+      ticketId: 'TCK-2048',
+      ticketTitle: 'System Diagnostic Verification Ticket',
+      ticketStatus: 'IN_PROGRESS',
+      ticketPriority: 'HIGH',
+      ticketDepartment: 'Infrastructure Operations',
+      actorName: 'Diagnostic Agent',
+      messageSnippet: 'This is an automated diagnostic test verification message.',
+      ticketUrl: `${frontendUrl}/admin`,
+      slaDeadline: 'Within target parameters',
     };
 
     const rendered = EnterpriseEmailBuilder.render({
@@ -468,6 +555,30 @@ export class MailService {
       text: rendered.text,
       html: rendered.html,
       strictThrow: true,
+    });
+  }
+
+  async renderAndSendLifecycleEmail(params: {
+    to: string;
+    templateKey: EmailTemplateKey;
+    variables: Record<string, unknown>;
+    strictThrow?: boolean;
+  }): Promise<EmailDeliveryResult> {
+    const config = await this.getSmtpConfig();
+    const templateConfig = config.emailTemplates?.[params.templateKey];
+
+    const rendered = EnterpriseEmailBuilder.render({
+      templateKey: params.templateKey,
+      config: templateConfig,
+      variables: params.variables,
+    });
+
+    return this.sendMail({
+      to: params.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      strictThrow: params.strictThrow,
     });
   }
 }

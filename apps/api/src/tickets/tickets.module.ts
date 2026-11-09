@@ -5,6 +5,7 @@ import { StorageModule } from '../storage/storage.module.js';
 import { SlaModule } from '../sla/sla.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { DiscordIntegrationModule } from '../integrations/discord/discord-integration.module.js';
+import { MailModule } from '../mail/mail.module.js';
 import { TicketsService } from './tickets.service.js';
 import { TicketsController } from './tickets.controller.js';
 
@@ -16,6 +17,7 @@ import { TicketsController } from './tickets.controller.js';
     SlaModule,
     SettingsModule,
     DiscordIntegrationModule,
+    MailModule,
   ],
   controllers: [TicketsController],
   providers: [TicketsService],

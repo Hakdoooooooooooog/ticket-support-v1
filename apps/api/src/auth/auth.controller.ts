@@ -40,6 +40,7 @@ import {
   VerifyInviteResponseDto,
 } from './dto/index.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+import { getAdminActorEmail } from '../common/utils/actor.util.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
@@ -291,7 +292,7 @@ export class AuthController {
     return this.authService.createInvite(dto, {
       id: req.user?.id || 'admin-1',
       role: req.user?.role || 'ADMIN',
-      email: req.user?.email || 'admin@ticketsupport.local',
+      email: req.user?.email || getAdminActorEmail(),
     });
   }
 
@@ -311,7 +312,7 @@ export class AuthController {
     return this.authService.resendInvite(id, {
       id: req.user?.id || 'admin-1',
       role: req.user?.role || 'ADMIN',
-      email: req.user?.email || 'admin@ticketsupport.local',
+      email: req.user?.email || getAdminActorEmail(),
     });
   }
 
@@ -341,7 +342,7 @@ export class AuthController {
     return this.authService.revokeInvite(id, {
       id: req.user?.id || 'admin-1',
       role: req.user?.role || 'ADMIN',
-      email: req.user?.email || 'admin@ticketsupport.local',
+      email: req.user?.email || getAdminActorEmail(),
     });
   }
 
@@ -361,7 +362,7 @@ export class AuthController {
     return this.authService.adminCreateUser(dto, {
       id: req.user?.id || 'admin-1',
       role: req.user?.role || 'ADMIN',
-      email: req.user?.email || 'admin@ticketsupport.local',
+      email: req.user?.email || getAdminActorEmail(),
     });
   }
 }

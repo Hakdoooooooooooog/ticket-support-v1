@@ -8,6 +8,11 @@ const RAW_CRYPTO_FIELDS = new Set([
   'html',
   'rawHtml',
   'emailHtml',
+  'smtpFrom',
+  'smtpPass',
+  'sendgridApiKey',
+  'turnstileSecretKey',
+  'body',
 ]);
 
 /**
@@ -22,6 +27,7 @@ export function sanitizeString(value: string, fieldKey?: string): string {
   return value
     .normalize('NFC')
     // Remove ASCII control characters except tab (\x09), LF (\x0A), CR (\x0D)
+    // oxlint-disable-next-line eslint(no-control-regex)
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
     // Remove <script> and <style> blocks completely
     .replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')

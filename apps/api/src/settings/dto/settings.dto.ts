@@ -4,6 +4,7 @@ import { emailSchema } from '../../common/schemas/common.schema.js';
 import {
   emailTemplateConfigSchema,
   emailTemplatesDictionarySchema,
+  emailTemplateKeySchema,
 } from '../../mail/templates/email-template.types.js';
 
 export const updateOperationalSettingsSchema = z.object({
@@ -89,17 +90,23 @@ export const testEmailSchema = z.object({
   toEmail: emailSchema
     .optional()
     .describe('Optional target recipient email for testing. Defaults to caller admin email.'),
-  templateType: z
-    .enum(['TEST_DELIVERY', 'VERIFICATION_CODE', 'PASSWORD_RESET', 'STAFF_INVITE'])
+  templateType: emailTemplateKeySchema
     .optional()
     .describe('Template type to test dispatch. Defaults to TEST_DELIVERY.'),
+  actorEmail: emailSchema
+    .optional()
+    .describe('Configurable actor email associated with this test dispatch.'),
 });
 
 export class TestEmailDto extends createZodDto(testEmailSchema) {}
 
 export const previewEmailSchema = z.object({
-  templateType: z.enum(['TEST_DELIVERY', 'VERIFICATION_CODE', 'PASSWORD_RESET', 'STAFF_INVITE']),
+  templateType: emailTemplateKeySchema,
   template: emailTemplateConfigSchema.optional(),
+  actorEmail: emailSchema
+    .optional()
+    .describe('Configurable actor email to display in preview and envelope.'),
+  variables: z.record(z.string(), z.unknown()).optional(),
 });
 
 export class PreviewEmailDto extends createZodDto(previewEmailSchema) {}
