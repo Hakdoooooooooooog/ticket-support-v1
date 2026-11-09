@@ -7,8 +7,15 @@
  */
 import type { PreviewEmailDtoTemplate } from './previewEmailDtoTemplate';
 import type { PreviewEmailDtoTemplateType } from './previewEmailDtoTemplateType';
+import type { PreviewEmailDtoVariables } from './previewEmailDtoVariables';
 
 export interface PreviewEmailDto {
   templateType: PreviewEmailDtoTemplateType;
   template?: PreviewEmailDtoTemplate;
+  /**
+     * Configurable actor email to display in preview and envelope.
+     * @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+     */
+  actorEmail?: string;
+  variables?: PreviewEmailDtoVariables;
 }
