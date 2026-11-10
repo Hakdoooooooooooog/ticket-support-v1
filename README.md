@@ -19,6 +19,9 @@ TicketSupport is a helpdesk platform that connects customers with IT support tea
 - **Self-Service Deflection**: Searches knowledge base articles as customers type their ticket title to solve common questions before submission.
 - **Customer Feedback (CSAT)**: Collects 1–5 star ratings on resolved tickets. Rated tickets are locked from reopening to maintain accurate records.
 - **Customer Ticket Cancellation**: Customers can cancel open tickets anytime before work starts, closing the ticket cleanly and skipping surveys.
+- **Resilient Rate Limiting & Auth Quota Isolation**: Tiered Redis throttler with dedicated auth buckets (`POST /auth/login`, `POST /auth/register`, `POST /auth/refresh`) isolated from general IP browsing traffic, supporting high-throughput authenticated sessions (600 req/min) without false 429 lockouts.
+- **In-Flight Fetch Cancellation & AbortSignals**: Automatically aborts superseded HTTP requests via `AbortSignal` when users navigate between views, eliminating network traffic waste and state race conditions.
+- **Zero-Stutter Stable Layout & WCAG Accessibility**: Built with `scrollbar-gutter: stable`, reference-counted scroll locking to eliminate layout jitter during modal/drawer transitions, and high-contrast WCAG AAA typography across light and dark modes.
 - **Bot Defense & Security**: Protects auth forms with Cloudflare Turnstile challenges and locks critical audit logs at the database level.
 
 ---
