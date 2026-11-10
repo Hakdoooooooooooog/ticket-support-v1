@@ -4,7 +4,7 @@ import { cn } from "@lib/helpers";
 import { ComponentPropsWithoutRef, ElementRef, forwardRef } from "react";
 
 const labelVariants = cva(
-  "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+  "text-sm font-semibold leading-none text-spruce-800 dark:text-spruce-200 peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
 );
 
 const Label = forwardRef<
