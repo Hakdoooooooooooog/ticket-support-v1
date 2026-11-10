@@ -74,6 +74,10 @@
 }
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: rgba(92, 131, 116, 0.45) transparent;

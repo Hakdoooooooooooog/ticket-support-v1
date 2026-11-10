@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import { X, PlusCircle, Minus, Maximize2, Minimize2, ChevronUp, GripHorizontal } from "lucide-react";
 import { TicketForm } from "@components/forms/ticket-form";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
 
 export interface QuickReportDrawerProps {
   isOpen: boolean;
@@ -22,16 +23,7 @@ export function QuickReportDrawer({
   const dragControls = useDragControls();
 
   // Lock body scroll on mobile or when drawer is open and not minimized
-  useEffect(() => {
-    if (!isOpen || isMinimized) return;
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isOpen, isMinimized]);
+  useBodyScrollLock(isOpen && !isMinimized);
 
   useEffect(() => {
     if (!isOpen) {
@@ -205,7 +197,7 @@ export function QuickReportDrawer({
           </div>
 
           {/* Form Content */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [scrollbar-gutter:stable]">
             <TicketForm creatorId={creatorId} onSuccess={onClose} isDrawer />
           </div>
         </motion.div>

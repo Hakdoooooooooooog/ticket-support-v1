@@ -190,7 +190,7 @@ export function NotificationCenter({
             )}
           </div>
 
-          <div className="max-h-[380px] overflow-y-auto divide-y divide-spruce-100 dark:divide-spruce-800/60">
+          <div className="max-h-[380px] overflow-y-auto divide-y divide-spruce-100 dark:divide-spruce-800/60 [scrollbar-gutter:stable]">
             {notifications.length === 0 ? (
               <div className="p-8 text-center space-y-1.5">
                 <div className="text-xs font-semibold text-spruce-700 dark:text-spruce-300">

@@ -1,9 +1,10 @@
 "use client";
 
 import { cn } from "@lib/helpers";
-import { ButtonHTMLAttributes, forwardRef, HTMLAttributes, useEffect } from "react";
+import { ButtonHTMLAttributes, forwardRef, HTMLAttributes } from "react";
 import { motion, AnimatePresence, HTMLMotionProps } from "framer-motion";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
 
 interface ModalProps extends HTMLAttributes<HTMLDivElement> {
   isOpen: boolean;
@@ -12,16 +13,8 @@ interface ModalProps extends HTMLAttributes<HTMLDivElement> {
 
 const Modal = forwardRef<HTMLDivElement, ModalProps>(
   ({ isOpen, onClose, className, children, ...props }, ref) => {
-    // Lock body scroll when modal is open
-    useEffect(() => {
-      if (isOpen) {
-        document.body.style.overflow = "hidden";
-      }
-
-      return () => {
-        document.body.style.overflow = "auto";
-      };
-    }, [isOpen]);
+    // Lock body scroll with gutter preservation when modal is open
+    useBodyScrollLock(isOpen);
 
     // Discrete Escape key dismissal with modal priority
     useKeyHoldRateLimit({
