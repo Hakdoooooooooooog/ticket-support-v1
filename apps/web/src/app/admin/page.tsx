@@ -1152,8 +1152,10 @@ export default function AdminDashboardPage() {
                   <ContextualLoader context="ticket-delete" />
                 )}
               </div>
-              <ThemeToggle />
-              <NotificationCenter onSelectTicket={handleSelectTicket} />
+              <div className="hidden lg:flex items-center gap-2">
+                <ThemeToggle />
+                <NotificationCenter onSelectTicket={handleSelectTicket} />
+              </div>
               <Button
                 type="button"
                 variant="outline"

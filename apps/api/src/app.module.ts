@@ -42,11 +42,27 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storag
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         throttlers: [
-          { name: 'default', ttl: 60000, limit: 100 },
-          { name: 'auth_login', ttl: 60000, limit: 20 },
-          { name: 'auth_register', ttl: 60000, limit: 15 },
-          { name: 'auth_invite', ttl: 60000, limit: 30 },
-          { name: 'auth_refresh', ttl: 60000, limit: 60 },
+          { name: 'default', ttl: 60000, limit: 120 },
+          {
+            name: 'auth_login',
+            ttl: 60000,
+            limit: Number(config.get('THROTTLE_AUTH_LOGIN_LIMIT')) || 60,
+          },
+          {
+            name: 'auth_register',
+            ttl: 60000,
+            limit: Number(config.get('THROTTLE_AUTH_REGISTER_LIMIT')) || 30,
+          },
+          {
+            name: 'auth_invite',
+            ttl: 60000,
+            limit: Number(config.get('THROTTLE_AUTH_INVITE_LIMIT')) || 60,
+          },
+          {
+            name: 'auth_refresh',
+            ttl: 60000,
+            limit: Number(config.get('THROTTLE_AUTH_REFRESH_LIMIT')) || 60,
+          },
         ],
         storage: new RedisThrottlerStorage(
           config.get<string>('REDIS_URL') || process.env.REDIS_URL,

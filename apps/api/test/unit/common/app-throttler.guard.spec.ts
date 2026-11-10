@@ -94,6 +94,19 @@ describe('AppThrottlerGuard', () => {
     expect(shouldSkip).toBe(false);
   });
 
+  it('skips default throttler on routes that declare an auth_* action throttler to prevent cross-contamination', async () => {
+    const context = createMockContext({
+      ip: '192.168.1.100',
+      handlerName: 'login',
+      throttleMeta: { auth_login: { limit: 60, ttl: 60000 } },
+    });
+
+    const defaultThrottler = { name: 'default', ttl: 60000, limit: 120 };
+    const shouldSkip = (guard as any).shouldSkipThrottler(context, defaultThrottler);
+
+    expect(shouldSkip).toBe(true);
+  });
+
   it('scopes auth_* tracker keys by action/handler name so login and register have isolated buckets', async () => {
     const loginContext = createMockContext({
       ip: '192.168.1.50',

@@ -27,14 +27,23 @@ export class AppThrottlerGuard extends ThrottlerGuard {
    * Named throttlers prefixed with 'auth_' only run on routes explicitly decorated with @Throttle.
    */
   shouldSkipThrottler(context: ExecutionContext, throttler: ThrottlerOptions): boolean {
-    if (throttler.name && throttler.name.startsWith('auth_')) {
-      const routeThrottles = this.reflector.getAllAndOverride<Record<string, unknown>>(
-        'THROTTLER:THROTTLE',
-        [context.getHandler(), context.getClass()],
-      );
+    const routeThrottles = this.reflector.getAllAndOverride<Record<string, unknown>>(
+      'THROTTLER:THROTTLE',
+      [context.getHandler(), context.getClass()],
+    );
 
-      // If the route doesn't explicitly declare this auth_* throttler, skip it!
+    // 1. If this is an auth_* throttler, only run if the route explicitly declared it
+    if (throttler.name && throttler.name.startsWith('auth_')) {
       if (!routeThrottles || !routeThrottles[throttler.name]) {
+        return true;
+      }
+    }
+
+    // 2. If this is the 'default' throttler, skip it on routes that declare specialized auth_* throttlers
+    // so general site IP traffic does not exhaust login/register quotas and vice-versa.
+    if (throttler.name === 'default' && routeThrottles) {
+      const hasActionThrottler = Object.keys(routeThrottles).some((key) => key.startsWith('auth_'));
+      if (hasActionThrottler) {
         return true;
       }
     }
@@ -145,6 +154,20 @@ export class AppThrottlerGuard extends ThrottlerGuard {
       return !isNaN(configuredAnonLimit) && configuredAnonLimit > 0
         ? configuredAnonLimit
         : (throttler.limit || 120);
+    }
+
+    if (throttler.name === 'auth_login') {
+      const configuredLoginLimit = Number(process.env.THROTTLE_AUTH_LOGIN_LIMIT);
+      return !isNaN(configuredLoginLimit) && configuredLoginLimit > 0
+        ? configuredLoginLimit
+        : Math.max(throttler.limit || 60, 60);
+    }
+
+    if (throttler.name === 'auth_register') {
+      const configuredRegisterLimit = Number(process.env.THROTTLE_AUTH_REGISTER_LIMIT);
+      return !isNaN(configuredRegisterLimit) && configuredRegisterLimit > 0
+        ? configuredRegisterLimit
+        : Math.max(throttler.limit || 30, 30);
     }
 
     return throttler.limit || 100;
