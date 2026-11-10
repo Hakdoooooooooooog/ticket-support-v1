@@ -10,6 +10,8 @@ import { AppModule } from '../../src/app.module.js';
 import { ZodValidationPipe } from '../../src/common/pipes/zod-validation.pipe.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { MailService } from '../../src/mail/mail.service.js';
+import { MailQueueService } from '../../src/mail/mail-queue.service.js';
+import { ThrottlerStorage } from '@nestjs/throttler';
 
 describe('TicketSupport API (e2e)', () => {
   let app: INestApplication<App>;
@@ -19,6 +21,7 @@ describe('TicketSupport API (e2e)', () => {
   let customerRefreshToken: string;
   let otherCustomerToken: string;
   let adminToken: string;
+  let agentToken: string;
   let originalTurnstileEnabled: boolean | null = null;
   const testEmail = `e2e.user.${Date.now()}@example.com`;
   const otherCustomerEmail = `e2e.other.${Date.now()}@example.com`;
@@ -34,6 +37,15 @@ describe('TicketSupport API (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
+      .overrideProvider(ThrottlerStorage)
+      .useValue({
+        increment: vi.fn().mockResolvedValue({
+          totalHits: 0,
+          timeToExpire: 0,
+          isBlocked: false,
+          timeToBlockExpire: 0,
+        }),
+      })
       .overrideProvider(MailService)
       .useValue({
         sendVerificationCodeEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
@@ -41,6 +53,28 @@ describe('TicketSupport API (e2e)', () => {
         sendStaffInviteEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
         sendTestEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
         sendMail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
+        getSmtpConfig: vi.fn().mockResolvedValue({ host: 'smtp.example.com', port: 587, user: 'test' }),
+      })
+      .overrideProvider(MailQueueService)
+      .useValue({
+        enqueueEmail: vi.fn().mockResolvedValue({ id: 'e2e-mock-log-id' }),
+        listDeliveryLogs: vi.fn().mockResolvedValue({
+          summary: {
+            sentCount: 0,
+            retryingCount: 0,
+            failedRetryableCount: 0,
+            failedPermanentCount: 0,
+            totalFailedCount: 0,
+          },
+          items: [],
+          total: 0,
+          limit: 20,
+          offset: 0,
+        }),
+        getTicketDeliveryLogs: vi.fn().mockResolvedValue([]),
+        retrySingleDelivery: vi.fn().mockResolvedValue({ id: 'e2e-mock-log-id', status: 'QUEUED' }),
+        replayFailedDeliveries: vi.fn().mockResolvedValue({ replayedCount: 0, failedCount: 0, results: [] }),
+        purgeEmailLogs: vi.fn().mockResolvedValue({ count: 0 }),
       })
       .compile();
 
@@ -92,6 +126,14 @@ describe('TicketSupport API (e2e)', () => {
         password: 'AdminPassword123!',
       });
     adminToken = adminLogin.body.accessToken;
+
+    const agentLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: 'e2e.agent@ticketsupport.local',
+        password: 'AgentPassword123!',
+      });
+    agentToken = agentLogin.body.accessToken;
   });
 
   afterAll(async () => {
@@ -386,6 +428,24 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.id).toBe(createdTicketId);
     });
 
+    it('POST /tickets/:id/comments -> should allow customer to append comment on their unassigned ticket', async () => {
+      // Ensure ticket is unassigned
+      await prisma.ticket.update({
+        where: { id: createdTicketId },
+        data: { assigneeId: null },
+      });
+
+      const res = await request(app.getHttpServer())
+        .post(`/tickets/${createdTicketId}/comments`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          content: 'Customer adding more context while waiting for agent claim.',
+        })
+        .expect(201);
+
+      expect(res.body.comments.length).toBeGreaterThanOrEqual(1);
+    });
+
     it('PATCH /tickets/:id -> should require staff assignment before status update, and update once assigned', async () => {
       // Ensure ticket is unassigned
       await prisma.ticket.update({
@@ -429,7 +489,36 @@ describe('TicketSupport API (e2e)', () => {
         })
         .expect(201);
 
-      expect(res.body.comments).toHaveLength(1);
+      expect(res.body.comments.length).toBeGreaterThanOrEqual(2);
+      expect(res.body.comments.some((c: any) => c.content?.includes('Investigating database pool limits'))).toBe(true);
+    });
+
+    it('POST /tickets/:id/comments -> should allow staff internal note and hide it from customer', async () => {
+      // Staff posts internal note
+      await request(app.getHttpServer())
+        .post(`/tickets/${createdTicketId}/comments`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          content: 'Confidential staff note: investigated server cluster metrics.',
+          isInternal: true,
+        })
+        .expect(201);
+
+      // Staff view sees the internal note
+      const staffView = await request(app.getHttpServer())
+        .get(`/tickets/${createdTicketId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(staffView.body.comments.some((c: any) => c.content?.includes('Confidential staff note'))).toBe(true);
+
+      // Customer view strips the internal note
+      const customerView = await request(app.getHttpServer())
+        .get(`/tickets/${createdTicketId}`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .expect(200);
+
+      expect(customerView.body.comments.some((c: any) => c.content?.includes('Confidential staff note'))).toBe(false);
     });
 
     it('PATCH /tickets/:id & GET /tickets/:id/attachment -> should support follow-up and encrypted customer amendment', async () => {
@@ -508,7 +597,7 @@ describe('TicketSupport API (e2e)', () => {
         .send({ rating: 5, comment: 'Illegal agent self-rating' })
         .expect(403);
 
-      // 4. Submit valid CSAT as reporting customer
+      // 4. Submit valid CSAT as reporting customer (auto-closes ticket to CLOSED)
       const csatRes = await request(app.getHttpServer())
         .post(`/tickets/${createdTicketId}/csat`)
         .set('Authorization', `Bearer ${customerToken}`)
@@ -519,23 +608,135 @@ describe('TicketSupport API (e2e)', () => {
         .expect(200);
 
       expect(csatRes.body.csatRating).toBe(5);
+      expect(csatRes.body.status).toBe('CLOSED');
+
+      // 5. Attempting to reopen a rated closed ticket must be rejected with 400
+      await request(app.getHttpServer())
+        .patch(`/tickets/${createdTicketId}`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ status: 'OPEN' })
+        .expect(400);
+
+      // 6. Submitting a duplicate CSAT rating on an already rated ticket is rejected with 400
+      await request(app.getHttpServer())
+        .post(`/tickets/${createdTicketId}/csat`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ rating: 4, comment: 'Trying to change rating' })
+        .expect(400);
+    });
+
+    it('PATCH /tickets/:id -> should allow customer to cancel an open ticket and forbid CSAT on cancelled ticket', async () => {
+      // 1. Create a fresh ticket for cancellation
+      const createRes = await request(app.getHttpServer())
+        .post('/tickets')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          title: 'Ticket to be cancelled by user',
+          description: 'No longer needed, figured it out myself.',
+          priority: 'LOW',
+        })
+        .expect(201);
+
+      const cancelTicketId = createRes.body.id;
+
+      // 2. Customer cancels the open ticket
+      const cancelRes = await request(app.getHttpServer())
+        .patch(`/tickets/${cancelTicketId}`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          status: 'CLOSED',
+          amendmentNote: '[CUSTOMER CANCELLED] Ticket cancelled by customer.',
+        })
+        .expect(200);
+
+      expect(cancelRes.body.status).toBe('CLOSED');
+
+      // 3. CSAT rating on a customer-cancelled ticket is rejected
+      await request(app.getHttpServer())
+        .post(`/tickets/${cancelTicketId}/csat`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ rating: 5, comment: 'Should fail' })
+        .expect(400);
+
+      // Clean up
+      if (cancelTicketId) {
+        await prisma.ticket.deleteMany({ where: { id: cancelTicketId } });
+      }
+    });
+
+    it('PATCH /tickets/:id -> should allow customer to reopen an unrated closed ticket', async () => {
+      // 1. Create a fresh ticket
+      const createRes = await request(app.getHttpServer())
+        .post('/tickets')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          title: 'Unrated closed ticket to reopen',
+          description: 'Initial inquiry',
+          priority: 'MEDIUM',
+        })
+        .expect(201);
+
+      const unratedTicketId = createRes.body.id;
+
+      // Assign and resolve ticket via staff
+      const agent = await prisma.user.findUniqueOrThrow({
+        where: { email: 'e2e.agent@ticketsupport.local' },
+      });
+
+      await request(app.getHttpServer())
+        .patch(`/tickets/${unratedTicketId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          assigneeId: agent.id,
+          status: 'RESOLVED',
+        })
+        .expect(200);
+
+      // Customer reopens ticket without rating it (assigned ticket moves to IN_PROGRESS)
+      const reopenRes = await request(app.getHttpServer())
+        .patch(`/tickets/${unratedTicketId}`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ status: 'OPEN' })
+        .expect(200);
+
+      expect(['OPEN', 'IN_PROGRESS']).toContain(reopenRes.body.status);
+      expect(reopenRes.body.status).not.toBe('RESOLVED');
+      expect(reopenRes.body.status).not.toBe('CLOSED');
+
+      // Clean up
+      if (unratedTicketId) {
+        await prisma.ticket.deleteMany({ where: { id: unratedTicketId } });
+      }
     });
 
     it('DELETE /tickets/:id -> should forbid customer from deleting ticket and allow admin', async () => {
+      let targetTicketId = createdTicketId;
+      if (!targetTicketId) {
+        const createRes = await request(app.getHttpServer())
+          .post('/tickets')
+          .set('Authorization', `Bearer ${customerToken}`)
+          .send({
+            title: 'Dedicated Ticket for Delete Test',
+            description: 'Created to test DELETE endpoint permissions',
+            priority: 'LOW',
+          });
+        targetTicketId = createRes.body.id;
+      }
+
       // 1. Unauthenticated gets 401
       await request(app.getHttpServer())
-        .delete(`/tickets/${createdTicketId}`)
+        .delete(`/tickets/${targetTicketId}`)
         .expect(401);
 
       // 2. Customer gets 403 Forbidden
       await request(app.getHttpServer())
-        .delete(`/tickets/${createdTicketId}`)
+        .delete(`/tickets/${targetTicketId}`)
         .set('Authorization', `Bearer ${customerToken}`)
         .expect(403);
 
       // 3. Admin gets 204 No Content
       await request(app.getHttpServer())
-        .delete(`/tickets/${createdTicketId}`)
+        .delete(`/tickets/${targetTicketId}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(204);
 
@@ -659,6 +860,133 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.kpis).toBeDefined();
       expect(typeof res.body.kpis.totalTickets).toBe('number');
       expect(res.body.departments).toBeDefined();
+    });
+  });
+
+  describe('Role Scope & RBAC Separation (Agent vs Admin)', () => {
+    it('GET /settings/operational/email-logs -> should forbid agent and allow admin', async () => {
+      // Agent gets 403 Forbidden (preventing client-side error in shared portal)
+      await request(app.getHttpServer())
+        .get('/settings/operational/email-logs')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .expect(403);
+
+      // Admin gets 200 OK
+      const res = await request(app.getHttpServer())
+        .get('/settings/operational/email-logs')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body.items)).toBe(true);
+      expect(typeof res.body.total).toBe('number');
+    });
+
+    it('GET /settings/operational -> should forbid agent and allow admin', async () => {
+      // Agent gets 403 Forbidden
+      await request(app.getHttpServer())
+        .get('/settings/operational')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .expect(403);
+
+      // Admin gets 200 OK
+      const res = await request(app.getHttpServer())
+        .get('/settings/operational')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body).toHaveProperty('smtpEnabled');
+    });
+
+    it('POST /canned-responses -> should forbid agent from mutating templates and allow admin', async () => {
+      // Agent gets 403 Forbidden (templates are admin-only managed)
+      await request(app.getHttpServer())
+        .post('/canned-responses')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .send({
+          label: 'Agent Attempted Template',
+          content: 'Should be rejected by RBAC check',
+          category: 'GENERAL',
+        })
+        .expect(403);
+
+      // Admin gets 201 Created
+      const adminRes = await request(app.getHttpServer())
+        .post('/canned-responses')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          label: 'Admin Created Template',
+          content: 'Hello {{customerName}}, this is verified.',
+          category: 'GENERAL',
+        })
+        .expect(201);
+
+      expect(adminRes.body.label).toBe('Admin Created Template');
+
+      // Both Agent and Admin can read templates (GET is accessible)
+      const listRes = await request(app.getHttpServer())
+        .get('/canned-responses')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .expect(200);
+
+      expect(Array.isArray(listRes.body)).toBe(true);
+
+      // Clean up
+      await request(app.getHttpServer())
+        .delete(`/canned-responses/${adminRes.body.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+    });
+  });
+
+  describe('Notification Preferences & Toggle Lifecycle (/notifications)', () => {
+    it('GET & PATCH /notifications/preferences -> should retrieve and update user preferences', async () => {
+      // 1. Get initial preferences for agent
+      const initialRes = await request(app.getHttpServer())
+        .get('/notifications/preferences')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .expect(200);
+
+      expect(initialRes.body).toHaveProperty('emailNotificationsEnabled');
+      expect(initialRes.body).toHaveProperty('preferences');
+
+      // 2. Update preferences: toggle master email off and toggle specific events
+      const updatedRes = await request(app.getHttpServer())
+        .patch('/notifications/preferences')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .send({
+          emailNotificationsEnabled: false,
+          preferences: {
+            TICKET_ASSIGNED: false,
+            SLA_BREACHED: true,
+          },
+        })
+        .expect(200);
+
+      expect(updatedRes.body.emailNotificationsEnabled).toBe(false);
+      expect(updatedRes.body.preferences.TICKET_ASSIGNED).toBe(false);
+      expect(updatedRes.body.preferences.SLA_BREACHED).toBe(true);
+
+      // 3. Customer preferences retrieve and toggle
+      const customerPref = await request(app.getHttpServer())
+        .get('/notifications/preferences')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .expect(200);
+
+      expect(customerPref.body).toHaveProperty('emailNotificationsEnabled');
+
+      const updatedCustomerPref = await request(app.getHttpServer())
+        .patch('/notifications/preferences')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          emailNotificationsEnabled: true,
+          preferences: {
+            TICKET_STATUS_CHANGED: true,
+          },
+        })
+        .expect(200);
+
+      expect(updatedCustomerPref.body.emailNotificationsEnabled).toBe(true);
+      expect(updatedCustomerPref.body.preferences.TICKET_STATUS_CHANGED).toBe(true);
     });
   });
 });

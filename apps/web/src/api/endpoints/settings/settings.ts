@@ -34,6 +34,7 @@ import type {
   OperationalSettingsResponseDto,
   PreviewEmailDto,
   PreviewEmailResponseDto,
+  SettingsControllerGetEmailLogsParams,
   TestEmailDto,
   UpdateOperationalSettingsDto
 } from '../../model';
@@ -449,4 +450,324 @@ export const useSettingsControllerPreviewEmail = <TError = void,
         TContext
       > => {
       return useMutation(getSettingsControllerPreviewEmailMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Get outbound email delivery logs and summary counts (Admin only)
+ */
+export const settingsControllerGetEmailLogs = (
+    params?: SettingsControllerGetEmailLogsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/settings/operational/email-logs`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerGetEmailLogsQueryKey = (params?: SettingsControllerGetEmailLogsParams,) => {
+    return [
+    `/settings/operational/email-logs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSettingsControllerGetEmailLogsQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetEmailLogsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>> = ({ signal }) => settingsControllerGetEmailLogs(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SettingsControllerGetEmailLogsQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>>
+export type SettingsControllerGetEmailLogsQueryError = void
+
+
+export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params: undefined |  SettingsControllerGetEmailLogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get outbound email delivery logs and summary counts (Admin only)
+ */
+
+export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetEmailLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Get outbound email delivery logs and summary counts (Admin only)
+ */
+export const prefetchSettingsControllerGetEmailLogsQuery = async <TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ queryClient: QueryClient, params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getSettingsControllerGetEmailLogsQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useSettingsControllerGetEmailLogs} query
+ */
+export const invalidateSettingsControllerGetEmailLogs = async (
+ queryClient: QueryClient, params?: SettingsControllerGetEmailLogsParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getSettingsControllerGetEmailLogsQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/**
+ * @summary Get outbound email delivery logs and summary counts (Admin only)
+ */
+export const useSetSettingsControllerGetEmailLogsQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: SettingsControllerGetEmailLogsParams | undefined,updater: Awaited<ReturnType<typeof settingsControllerGetEmailLogs>> | undefined | ((old: Awaited<ReturnType<typeof settingsControllerGetEmailLogs>> | undefined) => Awaited<ReturnType<typeof settingsControllerGetEmailLogs>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>>({ exact: $exactMatch, queryKey: getSettingsControllerGetEmailLogsQueryKey(params) }, updater);
+  };
+}
+
+/**
+ * @summary Get outbound email delivery logs and summary counts (Admin only)
+ */
+export const useGetSettingsControllerGetEmailLogsQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: SettingsControllerGetEmailLogsParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>>(getSettingsControllerGetEmailLogsQueryKey(params));
+}
+
+
+export const getSettingsControllerGetEmailLogsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetEmailLogsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>> = ({ signal }) => settingsControllerGetEmailLogs(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type SettingsControllerGetEmailLogsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>>
+export type SettingsControllerGetEmailLogsSuspenseQueryError = void
+
+
+export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params: undefined |  SettingsControllerGetEmailLogsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get outbound email delivery logs and summary counts (Admin only)
+ */
+
+export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
+ params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetEmailLogsSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Retry all failed retryable emails in the outbox (Admin only)
+ */
+export const settingsControllerRetryAllFailedEmails = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/settings/operational/email-logs/retry-all`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerRetryAllFailedEmailsMutationKey = () => ['settingsControllerRetryAllFailedEmails'] as const;
+
+export const getSettingsControllerRetryAllFailedEmailsMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetryAllFailedEmails>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetryAllFailedEmails>>, TError,void, TContext> => {
+
+const mutationKey = getSettingsControllerRetryAllFailedEmailsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settingsControllerRetryAllFailedEmails>>, void> = () => {
+
+
+          return  settingsControllerRetryAllFailedEmails(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettingsControllerRetryAllFailedEmailsMutationResult = NonNullable<Awaited<ReturnType<typeof settingsControllerRetryAllFailedEmails>>>
+
+    export type SettingsControllerRetryAllFailedEmailsMutationError = void
+
+
+    /**
+ * @summary Retry all failed retryable emails in the outbox (Admin only)
+ */
+export const useSettingsControllerRetryAllFailedEmails = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetryAllFailedEmails>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof settingsControllerRetryAllFailedEmails>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSettingsControllerRetryAllFailedEmailsMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Retry a single failed outbound email (Admin only)
+ */
+export const settingsControllerRetrySingleEmail = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/settings/operational/email-logs/${id}/retry`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerRetrySingleEmailMutationKey = () => ['settingsControllerRetrySingleEmail'] as const;
+
+export const getSettingsControllerRetrySingleEmailMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetrySingleEmail>>, TError,SettingsControllerRetrySingleEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetrySingleEmail>>, TError,SettingsControllerRetrySingleEmailMutationVariables, TContext> => {
+
+const mutationKey = getSettingsControllerRetrySingleEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settingsControllerRetrySingleEmail>>, SettingsControllerRetrySingleEmailMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  settingsControllerRetrySingleEmail(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettingsControllerRetrySingleEmailMutationResult = NonNullable<Awaited<ReturnType<typeof settingsControllerRetrySingleEmail>>>
+
+    export type SettingsControllerRetrySingleEmailMutationError = void
+    export type SettingsControllerRetrySingleEmailMutationVariables = {id: string}
+
+    /**
+ * @summary Retry a single failed outbound email (Admin only)
+ */
+export const useSettingsControllerRetrySingleEmail = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetrySingleEmail>>, TError,SettingsControllerRetrySingleEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof settingsControllerRetrySingleEmail>>,
+        TError,
+        SettingsControllerRetrySingleEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSettingsControllerRetrySingleEmailMutationOptions(options), queryClient);
     }

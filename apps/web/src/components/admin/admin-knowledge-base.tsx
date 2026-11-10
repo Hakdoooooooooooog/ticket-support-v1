@@ -450,15 +450,20 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
                 {/* Staff / Admin Actions */}
                 <div className="flex items-center gap-1.5 shrink-0 self-start md:self-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openEditComposer(art)}
-                    className="h-8 text-xs"
-                  >
-                    Edit
-                  </Button>
+                  {(isAdmin ||
+                    (user?.role === "AGENT" &&
+                      art.authorId === user?.id &&
+                      status !== "PUBLISHED")) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditComposer(art)}
+                      className="h-8 text-xs"
+                    >
+                      Edit
+                    </Button>
+                  )}
 
                   {isAdmin && (
                     <>

@@ -12,6 +12,9 @@ describe('NotificationsService', () => {
         findUnique: vi.fn().mockResolvedValue({ role: 'AGENT' }),
         findMany: vi.fn().mockResolvedValue([]),
       },
+      ticket: {
+        findUnique: vi.fn().mockResolvedValue({ creatorId: 'user-1', assigneeId: 'agent-1' }),
+      },
       notification: {
         findMany: vi.fn(),
         count: vi.fn(),
@@ -112,7 +115,7 @@ describe('NotificationsService', () => {
     expect(result?.type).toBe('TICKET_ASSIGNED');
   });
 
-  it('filters out operational notifications for administrators in getForUser', async () => {
+  it('returns all notifications targeted for user in getForUser without query-level filtering', async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ role: 'ADMIN' });
     mockPrisma.notification.findMany.mockResolvedValue([]);
     mockPrisma.notification.count.mockResolvedValue(0);
@@ -123,7 +126,6 @@ describe('NotificationsService', () => {
       expect.objectContaining({
         where: {
           userId: 'admin-1',
-          type: { in: ['TICKET_CREATED', 'SLA_WARNING', 'SLA_BREACHED'] },
         },
       }),
     );
@@ -157,10 +159,123 @@ describe('NotificationsService', () => {
       message: 'A new ticket #123 was submitted',
     });
 
-    expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
-      where: { role: 'ADMIN' },
-      select: { id: true },
-    });
+    expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { role: 'ADMIN' },
+      }),
+    );
     expect(mockPrisma.notification.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('suppresses notification when user preference toggle is set to false', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'agent-1',
+      role: 'AGENT',
+      emailNotificationPreferences: {
+        TICKET_ASSIGNED: false,
+      },
+    });
+
+    const result = await service.createNotification({
+      userId: 'agent-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_ASSIGNED',
+      title: 'Ticket Assigned',
+      message: 'You were assigned',
+    });
+
+    expect(result).toBeNull();
+    expect(mockPrisma.notification.create).not.toHaveBeenCalled();
+  });
+
+  it('creates in-app notification but does not send email if emailNotificationsEnabled is false', async () => {
+    const mockMailQueue = {
+      enqueueNotificationEmail: vi.fn(),
+    };
+    const notifService = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+      undefined,
+      mockMailQueue as any,
+    );
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'CUSTOMER',
+      email: 'user@example.com',
+      fullName: 'Customer User',
+      emailNotificationsEnabled: false,
+      emailNotificationPreferences: {},
+    });
+
+    mockPrisma.ticket.findUnique.mockResolvedValue({
+      id: 'ticket-1',
+      title: 'Help',
+      status: 'OPEN',
+      priority: 'MEDIUM',
+      department: 'IT',
+    });
+
+    mockPrisma.notification.create.mockResolvedValue({
+      id: 'notif-1',
+      userId: 'user-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_STATUS_CHANGED',
+      title: 'Status Changed',
+      message: 'Your ticket was updated',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+
+    const result = await notifService.createNotification({
+      userId: 'user-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_STATUS_CHANGED',
+      title: 'Status Changed',
+      message: 'Your ticket was updated',
+    });
+
+    expect(result).not.toBeNull();
+    expect(mockPrisma.notification.create).toHaveBeenCalled();
+    expect(mockMailQueue.enqueueNotificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('emits realtime WS event when markAsRead is called', async () => {
+    const mockRealtime = {
+      emit: vi.fn(),
+    };
+    const notifService = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+      mockRealtime as any,
+    );
+
+    mockPrisma.notification.findFirst.mockResolvedValue({
+      id: 'notif-1',
+      userId: 'user-1',
+    });
+    mockPrisma.notification.update.mockResolvedValue({
+      id: 'notif-1',
+      userId: 'user-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_NOTE_POSTED',
+      title: 'New note',
+      message: 'Support posted',
+      read: true,
+      readAt: new Date(),
+      createdAt: new Date(),
+    });
+    mockPrisma.notification.count.mockResolvedValue(0);
+
+    await notifService.markAsRead('notif-1', 'user-1');
+
+    expect(mockRealtime.emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'NOTIFICATION',
+        recipientUserIds: ['user-1'],
+        payload: expect.objectContaining({
+          unreadCount: 0,
+        }),
+      }),
+    );
   });
 });

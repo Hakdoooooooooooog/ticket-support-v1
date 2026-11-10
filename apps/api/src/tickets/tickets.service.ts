@@ -26,10 +26,13 @@ import { AuditService } from '../audit/audit.service.js';
 import { SlaService } from '../sla/sla.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
+import { MailQueueService } from '../mail/mail-queue.service.js';
+import { getAdminActorEmail, getDefaultUserActorEmail } from '../common/utils/actor.util.js';
 
 export interface TicketActorContext {
   id: string;
   email?: string;
+  fullName?: string;
   role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
 }
 
@@ -51,6 +54,7 @@ export class TicketsService implements OnModuleInit {
     @Optional() private readonly slaService?: SlaService,
     @Optional() private readonly settingsService?: SettingsService,
     @Optional() private readonly discordService?: DiscordIntegrationService,
+    @Optional() private readonly mailQueueService?: MailQueueService,
   ) {}
 
   /**
@@ -303,7 +307,7 @@ export class TicketsService implements OnModuleInit {
         return null;
       }
 
-      const activeStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_ON_CUSTOMER'];
+      const activeStatuses = ['OPEN', 'IN_PROGRESS', 'NEEDS_INFO'];
 
       const pickLeastLoaded = (candidates: any[]) => {
         if (!candidates || candidates.length === 0) return null;
@@ -525,19 +529,40 @@ export class TicketsService implements OnModuleInit {
 
     if (this.notificationsService) {
       const creatorName = user.fullName || user.email || 'Customer';
+      const effectiveAssigneeId = assignedAgent?.id || record.assigneeId;
+
+      // 1. Notify IT administrators (excluding creator or assignee to avoid duplicate notifications)
+      const excludeAdminIds = [user.id, ...(effectiveAssigneeId ? [effectiveAssigneeId] : [])];
       await this.notificationsService.notifyAdmins({
         ticketId: record.id,
+        type: 'TICKET_CREATED',
         title: `New Ticket: ${record.title.slice(0, 40)}`,
         message: `A new ticket #${record.id.slice(-6)} was submitted by ${creatorName} in ${record.department}.`,
+        actorName: creatorName,
+        excludeUserIds: excludeAdminIds,
       });
 
-      if (assignedAgent) {
+      // 2. Send confirmation receipt to the ticket creator (Customer)
+      await this.notificationsService.createNotification({
+        userId: user.id,
+        ticketId: record.id,
+        type: 'TICKET_CREATED',
+        title: `Ticket Created: ${record.title.slice(0, 40)}`,
+        message: `Your ticket #${record.id.slice(-6)} has been received and logged into our queue.`,
+        actorName: 'TicketSupport Helpdesk',
+      });
+
+      // 3. Notify assigned agent (auto-assigned or manually specified)
+      if (effectiveAssigneeId && effectiveAssigneeId !== user.id) {
         await this.notificationsService.createNotification({
-          userId: assignedAgent.id,
+          userId: effectiveAssigneeId,
           ticketId: record.id,
           type: 'TICKET_ASSIGNED',
           title: `Ticket Assigned: ${record.title.slice(0, 40)}`,
-          message: `Ticket #${record.id.slice(-6)} in ${record.department} was automatically assigned to you via round-robin.`,
+          message: assignedAgent
+            ? `Ticket #${record.id.slice(-6)} in ${record.department} was automatically assigned to you via round-robin.`
+            : `Ticket #${record.id.slice(-6)} in ${record.department} was assigned to you.`,
+          actorName: creatorName,
         });
       }
     }
@@ -599,7 +624,7 @@ export class TicketsService implements OnModuleInit {
       throw new ForbiddenException('Customers cannot assign tickets');
     }
 
-    const { updatedTicket, assignedAgent } = await this.runTransaction(async (tx) => {
+    const txResult = await this.runTransaction(async (tx) => {
       const existing = await tx.ticket.findUnique({
         where: { id },
         include: this.standardTicketInclude,
@@ -633,23 +658,57 @@ export class TicketsService implements OnModuleInit {
         include: this.standardTicketInclude,
       });
 
-      return { updatedTicket, assignedAgent };
+      return {
+        updatedTicket,
+        assignedAgent,
+        previousAssigneeId: existing.assigneeId,
+        creatorId: (existing as any).creatorId,
+      };
     });
 
+    const { updatedTicket, assignedAgent, previousAssigneeId, creatorId } = txResult;
+
     if (this.notificationsService) {
+      // 1. Notify newly assigned agent
       await this.notificationsService.createNotification({
         userId: assignedAgent.id,
         ticketId: updatedTicket.id,
         type: 'TICKET_ASSIGNED',
         title: `Ticket Assigned: ${updatedTicket.title.slice(0, 40)}`,
         message: `Ticket #${updatedTicket.id.slice(-6)} in ${updatedTicket.department} was assigned to you via round-robin.`,
+        actorName: actor?.fullName || 'IT Administration',
       });
+
+      // 2. Notify previous assignee if ticket was reassigned
+      if (previousAssigneeId && previousAssigneeId !== assignedAgent.id) {
+        await this.notificationsService.createNotification({
+          userId: previousAssigneeId,
+          ticketId: updatedTicket.id,
+          type: 'TICKET_ASSIGNED',
+          title: `Ticket Reassigned: ${updatedTicket.title.slice(0, 40)}`,
+          message: `Ticket #${updatedTicket.id.slice(-6)} has been reassigned to ${assignedAgent.fullName}.`,
+          actorName: actor?.fullName || 'IT Administration',
+        });
+      }
+
+      // 3. Notify customer that a specialist has been assigned
+      if (creatorId && creatorId !== assignedAgent.id) {
+        await this.notificationsService.createNotification({
+          userId: creatorId,
+          ticketId: updatedTicket.id,
+          type: 'TICKET_ASSIGNED',
+          title: `Specialist Assigned to Ticket`,
+          message: `An IT support engineer (${assignedAgent.fullName}) has been assigned to ticket "${updatedTicket.title.slice(0, 30)}".`,
+          actorName: assignedAgent.fullName,
+        });
+      }
     }
 
     if (this.realtimeService) {
       this.realtimeService.emit({
         type: 'TICKET_UPDATED',
-        recipientRoles: ['ADMIN', 'AGENT', 'CUSTOMER'],
+        recipientRoles: ['ADMIN', 'AGENT'],
+        recipientUserIds: updatedTicket.creatorId ? [updatedTicket.creatorId] : [],
         payload: {
           id: updatedTicket.id,
           ticketId: updatedTicket.id,
@@ -681,7 +740,7 @@ export class TicketsService implements OnModuleInit {
       ? TicketMapper.toCommentAttachmentInput(encryptedAttachment)
       : {};
 
-    return this.runTransaction(async (tx) => {
+    const txResult = await this.runTransaction(async (tx) => {
       const existingTicket = await tx.ticket.findUnique({
         where: { id: ticketId },
         include: this.standardTicketInclude,
@@ -705,7 +764,7 @@ export class TicketsService implements OnModuleInit {
 
       const currentAssigneeId = (existingTicket as { assigneeId?: string | null })
         .assigneeId;
-      if (!currentAssigneeId) {
+      if (!currentAssigneeId && this.isStaff(actor) && !isInternal) {
         throw new BadRequestException(
           'Ticket must be assigned to an IT agent or administrator before posting resolution notes',
         );
@@ -762,42 +821,108 @@ export class TicketsService implements OnModuleInit {
         include: this.standardTicketInclude,
       });
 
-      // Internal notes are staff-only: never notify the customer about them.
-      if (!isInternal && this.notificationsService && (existingTicket as any).creatorId) {
-        const creatorId = (existingTicket as any).creatorId;
-        if (creatorId !== author.id) {
-          const isStaff = author.role === 'ADMIN' || author.role === 'AGENT';
+      return {
+        updatedTicket,
+        newComment,
+        creatorId: (existingTicket as any).creatorId,
+        assigneeId: (existingTicket as any).assigneeId,
+        author,
+      };
+    });
+
+    // Post-commit notifications and realtime broadcasts
+    if (this.notificationsService) {
+      if (isInternal) {
+        if (txResult.assigneeId && txResult.assigneeId !== txResult.author.id) {
           await this.notificationsService.createNotification({
-            userId: creatorId,
+            userId: txResult.assigneeId,
+            ticketId,
+            type: 'TICKET_NOTE_POSTED',
+            title: 'Internal Note Added',
+            message: `${txResult.author.fullName || 'Support Engineer'} added an internal note: "${trimmedContent.slice(0, 100)}${trimmedContent.length > 100 ? '...' : ''}"`,
+            actorName: txResult.author.fullName,
+          });
+        }
+        await this.notificationsService.notifyAdmins({
+          ticketId,
+          title: 'Internal Note Added',
+          message: `${txResult.author.fullName || 'Support Engineer'} posted internal note: "${trimmedContent.slice(0, 80)}"`,
+          effectiveType: 'TICKET_NOTE_POSTED',
+          excludeUserIds: [txResult.author.id, ...(txResult.assigneeId ? [txResult.assigneeId] : [])],
+          actorName: txResult.author.fullName,
+        });
+      } else {
+        const isStaff = txResult.author.role === 'ADMIN' || txResult.author.role === 'AGENT';
+        if (txResult.creatorId && txResult.creatorId !== txResult.author.id) {
+          // Staff replied: notify customer
+          await this.notificationsService.createNotification({
+            userId: txResult.creatorId,
             ticketId,
             type: 'TICKET_NOTE_POSTED',
             title: isStaff ? 'Support Note Posted' : 'New Comment on Ticket',
-            message: `${author.fullName || 'IT Support'}: "${trimmedContent.slice(0, 100)}${trimmedContent.length > 100 ? '...' : ''}"`,
+            message: `${txResult.author.fullName || 'IT Support'}: "${trimmedContent.slice(0, 100)}${trimmedContent.length > 100 ? '...' : ''}"`,
+            actorName: txResult.author.fullName,
           });
+
+          // If staff replied on another engineer's assigned ticket, notify assigned engineer
+          if (
+            txResult.assigneeId &&
+            txResult.assigneeId !== txResult.author.id &&
+            txResult.assigneeId !== txResult.creatorId
+          ) {
+            await this.notificationsService.createNotification({
+              userId: txResult.assigneeId,
+              ticketId,
+              type: 'TICKET_NOTE_POSTED',
+              title: 'Staff Comment on Assigned Ticket',
+              message: `${txResult.author.fullName || 'Staff'}: "${trimmedContent.slice(0, 100)}${trimmedContent.length > 100 ? '...' : ''}"`,
+              actorName: txResult.author.fullName,
+            });
+          }
+        } else if (txResult.creatorId === txResult.author.id) {
+          // Customer commented: notify assigned agent, or admins if unassigned
+          if (txResult.assigneeId) {
+            await this.notificationsService.createNotification({
+              userId: txResult.assigneeId,
+              ticketId,
+              type: 'TICKET_NOTE_POSTED',
+              title: 'Customer Replied',
+              message: `${txResult.author.fullName || 'Customer'}: "${trimmedContent.slice(0, 100)}${trimmedContent.length > 100 ? '...' : ''}"`,
+              actorName: txResult.author.fullName,
+            });
+          } else {
+            await this.notificationsService.notifyAdmins({
+              ticketId,
+              title: 'Customer Replied on Unassigned Ticket',
+              message: `${txResult.author.fullName || 'Customer'} posted: "${trimmedContent.slice(0, 80)}"`,
+              effectiveType: 'TICKET_NOTE_POSTED',
+              excludeUserIds: [txResult.author.id],
+              actorName: txResult.author.fullName,
+            });
+          }
         }
       }
+    }
 
-      if (this.realtimeService) {
-        const creatorId = (existingTicket as any).creatorId;
-        this.realtimeService.emit({
-          type: 'COMMENT_ADDED',
-          recipientRoles: ['ADMIN', 'AGENT'],
-          ...(isInternal ? {} : { recipientUserIds: creatorId ? [creatorId] : [] }),
-          payload: {
-            id: ticketId,
-            ticketId,
-            commentId: newComment.id,
-            isInternal,
-            authorId: author.id,
-            authorName: author.fullName || 'Support Engineer',
-            authorRole: author.role,
-            preview: trimmedContent.slice(0, 100),
-          },
-        });
-      }
+    if (this.realtimeService) {
+      this.realtimeService.emit({
+        type: 'COMMENT_ADDED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        ...(isInternal ? {} : { recipientUserIds: txResult.creatorId ? [txResult.creatorId] : [] }),
+        payload: {
+          id: ticketId,
+          ticketId,
+          commentId: txResult.newComment.id,
+          isInternal,
+          authorId: txResult.author.id,
+          authorName: txResult.author.fullName || 'Support Engineer',
+          authorRole: txResult.author.role,
+          preview: trimmedContent.slice(0, 100),
+        },
+      });
+    }
 
-      return this.presentTicket(updatedTicket!, actor);
-    });
+    return this.presentTicket(txResult.updatedTicket!, actor);
   }
 
   async update(
@@ -805,7 +930,7 @@ export class TicketsService implements OnModuleInit {
     dto: UpdateTicketDto,
     actor?: TicketActorContext,
   ): Promise<TicketResponseDto> {
-    return this.runTransaction(async (tx) => {
+    const txResult = await this.runTransaction(async (tx) => {
       const existingTicket = await tx.ticket.findUnique({
         where: { id },
         include: this.standardTicketInclude,
@@ -864,10 +989,13 @@ export class TicketsService implements OnModuleInit {
         .assigneeId;
       const effectiveAssigneeId =
         dto.assigneeId !== undefined ? dto.assigneeId : existingAssigneeId;
+      const hasCsatRating =
+        (existingTicket as { csatRating?: number | null }).csatRating != null;
 
       const isCustomerAction =
         actor?.role === 'CUSTOMER' ||
-        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER AMENDMENT]'));
+        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER AMENDMENT]')) ||
+        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER CANCELLED]'));
 
       // Closed tickets are finalized and cannot be modified by staff (Admin or Agent)
       if (currentStatus === 'CLOSED' && !isCustomerAction) {
@@ -928,10 +1056,19 @@ export class TicketsService implements OnModuleInit {
 
       if (
         isCustomerAction &&
-        (isCustomerAmendment || dto.status === 'OPEN') &&
+        (isCustomerAmendment || dto.status === 'OPEN' || dto.status === 'IN_PROGRESS') &&
         (currentStatus === 'NEEDS_INFO' || currentStatus === 'RESOLVED' || currentStatus === 'CLOSED')
       ) {
+        if (hasCsatRating && (currentStatus === 'RESOLVED' || currentStatus === 'CLOSED')) {
+          throw new BadRequestException(
+            'Tickets that have already received a satisfaction rating are finalized and cannot be reopened. Please open a new ticket if you need further assistance.',
+          );
+        }
         updateData.status = existingAssigneeId ? 'IN_PROGRESS' : 'OPEN';
+      }
+
+      if (dto.status === 'CLOSED' && !(existingTicket as any).resolvedAt) {
+        updateData.resolvedAt = new Date();
       }
 
       const hasCommentPayload = Boolean(dto.amendmentNote || dto.encryptedAttachment);
@@ -1029,7 +1166,7 @@ export class TicketsService implements OnModuleInit {
         if (Object.keys(changes).length > 0 || hasCommentPayload) {
           await this.auditService.record(tx, {
             actorId: actor?.id || (existingTicket as any).creatorId,
-            actorEmail: actor?.email || (existingTicket as any).creator?.email || 'user@ticketsupport.local',
+            actorEmail: actor?.email || (existingTicket as any).creator?.email || getDefaultUserActorEmail(),
             actorRole: actor?.role || 'CUSTOMER',
             action: 'TICKET_UPDATED',
             entityType: 'TICKET',
@@ -1040,137 +1177,298 @@ export class TicketsService implements OnModuleInit {
         }
       }
 
-      // Dispatch notifications based on update events
-      if (this.notificationsService) {
-        const creatorId = (existingTicket as any).creatorId;
-        const ticketTitle = (existingTicket as any).title || 'Ticket';
+      const isCustomerCancelled =
+        isCustomerAction &&
+        (updateData.status === 'CLOSED' || dto.status === 'CLOSED') &&
+        (Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER CANCELLED]')) || currentStatus === 'OPEN');
 
-        // 1. Follow-up requested by staff
-        if (
-          dto.amendmentNote?.startsWith('[FOLLOW-UP') &&
-          creatorId &&
-          creatorId !== actor?.id
-        ) {
-          const prompt = dto.amendmentNote.replace(/^\[FOLLOW-UP[^\]]*\]\s*/, '');
-          await this.notificationsService.createNotification({
-            userId: creatorId,
-            ticketId: id,
-            type: 'TICKET_FOLLOW_UP_REQUESTED',
-            title: `Action Required: Info Requested for "${ticketTitle.slice(0, 30)}"`,
-            message: prompt
-              ? `"${prompt.slice(0, 120)}${prompt.length > 120 ? '...' : ''}"`
-              : 'Support requested additional details for your ticket.',
-          });
-        }
+      return {
+        updated,
+        existingTicket,
+        creatorId: (existingTicket as any).creatorId,
+        ticketTitle: (existingTicket as any).title || 'Ticket',
+        effectiveAssigneeId,
+        existingAssigneeId,
+        currentStatus,
+        isCustomerAction,
+        isCustomerAmendment,
+        isCustomerCancelled,
+      };
+    });
 
-        // 2. Customer amended or replied
-        if (
-          isCustomerAction &&
-          (isCustomerAmendment || dto.amendmentNote) &&
-          effectiveAssigneeId &&
-          effectiveAssigneeId !== actor?.id
-        ) {
+    // Post-commit notifications and events
+    if (this.notificationsService) {
+      const {
+        creatorId,
+        ticketTitle,
+        effectiveAssigneeId,
+        existingAssigneeId,
+        currentStatus,
+        isCustomerAction,
+        isCustomerCancelled,
+      } = txResult;
+      const actualNewStatus = txResult.updated.status;
+      const statusChanged = actualNewStatus !== currentStatus;
+      const priorityChanged =
+        txResult.updated.priority !== (txResult.existingTicket as any).priority;
+      const isFollowUpRequest = Boolean(dto.amendmentNote?.startsWith('[FOLLOW-UP'));
+      const actorName =
+        actor?.fullName ||
+        (isCustomerAction
+          ? (txResult.existingTicket as any).creator?.fullName || 'Customer'
+          : 'Support Engineer');
+
+      // 1. Follow-up requested by staff
+      if (isFollowUpRequest && creatorId && creatorId !== actor?.id) {
+        const prompt = dto.amendmentNote?.replace(/^\[FOLLOW-UP[^\]]*\]\s*/, '') || '';
+        await this.notificationsService.createNotification({
+          userId: creatorId,
+          ticketId: id,
+          type: 'TICKET_FOLLOW_UP_REQUESTED',
+          title: `Action Required: Info Requested for "${ticketTitle.slice(0, 30)}"`,
+          message: prompt
+            ? `"${prompt.slice(0, 120)}${prompt.length > 120 ? '...' : ''}"`
+            : 'Support requested additional details for your ticket.',
+          actorName,
+        });
+      }
+
+      // 2. Customer amended / replied (when not cancelling/closing)
+      if (
+        isCustomerAction &&
+        !isCustomerCancelled &&
+        actualNewStatus !== 'CLOSED' &&
+        (txResult.isCustomerAmendment || (dto.amendmentNote && !isFollowUpRequest))
+      ) {
+        if (effectiveAssigneeId && effectiveAssigneeId !== actor?.id) {
           await this.notificationsService.createNotification({
             userId: effectiveAssigneeId,
             ticketId: id,
             type: 'TICKET_CUSTOMER_AMENDED',
             title: `Customer Responded to "${ticketTitle.slice(0, 30)}"`,
-            message: `${(existingTicket as any).creator?.fullName || 'Customer'} provided follow-up details or attachments.`,
+            message: `${actorName} provided follow-up details or attachments.`,
+            actorName,
+          });
+        } else if (!effectiveAssigneeId) {
+          await this.notificationsService.notifyAdmins({
+            ticketId: id,
+            title: `Customer Responded to Unassigned Ticket`,
+            message: `${actorName} updated ticket "${ticketTitle.slice(0, 30)}".`,
+            effectiveType: 'TICKET_CUSTOMER_AMENDED',
+            excludeUserIds: actor?.id ? [actor.id] : [],
+            actorName,
           });
         }
+      }
 
-        // 3. Ticket assigned to staff
+      // 3. Reassignment & Assignment
+      if (dto.assigneeId !== undefined && dto.assigneeId !== existingAssigneeId) {
+        // A. If newly assigned to someone
+        if (dto.assigneeId) {
+          if (dto.assigneeId !== actor?.id) {
+            await this.notificationsService.createNotification({
+              userId: dto.assigneeId,
+              ticketId: id,
+              type: 'TICKET_ASSIGNED',
+              title: `Assigned to Ticket "${ticketTitle.slice(0, 30)}"`,
+              message: `You were assigned as the primary support engineer on this ticket.`,
+              actorName: actor?.fullName || 'IT Administration',
+            });
+          }
+          // Notify customer when specialist assigned / claimed
+          if (creatorId && creatorId !== actor?.id && creatorId !== dto.assigneeId) {
+            await this.notificationsService.createNotification({
+              userId: creatorId,
+              ticketId: id,
+              type: 'TICKET_ASSIGNED',
+              title: `Specialist Assigned to Ticket`,
+              message: `A support specialist has been assigned to ticket "${ticketTitle.slice(0, 30)}".`,
+              actorName: actor?.fullName || 'IT Support',
+            });
+          }
+        }
+        // B. If previously assigned agent was reassigned or unassigned
         if (
-          dto.assigneeId &&
-          dto.assigneeId !== existingAssigneeId &&
-          dto.assigneeId !== actor?.id
+          existingAssigneeId &&
+          existingAssigneeId !== dto.assigneeId &&
+          existingAssigneeId !== actor?.id
         ) {
           await this.notificationsService.createNotification({
-            userId: dto.assigneeId,
+            userId: existingAssigneeId,
             ticketId: id,
             type: 'TICKET_ASSIGNED',
-            title: `Assigned to Ticket "${ticketTitle.slice(0, 30)}"`,
-            message: `You were assigned as the primary support engineer on this ticket.`,
+            title: `Ticket Reassigned: "${ticketTitle.slice(0, 30)}"`,
+            message: dto.assigneeId
+              ? `Ticket has been reassigned to another engineer.`
+              : `Ticket has been unassigned and returned to the queue.`,
+            actorName: actor?.fullName || 'IT Administration',
           });
         }
+      }
 
-        // 4. Status changed
-        if (dto.status && dto.status !== currentStatus) {
-          if (
-            (dto.status === 'RESOLVED' || dto.status === 'CLOSED') &&
-            creatorId &&
-            creatorId !== actor?.id
-          ) {
+      // 4. Status changed
+      if (statusChanged && !isFollowUpRequest) {
+        if (isCustomerAction) {
+          const actionTitle = isCustomerCancelled
+            ? 'Ticket Cancelled by Customer'
+            : actualNewStatus === 'CLOSED'
+              ? 'Ticket Closed by Customer'
+              : 'Ticket Reopened by Customer';
+          const actionMsg = isCustomerCancelled
+            ? `${actorName} cancelled ticket "${ticketTitle.slice(0, 30)}".`
+            : actualNewStatus === 'CLOSED'
+              ? `${actorName} confirmed resolution and closed ticket "${ticketTitle.slice(0, 30)}".`
+              : `${actorName} reopened ticket "${ticketTitle.slice(0, 30)}".`;
+
+          if (effectiveAssigneeId && effectiveAssigneeId !== actor?.id) {
+            await this.notificationsService.createNotification({
+              userId: effectiveAssigneeId,
+              ticketId: id,
+              type: 'TICKET_STATUS_CHANGED',
+              title: actionTitle,
+              message: actionMsg,
+              actorName,
+            });
+          } else {
+            await this.notificationsService.notifyAdmins({
+              ticketId: id,
+              title: actionTitle,
+              message: actionMsg,
+              effectiveType: 'TICKET_STATUS_CHANGED',
+              excludeUserIds: actor?.id ? [actor.id] : [],
+              actorName,
+            });
+          }
+        } else {
+          // Staff action: notify customer
+          if (creatorId && creatorId !== actor?.id) {
+            const isResolvedOrClosed =
+              actualNewStatus === 'RESOLVED' || actualNewStatus === 'CLOSED';
             await this.notificationsService.createNotification({
               userId: creatorId,
               ticketId: id,
               type: 'TICKET_STATUS_CHANGED',
-              title: `Ticket ${dto.status === 'RESOLVED' ? 'Resolved' : 'Closed'}`,
-              message: `Your ticket "${ticketTitle.slice(0, 30)}" has been marked as ${dto.status.toLowerCase()}. Please check the resolution notes.`,
+              title: isResolvedOrClosed
+                ? `Ticket ${actualNewStatus === 'RESOLVED' ? 'Resolved' : 'Closed'}`
+                : `Ticket Status Updated: ${actualNewStatus}`,
+              message: isResolvedOrClosed
+                ? `Your ticket "${ticketTitle.slice(0, 30)}" has been marked as ${actualNewStatus.toLowerCase()}. Please check the resolution notes.`
+                : `Your ticket "${ticketTitle.slice(0, 30)}" status was changed to ${actualNewStatus}.`,
+              actorName,
             });
-          } else if (
-            dto.status === 'OPEN' &&
-            currentStatus === 'CLOSED' &&
+          }
+          // If Admin changed status of an Agent's ticket, notify the assigned agent
+          if (
             effectiveAssigneeId &&
-            effectiveAssigneeId !== actor?.id
+            effectiveAssigneeId !== actor?.id &&
+            effectiveAssigneeId !== creatorId
           ) {
             await this.notificationsService.createNotification({
               userId: effectiveAssigneeId,
               ticketId: id,
               type: 'TICKET_STATUS_CHANGED',
-              title: `Ticket Reopened by Customer`,
-              message: `${(existingTicket as any).creator?.fullName || 'Customer'} reopened ticket "${ticketTitle.slice(0, 30)}".`,
+              title: `Ticket Status Updated: ${actualNewStatus}`,
+              message: `Ticket "${ticketTitle.slice(0, 30)}" was updated to ${actualNewStatus} by ${actorName}.`,
+              actorName,
             });
           }
         }
       }
 
-      if (this.realtimeService) {
-        const creatorId = (existingTicket as any).creatorId;
-        this.realtimeService.emit({
-          type: 'TICKET_UPDATED',
-          recipientRoles: ['ADMIN', 'AGENT'],
-          recipientUserIds: creatorId ? [creatorId] : [],
-          payload: {
-            id,
+      // 5. Priority changed
+      if (priorityChanged) {
+        if (creatorId && creatorId !== actor?.id) {
+          await this.notificationsService.createNotification({
+            userId: creatorId,
             ticketId: id,
-            status: updated.status,
-            priority: updated.priority,
-            assigneeId: updated.assigneeId,
-            updatedBy: actor?.id,
+            type: 'TICKET_STATUS_CHANGED',
+            title: `Priority Updated: ${txResult.updated.priority}`,
+            message: `The priority of ticket "${ticketTitle.slice(0, 30)}" was changed to ${txResult.updated.priority}.`,
+            actorName,
+          });
+        }
+        if (
+          effectiveAssigneeId &&
+          effectiveAssigneeId !== actor?.id &&
+          effectiveAssigneeId !== creatorId
+        ) {
+          await this.notificationsService.createNotification({
+            userId: effectiveAssigneeId,
+            ticketId: id,
+            type: 'TICKET_STATUS_CHANGED',
+            title: `Priority Updated: ${txResult.updated.priority}`,
+            message: `Ticket "${ticketTitle.slice(0, 30)}" priority was changed to ${txResult.updated.priority}.`,
+            actorName,
+          });
+        }
+      }
+    }
+
+    if (this.realtimeService) {
+      const creatorId = (txResult.existingTicket as any).creatorId;
+      this.realtimeService.emit({
+        type: 'TICKET_UPDATED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        recipientUserIds: creatorId ? [creatorId] : [],
+        payload: {
+          id,
+          ticketId: id,
+          status: txResult.updated.status,
+          priority: txResult.updated.priority,
+          assigneeId: txResult.updated.assigneeId,
+          updatedBy: actor?.id,
+        },
+      });
+    }
+
+    if (
+      dto.status === 'RESOLVED' &&
+      (txResult.existingTicket as any).status !== 'RESOLVED' &&
+      this.discordService
+    ) {
+      this.discordService
+        .notifyTicketResolved(
+          {
+            id: txResult.updated.id,
+            title: txResult.updated.title,
+            description: txResult.updated.description,
+            status: txResult.updated.status,
+            priority: txResult.updated.priority,
+            department: txResult.updated.department,
+            discordThreadId: (txResult.existingTicket as any).discordThreadId,
           },
-        });
-      }
+          {
+            fullName:
+              actor?.role === 'CUSTOMER'
+                ? (txResult.existingTicket as any).creator?.fullName
+                : actor?.email,
+            email: actor?.email,
+          },
+        )
+        .catch(() => {});
+    }
 
-      if (
-        dto.status === 'RESOLVED' &&
-        (existingTicket as any).status !== 'RESOLVED' &&
-        this.discordService
-      ) {
-        this.discordService
-          .notifyTicketResolved(
-            {
-              id: updated.id,
-              title: updated.title,
-              description: updated.description,
-              status: updated.status,
-              priority: updated.priority,
-              department: updated.department,
-              discordThreadId: (existingTicket as any).discordThreadId,
-            },
-            {
-              fullName:
-                actor?.role === 'CUSTOMER'
-                  ? (existingTicket as any).creator?.fullName
-                  : actor?.email,
-              email: actor?.email,
-            },
-          )
-          .catch(() => {});
-      }
+    return this.presentTicket(txResult.updated, actor);
+  }
 
-      return this.presentTicket(updated, actor);
+  async listTicketEmailLogs(ticketId: string) {
+    if (!this.mailQueueService) {
+      return [];
+    }
+    return this.mailQueueService.getTicketDeliveryLogs(ticketId);
+  }
+
+  async retryTicketEmail(ticketId: string, logId: string) {
+    if (!this.mailQueueService) {
+      throw new BadRequestException('Email queue service is not available');
+    }
+    const log = await this.prisma.emailDeliveryLog.findFirst({
+      where: { id: logId, ticketId },
     });
+    if (!log) {
+      throw new NotFoundException(`Email delivery record ${logId} not found for ticket ${ticketId}`);
+    }
+    return this.mailQueueService.retrySingleDelivery(logId);
   }
 
   async submitCsat(
@@ -1216,27 +1514,69 @@ export class TicketsService implements OnModuleInit {
         );
       }
 
+      const isCancelledByCustomer = (existingTicket as any).comments?.some((c: any) =>
+        c.content?.startsWith('[CUSTOMER CANCELLED]'),
+      );
+      if (isCancelledByCustomer) {
+        throw new BadRequestException(
+          'Customer satisfaction surveys are not applicable to cancelled tickets.',
+        );
+      }
+
+      if (
+        (existingTicket as any).csatRating !== null &&
+        (existingTicket as any).csatRating !== undefined
+      ) {
+        throw new BadRequestException(
+          'A customer satisfaction rating has already been recorded for this ticket and cannot be modified.',
+        );
+      }
+
+      const shouldAutoClose = status === 'RESOLVED';
       const updated = await tx.ticket.update({
         where: { id },
         data: {
           csatRating: dto.rating,
           csatComment: dto.comment?.trim() || null,
           csatRatedAt: new Date(),
+          ...(shouldAutoClose
+            ? {
+                status: 'CLOSED',
+                resolvedAt: (existingTicket as any).resolvedAt || new Date(),
+              }
+            : {}),
         },
         include: this.standardTicketInclude,
       });
 
       const assigneeId = (existingTicket as { assigneeId?: string | null }).assigneeId;
-      if (this.notificationsService && assigneeId) {
-        await this.notificationsService.createNotification({
-          userId: assigneeId,
-          ticketId: id,
-          type: 'TICKET_STATUS_CHANGED',
-          title: `Customer Rated Ticket (${dto.rating}/5)`,
-          message: dto.comment
-            ? `Customer submitted a ${dto.rating}/5 rating: "${dto.comment.trim().slice(0, 100)}"`
-            : `Customer rated ticket "${(existingTicket as any).title?.slice(0, 30) || id}" with ${dto.rating} out of 5 stars.`,
-        });
+      const customerName =
+        (existingTicket as any).creator?.fullName || 'Customer';
+      if (this.notificationsService) {
+        const ratingTitle = `Customer Rated Ticket (${dto.rating}/5)`;
+        const ratingMessage = dto.comment
+          ? `${customerName} submitted a ${dto.rating}/5 rating: "${dto.comment.trim().slice(0, 100)}"`
+          : `${customerName} rated ticket "${(existingTicket as any).title?.slice(0, 30) || id}" with ${dto.rating} out of 5 stars.`;
+
+        if (assigneeId) {
+          await this.notificationsService.createNotification({
+            userId: assigneeId,
+            ticketId: id,
+            type: 'TICKET_STATUS_CHANGED',
+            title: ratingTitle,
+            message: ratingMessage,
+            actorName: customerName,
+          });
+        } else {
+          await this.notificationsService.notifyAdmins({
+            ticketId: id,
+            title: ratingTitle,
+            message: ratingMessage,
+            effectiveType: 'TICKET_STATUS_CHANGED',
+            excludeUserIds: actor?.id ? [actor.id] : [],
+            actorName: customerName,
+          });
+        }
       }
 
       if (this.realtimeService) {
@@ -1249,8 +1589,24 @@ export class TicketsService implements OnModuleInit {
             rating: dto.rating,
             comment: dto.comment,
             creatorId: (existingTicket as any).creatorId,
+            status: updated.status,
           },
         });
+
+        if (shouldAutoClose) {
+          const creatorId = (existingTicket as any).creatorId;
+          this.realtimeService.emit({
+            type: 'TICKET_UPDATED',
+            recipientRoles: ['ADMIN', 'AGENT'],
+            recipientUserIds: creatorId ? [creatorId] : [],
+            payload: {
+              id,
+              ticketId: id,
+              status: 'CLOSED',
+              updatedBy: actor?.id,
+            },
+          });
+        }
       }
 
       return this.presentTicket(updated, actor);
@@ -1437,7 +1793,7 @@ export class TicketsService implements OnModuleInit {
       if (this.auditService) {
         await this.auditService.record(tx, {
           actorId: actor?.id,
-          actorEmail: actor?.email || 'admin@ticketsupport.local',
+          actorEmail: actor?.email || getAdminActorEmail(),
           actorRole: actor?.role || 'ADMIN',
           action: 'TICKET_DELETED',
           entityType: 'TICKET',

@@ -10,6 +10,7 @@ export type RealtimeEventType =
   | 'COMMENT_ADDED'
   | 'CSAT_SUBMITTED'
   | 'NOTIFICATION'
+  | 'EMAIL_DELIVERY_UPDATED'
   | 'HEARTBEAT';
 
 export interface RealtimeEnvelope {

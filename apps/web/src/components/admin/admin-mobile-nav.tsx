@@ -309,6 +309,46 @@ export function AdminMobileNav({
                   <button
                     type="button"
                     onClick={() => {
+                      onSelectSection("INCIDENT_BANNERS");
+                      onClose();
+                    }}
+                    className={`w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold ${
+                      activeSection === "INCIDENT_BANNERS"
+                        ? "bg-spruce-100 text-spruce-950 font-bold border-l-4 border-l-spruce-700 dark:bg-spruce-300 dark:text-spruce-950 dark:border-l-0"
+                        : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
+                    }`}
+                  >
+                    <span>Incident banners</span>
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-500">
+                      Alerts
+                    </span>
+                  </button>
+                )}
+
+                {user?.role === "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectSection("AUDIT_LOGS");
+                      onClose();
+                    }}
+                    className={`w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold ${
+                      activeSection === "AUDIT_LOGS"
+                        ? "bg-spruce-100 text-spruce-950 font-bold border-l-4 border-l-spruce-700 dark:bg-spruce-300 dark:text-spruce-950 dark:border-l-0"
+                        : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
+                    }`}
+                  >
+                    <span>Audit logs</span>
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-500/20 text-purple-500">
+                      Logs
+                    </span>
+                  </button>
+                )}
+
+                {user?.role === "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => {
                       onSelectSection("SLA_POLICIES");
                       onClose();
                     }}

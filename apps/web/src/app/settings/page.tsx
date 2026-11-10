@@ -5,6 +5,11 @@ import { useRouter } from 'next/navigation';
 import {
   User,
   Keyboard,
+  Bell,
+  Mail,
+  CheckCircle2,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { AppHeader } from '@components/navigation/app-header';
 import { ContextualLoader } from '@ui/contextual-loader';
@@ -12,8 +17,13 @@ import { useAuthStore } from '@store/auth.store';
 import { useRealtimeEvents } from '@hooks/use-realtime-events';
 import { getStoredSession, getUserDisplayName, getUserInitial } from '@lib/helpers';
 import { getScopedShortcuts, ShortcutItem } from '@lib/shortcuts-registry';
+import {
+  useUserNotificationPreferences,
+  useUpdateUserNotificationPreferences,
+} from '@lib/email-delivery-api';
+import { toast } from '@store/toast.store';
 
-type SettingsTab = 'shortcuts' | 'profile';
+type SettingsTab = 'shortcuts' | 'notifications' | 'profile';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -41,12 +51,17 @@ export default function SettingsPage() {
     });
   }, [isSessionVerified, user, ensureSessionVerified, router]);
 
+  const { data: prefData, isLoading: isLoadingPrefs } = useUserNotificationPreferences();
+  const updatePrefsMutation = useUpdateUserNotificationPreferences();
+
   const handleSignOut = () => {
     clearSession();
     router.replace('/');
   };
 
   const role = user?.role || 'USER';
+  const isStaff = role === 'ADMIN' || role === 'AGENT';
+
   const scopedShortcuts = useMemo(() => {
     return getScopedShortcuts(role, '/settings');
   }, [role]);
@@ -61,14 +76,41 @@ export default function SettingsPage() {
     return groups;
   }, [scopedShortcuts]);
 
+  const handleToggleMaster = async (enabled: boolean) => {
+    try {
+      await updatePrefsMutation.mutateAsync({
+        emailNotificationsEnabled: enabled,
+      });
+      toast.success(
+        enabled
+          ? 'Email notifications enabled.'
+          : 'Email notifications disabled.',
+      );
+    } catch {
+      toast.error('Failed to update email preferences');
+    }
+  };
+
+  const handleToggleEvent = async (eventKey: string, enabled: boolean) => {
+    try {
+      await updatePrefsMutation.mutateAsync({
+        preferences: {
+          [eventKey]: enabled,
+        },
+      });
+      toast.success('Notification preferences updated.');
+    } catch {
+      toast.error('Failed to update event notification preference');
+    }
+  };
+
   if (!user?.fullName || isVerifyingSession || !isSessionVerified) {
     return <ContextualLoader context="portal-auth" />;
   }
 
-  const backLink =
-    role === 'ADMIN' || role === 'AGENT'
-      ? { href: '/admin', label: 'IT Console' }
-      : { href: '/portal', label: 'Customer Portal' };
+  const backLink = isStaff
+    ? { href: '/admin', label: 'IT Console' }
+    : { href: '/portal', label: 'Customer Portal' };
 
   const roleLabel =
     role === 'ADMIN'
@@ -77,15 +119,94 @@ export default function SettingsPage() {
         ? 'Support Agent'
         : 'Customer';
 
+  const masterEnabled = prefData?.emailNotificationsEnabled ?? true;
+  const preferences = prefData?.preferences || {};
+
+  const customerEvents = [
+    {
+      key: 'TICKET_CREATED',
+      title: 'Ticket Opening Confirmation',
+      desc: 'Receive confirmation email with ticket ID whenever you open a request.',
+    },
+    {
+      key: 'TICKET_ASSIGNED',
+      title: 'Specialist Assignment Updates',
+      desc: 'Notifies when an IT support engineer is assigned to investigate your ticket.',
+    },
+    {
+      key: 'TICKET_NOTE_POSTED',
+      title: 'Support Replies & Staff Notes',
+      desc: 'Get notified as soon as an IT engineer updates your ticket.',
+    },
+    {
+      key: 'TICKET_FOLLOW_UP_REQUESTED',
+      title: 'Action Required: Diagnostic Info Requests',
+      desc: 'Alerts when support engineers need clarification or screenshots.',
+    },
+    {
+      key: 'TICKET_STATUS_CHANGED',
+      title: 'Resolution & Status Transitions',
+      desc: 'Notifies when your issue is marked as resolved, closed, or reopened.',
+    },
+  ];
+
+  const staffEvents = [
+    {
+      key: 'TICKET_CREATED',
+      title: 'New Customer Ticket Alerts',
+      desc: 'Dispatches when a customer opens a new ticket in the queue.',
+    },
+    {
+      key: 'TICKET_ASSIGNED',
+      title: 'Ticket Queue Assignments',
+      desc: 'Notifies when an incident or service request is assigned to you.',
+    },
+    {
+      key: 'TICKET_CUSTOMER_AMENDED',
+      title: 'Customer Amendments & Attachments',
+      desc: 'Alerts when customer uploads additional details or logs.',
+    },
+    {
+      key: 'TICKET_FOLLOW_UP_REQUESTED',
+      title: 'Follow-Up / Clarification Requests',
+      desc: 'Dispatches when information requests are submitted to customers.',
+    },
+    {
+      key: 'TICKET_NOTE_POSTED',
+      title: 'Team Notes & Public Updates',
+      desc: 'Dispatched when colleagues post resolution notes.',
+    },
+    {
+      key: 'TICKET_STATUS_CHANGED',
+      title: 'Ticket Status Changes',
+      desc: 'Alerts when tickets are reopened or closed.',
+    },
+    {
+      key: 'SLA_WARNING',
+      title: 'SLA Imminent Warning (75% Threshold)',
+      desc: 'Proactive warnings before a ticket breaches guaranteed SLA time.',
+    },
+    {
+      key: 'SLA_BREACHED',
+      title: 'SLA Breach Incident Notifications',
+      desc: 'High-severity alerts when response or resolution time breaches.',
+    },
+  ];
+
+  const relevantEvents = isStaff ? staffEvents : customerEvents;
+
   return (
     <div className="min-h-screen flex flex-col bg-spruce-50 dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50">
       <AppHeader
         user={user}
         realtimeStatus={realtimeStatus}
         onSignOut={handleSignOut}
+        onSelectTicket={(ticketId) =>
+          router.push(isStaff ? `/admin?ticketId=${ticketId}` : `/portal?ticketId=${ticketId}`)
+        }
         titleBadge="Settings"
         backLink={backLink}
-        showAdminSwitch={role === 'ADMIN' || role === 'AGENT'}
+        showAdminSwitch={isStaff}
       />
 
       <main className="flex-1 py-6 sm:py-10 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
@@ -96,7 +217,7 @@ export default function SettingsPage() {
               Settings
             </h1>
             <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400">
-              Manage your account and keyboard shortcuts.
+              Manage your notifications, keyboard shortcuts, and account profile.
             </p>
           </div>
 
@@ -113,6 +234,19 @@ export default function SettingsPage() {
             >
               <Keyboard className="size-3.5" />
               <span>Shortcuts</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('notifications')}
+              className={`flex items-center gap-2 py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                activeTab === 'notifications'
+                  ? 'border-spruce-700 dark:border-spruce-300 text-spruce-950 dark:text-white'
+                  : 'border-transparent text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200'
+              }`}
+            >
+              <Bell className="size-3.5" />
+              <span>Notifications</span>
             </button>
 
             <button
@@ -173,7 +307,79 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* TAB 2: PROFILE */}
+          {/* TAB 2: NOTIFICATIONS */}
+          {activeTab === 'notifications' && (
+            <div className="space-y-6">
+              {/* Master Email Toggle Card */}
+              <div className="p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Mail className="size-4 text-spruce-600 dark:text-spruce-300" />
+                      <h2 className="text-sm font-bold text-spruce-900 dark:text-white">
+                        Outbound Email Notifications
+                      </h2>
+                    </div>
+                    <p className="text-xs text-spruce-500 dark:text-spruce-400">
+                      Deliver ticket updates, responses, and alerts to {user?.email}.
+                    </p>
+                  </div>
+
+                  <input
+                    type="checkbox"
+                    checked={masterEnabled}
+                    disabled={isLoadingPrefs || updatePrefsMutation.isPending}
+                    onChange={(e) => handleToggleMaster(e.target.checked)}
+                    className="size-5 rounded border-spruce-300 text-spruce-700 focus:ring-spruce-500 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {/* Event-specific preferences */}
+              <div className="p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-4">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-spruce-500 dark:text-spruce-400">
+                    Event Notification Preferences ({roleLabel})
+                  </h3>
+                  <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
+                    Toggle individual event alerts to customize which updates create in-app notifications and trigger outbound emails.
+                  </p>
+                </div>
+
+                <div className="divide-y divide-spruce-100 dark:divide-spruce-800/60 pt-1">
+                  {relevantEvents.map((evt) => {
+                    const isChecked = preferences[evt.key] !== false;
+
+                    return (
+                      <div
+                        key={evt.key}
+                        className="py-3.5 first:pt-2 last:pb-0 flex items-center justify-between gap-4"
+                      >
+                        <div className="min-w-0 pr-3">
+                          <p className="text-xs sm:text-sm font-semibold text-spruce-900 dark:text-white">
+                            {evt.title}
+                          </p>
+                          <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
+                            {evt.desc}
+                          </p>
+                        </div>
+
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={updatePrefsMutation.isPending}
+                          onChange={(e) => handleToggleEvent(evt.key, e.target.checked)}
+                          className="size-4 rounded border-spruce-300 text-spruce-700 focus:ring-spruce-500 cursor-pointer"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: PROFILE */}
           {activeTab === 'profile' && (
             <div className="p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-6">
               <div className="flex items-center gap-4">

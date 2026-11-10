@@ -8,7 +8,7 @@ import * as path from 'path';
 
 async function generate() {
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'a-very-long-dummy-jwt-secret-for-openapi-generation-32-chars';
-  const app = await NestFactory.create(AppModule, new ExpressAdapter(), { logger: false });
+  const app = await NestFactory.create(AppModule, new ExpressAdapter() as any, { logger: false });
   const config = new DocumentBuilder()
     .setTitle('TicketSupport API')
     .setDescription('Full REST API documentation for TicketSupport platform')
@@ -16,7 +16,7 @@ async function generate() {
     .addBearerAuth()
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
+  const document = SwaggerModule.createDocument(app as any, config);
   cleanupOpenApiDoc(document);
 
   const outputPath = path.resolve(process.cwd(), 'openapi.json');

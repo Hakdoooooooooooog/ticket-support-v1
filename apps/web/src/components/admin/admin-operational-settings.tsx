@@ -40,6 +40,7 @@ import {
   EmailTemplatesCustomizer,
   EmailTemplateKey,
 } from "./email-templates-customizer";
+import { EmailDeliveryOutbox } from "./email-delivery-outbox";
 
 export const operationalSettingsFormSchema = z
   .object({
@@ -1259,135 +1260,105 @@ export function AdminOperationalSettings() {
                 </div>
               ) : (
                 <div className="space-y-4 pt-1">
-                  {/* SMTP Sub-Tabs: Server vs Templates */}
-                  <div className="flex border-b border-spruce-200 dark:border-spruce-800 gap-4 text-xs font-medium">
-                    <button
-                      type="button"
-                      onClick={() => setSmtpSubTab("server")}
-                      className={`pb-2 transition-colors cursor-pointer flex items-center gap-1.5 border-b-2 -mb-px ${
-                        smtpSubTab === "server"
-                          ? "border-spruce-600 text-spruce-950 dark:text-white font-semibold"
-                          : "border-transparent text-spruce-500 hover:text-spruce-900 dark:hover:text-spruce-200"
-                      }`}
-                    >
-                      <Server className="size-3.5" />
-                      <span>SMTP Server Credentials</span>
-                    </button>
-                  </div>
-
-                  {smtpSubTab === "server" ? (
-                    <div className="space-y-4 pt-1">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div className="space-y-1.5 md:col-span-2">
-                          <Label
-                            htmlFor="smtpHost"
-                            className="text-xs font-semibold"
-                          >
-                            SMTP Host
-                          </Label>
-                          <Input
-                            id="smtpHost"
-                            type="text"
-                            placeholder="smtp.mailgun.org / smtp.gmail.com"
-                            {...register("smtpHost")}
-                            className="h-8 text-xs font-mono"
-                          />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label
-                            htmlFor="smtpPort"
-                            className="text-xs font-semibold"
-                          >
-                            SMTP Port
-                          </Label>
-                          <Input
-                            id="smtpPort"
-                            type="number"
-                            placeholder="587"
-                            {...register("smtpPort", { valueAsNumber: true })}
-                            className="h-8 text-xs font-mono"
-                          />
-                          {errors.smtpPort?.message && (
-                            <p className="text-[11px] text-rose-600">
-                              {errors.smtpPort.message}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <Label
-                            htmlFor="smtpUser"
-                            className="text-xs font-semibold"
-                          >
-                            SMTP Username
-                          </Label>
-                          <Input
-                            id="smtpUser"
-                            type="text"
-                            placeholder="postmaster@company.com"
-                            {...register("smtpUser")}
-                            className="h-8 text-xs font-mono"
-                          />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label
-                            htmlFor="smtpPass"
-                            className="text-xs font-semibold"
-                          >
-                            SMTP Password (Write-Only)
-                          </Label>
-                          <Input
-                            id="smtpPass"
-                            type="password"
-                            placeholder={
-                              hasSmtpPass
-                                ? "•••••••••••• (configured - leave empty to keep)"
-                                : "Enter SMTP password"
-                            }
-                            {...register("smtpPass")}
-                            className="h-8 text-xs font-mono"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="smtpFrom"
-                          className="text-xs font-semibold"
-                        >
-                          Sender Address (From)
-                        </Label>
-                        <Input
-                          id="smtpFrom"
-                          type="text"
-                          placeholder="TicketSupport <no-reply@company.com>"
-                          {...register("smtpFrom")}
-                          className="h-8 text-xs font-mono"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="pt-1">
-                      <EmailTemplatesCustomizer
-                        value={emailTemplatesValue}
-                        onChange={(updated) =>
-                          setValue("emailTemplates", updated, {
-                            shouldDirty: true,
-                          })
-                        }
-                        onSendTestForTemplate={handleSendTestForTemplate}
-                        isSendingTest={sendTestEmailMutation.isPending}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="space-y-1.5 md:col-span-2">
+                      <Label
+                        htmlFor="smtpHost"
+                        className="text-xs font-semibold"
+                      >
+                        SMTP Host
+                      </Label>
+                      <Input
+                        id="smtpHost"
+                        type="text"
+                        placeholder="smtp.mailgun.org / smtp.gmail.com"
+                        {...register("smtpHost")}
+                        className="h-8 text-xs font-mono"
                       />
                     </div>
-                  )}
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="smtpPort"
+                        className="text-xs font-semibold"
+                      >
+                        SMTP Port
+                      </Label>
+                      <Input
+                        id="smtpPort"
+                        type="number"
+                        placeholder="587"
+                        {...register("smtpPort", { valueAsNumber: true })}
+                        className="h-8 text-xs font-mono"
+                      />
+                      {errors.smtpPort?.message && (
+                        <p className="text-[11px] text-rose-600">
+                          {errors.smtpPort.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="smtpUser"
+                        className="text-xs font-semibold"
+                      >
+                        SMTP Username
+                      </Label>
+                      <Input
+                        id="smtpUser"
+                        type="text"
+                        placeholder="postmaster@company.com"
+                        {...register("smtpUser")}
+                        className="h-8 text-xs font-mono"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="smtpPass"
+                        className="text-xs font-semibold"
+                      >
+                        SMTP Password (Write-Only)
+                      </Label>
+                      <Input
+                        id="smtpPass"
+                        type="password"
+                        placeholder={
+                          hasSmtpPass
+                            ? "•••••••••••• (configured - leave empty to keep)"
+                            : "Enter SMTP password"
+                        }
+                        {...register("smtpPass")}
+                        className="h-8 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="smtpFrom"
+                      className="text-xs font-semibold"
+                    >
+                      Sender Address (From)
+                    </Label>
+                    <Input
+                      id="smtpFrom"
+                      type="text"
+                      placeholder="TicketSupport <no-reply@company.com>"
+                      {...register("smtpFrom")}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
                 </div>
               )}
             </CardContent>
           </Card>
+
+          {/* Section 4B: Outbound Email Queue & Delivery Outbox */}
+          <EmailDeliveryOutbox />
 
           {/* Section 5: Outbound Discord Notifications */}
           <Card
@@ -1518,6 +1489,7 @@ export function AdminOperationalSettings() {
                 }
                 onSendTestForTemplate={handleSendTestForTemplate}
                 isSendingTest={sendTestEmailMutation.isPending}
+                senderAddress={watch("smtpFrom")}
               />
             </CardContent>
           </Card>

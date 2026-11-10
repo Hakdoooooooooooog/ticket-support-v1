@@ -24,5 +24,5 @@ export interface UpdateSlaPolicyDto {
   warnAtPercent?: number;
   is24x7?: boolean;
   enabled?: boolean;
-  calendarId?: string[];
+  calendarId?: unknown;
 }

@@ -1,8 +1,9 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { MailQueueService, EmailLogsFilterDto } from '../mail/mail-queue.service.js';
 import {
   UpdateOperationalSettingsDto,
   TestEmailDto,
@@ -11,9 +12,11 @@ import {
 } from './dto/settings.dto.js';
 import {
   EmailTemplatesDictionary,
+  EmailTemplateKey,
   TEMPLATE_DEFINITIONS,
 } from '../mail/templates/email-template.types.js';
 import { EnterpriseEmailBuilder } from '../mail/templates/enterprise-email-builder.js';
+import { getAdminActorEmail } from '../common/utils/actor.util.js';
 
 export interface SanitizedOperationalSettings {
   id: string;
@@ -76,6 +79,7 @@ export class SettingsService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly mailService: MailService,
+    @Optional() private readonly mailQueueService?: MailQueueService,
   ) {}
 
   /**
@@ -268,7 +272,8 @@ export class SettingsService {
         if (
           key === 'turnstileSecretKey' ||
           key === 'smtpPass' ||
-          key === 'sendgridApiKey'
+          key === 'sendgridApiKey' ||
+          key === 'discordWebhookUrl'
         ) {
           changedFields[key] = { from: '[REDACTED]', to: '[REDACTED]' };
         } else if (key === 'emailTemplates') {
@@ -296,6 +301,28 @@ export class SettingsService {
       });
     }
 
+    // Invalidate mail configuration cache
+    this.mailService?.invalidateConfigCache?.();
+
+    // Self-healing recovery: if outbound email credentials/host were updated and delivery is active,
+    // automatically replay recent failed deliveries in the background.
+    const hasEmailConfigChanges = Boolean(
+      changedFields.smtpHost ||
+      changedFields.smtpPort ||
+      changedFields.smtpUser ||
+      changedFields.smtpPass ||
+      changedFields.smtpFrom ||
+      changedFields.sendgridApiKey ||
+      changedFields.emailProvider ||
+      (changedFields.smtpEnabled && updated.smtpEnabled)
+    );
+
+    if (hasEmailConfigChanges && updated.smtpEnabled && this.mailQueueService) {
+      this.mailQueueService.replayFailedDeliveries('AUTO_CONFIG_RECOVERY').catch((err) => {
+        this.logger.warn(`Failed to trigger auto-replay on settings update: ${err?.message}`);
+      });
+    }
+
     return this.sanitizeSettings(updated);
   }
 
@@ -307,6 +334,13 @@ export class SettingsService {
     const templateType = dto.templateType || 'TEST_DELIVERY';
     const result = await this.mailService.sendTestEmail(targetEmail, actor.email, templateType);
 
+    // Self-healing: on verified test email, replay failed retryable queue
+    if (this.mailQueueService) {
+      this.mailQueueService.replayFailedDeliveries('TEST_EMAIL_VERIFIED').catch((err) => {
+        this.logger.warn(`Failed to replay queue on test email success: ${err?.message}`);
+      });
+    }
+
     return {
       message: `Test email (${templateType}) dispatched to ${targetEmail} via ${result.transport}.`,
       transport: result.transport,
@@ -315,23 +349,64 @@ export class SettingsService {
     };
   }
 
+  async listEmailLogs(filter: EmailLogsFilterDto) {
+    if (!this.mailQueueService) {
+      return {
+        summary: {
+          sentCount: 0,
+          retryingCount: 0,
+          failedRetryableCount: 0,
+          failedPermanentCount: 0,
+          totalFailedCount: 0,
+        },
+        items: [],
+        total: 0,
+        limit: filter.limit || 20,
+        offset: filter.offset || 0,
+      };
+    }
+    return this.mailQueueService.listDeliveryLogs(filter);
+  }
+
+  async retryAllFailedEmails() {
+    if (!this.mailQueueService) {
+      return { count: 0 };
+    }
+    return this.mailQueueService.replayFailedDeliveries('ADMIN_MANUAL_RETRY_ALL');
+  }
+
+  async retrySingleEmail(logId: string) {
+    if (!this.mailQueueService) {
+      throw new BadRequestException('Email queue service is not available');
+    }
+    return this.mailQueueService.retrySingleDelivery(logId);
+  }
+
   previewEmail(dto: PreviewEmailDto): PreviewEmailResponseDto {
-    const def = TEMPLATE_DEFINITIONS[dto.templateType];
+    const templateKey = dto.templateType as EmailTemplateKey;
+    const def = TEMPLATE_DEFINITIONS[templateKey];
+    const actorEmail = dto.actorEmail || getAdminActorEmail();
     const sampleVariables: Record<string, unknown> = {
       appName: 'TicketSupport',
       timestamp: new Date().toUTCString(),
       smtpHost: 'smtp.mailgun.org',
       smtpPort: 587,
+      actorEmail,
+      actorName: actorEmail.split('@')[0],
+      triggeredBy: actorEmail,
+      ...dto.variables,
     };
 
     if (def?.availableVariables) {
       for (const item of def.availableVariables) {
-        sampleVariables[item.name] = item.sampleValue;
+        if (sampleVariables[item.name] === undefined) {
+          sampleVariables[item.name] = item.sampleValue;
+        }
       }
     }
 
     const rendered = EnterpriseEmailBuilder.render({
-      templateKey: dto.templateType,
+      templateKey,
       config: dto.template,
       variables: sampleVariables,
     });

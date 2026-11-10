@@ -15,4 +15,9 @@ export interface TestEmailDto {
   toEmail?: string;
   /** Template type to test dispatch. Defaults to TEST_DELIVERY. */
   templateType?: TestEmailDtoTemplateType;
+  /**
+     * Configurable actor email associated with this test dispatch.
+     * @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+     */
+  actorEmail?: string;
 }

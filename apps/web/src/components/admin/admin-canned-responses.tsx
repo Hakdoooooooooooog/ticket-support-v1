@@ -18,6 +18,7 @@ import {
 } from "@lib/helpers";
 import { useState, useMemo } from "react";
 import { useDebounce } from "@hooks/use-debounce";
+import { useAuthStore } from "@store/auth.store";
 import { CannedResponseModal } from "./canned-response-modal";
 import { Plus, RefreshCw, Sparkles } from "lucide-react";
 
@@ -28,6 +29,8 @@ interface AdminCannedResponsesProps {
 export function AdminCannedResponses({
   currentStaffName = "IT Support",
 }: AdminCannedResponsesProps) {
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === "ADMIN";
   const queryClient = useQueryClient();
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -205,15 +208,17 @@ export function AdminCannedResponses({
             />
             Refresh
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleOpenCreate}
-            className="text-xs h-9 font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-200 dark:hover:bg-white dark:text-spruce-950"
-          >
-            <Plus className="size-4 mr-1" />
-            Create template
-          </Button>
+          {isAdmin && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleOpenCreate}
+              className="text-xs h-9 font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-200 dark:hover:bg-white dark:text-spruce-950"
+            >
+              <Plus className="size-4 mr-1" />
+              Create template
+            </Button>
+          )}
         </div>
       </div>
 
@@ -287,50 +292,52 @@ export function AdminCannedResponses({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleStartEdit(template)}
-                      className="h-7 px-2 text-xs text-spruce-600 hover:text-spruce-950 dark:text-spruce-300 dark:hover:text-white"
-                    >
-                      Edit
-                    </Button>
-                    {deleteConfirmId === template.id ? (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          disabled={deleteMutation.isPending}
-                          onClick={() => deleteMutation.mutate(template.id)}
-                          className="h-7 px-2 text-[10px]"
-                        >
-                          Confirm
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteConfirmId(null)}
-                          className="h-7 px-1.5 text-[10px]"
-                        >
-                          ✕
-                        </Button>
-                      </div>
-                    ) : (
+                  {isAdmin && (
+                    <div className="flex items-center gap-1 shrink-0">
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => setDeleteConfirmId(template.id)}
-                        className="h-7 px-2 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-500/10"
+                        onClick={() => handleStartEdit(template)}
+                        className="h-7 px-2 text-xs text-spruce-600 hover:text-spruce-950 dark:text-spruce-300 dark:hover:text-white"
                       >
-                        Delete
+                        Edit
                       </Button>
-                    )}
-                  </div>
+                      {deleteConfirmId === template.id ? (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => deleteMutation.mutate(template.id)}
+                            className="h-7 px-2 text-[10px]"
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteConfirmId(null)}
+                            className="h-7 px-1.5 text-[10px]"
+                          >
+                            ✕
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteConfirmId(template.id)}
+                          className="h-7 px-2 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-500/10"
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </CardHeader>
 
                 <CardContent className="p-3.5 pt-2.5 flex-1 flex flex-col justify-between space-y-2">

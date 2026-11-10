@@ -7,9 +7,10 @@ import {
   MessageBody,
   ConnectedSocket,
 } from '@nestjs/websockets';
-import { Logger } from '@nestjs/common';
+import { Logger, Optional } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
-import { AuthService } from '../auth/auth.service.js';
+import type { AuthService } from '../auth/auth.service.js';
+import { verifyJwtToken } from '../auth/strategies/jwt.strategy.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { RealtimeEnvelope } from './realtime.service.js';
 import { maskEmail } from '../common/interceptors/pii-logging.interceptor.js';
@@ -53,8 +54,8 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   private readonly ticketViewers = new Map<string, Map<string, TicketViewer>>();
 
   constructor(
-    private readonly authService: AuthService,
-    private readonly prisma: PrismaService,
+    @Optional() private readonly authService?: AuthService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   async handleConnection(client: Socket) {
@@ -72,17 +73,21 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         return;
       }
 
-      const decoded = this.authService.verifyJwtToken(rawToken);
+      const decoded = this.authService
+        ? this.authService.verifyJwtToken(rawToken)
+        : verifyJwtToken(rawToken);
       if (!decoded) {
         this.logger.warn(`WS connection rejected: Invalid or expired token (${client.id})`);
         client.disconnect(true);
         return;
       }
 
-      const user = await this.prisma.user.findUnique({
-        where: { id: decoded.sub },
-        select: { id: true, email: true, fullName: true, role: true },
-      });
+      const user = this.prisma
+        ? await this.prisma.user.findUnique({
+            where: { id: decoded.sub },
+            select: { id: true, email: true, fullName: true, role: true },
+          })
+        : { id: decoded.sub, email: decoded.email, fullName: decoded.email, role: decoded.role };
 
       if (!user) {
         this.logger.warn(`WS connection rejected: User not found in DB (${client.id})`);
@@ -129,6 +134,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   ) {
     const user = client.data?.user;
     if (!user || !data?.ticketId) return;
+    if (user.role !== 'ADMIN' && user.role !== 'AGENT') return;
 
     const ticketId = data.ticketId;
     await client.join(`ticket:${ticketId}`);
@@ -176,6 +182,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   ) {
     const user = client.data?.user;
     if (!user || !data?.ticketId) return;
+    if (user.role !== 'ADMIN' && user.role !== 'AGENT') return;
 
     client.to(`ticket:${data.ticketId}`).emit('ticket:typing', {
       ticketId: data.ticketId,

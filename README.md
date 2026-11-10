@@ -1,221 +1,144 @@
-# TicketSupport Platform
+# TicketSupport
 
 *Built by Darenz Jasper Hicap, 2026*
 
-TicketSupport is an all-in-one IT service desk and customer support platform designed to bring order, speed, and accountability to technical operations. It bridges the gap between end users needing technical assistance and IT engineering teams resolving incidents, replacing disorganized support channels with a clear, reliable workflow.
+TicketSupport is a helpdesk platform that connects customers with IT support teams. It organizes incoming requests into trackable tickets with clear ownership, automated assignment, and transparent status updates.
 
 ![TicketSupport IT Service Desk Queue](docs/assets/it-service-desk-queue.jpg)
 
 ---
 
-## Core Feature Showcase
+## Key Features
 
-The IT Service Desk console gives engineering and support teams an operational command center built for rapid incident response, transparency, and collaboration.
-
-### Live Queue Triage & One-Click Claiming
-Support teams monitor active and unassigned incidents with real-time indicators for priority, department categorization, and SLA compliance status. Engineers can claim unassigned tickets with a single click, immediately taking ownership of customer requests without delay.
-
-### Team Workload Balancing
-Managers and team leads can monitor active support capacity across all engineers at a glance. Visual workload summaries show active investigations versus completed resolutions for each team member, preventing burnout and ensuring fair ticket distribution.
-
-### Real-Time Metric Cards & CSAT Quality Tracking
-Key operational indicators stay synchronized live across all browsers without manual refreshes. The console tracks urgent incidents, queue claim states, active investigations, completed cases, and verified 5-star Customer Satisfaction (CSAT) scores.
-
-### Integrated Operational Management
-The console integrates essential service desk utilities into a single sidebar, including pre-written canned response templates, knowledge base article management, global incident outage banners, security audit logs, and Philippine business calendar SLA settings.
+- **Live Ticket Queue**: View and filter active tickets by status, priority, and department. Support agents can claim open tickets with one click.
+- **Fair Auto-Assignment**: Automatically assigns new tickets to available department specialists using round-robin distribution.
+- **Real-Time Updates & Collision Detection**: Uses WebSockets to update queues instantly and show when another agent is already viewing or typing on a ticket.
+- **Philippine SLA Tracking**: Calculates response and resolution deadlines against Philippine working hours (`Asia/Manila`, Mon–Fri 8am–5pm), pausing automatically on holidays, off-hours, and when waiting on customer info.
+- **Asynchronous Email Outbox**: Queues notification emails via BullMQ with automatic retries (up to 5 attempts) and an admin log viewer with single-click retry.
+- **Client-Side File Encryption**: Encrypts and compresses diagnostic screenshots in the browser before upload so sensitive data stays private.
+- **Self-Service Deflection**: Searches knowledge base articles as customers type their ticket title to solve common questions before submission.
+- **Customer Feedback (CSAT)**: Collects 1–5 star ratings on resolved tickets. Rated tickets are locked from reopening to maintain accurate records.
+- **Customer Ticket Cancellation**: Customers can cancel open tickets anytime before work starts, closing the ticket cleanly and skipping surveys.
+- **Bot Defense & Security**: Protects auth forms with Cloudflare Turnstile challenges and locks critical audit logs at the database level.
 
 ---
 
-## Why TicketSupport Was Built
+## How It Works
 
-Technical support teams often struggle when customer inquiries arrive through cluttered shared email inboxes, spreadsheets, or informal chat threads. Important requests get lost in the noise, customers are left waiting without clear status updates, and multiple team members often waste time responding to the same inquiry with conflicting guidance.
-
-TicketSupport was created to eliminate this chaos. It establishes a single source of truth where every customer inquiry becomes a tracked ticket with clear ownership, automated routing, and transparent status progression. Customers always know where their request stands, while support teams gain the structure and visibility needed to resolve issues promptly.
-
----
-
-## How It Was Built
-
-The platform is designed around four architectural pillars that balance user convenience, team productivity, and operational integrity.
-
-### 1. Dedicated Workspaces for Customers and Staff
-Rather than forcing all users into a single confusing interface, TicketSupport separates concerns into two distinct workspaces.
-
-The Customer Portal (`/portal`) gives clients a focused, distraction-free environment to submit requests, search self-help guides, track progress in real time, and rate completed service.
-
-The IT Service Desk Console (`/admin`) equips support engineers and administrators with queue triage tools, automated round-robin dispatch, canned responses, internal collaboration notes, and workload analytics.
-
-### 2. Real-Time Collaboration and Collision Avoidance
-To prevent team members from working against each other, the platform uses bidirectional WebSockets (Socket.IO). Ticket queues, status badges, and notifications update immediately across all connected browsers without manual page refreshes. When an engineer opens a ticket or drafts a response, active presence indicators alert other team members in real time, stopping accidental duplicate replies before they happen.
-
-### 3. Automated Business Rules and Philippine SLA Calendars
-Operational efficiency relies on dependable automation. Incoming tickets are automatically routed to available engineers based on department specialization. Service Level Agreement (SLA) timers track response and resolution targets against official Philippine business hours (`Asia/Manila`, UTC+8, Monday through Friday, 08:00–12:00 and 13:00–17:00). Timers automatically pause outside working hours, during official Philippine public holidays, and whenever a ticket is waiting for customer feedback (`NEEDS_INFO`).
-
-### 4. Privacy, Security, and System Hygiene
-Customer trust depends on data protection. Diagnostic screenshots and files are compressed and encrypted directly in the user's browser before upload, ensuring sensitive error logs remain private during transit and storage. Registration and login forms are protected by Cloudflare Turnstile challenges to block automated spam bots and credential stuffing. At the database level, critical audit logs are permanently locked with PostgreSQL triggers to ensure an untampered historical record of system activity.
+```
+Customer drafts ticket
+   │
+   ├─► Suggested KB articles solve issue? ──► Done (No ticket needed)
+   │
+   ▼
+Ticket created & auto-assigned to specialist
+   │
+   ├─► SLA countdown starts (business hours only)
+   ├─► BullMQ queues email notifications to staff
+   │
+   ▼
+Agent investigates & resolves
+   │
+   ├─► Private internal notes for staff collaboration
+   ├─► Reusable canned responses for quick customer replies
+   │
+   ▼
+Resolution confirmed & CSAT rated
+   │
+   └─► Customer rates 1–5 stars ──► Ticket locked & archived
+```
 
 ---
 
-## How a Support Request Flows
-
-Every customer request moves through a predictable four-stage lifecycle designed for speed, collaboration, and quality assurance.
-
-### Stage 1: Submission & Instant Deflection
-A user begins drafting an inquiry in the Customer Portal (`/portal`). As they type the title and details, the deflection engine searches published knowledge base articles in real time. If a matching article solves the problem, the customer resolves it immediately without creating a ticket. If further assistance is needed, the user attaches diagnostic files (compressed and encrypted client-side) and submits the ticket.
-
-### Stage 2: Automated Dispatch & SLA Timer Activation
-The backend assigns the new ticket to the least-loaded engineer specializing in that department through fair round-robin dispatch. The SLA engine calculates first-response and resolution deadlines strictly against official Philippine business hours (`Asia/Manila`, UTC+8, Monday through Friday, 08:00–12:00 and 13:00–17:00), automatically skipping weekends and official public holidays.
-
-### Stage 3: Collaborative Investigation & Internal Notes
-When the assigned engineer opens the ticket in the IT Service Desk Console (`/admin`), active viewer alerts inform colleagues in real time. The engineer inspects encrypted attachments, consults senior teammates using private staff-only internal notes, and drafts public resolution instructions using pre-written canned response templates.
-
-### Stage 4: Resolution & Customer Satisfaction Rating
-Once the issue is marked resolved, the customer receives an automated email notification with resolution details. The customer reviews the explanation, confirms the solution, and rates the overall experience with a 1 to 5 star Customer Satisfaction (CSAT) review, providing leadership with actionable service quality metrics.
-
----
-
-## Delivering Value to Your Business
-
-TicketSupport translates modern engineering into direct business outcomes:
-
-| Business Need | How TicketSupport Delivers Value |
-|:---|:---|
-| **Faster Response Times** | Smart round-robin dispatch assigns tickets to available department specialists within seconds, removing manual triage bottlenecks. |
-| **Lower Support Ticket Volume** | As customers type their ticket title, the system instantly suggests relevant knowledge base articles, answering common questions before a ticket is submitted. |
-| **Zero Duplicate Agent Work** | Live agent collision detection alerts staff when a colleague is already viewing or answering a ticket, saving hours of redundant effort. |
-| **Accountability & SLA Tracking** | Background monitors evaluate active tickets every minute, dispatching warning alerts at 75% elapsed duration before deadlines slip. |
-| **Private Internal Collaboration** | Support staff can leave private internal notes on tickets to consult senior engineers without exposing sensitive technical discussions to the client. |
-| **Measurable Customer Satisfaction** | Verified 5-star customer satisfaction (CSAT) ratings allow leadership to monitor service quality and identify areas for improvement. |
-
----
-
-## External Integrations & Status
-
-TicketSupport connects with external providers to manage communications and security:
-
-| Integration | Purpose | Operational Status |
-|:---|:---|:---|
-| **Transactional Email (SendGrid v3 & Outbound SMTP)** | Dispatches verification codes, password resets, staff invites, and ticket notifications. Includes an administrative safety toggle and live email template previewer. | Fully Supported & Production Ready |
-| **Cloudflare Turnstile** | Guards sign-in, registration, and recovery endpoints against automated bots and credential abuse. | Fully Supported & Production Ready |
-| **Discord Webhooks** | Outbound incident notifications and SLA breach alerts sent to dedicated team channels. | **Work in Progress / Untested** (Currently experimental and under active development) |
-
----
-
-## Role Permissions Overview
-
-Access is governed through three primary roles to ensure proper data boundaries:
+## Role Permissions
 
 | Capability | Customer | Support Agent | Administrator |
 |:---|:---:|:---:|:---:|
-| Submit support tickets & attach encrypted files | Yes | Yes | Yes |
+| Submit tickets & upload encrypted attachments | Yes | Yes | Yes |
 | View & manage own submitted tickets | Yes | Yes | Yes |
-| Submit ticket follow-up replies | Yes | No | No |
-| Rate resolved tickets (1–5 Star CSAT) | Yes | No | No |
-| Access IT Service Desk Console (`/admin`) | No | Yes | Yes |
-| Claim unassigned tickets & update statuses | No | Yes | Yes |
-| Trigger automated round-robin assignment | No | Yes | Yes |
-| Post public resolution notes with canned templates | No | Yes | Yes |
-| Post staff-only internal notes | No | Yes | Yes |
-| Reassign tickets across engineers | No | No | Yes |
-| Publish, archive, or delete Knowledge Base articles | No | No | Yes |
-| Generate staff invitations (Agent / Admin) | No | No | Yes |
-| Manage global incident & outage banners | No | No | Yes |
-| View & filter security audit logs | No | No | Yes |
-| Configure operational settings, email delivery & bot defense | No | No | Yes |
-| Configure SLA policies & business calendars | No | View Only | Yes |
-| Access reporting dashboards & export CSV data | No | Yes | Yes |
+| Cancel own open tickets | Yes | No | No |
+| Reopen unrated resolved/closed tickets | Yes | No | No |
+| Rate completed tickets (1–5 CSAT) | Yes | No | No |
+| Access staff console (`/admin`) | No | Yes | Yes |
+| Claim unassigned tickets & change status | No | Yes | Yes |
+| Use canned responses in replies | No | Yes | Yes |
+| Post private internal staff notes | No | Yes | Yes |
+| View per-ticket email delivery status & retry | No | Yes | Yes |
+| Manage canned response templates | No | No | Yes |
+| View global email delivery outbox & retry all | No | No | Yes |
+| Reassign tickets across agents | No | No | Yes |
+| Manage knowledge base articles | No | No | Yes |
+| Invite team members | No | No | Yes |
+| Manage incident banners | No | No | Yes |
+| View security audit logs | No | No | Yes |
+| Configure operational settings (SMTP, Turnstile) | No | No | Yes |
+| Configure SLA policies & calendars | No | View Only | Yes |
+| View reports & export ticket CSV | No | Yes | Yes |
+| Set notification preferences (In-app / Email) | Yes | Yes | Yes |
 
 ---
 
-## Technology Stack
+## Tech Stack
 
-The platform is structured as a monorepo managed with Turborepo:
+This project is a monorepo managed with **Turborepo**:
 
-| Layer | Technologies |
-|:---|:---|
-| **Frontend Web App** | Next.js 16 (App Router, React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Socket.IO Client, Radix UI, Lucide Icons, Orval API Client |
-| **Backend API Engine** | NestJS 12 (Node.js ESM), Socket.IO WebSockets, Passport JWT, Prisma ORM 7, Handlebars, SendGrid Web API v3, Cloudflare Turnstile API, Zod |
-| **Database & Cache** | PostgreSQL 16 (relational data & immutable audit logs), Redis 7 (rate limiting & cache) |
-| **Storage Infrastructure** | S3-compatible Object Storage (MinIO) for encrypted diagnostic attachments |
-| **Testing & Quality** | Vitest 4, Supertest, ESLint 9, Oxlint, strict TypeScript compiler |
+- **Frontend (`apps/web`)**: Next.js 16 (React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Zustand 5, Socket.IO Client, Orval.
+- **Backend (`apps/api`)**: NestJS 12 (Node ESM), Prisma ORM 7, PostgreSQL 16, BullMQ 5, Redis 7, Socket.IO, Nodemailer, Cloudflare Turnstile, Zod.
+- **Storage**: MinIO / S3-compatible storage for encrypted attachments.
+- **Testing**: Vitest 4, Supertest, Playwright MCP end-to-end stress testing.
 
 ---
 
-## Quick Start Guide
+## Quick Start
 
-Follow these numbered steps to run TicketSupport locally for development or evaluation.
+### 1. Prerequisites
+- **Node.js**: v20 or higher
+- **npm**: v10 or higher
+- **Docker Desktop**: for PostgreSQL, Redis, and MinIO
 
-### 1. Check Prerequisites
-Ensure your local workstation has the required runtimes and tooling installed: Node.js version 20 or higher, npm version 10 or higher, and Docker Desktop for running PostgreSQL 16, Redis 7, and MinIO storage.
-
-### 2. Configure Environment Variables
-Copy the sample environment configuration file into the project root:
-
+### 2. Setup Environment
 ```bash
 cp .env.example .env
 ```
 
-The default values in `.env.example` work out of the box with the local Docker containers.
-
-### 3. Start Local Container Services
-Launch the background PostgreSQL database, Redis cache, and MinIO object storage services using Docker Compose:
-
+### 3. Start Database, Redis & Storage
 ```bash
 docker compose up -d
 ```
 
-### 4. Install Dependencies & Seed the Database
-Install all monorepo packages, run database migrations, and seed default demonstration accounts, SLA policies, and Philippine business calendars:
-
+### 4. Install Dependencies & Seed
 ```bash
-# Install dependencies across all workspaces
 npm install
-
-# Apply database schema and seed initial records
 npm run db:setup
-
-# Generate typed frontend API client hooks
 npm run codegen
 ```
 
-### 5. Launch the Development Servers
-Start both the Next.js frontend and NestJS backend concurrently:
-
+### 5. Start Development Servers
 ```bash
 npm run dev
 ```
 
-Once running, access the services in your browser:
-1. Customer Support Portal & Staff Login: [http://localhost:3000](http://localhost:3000)
-2. Backend API Service: [http://localhost:3001](http://localhost:3001)
-3. Interactive Swagger API Documentation: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
+- **Web App**: [http://localhost:3000](http://localhost:3000)
+- **API Server**: [http://localhost:3001](http://localhost:3001)
+- **Swagger Docs**: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
 
-### 6. Test with Seeded Demonstration Accounts
-The database setup script initializes demonstration accounts to test all platform roles immediately. By default, `seed.local.json` files are excluded from version control (`.gitignore`) so local test passwords are never committed to public repositories.
+### Default Test Accounts
 
-You can customize seed accounts in two ways:
-1. Define custom credentials in your root `.env` file using `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_AGENT_*`, and `SEED_CUSTOMER_*`.
-2. Configure a local `apps/api/seed.local.json` file. The database seeder reads this file automatically during `npm run db:setup`.
+| Role | Email | Password | URL |
+|:---|:---|:---|:---|
+| **Administrator** | `admin@ticketsupport.local` | `LocalDevAdminPassword123!` | `/admin` |
+| **Support Agent** | `agent@ticketsupport.local` | `LocalDevAgentPassword123!` | `/admin` |
+| **Customer** | `customer@ticketsupport.local` | `LocalDevCustomerPassword123!` | `/portal` |
 
-If neither `.env` overrides nor an `apps/api/seed.local.json` file are provided on a fresh clone, the database setup script automatically seeds these safe default accounts:
-
-| Role | Account Name | Email | Default Password | Primary Interface & Capabilities |
-|:---|:---|:---|:---|:---|
-| **Administrator** | Alex Rivera | `admin@ticketsupport.local` | `LocalDevAdminPassword123!` | `/admin` (Manage SLA policies, team invites, audit logs, and settings) |
-| **Support Engineer** | Sam Chen | `agent@ticketsupport.local` | `LocalDevAgentPassword123!` | `/admin` (Queue triage, claim tickets, canned replies, internal notes) |
-| **Customer** | Jane Doe | `customer@ticketsupport.local` | `LocalDevCustomerPassword123!` | `/portal` (Ticket drafting, self-service deflection, tracking, CSAT rating) |
-
-### 7. Verify with Tests
-Run the automated test suites and compiler checks across all workspaces:
-
+### 6. Run Tests
 ```bash
-# Run unit and integration tests
+# Unit & integration tests
 npm test
 
-# Run TypeScript compiler checks across all workspaces
+# TypeScript checks
 npm run typecheck
 
-# Run linting
+# Linting
 npm run lint
 ```
 
@@ -223,6 +146,4 @@ npm run lint
 
 ## License
 
-This project is protected by a proprietary, source-available license. The codebase is publicly viewable for portfolio demonstration, educational, and architectural review purposes only. The copyright holder (**Darenz Jasper Hicap**) retains the sole and exclusive right to market, monetize, commercialize, or offer this platform as a service. Unauthorized copying, commercial deployment, marketing, or redistribution of this software is strictly prohibited.
-
-For complete terms and conditions, please see the [LICENSE](LICENSE) file.
+Proprietary, source-available license. The codebase is publicly viewable for portfolio demonstration and architectural review only. Commercial deployment, redistribution, or offering this software as a service is strictly reserved by the copyright holder (**Darenz Jasper Hicap**). See [LICENSE](LICENSE) for details.

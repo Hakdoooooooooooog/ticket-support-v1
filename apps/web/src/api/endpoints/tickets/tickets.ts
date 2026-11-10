@@ -1265,3 +1265,258 @@ export const useTicketsControllerSubmitCsat = <TError = void,
       > => {
       return useMutation(getTicketsControllerSubmitCsatMutationOptions(options), queryClient);
     }
+    /**
+ * @summary List recent email delivery statuses for a ticket (Staff only)
+ */
+export const ticketsControllerGetEmailLogs = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/tickets/${id}/email-logs`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getTicketsControllerGetEmailLogsQueryKey = (id: string,) => {
+    return [
+    `/tickets/${id}/email-logs`
+    ] as const;
+    }
+
+
+export const getTicketsControllerGetEmailLogsQueryOptions = <TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTicketsControllerGetEmailLogsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>> = ({ signal }) => ticketsControllerGetEmailLogs(id, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TicketsControllerGetEmailLogsQueryResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>>
+export type TicketsControllerGetEmailLogsQueryError = void
+
+
+export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List recent email delivery statuses for a ticket (Staff only)
+ */
+
+export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTicketsControllerGetEmailLogsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary List recent email delivery statuses for a ticket (Staff only)
+ */
+export const prefetchTicketsControllerGetEmailLogsQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ queryClient: QueryClient, id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getTicketsControllerGetEmailLogsQueryOptions(id,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useTicketsControllerGetEmailLogs} query
+ */
+export const invalidateTicketsControllerGetEmailLogs = async (
+ queryClient: QueryClient, id: string, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getTicketsControllerGetEmailLogsQueryKey(id) }, options);
+
+  return queryClient;
+}
+
+/**
+ * @summary List recent email delivery statuses for a ticket (Staff only)
+ */
+export const useSetTicketsControllerGetEmailLogsQueryData = () => {
+  const queryClient = useQueryClient();
+  return (id: string,updater: Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>> | undefined | ((old: Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>> | undefined) => Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>>({ exact: $exactMatch, queryKey: getTicketsControllerGetEmailLogsQueryKey(id) }, updater);
+  };
+}
+
+/**
+ * @summary List recent email delivery statuses for a ticket (Staff only)
+ */
+export const useGetTicketsControllerGetEmailLogsQueryData = () => {
+  const queryClient = useQueryClient();
+  return (id: string,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>>(getTicketsControllerGetEmailLogsQueryKey(id));
+}
+
+
+export const getTicketsControllerGetEmailLogsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTicketsControllerGetEmailLogsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>> = ({ signal }) => ticketsControllerGetEmailLogs(id, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type TicketsControllerGetEmailLogsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>>
+export type TicketsControllerGetEmailLogsSuspenseQueryError = void
+
+
+export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List recent email delivery statuses for a ticket (Staff only)
+ */
+
+export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
+ id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTicketsControllerGetEmailLogsSuspenseQueryOptions(id,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Retry a failed outbound email notification for a ticket (Staff only)
+ */
+export const ticketsControllerRetryEmailLog = (
+    id: string,
+    logId: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/tickets/${id}/email-logs/${logId}/retry`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getTicketsControllerRetryEmailLogMutationKey = () => ['ticketsControllerRetryEmailLog'] as const;
+
+export const getTicketsControllerRetryEmailLogMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerRetryEmailLog>>, TError,TicketsControllerRetryEmailLogMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerRetryEmailLog>>, TError,TicketsControllerRetryEmailLogMutationVariables, TContext> => {
+
+const mutationKey = getTicketsControllerRetryEmailLogMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ticketsControllerRetryEmailLog>>, TicketsControllerRetryEmailLogMutationVariables> = (props) => {
+          const {id,logId} = props ?? {};
+
+          return  ticketsControllerRetryEmailLog(id,logId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TicketsControllerRetryEmailLogMutationResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerRetryEmailLog>>>
+
+    export type TicketsControllerRetryEmailLogMutationError = void
+    export type TicketsControllerRetryEmailLogMutationVariables = {id: string;logId: string}
+
+    /**
+ * @summary Retry a failed outbound email notification for a ticket (Staff only)
+ */
+export const useTicketsControllerRetryEmailLog = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerRetryEmailLog>>, TError,TicketsControllerRetryEmailLogMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof ticketsControllerRetryEmailLog>>,
+        TError,
+        TicketsControllerRetryEmailLogMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTicketsControllerRetryEmailLogMutationOptions(options), queryClient);
+    }

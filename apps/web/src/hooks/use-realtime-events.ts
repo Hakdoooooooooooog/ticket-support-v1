@@ -16,6 +16,7 @@ export interface RealtimeMessage {
     | 'COMMENT_ADDED'
     | 'CSAT_SUBMITTED'
     | 'NOTIFICATION'
+    | 'EMAIL_DELIVERY_UPDATED'
     | 'HEARTBEAT';
   payload: any;
   timestamp: string;
@@ -28,6 +29,7 @@ export interface UseRealtimeEventsOptions {
   onCommentAdded?: (payload: any) => void;
   onCsatSubmitted?: (payload: any) => void;
   onNotification?: (payload: any) => void;
+  onEmailDeliveryUpdated?: (payload: any) => void;
 }
 
 /**
@@ -57,6 +59,8 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
 
     const onConnect = () => {
       setStatus('connected');
+      queryClient.invalidateQueries({ queryKey: ['tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     };
 
     const onDisconnect = () => {
@@ -130,6 +134,22 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
         case 'NOTIFICATION': {
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
           optionsRef.current.onNotification?.(envelope.payload);
+          break;
+        }
+
+        case 'EMAIL_DELIVERY_UPDATED': {
+          queryClient.invalidateQueries({
+            queryKey: ['/settings/operational/email-logs'],
+            refetchType: 'active',
+          });
+          const targetTicketId = envelope.payload?.ticketId;
+          if (targetTicketId) {
+            queryClient.invalidateQueries({
+              queryKey: [`/tickets/${targetTicketId}/email-logs`],
+              refetchType: 'active',
+            });
+          }
+          optionsRef.current.onEmailDeliveryUpdated?.(envelope.payload);
           break;
         }
       }

@@ -20,6 +20,8 @@ for (const envPath of possibleEnvPaths) {
 }
 
 import { NestFactory } from '@nestjs/core';
+import { ExpressAdapter } from '@nestjs/platform-express';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';
 import helmet from 'helmet';
@@ -35,7 +37,8 @@ async function bootstrap() {
     throw new Error('JWT_SECRET environment variable is required and must be at least 32 characters');
   }
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, new ExpressAdapter() as any);
+  app.useWebSocketAdapter(new IoAdapter(app));
 
   // Trust proxy headers behind load balancers / reverse proxies
   const expressApp = app.getHttpAdapter().getInstance();
@@ -92,17 +95,18 @@ async function bootstrap() {
       .addBearerAuth()
       .build();
 
-    const document = SwaggerModule.createDocument(app, config);
+    const document = SwaggerModule.createDocument(app as any, config);
     cleanupOpenApiDoc(document);
     document.openapi = '3.1.0';
 
-    SwaggerModule.setup('api/docs', app, document, {
+    SwaggerModule.setup('api/docs', app as any, document, {
       jsonDocumentUrl: 'api-json',
     });
   }
 
   const port = process.env.PORT ?? 3001;
   await app.listen(port);
+  // Outbound email pipeline & IoAdapter initialized
   console.log(`Backend API is running on: http://localhost:${port}`);
   if (process.env.NODE_ENV !== 'production') {
     console.log(`Swagger OpenAPI documentation: http://localhost:${port}/api/docs`);

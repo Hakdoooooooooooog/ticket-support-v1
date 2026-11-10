@@ -1,0 +1,481 @@
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { PrismaService } from '../database/prisma.service.js';
+import { MailService } from './mail.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import {
+  EmailTemplateKey,
+} from './templates/email-template.types.js';
+import { EnterpriseEmailBuilder } from './templates/enterprise-email-builder.js';
+
+export interface EnqueueEmailParams {
+  recipientEmail: string;
+  templateKey: EmailTemplateKey;
+  variables: Record<string, unknown>;
+  userId?: string | null;
+  ticketId?: string | null;
+  notificationId?: string | null;
+}
+
+export interface EmailLogsFilterDto {
+  status?: string;
+  limit?: number;
+  offset?: number;
+  search?: string;
+}
+
+@Injectable()
+export class MailQueueService {
+  private readonly logger = new Logger(MailQueueService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+    @Optional() @InjectQueue('email-delivery') private readonly emailQueue?: Queue,
+    @Optional() private readonly realtimeService?: RealtimeService,
+    @Optional() private readonly auditService?: AuditService,
+  ) {}
+
+  /**
+   * Classifies email errors into transient (soft bounce / retryable) vs permanent (hard bounce / non-retryable)
+   */
+  classifyEmailError(err: any): { isRetryable: boolean; reason: string } {
+    const rawMsg = err?.message || String(err || 'Unknown error');
+    const msg = rawMsg.toLowerCase();
+    const code = err?.responseCode || err?.code;
+
+    // Hard bounces and permanent non-retryable recipient/syntax errors
+    if (
+      code === 550 ||
+      code === 551 ||
+      code === 552 ||
+      code === 553 ||
+      code === 554 ||
+      msg.includes('user not found') ||
+      msg.includes('invalid recipient') ||
+      msg.includes('recipient rejected') ||
+      msg.includes('mailbox unavailable') ||
+      (msg.includes('sender address') && msg.includes('invalid')) ||
+      msg.includes('blocked in production to protect internal network')
+    ) {
+      return { isRetryable: false, reason: rawMsg };
+    }
+
+    // Transient network, timeout, rate-limit, or temporary SMTP 4xx/5xx errors
+    return { isRetryable: true, reason: rawMsg };
+  }
+
+  /**
+   * Enqueues an email into PostgreSQL outbox and dispatches to BullMQ queue
+   */
+  async enqueueEmail(params: EnqueueEmailParams) {
+    try {
+      const config = await this.mailService.getSmtpConfig();
+      const templateConfig = config.emailTemplates?.[params.templateKey];
+
+      // Pre-render template for durable outbox storage and previewing
+      const rendered = EnterpriseEmailBuilder.render({
+        templateKey: params.templateKey,
+        config: templateConfig,
+        variables: params.variables,
+      });
+
+      const log = await this.prisma.emailDeliveryLog.create({
+        data: {
+          userId: params.userId || null,
+          ticketId: params.ticketId || null,
+          notificationId: params.notificationId || null,
+          recipientEmail: params.recipientEmail,
+          templateKey: params.templateKey,
+          subject: rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
+          variables: params.variables as any,
+          status: 'QUEUED',
+          isRetryable: true,
+          attemptsMade: 0,
+          maxAttempts: 5,
+        },
+      });
+
+      this.emitRealtimeUpdate({
+        logId: log.id,
+        ticketId: log.ticketId,
+        status: 'QUEUED',
+        recipientEmail: log.recipientEmail,
+      });
+
+      if (this.emailQueue) {
+        try {
+          const job = await this.emailQueue.add(
+            'send-email',
+            { logId: log.id },
+            {
+              attempts: 5,
+              backoff: {
+                type: 'exponential',
+                delay: 3000,
+              },
+              removeOnComplete: 100,
+              removeOnFail: 250,
+            },
+          );
+
+          if (job?.id) {
+            await this.prisma.emailDeliveryLog.update({
+              where: { id: log.id },
+              data: { jobId: String(job.id) },
+            });
+          }
+          return log;
+        } catch (queueErr: any) {
+          this.logger.warn(
+            `Failed to enqueue email to BullMQ Redis queue: ${queueErr?.message}. Falling back to direct dispatch.`,
+          );
+        }
+      }
+
+      // Direct fallback if queue is not available (e.g. testing or redis offline)
+      await this.processDirectly(log.id);
+      return log;
+    } catch (err: any) {
+      this.logger.error(`Failed to register email outbox delivery: ${err?.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Direct execution fallback when BullMQ is bypassed or offline
+   */
+  async processDirectly(logId: string): Promise<void> {
+    const log = await this.prisma.emailDeliveryLog.findUnique({
+      where: { id: logId },
+    });
+    if (!log) return;
+
+    const processingUpdated = await this.safeUpdateLog(logId, {
+      status: 'PROCESSING',
+      attemptsMade: log.attemptsMade + 1,
+    });
+    if (!processingUpdated) return;
+
+    try {
+      const result = await this.mailService.sendMail({
+        to: log.recipientEmail,
+        subject: log.subject,
+        text: log.text || '',
+        html: log.html || undefined,
+        strictThrow: true,
+      });
+
+      await this.safeUpdateLog(logId, {
+        status: 'SENT',
+        transport: result.transport,
+        messageId: result.messageId || null,
+        sentAt: new Date(),
+        lastError: null,
+      });
+
+      this.emitRealtimeUpdate({
+        logId: log.id,
+        ticketId: log.ticketId,
+        status: 'SENT',
+        recipientEmail: log.recipientEmail,
+      });
+    } catch (err: any) {
+      const { isRetryable, reason } = this.classifyEmailError(err);
+      await this.safeUpdateLog(logId, {
+        status: 'FAILED',
+        isRetryable,
+        lastError: reason,
+      });
+
+      this.emitRealtimeUpdate({
+        logId: log.id,
+        ticketId: log.ticketId,
+        status: 'FAILED',
+        recipientEmail: log.recipientEmail,
+      });
+    }
+  }
+
+  /**
+   * Replays failed retryable deliveries (e.g. on SMTP settings save or manual 'Retry All')
+   */
+  async replayFailedDeliveries(triggerReason = 'MANUAL_TRIGGER'): Promise<{ count: number }> {
+    const since = new Date(Date.now() - 72 * 60 * 60 * 1000); // 72h window
+    const failedLogs = await this.prisma.emailDeliveryLog.findMany({
+      where: {
+        status: 'FAILED',
+        isRetryable: true,
+        createdAt: { gte: since },
+      },
+      take: 200,
+    });
+
+    if (failedLogs.length === 0) {
+      return { count: 0 };
+    }
+
+    this.logger.log(
+      `Replaying ${failedLogs.length} failed email deliveries (Trigger: ${triggerReason})...`,
+    );
+
+    let replayed = 0;
+    for (const item of failedLogs) {
+      await this.prisma.emailDeliveryLog.update({
+        where: { id: item.id },
+        data: {
+          status: 'QUEUED',
+          attemptsMade: 0,
+          lastError: null,
+          nextRetryAt: null,
+        },
+      });
+
+      if (this.emailQueue) {
+        try {
+          const job = await this.emailQueue.add(
+            'send-email',
+            { logId: item.id },
+            {
+              attempts: 5,
+              backoff: { type: 'exponential', delay: 3000 },
+              removeOnComplete: 100,
+              removeOnFail: 250,
+            },
+          );
+          if (job?.id) {
+            await this.prisma.emailDeliveryLog.update({
+              where: { id: item.id },
+              data: { jobId: String(job.id) },
+            });
+          }
+        } catch {
+          await this.processDirectly(item.id);
+        }
+      } else {
+        await this.processDirectly(item.id);
+      }
+      replayed++;
+    }
+
+    this.emitRealtimeUpdate({
+      action: 'REPLAY_ALL',
+      count: replayed,
+    });
+
+    return { count: replayed };
+  }
+
+  /**
+   * Manually retries a single failed delivery
+   */
+  async retrySingleDelivery(logId: string) {
+    const log = await this.prisma.emailDeliveryLog.findUnique({
+      where: { id: logId },
+    });
+    if (!log) {
+      throw new NotFoundException(`Email delivery record ${logId} not found`);
+    }
+
+    const updated = await this.prisma.emailDeliveryLog.update({
+      where: { id: logId },
+      data: {
+        status: 'QUEUED',
+        isRetryable: true,
+        attemptsMade: 0,
+        lastError: null,
+        nextRetryAt: null,
+      },
+    });
+
+    if (this.emailQueue) {
+      try {
+        const job = await this.emailQueue.add(
+          'send-email',
+          { logId: updated.id },
+          {
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 3000 },
+            removeOnComplete: 100,
+            removeOnFail: 250,
+          },
+        );
+        if (job?.id) {
+          await this.prisma.emailDeliveryLog.update({
+            where: { id: updated.id },
+            data: { jobId: String(job.id) },
+          });
+        }
+      } catch {
+        await this.processDirectly(updated.id);
+      }
+    } else {
+      await this.processDirectly(updated.id);
+    }
+
+    this.emitRealtimeUpdate({
+      logId: updated.id,
+      ticketId: updated.ticketId,
+      status: 'QUEUED',
+      recipientEmail: updated.recipientEmail,
+    });
+
+    return updated;
+  }
+
+  /**
+   * Query outbox logs with counters for Admin Operational Console
+   */
+  async listDeliveryLogs(filter: EmailLogsFilterDto) {
+    const limit = Math.min(Math.max(filter.limit || 20, 1), 100);
+    const offset = Math.max(filter.offset || 0, 0);
+
+    const where: any = {};
+    if (filter.status && filter.status !== 'ALL') {
+      if (filter.status === 'FAILED') {
+        where.status = 'FAILED';
+      } else if (filter.status === 'RETRYING') {
+        where.status = { in: ['QUEUED', 'PROCESSING', 'RETRYING'] };
+      } else {
+        where.status = filter.status;
+      }
+    }
+
+    if (filter.search?.trim()) {
+      const search = filter.search.trim();
+      where.OR = [
+        { recipientEmail: { contains: search, mode: 'insensitive' } },
+        { subject: { contains: search, mode: 'insensitive' } },
+        { templateKey: { contains: search, mode: 'insensitive' } },
+        { ticketId: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [items, total, sentCount, retryingCount, failedRetryableCount, failedPermanentCount] =
+      await Promise.all([
+        this.prisma.emailDeliveryLog.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip: offset,
+          take: limit,
+        }),
+        this.prisma.emailDeliveryLog.count({ where }),
+        this.prisma.emailDeliveryLog.count({ where: { status: 'SENT' } }),
+        this.prisma.emailDeliveryLog.count({
+          where: { status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] } },
+        }),
+        this.prisma.emailDeliveryLog.count({
+          where: { status: 'FAILED', isRetryable: true },
+        }),
+        this.prisma.emailDeliveryLog.count({
+          where: { status: 'FAILED', isRetryable: false },
+        }),
+      ]);
+
+    return {
+      summary: {
+        sentCount,
+        retryingCount,
+        failedRetryableCount,
+        failedPermanentCount,
+        totalFailedCount: failedRetryableCount + failedPermanentCount,
+      },
+      items: items.map((item) => this.mapDeliveryLogItem(item)),
+      total,
+      limit,
+      offset,
+    };
+  }
+
+  /**
+   * Query email deliveries for a specific ticket (Staff inspection)
+   */
+  async getTicketDeliveryLogs(ticketId: string) {
+    const logs = await this.prisma.emailDeliveryLog.findMany({
+      where: { ticketId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+    return logs.map((log) => this.mapDeliveryLogItem(log));
+  }
+
+  private mapDeliveryLogItem(log: any) {
+    if (!log) return log;
+    return {
+      ...log,
+      attempts: log.attemptsMade ?? log.attempts ?? 0,
+      attemptsMade: log.attemptsMade ?? log.attempts ?? 0,
+    };
+  }
+
+  private async safeUpdateLog(
+    logId: string,
+    data: Parameters<PrismaService['emailDeliveryLog']['update']>[0]['data'],
+  ): Promise<boolean> {
+    try {
+      await this.prisma.emailDeliveryLog.update({
+        where: { id: logId },
+        data,
+      });
+      return true;
+    } catch (err: any) {
+      if (err?.code === 'P2025' || err?.message?.includes('Record to update not found')) {
+        this.logger.warn(`Email delivery log ${logId} was removed before status update could be recorded.`);
+        return false;
+      }
+      this.logger.error(`Failed to update email delivery log ${logId}: ${err?.message}`);
+      return false;
+    }
+  }
+
+  /**
+   * Daily midnight cleanup: Prunes sent/suppressed logs after 7d and failed logs after 30d
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  async pruneOldDeliveryLogs() {
+    try {
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+      const [prunedSent, prunedFailed] = await Promise.all([
+        this.prisma.emailDeliveryLog.deleteMany({
+          where: {
+            status: { in: ['SENT', 'SUPPRESSED'] },
+            createdAt: { lt: sevenDaysAgo },
+          },
+        }),
+        this.prisma.emailDeliveryLog.deleteMany({
+          where: {
+            status: 'FAILED',
+            createdAt: { lt: thirtyDaysAgo },
+          },
+        }),
+      ]);
+
+      this.logger.log(
+        `Pruned email outbox logs: ${prunedSent.count} sent (>7d), ${prunedFailed.count} failed (>30d).`,
+      );
+    } catch (err: any) {
+      this.logger.error(`Failed to prune old delivery logs: ${err?.message}`);
+    }
+  }
+
+  private emitRealtimeUpdate(payload: Record<string, unknown>) {
+    if (this.realtimeService) {
+      const recipientRoles: Array<'ADMIN' | 'AGENT'> = payload.ticketId
+        ? ['ADMIN', 'AGENT']
+        : ['ADMIN'];
+
+      this.realtimeService.emit({
+        type: 'EMAIL_DELIVERY_UPDATED',
+        recipientRoles,
+        payload,
+      });
+    }
+  }
+}

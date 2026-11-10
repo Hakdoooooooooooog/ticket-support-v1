@@ -23,6 +23,7 @@ export interface RenderedEmailOutput {
 export class EnterpriseEmailBuilder {
   /**
    * Safe HTML Sanitizer configuration for email bodies.
+   * Restricts tags, schemes, and inline CSS styles to prevent injection or tracking.
    */
   private static sanitizeBodyHtml(rawHtml: string): string {
     return sanitizeHtml(rawHtml, {
@@ -56,6 +57,22 @@ export class EnterpriseEmailBuilder {
         a: ['href', 'title', 'target', 'rel'],
         '*': ['style', 'class'],
       },
+      allowedStyles: {
+        '*': {
+          color: [/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, /^rgb\(/, /^rgba\(/],
+          'background-color': [/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, /^rgb\(/, /^rgba\(/],
+          'font-weight': [/^\d+$/, /^bold$/, /^normal$/],
+          'font-style': [/^italic$/, /^normal$/],
+          'text-decoration': [/^underline$/, /^none$/, /^line-through$/],
+          'text-align': [/^left$/, /^center$/, /^right$/, /^justify$/],
+          'line-height': [/^\d+(\.\d+)?(px|em|rem|%)?$/],
+          'font-size': [/^\d+(px|em|rem|pt)?$/],
+          margin: [/^[-\d\s\w.%]+$/],
+          padding: [/^[-\d\s\w.%]+$/],
+          border: [/^[-\d\s\w.%#]+$/],
+          'border-radius': [/^\d+(px|em|rem|%)?$/],
+        },
+      },
       allowedSchemes: ['http', 'https', 'mailto'],
       transformTags: {
         a: (tagName, attribs) => ({
@@ -76,11 +93,9 @@ export class EnterpriseEmailBuilder {
    */
   private static formatTextToHtml(text: string): string {
     if (!text) return '';
-    // If the text contains explicit HTML tags, sanitize with allowlist
     const hasHtmlTags = /<[a-z][\s\S]*>/i.test(text);
     if (hasHtmlTags) {
       const sanitized = this.sanitizeBodyHtml(text);
-      // If the body contains no block-level layout elements, preserve newlines as paragraphs
       if (!/<(p|div|table|ul|ol|h[1-6]|blockquote)\b/i.test(sanitized)) {
         return sanitized
           .split(/\n{2,}/)
@@ -89,7 +104,6 @@ export class EnterpriseEmailBuilder {
       }
       return sanitized;
     }
-    // Text has already been safely escaped by Handlebars. Convert newlines to paragraphs and breaks.
     return text
       .split(/\n{2,}/)
       .map((paragraph) => `<p style="margin: 0 0 12px 0; line-height: 1.6;">${paragraph.replace(/\n/g, '<br/>')}</p>`)
@@ -97,20 +111,20 @@ export class EnterpriseEmailBuilder {
   }
 
   /**
-   * Safe Handlebars compiler helper that gracefully falls back to default template on syntax error
+   * Safe Handlebars compiler helper that gracefully falls back to default template on syntax error.
    */
   private static safeCompile(
     templateStr: string,
     fallbackStr: string,
     context: Record<string, unknown>,
+    noEscape = false,
   ): string {
     try {
-      const template = Handlebars.compile(templateStr, { noEscape: false });
+      const template = Handlebars.compile(templateStr, { noEscape });
       return template(context).trim();
     } catch {
-      // Graceful fallback to default template when custom template has syntax error
       try {
-        const fallback = Handlebars.compile(fallbackStr, { noEscape: false });
+        const fallback = Handlebars.compile(fallbackStr, { noEscape });
         return fallback(context).trim();
       } catch {
         return fallbackStr;
@@ -123,9 +137,10 @@ export class EnterpriseEmailBuilder {
    */
   public static render(params: RenderEmailParams): RenderedEmailOutput {
     const { templateKey, config, variables } = params;
-    const def: TemplateDefinition = TEMPLATE_DEFINITIONS[templateKey];
+    const def: TemplateDefinition =
+      TEMPLATE_DEFINITIONS[templateKey] || TEMPLATE_DEFINITIONS.TEST_DELIVERY;
 
-    // Merge template configuration with defaults (type-safe extraction)
+    // Merge template configuration with defaults
     const effectiveSubjectTpl =
       typeof config?.subject === 'string' && config.subject.trim()
         ? config.subject.trim()
@@ -143,17 +158,16 @@ export class EnterpriseEmailBuilder {
         ? config.footerNote.trim()
         : def.defaultFooterNote;
 
-    // Strict validation of accent color (must be valid 3/6 hex code to prevent CSS injection)
     const rawAccent = typeof config?.accentColor === 'string' ? config.accentColor.trim() : '';
     const effectiveAccentColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawAccent)
       ? rawAccent
       : def.defaultAccentColor;
 
-    // Inject sensible system defaults for all known variables to prevent empty/awkward gaps
     const defaultVariables: Record<string, unknown> = {
       appName: 'TicketSupport',
       timestamp: new Date().toUTCString(),
       fullName: 'Valued User',
+      recipientName: 'Valued User',
       code: '------',
       expiresInMinutes: 15,
       role: 'Staff Member',
@@ -163,7 +177,16 @@ export class EnterpriseEmailBuilder {
       expiresInDays: 7,
       smtpHost: 'Active Mail Transport',
       smtpPort: 587,
-      triggeredBy: 'admin@ticketsupport.local',
+      triggeredBy: String(process.env.ADMIN_ACTOR_EMAIL || process.env.ACTOR_EMAIL || 'admin@ticketsupport.local'),
+      ticketId: 'TCK-1001',
+      ticketTitle: 'Support Request',
+      ticketStatus: 'OPEN',
+      ticketPriority: 'MEDIUM',
+      ticketDepartment: 'Technical Support',
+      actorName: 'Support Team',
+      messageSnippet: 'Your request has been received.',
+      ticketUrl: 'http://localhost:3000/portal',
+      slaDeadline: 'Within SLA window',
     };
 
     const context: Record<string, unknown> = { ...defaultVariables };
@@ -173,20 +196,25 @@ export class EnterpriseEmailBuilder {
       }
     }
 
-    // 1. Compile Subject via Handlebars with auto-escaping & safe fallback
-    const renderedSubject = this.safeCompile(effectiveSubjectTpl, def.defaultSubject, context);
+    // 1. Compile Subject (noEscape = true to prevent &amp;#x27; in email subject header, strip CRLF)
+    const renderedSubject = this.safeCompile(
+      effectiveSubjectTpl,
+      def.defaultSubject,
+      context,
+      true,
+    ).replace(/[\r\n]+/g, ' ').trim();
 
-    // 2. Compile Headline via Handlebars
-    const renderedHeadline = this.safeCompile(effectiveHeadlineTpl, def.defaultHeadline, context);
+    // 2. Compile Headline (escaped by Handlebars)
+    const renderedHeadline = this.safeCompile(effectiveHeadlineTpl, def.defaultHeadline, context, false);
 
-    // 3. Compile Body via Handlebars
-    const interpolatedBody = this.safeCompile(effectiveBodyTpl, def.defaultBody, context);
+    // 3. Compile Body
+    const interpolatedBody = this.safeCompile(effectiveBodyTpl, def.defaultBody, context, false);
     const formattedBodyHtml = this.formatTextToHtml(interpolatedBody);
 
     // 4. Compile Footer Note
-    const renderedFooterNote = this.safeCompile(effectiveFooterNoteTpl, def.defaultFooterNote, context);
+    const renderedFooterNote = this.safeCompile(effectiveFooterNoteTpl, def.defaultFooterNote, context, false);
 
-    // 5. Render specialized interactive feature block based on templateKey
+    // 5. Render feature block
     const featureBlock = this.renderFeatureBlock(templateKey, context, effectiveAccentColor);
 
     // 6. Category badge label
@@ -262,20 +290,16 @@ export class EnterpriseEmailBuilder {
   </style>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
-  <!-- Outer Wrapper Table -->
   <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="outer-table" style="background-color: #f1f5f9; width: 100%; margin: 0; padding: 32px 12px;">
     <tr>
       <td align="center" valign="top">
-        <!-- Main Card Container -->
         <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="email-container" style="max-width: 580px; width: 100%; background-color: #ffffff; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0;">
           
-          <!-- Gradient Brand Header -->
           <tr>
             <td class="email-header" style="background: linear-gradient(135deg, #042f2e 0%, ${effectiveAccentColor} 100%); padding: 26px 32px; text-align: left;">
               <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" class="email-header-table">
                 <tr>
                   <td class="email-header-brand-td" valign="middle">
-                    <!-- Brand Mark -->
                     <div style="font-size: 21px; font-weight: 800; letter-spacing: -0.4px; color: #ffffff; display: inline-block;">
                       Ticket<span style="color: #2dd4bf;">Support</span>
                     </div>
@@ -284,7 +308,6 @@ export class EnterpriseEmailBuilder {
                     </div>
                   </td>
                   <td class="email-header-badge-td" align="right" valign="middle">
-                    <!-- Category Badge -->
                     <span style="display: inline-block; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; padding: 4px 10px; border-radius: 9999px; white-space: nowrap;">
                       ${Handlebars.escapeExpression(badgeLabel)}
                     </span>
@@ -294,30 +317,26 @@ export class EnterpriseEmailBuilder {
             </td>
           </tr>
 
-          <!-- Body Content -->
           <tr>
             <td class="email-content" style="padding: 32px 32px 24px 32px; background-color: #ffffff;">
               <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 700; color: #0f172a; line-height: 1.3; letter-spacing: -0.3px;">
-                ${Handlebars.escapeExpression(renderedHeadline)}
+                ${renderedHeadline}
               </h1>
               
               <div style="font-size: 14px; line-height: 22px; color: #334155; margin-bottom: 22px;">
                 ${formattedBodyHtml}
               </div>
 
-              <!-- Feature Block -->
               ${featureBlock}
 
-              <!-- Security Advice Box -->
               ${this.getSecurityAdviceHtml(templateKey, effectiveAccentColor)}
             </td>
           </tr>
 
-          <!-- Footer -->
           <tr>
             <td class="email-footer" style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 32px; text-align: center;">
               <p style="margin: 0 0 6px 0; font-size: 12px; font-weight: 600; color: #475569;">
-                ${Handlebars.escapeExpression(renderedFooterNote)}
+                ${renderedFooterNote}
               </p>
               <p style="margin: 0; font-size: 11px; line-height: 16px; color: #94a3b8;">
                 This is an automated operational notification dispatched by TicketSupport IT Service Desk.<br/>
@@ -334,14 +353,12 @@ export class EnterpriseEmailBuilder {
 </html>
     `;
 
-    // 8. Run Juice to inline styles for bulletproof email client rendering
     const inlinedHtml = juice(rawHtml, {
       applyStyleTags: true,
       removeStyleTags: false,
       preserveMediaQueries: true,
     });
 
-    // 9. Generate Plain Text representation
     const textOutput = `
 ${renderedSubject}
 ============================================================
@@ -373,6 +390,24 @@ TicketSupport Enterprise IT Helpdesk Platform
         return 'Credential Reset';
       case 'STAFF_INVITE':
         return 'Staff Access Invitation';
+      case 'TICKET_CREATED':
+        return 'Ticket Confirmation';
+      case 'TICKET_ASSIGNED':
+        return 'Ticket Assignment';
+      case 'TICKET_STATUS_CHANGED':
+        return 'Ticket Status';
+      case 'TICKET_NOTE_POSTED':
+        return 'Ticket Update';
+      case 'TICKET_FOLLOW_UP_REQUESTED':
+        return 'Action Required';
+      case 'TICKET_CUSTOMER_AMENDED':
+        return 'Customer Amendment';
+      case 'SLA_WARNING':
+        return 'SLA Risk';
+      case 'SLA_BREACHED':
+        return 'SLA Breach';
+      default:
+        return 'Notification';
     }
   }
 
@@ -441,7 +476,7 @@ TicketSupport Enterprise IT Helpdesk Platform
       }
 
       case 'TEST_DELIVERY': {
-        const triggeredBy = String(context.triggeredBy || 'admin@ticketsupport.local');
+        const triggeredBy = String(context.triggeredBy || process.env.ADMIN_ACTOR_EMAIL || process.env.ACTOR_EMAIL || 'admin@ticketsupport.local');
         const timestamp = String(context.timestamp || new Date().toUTCString());
         const smtpHost = String(context.smtpHost || 'Active Mail Transport');
         const smtpPort = String(context.smtpPort || '587');
@@ -472,6 +507,51 @@ TicketSupport Enterprise IT Helpdesk Platform
           </div>
         `;
       }
+
+      // Shared Ticket Lifecycle Feature Block
+      default: {
+        const ticketId = String(context.ticketId || 'TCK-1001');
+        const ticketTitle = String(context.ticketTitle || 'Support Ticket');
+        const ticketStatus = String(context.ticketStatus || 'OPEN');
+        const ticketPriority = String(context.ticketPriority || 'MEDIUM');
+        const ticketDepartment = String(context.ticketDepartment || 'Technical Support');
+        const ticketUrl = String(context.ticketUrl || '#');
+        const actorName = String(context.actorName || 'Support Team');
+
+        return `
+          <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin: 20px 0;">
+            <div style="border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 12px;">
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b;">Ticket Reference</span>
+              <div style="font-size: 16px; font-weight: 700; color: #0f172a; margin-top: 2px;">
+                #${Handlebars.escapeExpression(ticketId)} &bull; ${Handlebars.escapeExpression(ticketTitle)}
+              </div>
+            </div>
+            <table role="presentation" width="100%" border="0" cellpadding="4" cellspacing="0" class="email-feature-table" style="font-size: 12px; color: #475569;">
+              <tr>
+                <td style="color: #64748b; width: 35%;"><strong>Status:</strong></td>
+                <td style="color: #0f172a; font-weight: 600;">${Handlebars.escapeExpression(ticketStatus)}</td>
+              </tr>
+              <tr>
+                <td style="color: #64748b;"><strong>Priority:</strong></td>
+                <td style="color: #0f172a;">${Handlebars.escapeExpression(ticketPriority)}</td>
+              </tr>
+              <tr>
+                <td style="color: #64748b;"><strong>Department:</strong></td>
+                <td style="color: #0f172a;">${Handlebars.escapeExpression(ticketDepartment)}</td>
+              </tr>
+              <tr>
+                <td style="color: #64748b;"><strong>Updated By:</strong></td>
+                <td style="color: #0f172a;">${Handlebars.escapeExpression(actorName)}</td>
+              </tr>
+            </table>
+            <div style="margin-top: 18px; text-align: center;">
+              <a href="${Handlebars.escapeExpression(ticketUrl)}" style="background-color: ${accentColor}; color: #ffffff; padding: 11px 26px; font-size: 13px; font-weight: 600; text-decoration: none; border-radius: 7px; display: inline-block;">
+                View Ticket in Portal &rarr;
+              </a>
+            </div>
+          </div>
+        `;
+      }
     }
   }
 
@@ -499,6 +579,12 @@ TicketSupport Enterprise IT Helpdesk Platform
             <strong>Note:</strong> Outbound email service is verified and ready for production notifications.
           </div>
         `;
+      default:
+        return `
+          <div style="margin-top: 24px; padding: 12px 14px; background-color: #f8fafc; border-left: 3px solid ${accentColor}; border-radius: 0 6px 6px 0; font-size: 12px; line-height: 18px; color: #64748b;">
+            <strong>Service Desk Notice:</strong> Manage your notification preferences anytime from your Account Settings in the service portal.
+          </div>
+        `;
     }
   }
 
@@ -515,6 +601,8 @@ TicketSupport Enterprise IT Helpdesk Platform
         return `Role: ${context.role}\nInvitation URL: ${context.inviteUrl}\nInvitation Code: ${context.inviteCode}`;
       case 'TEST_DELIVERY':
         return `Triggered By: ${context.triggeredBy}\nTimestamp: ${context.timestamp}\nStatus: 250 OK (Operational)`;
+      default:
+        return `Ticket ID: ${context.ticketId}\nStatus: ${context.ticketStatus}\nPriority: ${context.ticketPriority}\nLink: ${context.ticketUrl}`;
     }
   }
 }

@@ -1,0 +1,174 @@
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useSettingsControllerGetEmailLogs,
+  useSettingsControllerRetryAllFailedEmails,
+  useSettingsControllerRetrySingleEmail,
+  getSettingsControllerGetEmailLogsQueryKey,
+} from '@api/endpoints/settings/settings';
+import {
+  useTicketsControllerGetEmailLogs,
+  useTicketsControllerRetryEmailLog,
+  getTicketsControllerGetEmailLogsQueryKey,
+} from '@api/endpoints/tickets/tickets';
+import {
+  useNotificationsControllerGetPreferences,
+  useNotificationsControllerUpdatePreferences,
+  getNotificationsControllerGetPreferencesQueryKey,
+} from '@api/endpoints/notifications/notifications';
+import type {
+  SettingsControllerGetEmailLogsParams,
+  UpdateNotificationPreferencesDto,
+} from '@api/model';
+
+export interface EmailDeliverySummary {
+  sentCount: number;
+  retryingCount: number;
+  failedRetryableCount: number;
+  failedPermanentCount: number;
+  totalFailedCount: number;
+}
+
+export interface EmailDeliveryLogItem {
+  id: string;
+  recipientEmail: string;
+  templateKey: string;
+  subject: string;
+  status: 'PENDING' | 'SENT' | 'RETRYING' | 'FAILED';
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  isRetryable: boolean;
+  nextRetryAt: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  ticketId: string | null;
+  userId: string | null;
+}
+
+export interface EmailLogsResponse {
+  summary: EmailDeliverySummary;
+  items: EmailDeliveryLogItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface UserNotificationPreferences {
+  emailNotificationsEnabled: boolean;
+  preferences: Record<string, boolean>;
+}
+
+export function useEmailDeliveryLogs(
+  params?: SettingsControllerGetEmailLogsParams,
+  options?: { enabled?: boolean },
+) {
+  const isEnabled = options?.enabled ?? true;
+  const query = useSettingsControllerGetEmailLogs(params || {}, {
+    query: {
+      enabled: isEnabled,
+      staleTime: 5000,
+      refetchInterval: isEnabled ? 10000 : false,
+    },
+  });
+
+  return {
+    ...query,
+    data: query.data as unknown as EmailLogsResponse | undefined,
+  };
+}
+
+export function useRetryAllFailedEmails() {
+  const queryClient = useQueryClient();
+  const mutation = useSettingsControllerRetryAllFailedEmails();
+
+  return {
+    ...mutation,
+    mutateAsync: async () => {
+      const result = await mutation.mutateAsync();
+      await queryClient.invalidateQueries({
+        queryKey: getSettingsControllerGetEmailLogsQueryKey(),
+      });
+      return result as unknown as { count: number };
+    },
+  };
+}
+
+export function useRetrySingleEmail() {
+  const queryClient = useQueryClient();
+  const mutation = useSettingsControllerRetrySingleEmail();
+
+  return {
+    ...mutation,
+    mutateAsync: async (logId: string) => {
+      const result = await mutation.mutateAsync({ id: logId });
+      await queryClient.invalidateQueries({
+        queryKey: getSettingsControllerGetEmailLogsQueryKey(),
+      });
+      return result;
+    },
+  };
+}
+
+export function useTicketEmailLogs(ticketId?: string) {
+  const query = useTicketsControllerGetEmailLogs(ticketId || '', {
+    query: {
+      enabled: Boolean(ticketId),
+      staleTime: 5000,
+    },
+  });
+
+  return {
+    ...query,
+    data: (query.data as unknown as EmailDeliveryLogItem[]) || [],
+  };
+}
+
+export function useRetryTicketEmail(ticketId: string) {
+  const queryClient = useQueryClient();
+  const mutation = useTicketsControllerRetryEmailLog();
+
+  return {
+    ...mutation,
+    mutateAsync: async (logId: string) => {
+      const result = await mutation.mutateAsync({ id: ticketId, logId });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getTicketsControllerGetEmailLogsQueryKey(ticketId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getSettingsControllerGetEmailLogsQueryKey(),
+        }),
+      ]);
+      return result;
+    },
+  };
+}
+
+export function useUserNotificationPreferences() {
+  const query = useNotificationsControllerGetPreferences({
+    query: {
+      staleTime: 30000,
+    },
+  });
+
+  return {
+    ...query,
+    data: query.data as unknown as UserNotificationPreferences | undefined,
+  };
+}
+
+export function useUpdateUserNotificationPreferences() {
+  const queryClient = useQueryClient();
+  const mutation = useNotificationsControllerUpdatePreferences();
+
+  return {
+    ...mutation,
+    mutateAsync: async (payload: UpdateNotificationPreferencesDto) => {
+      const result = await mutation.mutateAsync({ data: payload });
+      await queryClient.invalidateQueries({
+        queryKey: getNotificationsControllerGetPreferencesQueryKey(),
+      });
+      return result as unknown as UserNotificationPreferences;
+    },
+  };
+}

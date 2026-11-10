@@ -75,7 +75,7 @@ export default function CustomerPortalPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const targetTicketId = params.get("ticketId");
+    const targetTicketId = params.get("ticketId") || params.get("ticket");
     if (targetTicketId) {
       const timer = setTimeout(() => {
         handleSelectTicket(targetTicketId);

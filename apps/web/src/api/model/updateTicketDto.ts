@@ -29,7 +29,7 @@ export interface UpdateTicketDto {
   /** Updated ticket department: TECHNICAL_SUPPORT, GENERAL */
   department?: UpdateTicketDtoDepartment;
   /** Assigned IT agent User ID (or null to unassign) */
-  assigneeId?: string[];
+  assigneeId?: unknown;
   /** Optional image attachment to add/replace (or null to remove) */
   encryptedAttachment?: UpdateTicketDtoEncryptedAttachment;
   /**

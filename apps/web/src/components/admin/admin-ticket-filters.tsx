@@ -32,6 +32,7 @@ interface AdminTicketFiltersProps {
   currentUserId?: string;
   myAssignedCount?: number;
   allTickets?: Ticket[];
+  isAdmin?: boolean;
 }
 
 export function AdminTicketFilters({
@@ -55,6 +56,7 @@ export function AdminTicketFilters({
   currentUserId,
   myAssignedCount = 0,
   allTickets = [],
+  isAdmin = true,
 }: AdminTicketFiltersProps) {
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const debouncedSearch = useDebounce(localSearch, 300);
@@ -85,34 +87,38 @@ export function AdminTicketFilters({
             >
               Assigned to me ({myAssignedCount})
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={assignedScope === 'ALL_ASSIGNED' ? 'default' : 'outline'}
-              onClick={() => onSelectAssignedScope?.('ALL_ASSIGNED')}
-              className="text-xs h-7"
-            >
-              All assigned tickets ({allAssignedCount})
-            </Button>
-            {agents
-              .filter((a) => a.id !== currentUserId)
-              .map((agent) => {
-                const count = allTickets.filter(
-                  (t) => resolveTicketAssigneeId(t) === agent.id,
-                ).length;
-                return (
-                  <Button
-                    key={agent.id}
-                    type="button"
-                    size="sm"
-                    variant={assignedScope === agent.id ? 'default' : 'ghost'}
-                    onClick={() => onSelectAssignedScope?.(agent.id)}
-                    className="text-xs h-7"
-                  >
-                    {agent.fullName} ({count})
-                  </Button>
-                );
-              })}
+            {isAdmin && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={assignedScope === 'ALL_ASSIGNED' ? 'default' : 'outline'}
+                  onClick={() => onSelectAssignedScope?.('ALL_ASSIGNED')}
+                  className="text-xs h-7"
+                >
+                  All assigned tickets ({allAssignedCount})
+                </Button>
+                {agents
+                  .filter((a) => a.id !== currentUserId)
+                  .map((agent) => {
+                    const count = allTickets.filter(
+                      (t) => resolveTicketAssigneeId(t) === agent.id,
+                    ).length;
+                    return (
+                      <Button
+                        key={agent.id}
+                        type="button"
+                        size="sm"
+                        variant={assignedScope === agent.id ? 'default' : 'ghost'}
+                        onClick={() => onSelectAssignedScope?.(agent.id)}
+                        className="text-xs h-7"
+                      >
+                        {agent.fullName} ({count})
+                      </Button>
+                    );
+                  })}
+              </>
+            )}
           </div>
         </div>
       )}

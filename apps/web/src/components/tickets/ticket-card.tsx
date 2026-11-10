@@ -41,6 +41,7 @@ export interface TicketCardProps {
   onCancelAmend?: () => void;
   onConfirmResolution?: (ticketId: string) => void;
   onReopenTicket?: (ticketId: string) => void;
+  onCancelTicket?: (ticketId: string) => void;
   isResolvingOrReopening?: boolean;
   showFieldEdit?: boolean;
   setShowFieldEdit?: Dispatch<SetStateAction<boolean>>;
@@ -86,6 +87,7 @@ export function TicketCard({
   onCancelAmend,
   onConfirmResolution,
   onReopenTicket,
+  onCancelTicket,
   isResolvingOrReopening = false,
   showFieldEdit = false,
   setShowFieldEdit,
@@ -179,7 +181,7 @@ export function TicketCard({
                         Confirm &amp; close ticket
                       </Button>
                     )}
-                    {onReopenTicket && (
+                    {onReopenTicket && !ticket.csatRating && (
                       <Button
                         type="button"
                         size="sm"
@@ -195,18 +197,65 @@ export function TicketCard({
                 </div>
               )}
 
-              {(ticket.status === "RESOLVED" || ticket.status === "CLOSED") && (
-                <CsatRatingWidget
-                  ticketId={ticket.id}
-                  creatorId={ticket.creatorId}
-                  creatorName={ticket.creator?.fullName}
-                  currentUserId={currentUserId}
-                  currentUserRole={currentUserRole}
-                  initialRating={ticket.csatRating}
-                  initialComment={ticket.csatComment}
-                  ratedAt={ticket.csatRatedAt}
-                />
+              {ticket.status === "CLOSED" &&
+                !ticket.csatRating &&
+                !ticket.comments?.some((c) =>
+                  c.content?.startsWith("[CUSTOMER CANCELLED]"),
+                ) &&
+                onReopenTicket && (
+                  <div className="p-3 rounded-lg bg-spruce-50/80 dark:bg-spruce-900/60 border border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 text-xs">
+                    <span className="text-spruce-600 dark:text-spruce-400">
+                      This ticket is closed. If your issue persists, you may reopen it.
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isResolvingOrReopening}
+                      onClick={() => onReopenTicket(ticket.id)}
+                      className="h-7 text-xs"
+                    >
+                      Re-open ticket
+                    </Button>
+                  </div>
+                )}
+
+              {ticket.status === "OPEN" && onCancelTicket && (
+                <div className="p-2.5 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-white/60 dark:bg-spruce-900/30 flex items-center justify-between gap-3 text-xs">
+                  <span className="text-spruce-600 dark:text-spruce-400">
+                    Waiting for support engineer assignment.
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (confirm("Are you sure you want to cancel this ticket?")) {
+                        onCancelTicket(ticket.id);
+                      }
+                    }}
+                    className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/60"
+                  >
+                    Cancel ticket
+                  </Button>
+                </div>
               )}
+
+              {(ticket.status === "RESOLVED" || ticket.status === "CLOSED") &&
+                !ticket.comments?.some((c) =>
+                  c.content?.startsWith("[CUSTOMER CANCELLED]"),
+                ) && (
+                  <CsatRatingWidget
+                    ticketId={ticket.id}
+                    creatorId={ticket.creatorId}
+                    creatorName={ticket.creator?.fullName}
+                    currentUserId={currentUserId}
+                    currentUserRole={currentUserRole}
+                    initialRating={ticket.csatRating}
+                    initialComment={ticket.csatComment}
+                    ratedAt={ticket.csatRatedAt}
+                  />
+                )}
 
               <div className="p-3.5 rounded-lg bg-spruce-50/70 dark:bg-spruce-900/50 border border-spruce-200 dark:border-spruce-800 space-y-2">
                 <div className="flex items-center justify-between text-xs text-spruce-600 dark:text-spruce-400">

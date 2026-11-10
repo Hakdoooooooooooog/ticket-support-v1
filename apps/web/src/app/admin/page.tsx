@@ -73,6 +73,8 @@ import { TicketLightbox } from "@components/tickets/ticket-lightbox";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useEmailDeliveryLogs, useRetryAllFailedEmails } from "@lib/email-delivery-api";
+import { Mail, RefreshCw, Loader2 } from "lucide-react";
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -152,6 +154,40 @@ export default function AdminDashboardPage() {
   >(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
+
+  const isAdmin = user?.role === "ADMIN";
+  const { data: emailLogsData } = useEmailDeliveryLogs(undefined, {
+    enabled: isSessionVerified && isAdmin,
+  });
+  const retryAllEmailsMutation = useRetryAllFailedEmails();
+  const failedRetryableCount = emailLogsData?.summary?.failedRetryableCount || 0;
+
+  useEffect(() => {
+    if (
+      isSessionVerified &&
+      user?.role === "AGENT" &&
+      (activeSection === "TEAM_MANAGEMENT" ||
+        activeSection === "INCIDENT_BANNERS" ||
+        activeSection === "AUDIT_LOGS" ||
+        activeSection === "SLA_POLICIES" ||
+        activeSection === "SETTINGS")
+    ) {
+      setActiveSection("DASHBOARD");
+    }
+  }, [isSessionVerified, user?.role, activeSection, setActiveSection]);
+
+  const handleRetryAllFailedEmails = async () => {
+    try {
+      const res = await retryAllEmailsMutation.mutateAsync();
+      toast.success(
+        `Dispatched retry for ${res.count} failed email${res.count === 1 ? "" : "s"}.`,
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message || "Failed to retry failed emails",
+      );
+    }
+  };
 
   // Keyboard navigation & section shortcuts for /admin
   useKeyHoldRateLimit({
@@ -339,10 +375,11 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const targetTicketId = params.get("ticketId");
+    const targetTicketId = params.get("ticketId") || params.get("ticket");
     if (targetTicketId) {
       setActiveSection("ALL_TICKETS");
       highlightTicket(targetTicketId);
+      setSelectedDrawerTicketId(targetTicketId);
       toggleTicketExpanded(targetTicketId);
     }
   }, [highlightTicket, setActiveSection, toggleTicketExpanded]);
@@ -969,6 +1006,50 @@ export default function AdminDashboardPage() {
           {/* Global Incident Outage & Maintenance Banner */}
           <GlobalIncidentBanner />
 
+          {/* Failed Outbound Email Alert Banner (Admin-only) */}
+          {user?.role === "ADMIN" && failedRetryableCount > 0 && (
+            <div className="rounded-xl border border-rose-300 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="size-8 rounded-lg bg-rose-100 dark:bg-rose-900/50 flex items-center justify-center shrink-0">
+                  <Mail className="size-4 text-rose-600 dark:text-rose-400" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-rose-900 dark:text-rose-200">
+                    {failedRetryableCount} Outbound Email{failedRetryableCount === 1 ? "" : "s"} Failed Delivery
+                  </h4>
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">
+                    Background retry jobs exhausted or delivery errors encountered. Click below to re-queue immediately.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={retryAllEmailsMutation.isPending}
+                  onClick={handleRetryAllFailedEmails}
+                  className="h-7 text-xs px-3 bg-rose-700 hover:bg-rose-800 text-white font-medium shadow-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  {retryAllEmailsMutation.isPending ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="size-3" />
+                  )}
+                  <span>Retry All Failed</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveSection("SETTINGS")}
+                  className="h-7 text-xs px-2.5 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 cursor-pointer"
+                >
+                  View Outbox
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Main Top Header */}
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-spruce-200 dark:border-spruce-800 pb-5">
             <div className="min-w-0 flex-1">
@@ -987,6 +1068,12 @@ export default function AdminDashboardPage() {
                   "Knowledge Base & Troubleshooting Guides"}
                 {activeSection === "INCIDENT_BANNERS" &&
                   "Platform Outage & Maintenance Alerts"}
+                {activeSection === "AUDIT_LOGS" &&
+                  "Security Audit Logs & Compliance Trail"}
+                {activeSection === "SLA_POLICIES" &&
+                  "Service Level Agreement (SLA) Policies"}
+                {activeSection === "SETTINGS" &&
+                  "Operational Settings & Mail Outbox"}
               </h1>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400 mt-1 max-w-xl leading-relaxed">
                 {activeSection === "DASHBOARD" &&
@@ -1005,6 +1092,12 @@ export default function AdminDashboardPage() {
                   "Author, preview in Markdown, publish self-service deflection guides, and monitor helpful ratings across departments."}
                 {activeSection === "INCIDENT_BANNERS" &&
                   "Broadcast active outage banners, scheduled downtime notices, and degraded service warnings."}
+                {activeSection === "AUDIT_LOGS" &&
+                  "Inspect immutable audit trail events, administrative actions, and data changes across the enterprise."}
+                {activeSection === "SLA_POLICIES" &&
+                  "Configure first-response and resolution SLA targets, business hours, and operational escalation rules."}
+                {activeSection === "SETTINGS" &&
+                  "Manage platform operational toggles, outbound SMTP delivery, BullMQ worker queues, and retry mechanisms."}
               </p>
             </div>
 
@@ -1129,19 +1222,21 @@ export default function AdminDashboardPage() {
                 }}
               />
 
-              <AdminAgentWorkload
-                agents={agents}
-                assignedTickets={allAssignedTickets}
-                currentUserId={user?.id}
-                onViewAllAssigned={() => {
-                  setAssignedScope("ALL_ASSIGNED");
-                  setActiveSection("ASSIGNED_TICKETS");
-                }}
-                onSelectAgentQueue={(scope) => {
-                  setAssignedScope(scope);
-                  setActiveSection("ASSIGNED_TICKETS");
-                }}
-              />
+              {isAdmin && (
+                <AdminAgentWorkload
+                  agents={agents}
+                  assignedTickets={allAssignedTickets}
+                  currentUserId={user?.id}
+                  onViewAllAssigned={() => {
+                    setAssignedScope("ALL_ASSIGNED");
+                    setActiveSection("ASSIGNED_TICKETS");
+                  }}
+                  onSelectAgentQueue={(scope) => {
+                    setAssignedScope(scope);
+                    setActiveSection("ASSIGNED_TICKETS");
+                  }}
+                />
+              )}
 
               {/* Immediate Triage Queue */}
               <div className="space-y-3">
@@ -1251,6 +1346,7 @@ export default function AdminDashboardPage() {
                 myAssignedCount={myAssignedTickets.length}
                 allAssignedCount={allAssignedTickets.length}
                 allTickets={allAssignedTickets}
+                isAdmin={isAdmin}
               />
 
               <div className="space-y-3">
@@ -1302,7 +1398,9 @@ export default function AdminDashboardPage() {
           )}
 
           {/* SECTION 8: GLOBAL INCIDENT OUTAGE BANNERS */}
-          {activeSection === "INCIDENT_BANNERS" && <AdminIncidentBanners />}
+          {activeSection === "INCIDENT_BANNERS" && isAdmin && (
+            <AdminIncidentBanners />
+          )}
 
           {/* SECTION 9: AUDIT LOGS */}
           {activeSection === "AUDIT_LOGS" && user?.role === "ADMIN" && <AdminAuditLogs />}

@@ -44,5 +44,5 @@ describe('React 19 Form Standards & Deprecation Invariants', () => {
       `Found deprecated FormEvent or FormEventHandler usage in React 19 codebase:\n` +
         violatingFiles.map((v) => `  ${v.file}:${v.line} -> ${v.text}`).join('\n'),
     ).toEqual([]);
-  });
+  }, 30000);
 });

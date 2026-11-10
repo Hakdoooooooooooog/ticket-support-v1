@@ -6,8 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 
-export type OperationalSettingsResponseDtoEmailTemplates = {
-  TEST_DELIVERY?: {
+export type OperationalSettingsResponseDtoEmailTemplates = {[key: string]: {
   /** @maxLength 255 */
   subject?: string;
   /** @maxLength 255 */
@@ -18,42 +17,4 @@ export type OperationalSettingsResponseDtoEmailTemplates = {
   accentColor?: string;
   /** @maxLength 500 */
   footerNote?: string;
-};
-  VERIFICATION_CODE?: {
-  /** @maxLength 255 */
-  subject?: string;
-  /** @maxLength 255 */
-  headline?: string;
-  /** @maxLength 8000 */
-  body?: string;
-  /** @pattern ^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$ */
-  accentColor?: string;
-  /** @maxLength 500 */
-  footerNote?: string;
-};
-  PASSWORD_RESET?: {
-  /** @maxLength 255 */
-  subject?: string;
-  /** @maxLength 255 */
-  headline?: string;
-  /** @maxLength 8000 */
-  body?: string;
-  /** @pattern ^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$ */
-  accentColor?: string;
-  /** @maxLength 500 */
-  footerNote?: string;
-};
-  STAFF_INVITE?: {
-  /** @maxLength 255 */
-  subject?: string;
-  /** @maxLength 255 */
-  headline?: string;
-  /** @maxLength 8000 */
-  body?: string;
-  /** @pattern ^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$ */
-  accentColor?: string;
-  /** @maxLength 500 */
-  footerNote?: string;
-};
-  [key: string]: unknown;
-} | null;
+}} | null;

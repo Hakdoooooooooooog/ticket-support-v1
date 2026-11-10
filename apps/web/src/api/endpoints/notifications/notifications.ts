@@ -30,6 +30,11 @@ import type {
   UseSuspenseQueryResult
 } from '@tanstack/react-query';
 
+import type {
+  NotificationPreferencesResponseDto,
+  UpdateNotificationPreferencesDto
+} from '../../model';
+
 import { customInstance } from '../../../lib/custom-instance';
 
 
@@ -370,4 +375,260 @@ export const useNotificationsControllerMarkAllRead = <TError = unknown,
         TContext
       > => {
       return useMutation(getNotificationsControllerMarkAllReadMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Get current user email notification preferences
+ */
+export const notificationsControllerGetPreferences = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<NotificationPreferencesResponseDto>(
+      {url: `/notifications/preferences`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getNotificationsControllerGetPreferencesQueryKey = () => {
+    return [
+    `/notifications/preferences`
+    ] as const;
+    }
+
+
+export const getNotificationsControllerGetPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerGetPreferencesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>> = ({ signal }) => notificationsControllerGetPreferences(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsControllerGetPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>>
+export type NotificationsControllerGetPreferencesQueryError = unknown
+
+
+export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerGetPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerGetPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerGetPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerGetPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get current user email notification preferences
+ */
+
+export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerGetPreferencesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Get current user email notification preferences
+ */
+export const prefetchNotificationsControllerGetPreferencesQuery = async <TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+ queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getNotificationsControllerGetPreferencesQueryOptions(options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useNotificationsControllerGetPreferences} query
+ */
+export const invalidateNotificationsControllerGetPreferences = async (
+ queryClient: QueryClient,  options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getNotificationsControllerGetPreferencesQueryKey() }, options);
+
+  return queryClient;
+}
+
+/**
+ * @summary Get current user email notification preferences
+ */
+export const useSetNotificationsControllerGetPreferencesQueryData = () => {
+  const queryClient = useQueryClient();
+  return (updater: Awaited<ReturnType<typeof notificationsControllerGetPreferences>> | undefined | ((old: Awaited<ReturnType<typeof notificationsControllerGetPreferences>> | undefined) => Awaited<ReturnType<typeof notificationsControllerGetPreferences>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>>({ exact: $exactMatch, queryKey: getNotificationsControllerGetPreferencesQueryKey() }, updater);
+  };
+}
+
+/**
+ * @summary Get current user email notification preferences
+ */
+export const useGetNotificationsControllerGetPreferencesQueryData = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>>(getNotificationsControllerGetPreferencesQueryKey());
+}
+
+
+export const getNotificationsControllerGetPreferencesSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerGetPreferencesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>> = ({ signal }) => notificationsControllerGetPreferences(requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NotificationsControllerGetPreferencesSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>>
+export type NotificationsControllerGetPreferencesSuspenseQueryError = unknown
+
+
+export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get current user email notification preferences
+ */
+
+export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerGetPreferencesSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Update current user email notification preferences
+ */
+export const notificationsControllerUpdatePreferences = (
+    updateNotificationPreferencesDto: UpdateNotificationPreferencesDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<NotificationPreferencesResponseDto>(
+      {url: `/notifications/preferences`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateNotificationPreferencesDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getNotificationsControllerUpdatePreferencesMutationKey = () => ['notificationsControllerUpdatePreferences'] as const;
+
+export const getNotificationsControllerUpdatePreferencesMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerUpdatePreferences>>, TError,NotificationsControllerUpdatePreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerUpdatePreferences>>, TError,NotificationsControllerUpdatePreferencesMutationVariables, TContext> => {
+
+const mutationKey = getNotificationsControllerUpdatePreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof notificationsControllerUpdatePreferences>>, NotificationsControllerUpdatePreferencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  notificationsControllerUpdatePreferences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NotificationsControllerUpdatePreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerUpdatePreferences>>>
+    export type NotificationsControllerUpdatePreferencesMutationBody = UpdateNotificationPreferencesDto
+    export type NotificationsControllerUpdatePreferencesMutationError = unknown
+    export type NotificationsControllerUpdatePreferencesMutationVariables = {data: UpdateNotificationPreferencesDto}
+
+    /**
+ * @summary Update current user email notification preferences
+ */
+export const useNotificationsControllerUpdatePreferences = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerUpdatePreferences>>, TError,NotificationsControllerUpdatePreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof notificationsControllerUpdatePreferences>>,
+        TError,
+        NotificationsControllerUpdatePreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNotificationsControllerUpdatePreferencesMutationOptions(options), queryClient);
     }
