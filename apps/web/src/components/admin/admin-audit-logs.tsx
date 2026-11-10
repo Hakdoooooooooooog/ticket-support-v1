@@ -77,21 +77,25 @@ export function AdminAuditLogs() {
 
   const { data: logsDataRaw, isLoading: isLoadingLogs } = useQuery({
     queryKey: ["auditLogs", page, actionFilter, debouncedEmailSearch],
-    queryFn: async () => {
-      const res = await auditControllerFindAll({
-        page,
-        limit: 15,
-        action: actionFilter || undefined,
-        actorEmail: debouncedEmailSearch.trim() || undefined,
-      });
+    queryFn: async ({ signal }) => {
+      const res = await auditControllerFindAll(
+        {
+          page,
+          limit: 15,
+          action: actionFilter || undefined,
+          actorEmail: debouncedEmailSearch.trim() || undefined,
+        },
+        { signal },
+        signal,
+      );
       return res as unknown as AuditLogsResponse;
     },
   });
 
   const { data: settingsDataRaw, isLoading: isLoadingSettings } = useQuery({
     queryKey: ["auditSettings"],
-    queryFn: async () => {
-      const res = await auditControllerGetSettings();
+    queryFn: async ({ signal }) => {
+      const res = await auditControllerGetSettings({ signal }, signal);
       return res as unknown as AuditSettingsResponse;
     },
   });

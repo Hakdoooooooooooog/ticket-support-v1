@@ -39,11 +39,14 @@ export function CannedResponsesMenu({
   // Fetch organization canned responses from API when not provided via props
   const { data: fetchedTemplates } = useQuery<CannedResponseTemplate[]>({
     queryKey: ["canned-responses"],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const res = (await cannedResponsesControllerFindAll()) as any;
+        const res = (await cannedResponsesControllerFindAll({ signal }, signal)) as any;
         return res;
-      } catch {
+      } catch (err: any) {
+        if (err?.code === "ERR_CANCELED" || signal.aborted) {
+          throw err;
+        }
         return CANNED_RESPONSES;
       }
     },

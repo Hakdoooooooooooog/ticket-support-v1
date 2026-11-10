@@ -49,8 +49,8 @@ export function NotificationCenter({
 
   const { data, refetch } = useQuery<NotificationListResponse>({
     queryKey,
-    queryFn: async () => {
-      const res = (await notificationsControllerGetMyNotifications()) as any;
+    queryFn: async ({ signal }) => {
+      const res = (await notificationsControllerGetMyNotifications({ signal }, signal)) as any;
       return res;
     },
     staleTime: 0,

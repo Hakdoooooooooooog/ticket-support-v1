@@ -24,6 +24,7 @@ import { customInstance } from "../lib/custom-instance";
 import { APP_VERSION } from "@lib/constants";
 import {
   verifyPassportSession,
+  sanitizeAuthUser,
   getWorkspacePathForRole,
   extractApiErrorMessage,
   AuthUser,
@@ -103,29 +104,36 @@ function AuthContainer() {
       setMode("register");
       setInviteCode(urlInviteCode);
       setShowInviteInput(true);
-      verifyCode(urlInviteCode);
+      const controller = new AbortController();
+      verifyCode(urlInviteCode, controller.signal);
+      return () => controller.abort();
     }
   }, [urlInviteCode]);
 
-  const verifyCode = async (code: string) => {
+  const verifyCode = async (code: string, signal?: AbortSignal) => {
     if (!code.trim()) {
       setInviteInfo(null);
       return;
     }
     setIsVerifyingInvite(true);
     try {
-      const res = (await authControllerVerifyInvite(code.trim())) as any;
-      setInviteInfo(res);
-      if (res?.email && !email) {
-        setEmail(res.email);
+      const res = (await authControllerVerifyInvite(code.trim(), { signal }, signal)) as any;
+      if (!signal?.aborted) {
+        setInviteInfo(res);
+        if (res?.email && !email) {
+          setEmail(res.email);
+        }
       }
-    } catch {
+    } catch (err: any) {
+      if (signal?.aborted || err?.code === "ERR_CANCELED") return;
       setInviteInfo({
         valid: false,
         message: "Unable to verify invitation code",
       });
     } finally {
-      setIsVerifyingInvite(false);
+      if (!signal?.aborted) {
+        setIsVerifyingInvite(false);
+      }
     }
   };
 
@@ -159,7 +167,7 @@ function AuthContainer() {
       }
 
       const { accessToken, user } = res;
-      const verified = (await verifyPassportSession(accessToken)) || user;
+      const verified = (user ? sanitizeAuthUser(user) : null) || (await verifyPassportSession(accessToken)) || user;
       setSession({ accessToken, user: verified });
       redirectByUserRole(verified);
     } catch (err: unknown) {
@@ -207,7 +215,7 @@ function AuthContainer() {
       }
 
       const { accessToken, user } = res;
-      const verified = (await verifyPassportSession(accessToken)) || user;
+      const verified = (user ? sanitizeAuthUser(user) : null) || (await verifyPassportSession(accessToken)) || user;
       setSession({ accessToken, user: verified });
       redirectByUserRole(verified);
     } catch (err: unknown) {

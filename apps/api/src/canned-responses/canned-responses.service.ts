@@ -75,16 +75,18 @@ export class CannedResponsesService implements OnModuleInit {
     try {
       const count = await this.prisma.cannedResponse.count();
       if (count === 0) {
-        for (const template of INITIAL_DEFAULT_TEMPLATES) {
-          await this.prisma.cannedResponse.create({
-            data: {
-              category: template.category,
-              label: template.label,
-              content: template.content,
-              createdById: null,
-            },
-          });
-        }
+        await Promise.all(
+          INITIAL_DEFAULT_TEMPLATES.map((template) =>
+            this.prisma.cannedResponse.create({
+              data: {
+                category: template.category,
+                label: template.label,
+                content: template.content,
+                createdById: null,
+              },
+            }),
+          ),
+        );
       }
     } catch {
       // Non-blocking in case migration is running

@@ -203,42 +203,43 @@ export class NotificationsService {
       const effectiveType = params.effectiveType || params.type || 'TICKET_CREATED';
       const excludeIds = params.excludeUserIds || [];
 
-      const admins = await this.prisma.user.findMany({
-        where: {
-          role: 'ADMIN',
-          ...(excludeIds.length > 0 ? { id: { notIn: excludeIds } } : {}),
-        },
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          emailNotificationsEnabled: true,
-          emailNotificationPreferences: true,
-        },
-      });
-
-      const ticket = await this.prisma.ticket.findUnique({
-        where: { id: params.ticketId },
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          priority: true,
-          department: true,
-          firstResponseDueAt: true,
-          resolutionDueAt: true,
-        },
-      });
+      const [admins, ticket] = await Promise.all([
+        this.prisma.user.findMany({
+          where: {
+            role: 'ADMIN',
+            ...(excludeIds.length > 0 ? { id: { notIn: excludeIds } } : {}),
+          },
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            emailNotificationsEnabled: true,
+            emailNotificationPreferences: true,
+          },
+        }),
+        this.prisma.ticket.findUnique({
+          where: { id: params.ticketId },
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            priority: true,
+            department: true,
+            firstResponseDueAt: true,
+            resolutionDueAt: true,
+          },
+        }),
+      ]);
 
       const frontendUrl =
         this.configService?.get<string>('FRONTEND_URL') ||
         process.env.FRONTEND_URL ||
         'http://localhost:3000';
 
-      for (const admin of admins) {
+      const adminTasks = admins.map(async (admin) => {
         const prefs = (admin.emailNotificationPreferences as Record<string, boolean>) || {};
         if (prefs[effectiveType] === false) {
-          continue; // Suppressed by admin's per-event notification toggle
+          return; // Suppressed by admin's per-event notification toggle
         }
 
         const created = await this.prisma.notification.create({
@@ -298,7 +299,9 @@ export class NotificationsService {
             },
           });
         }
-      }
+      });
+
+      await Promise.all(adminTasks);
     } catch (err) {
       console.error('Failed to notify administrators of ticket event:', err);
     }
@@ -306,18 +309,36 @@ export class NotificationsService {
 
   async createNotification(params: CreateNotificationParams): Promise<NotificationResponseDto | null> {
     try {
-      // 1. Fetch recipient user and their notification preference settings
-      const recipientUser = await this.prisma.user.findUnique({
-        where: { id: params.userId },
-        select: {
-          id: true,
-          role: true,
-          email: true,
-          fullName: true,
-          emailNotificationsEnabled: true,
-          emailNotificationPreferences: true,
-        },
-      });
+      // 1. Fetch recipient user and ticket concurrently
+      const [recipientUser, ticket] = await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: params.userId },
+          select: {
+            id: true,
+            role: true,
+            email: true,
+            fullName: true,
+            emailNotificationsEnabled: true,
+            emailNotificationPreferences: true,
+          },
+        }),
+        params.ticketId
+          ? this.prisma.ticket.findUnique({
+              where: { id: params.ticketId },
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                priority: true,
+                department: true,
+                firstResponseDueAt: true,
+                resolutionDueAt: true,
+                creatorId: true,
+                assigneeId: true,
+              },
+            })
+          : Promise.resolve(null),
+      ]);
 
       if (!recipientUser) {
         return null;
@@ -332,11 +353,6 @@ export class NotificationsService {
       // 3. Suppress unrelated agent-level operational noise for IT Administrators
       if (params.type !== 'TICKET_CREATED' && params.type !== 'SLA_WARNING' && params.type !== 'SLA_BREACHED') {
         if (recipientUser.role === 'ADMIN') {
-          const ticket = await this.prisma.ticket.findUnique({
-            where: { id: params.ticketId },
-            select: { creatorId: true, assigneeId: true },
-          });
-
           if (
             ticket?.assigneeId !== params.userId &&
             ticket?.creatorId !== params.userId
@@ -373,64 +389,49 @@ export class NotificationsService {
       }
 
       // 6. Check master outbound email setting and enqueue email delivery
-      if (recipientUser.emailNotificationsEnabled && this.mailQueueService) {
-        const ticket = await this.prisma.ticket.findUnique({
-          where: { id: params.ticketId },
-          select: {
-            id: true,
-            title: true,
-            status: true,
-            priority: true,
-            department: true,
-            firstResponseDueAt: true,
-            resolutionDueAt: true,
+      if (recipientUser.emailNotificationsEnabled && this.mailQueueService && ticket) {
+        const frontendUrl =
+          this.configService?.get<string>('FRONTEND_URL') ||
+          process.env.FRONTEND_URL ||
+          'http://localhost:3000';
+
+        const isStaff = recipientUser.role === 'ADMIN' || recipientUser.role === 'AGENT';
+        const ticketUrl = isStaff
+          ? `${frontendUrl}/admin?ticketId=${ticket.id}`
+          : `${frontendUrl}/portal?ticketId=${ticket.id}`;
+
+        let slaDeadline = 'Within target parameters';
+        if (params.slaDeadline) {
+          slaDeadline =
+            typeof params.slaDeadline === 'string'
+              ? params.slaDeadline
+              : params.slaDeadline.toISOString();
+        } else if (ticket.resolutionDueAt) {
+          slaDeadline = ticket.resolutionDueAt.toISOString();
+        } else if (ticket.firstResponseDueAt) {
+          slaDeadline = ticket.firstResponseDueAt.toISOString();
+        }
+
+        await this.mailQueueService.enqueueEmail({
+          userId: params.userId,
+          ticketId: params.ticketId,
+          notificationId: created.id,
+          recipientEmail: recipientUser.email,
+          templateKey: params.type as EmailTemplateKey,
+          variables: {
+            appName: 'TicketSupport',
+            recipientName: recipientUser.fullName || recipientUser.email,
+            ticketId: ticket.id.slice(-6).toUpperCase(),
+            ticketTitle: ticket.title,
+            ticketStatus: ticket.status,
+            ticketPriority: ticket.priority,
+            ticketDepartment: ticket.department,
+            actorName: params.actorName || 'IT Support Desk',
+            messageSnippet: params.message,
+            ticketUrl,
+            slaDeadline,
           },
         });
-
-        if (ticket) {
-          const frontendUrl =
-            this.configService?.get<string>('FRONTEND_URL') ||
-            process.env.FRONTEND_URL ||
-            'http://localhost:3000';
-
-          const isStaff = recipientUser.role === 'ADMIN' || recipientUser.role === 'AGENT';
-          const ticketUrl = isStaff
-            ? `${frontendUrl}/admin?ticketId=${ticket.id}`
-            : `${frontendUrl}/portal?ticketId=${ticket.id}`;
-
-          let slaDeadline = 'Within target parameters';
-          if (params.slaDeadline) {
-            slaDeadline =
-              typeof params.slaDeadline === 'string'
-                ? params.slaDeadline
-                : params.slaDeadline.toISOString();
-          } else if (ticket.resolutionDueAt) {
-            slaDeadline = ticket.resolutionDueAt.toISOString();
-          } else if (ticket.firstResponseDueAt) {
-            slaDeadline = ticket.firstResponseDueAt.toISOString();
-          }
-
-          await this.mailQueueService.enqueueEmail({
-            userId: params.userId,
-            ticketId: params.ticketId,
-            notificationId: created.id,
-            recipientEmail: recipientUser.email,
-            templateKey: params.type as EmailTemplateKey,
-            variables: {
-              appName: 'TicketSupport',
-              recipientName: recipientUser.fullName || recipientUser.email,
-              ticketId: ticket.id.slice(-6).toUpperCase(),
-              ticketTitle: ticket.title,
-              ticketStatus: ticket.status,
-              ticketPriority: ticket.priority,
-              ticketDepartment: ticket.department,
-              actorName: params.actorName || 'IT Support Desk',
-              messageSnippet: params.message,
-              ticketUrl,
-              slaDeadline,
-            },
-          });
-        }
       }
 
       return result;

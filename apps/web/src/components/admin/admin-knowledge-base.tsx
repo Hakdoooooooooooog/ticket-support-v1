@@ -55,7 +55,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
   const { data: stats } = useQuery({
     queryKey: ["kb-stats"],
-    queryFn: fetchKnowledgeBaseStats,
+    queryFn: ({ signal }) => fetchKnowledgeBaseStats({ signal }),
     staleTime: 30 * 1000,
   });
 
@@ -70,12 +70,15 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
       departmentFilter,
       debouncedSearchQuery,
     ],
-    queryFn: () =>
-      fetchKnowledgeBaseArticles({
-        status: statusFilter !== "ALL" ? statusFilter : undefined,
-        department: departmentFilter !== "ALL" ? departmentFilter : undefined,
-        search: debouncedSearchQuery.trim() || undefined,
-      }),
+    queryFn: ({ signal }) =>
+      fetchKnowledgeBaseArticles(
+        {
+          status: statusFilter !== "ALL" ? statusFilter : undefined,
+          department: departmentFilter !== "ALL" ? departmentFilter : undefined,
+          search: debouncedSearchQuery.trim() || undefined,
+        },
+        { signal },
+      ),
     staleTime: 10 * 1000,
   });
 

@@ -193,7 +193,6 @@ describe('RealtimeGateway', () => {
       timestamp: new Date().toISOString(),
     });
 
-    expect(mockServer.to).toHaveBeenCalledWith('role:AGENT');
-    expect(mockServer.to).toHaveBeenCalledWith('role:ADMIN');
+    expect(mockServer.to).toHaveBeenCalledWith(['role:AGENT', 'role:ADMIN']);
   });
 });

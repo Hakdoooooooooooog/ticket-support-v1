@@ -220,20 +220,29 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       envelope.recipientRoles && envelope.recipientRoles.length > 0,
     );
 
+    if (!hasUserFilter && !hasRoleFilter) {
+      this.server.to('authenticated').emit('event', envelope);
+      return;
+    }
+
+    // Collect all target rooms into a deduplicated set and dispatch once
+    // so Socket.IO deduplicates recipient sockets across rooms automatically
+    const targetRooms = new Set<string>();
+
     if (hasUserFilter) {
       for (const userId of envelope.recipientUserIds!) {
-        this.server.to(`user:${userId}`).emit('event', envelope);
+        targetRooms.add(`user:${userId}`);
       }
     }
 
     if (hasRoleFilter) {
       for (const role of envelope.recipientRoles!) {
-        this.server.to(`role:${role}`).emit('event', envelope);
+        targetRooms.add(`role:${role}`);
       }
     }
 
-    if (!hasUserFilter && !hasRoleFilter) {
-      this.server.to('authenticated').emit('event', envelope);
+    if (targetRooms.size > 0) {
+      this.server.to(Array.from(targetRooms)).emit('event', envelope);
     }
   }
 }

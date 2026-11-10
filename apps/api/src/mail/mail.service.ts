@@ -47,6 +47,7 @@ export class MailService {
   // Short-lived 10s config cache to prevent DB query thrashing on high-throughput bursts
   private cachedConfig: SmtpConfigSnapshot | null = null;
   private configCacheExpiry = 0;
+  private inFlightConfigPromise: Promise<SmtpConfigSnapshot> | null = null;
 
   // Connection pooling cache for Nodemailer transporters
   private transporterCache = new Map<string, Transporter>();
@@ -59,6 +60,7 @@ export class MailService {
   invalidateConfigCache(): void {
     this.cachedConfig = null;
     this.configCacheExpiry = 0;
+    this.inFlightConfigPromise = null;
     this.transporterCache.clear();
   }
 
@@ -68,6 +70,20 @@ export class MailService {
       return this.cachedConfig;
     }
 
+    if (this.inFlightConfigPromise) {
+      return this.inFlightConfigPromise;
+    }
+
+    this.inFlightConfigPromise = this.fetchSmtpConfig();
+    try {
+      return await this.inFlightConfigPromise;
+    } finally {
+      this.inFlightConfigPromise = null;
+    }
+  }
+
+  private async fetchSmtpConfig(): Promise<SmtpConfigSnapshot> {
+    const now = Date.now();
     let settings: any = null;
     try {
       if (typeof this.prisma?.systemSettings?.findUnique === 'function') {

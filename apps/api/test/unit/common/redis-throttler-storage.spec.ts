@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { RedisThrottlerStorage } from '../../../src/common/throttler/redis-throttler-storage.js';
 
 describe('RedisThrottlerStorage', () => {

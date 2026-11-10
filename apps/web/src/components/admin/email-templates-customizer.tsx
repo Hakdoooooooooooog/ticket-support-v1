@@ -345,6 +345,7 @@ export interface EmailTemplatesCustomizerProps {
   isSendingTest?: boolean;
   senderAddress?: string;
   actorEmail?: string;
+  isActive?: boolean;
 }
 
 export function EmailTemplatesCustomizer({
@@ -354,6 +355,7 @@ export function EmailTemplatesCustomizer({
   isSendingTest = false,
   senderAddress,
   actorEmail,
+  isActive = true,
 }: EmailTemplatesCustomizerProps) {
   const [activeGroup, setActiveGroup] = useState<'auth' | 'lifecycle'>('auth');
   const [selectedKey, setSelectedKey] = useState<EmailTemplateKey>('TEST_DELIVERY');
@@ -420,6 +422,10 @@ export function EmailTemplatesCustomizer({
   const isInitialMountRef = useRef<boolean>(true);
 
   useEffect(() => {
+    if (!isActive) {
+      return;
+    }
+
     const seq = ++requestSeqRef.current;
 
     const triggerPreview = () => {

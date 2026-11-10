@@ -28,6 +28,44 @@ function processQueue(error: any, token: string | null = null) {
   failedQueue = [];
 }
 
+let refreshPromise: Promise<{ accessToken: string; user?: any } | null> | null = null;
+
+/**
+ * Single-flight refresh token operation ensuring concurrent 401s or parallel
+ * calls across Axios and raw fetch/store share a single in-flight /auth/refresh call.
+ */
+export async function refreshSessionSingleFlight(): Promise<{ accessToken: string; user?: any } | null> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const refreshRes = await axios.post<{
+        accessToken: string;
+        user?: any;
+      }>(
+        `${API_BASE_URL}/auth/refresh`,
+        {},
+        { withCredentials: true },
+      );
+
+      const data = refreshRes.data;
+      if (sessionSetter && data?.accessToken) {
+        sessionSetter({
+          accessToken: data.accessToken,
+          user: data.user,
+        });
+      }
+      return data;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
 /**
  * Registers a runtime token provider (e.g. from the in-memory auth store)
  * to avoid storing or reading tokens in plaintext from client web storage.
@@ -88,6 +126,11 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
+    // 1. Short-circuit immediately on aborted or cancelled requests
+    if (axios.isCancel(error) || error.code === 'ERR_CANCELED' || (error.config as any)?.signal?.aborted) {
+      return Promise.reject(error);
+    }
+
     const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
     if (!originalRequest) {
@@ -107,6 +150,9 @@ apiClient.interceptors.response.use(
           failedQueue.push({ resolve, reject });
         })
           .then((token) => {
+            if (originalRequest.signal?.aborted) {
+              return Promise.reject(new axios.CanceledError('Request aborted while waiting for token refresh'));
+            }
             originalRequest.headers.Authorization = `Bearer ${token}`;
             return apiClient(originalRequest);
           })
@@ -117,24 +163,19 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshRes = await axios.post<{
-          accessToken: string;
-          user?: any;
-        }>(
-          `${API_BASE_URL}/auth/refresh`,
-          {},
-          { withCredentials: true },
-        );
+        const refreshData = await refreshSessionSingleFlight();
+        const newAccessToken = refreshData?.accessToken;
 
-        const newAccessToken = refreshRes.data.accessToken;
-        if (sessionSetter && newAccessToken) {
-          sessionSetter({
-            accessToken: newAccessToken,
-            user: refreshRes.data.user,
-          });
+        if (!newAccessToken) {
+          throw new Error('Refresh request returned no access token');
         }
 
         processQueue(null, newAccessToken);
+
+        if (originalRequest.signal?.aborted) {
+          return Promise.reject(new axios.CanceledError('Request aborted'));
+        }
+
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return apiClient(originalRequest);
       } catch (refreshErr) {

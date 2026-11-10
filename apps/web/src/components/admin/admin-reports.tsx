@@ -68,8 +68,8 @@ export function AdminReports() {
 
   const { data, isLoading, error, refetch } = useQuery<ReportsSummaryData>({
     queryKey: ["reports-summary"],
-    queryFn: async () => {
-      const res = (await reportsControllerGetSummary()) as any;
+    queryFn: async ({ signal }) => {
+      const res = (await reportsControllerGetSummary({ signal }, signal)) as any;
       return res;
     },
   });

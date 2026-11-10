@@ -53,21 +53,31 @@ export function AdminIncidentBanners() {
   const [affectedServicesInput, setAffectedServicesInput] = useState("");
   const [isActive, setIsActive] = useState(true);
 
-  const fetchBanners = useCallback(async () => {
+  const fetchBanners = useCallback(async (signal?: AbortSignal) => {
+    const activeSignal = signal instanceof AbortSignal ? signal : undefined;
     try {
       setLoading(true);
-      const data = await incidentBannersControllerFindAll();
-      setBanners(data as any);
-      setError(null);
+      const data = await incidentBannersControllerFindAll({ signal: activeSignal }, activeSignal);
+      if (!activeSignal?.aborted) {
+        setBanners(data as any);
+        setError(null);
+      }
     } catch (err: any) {
+      if (err?.code === 'ERR_CANCELED' || activeSignal?.aborted) {
+        return;
+      }
       setError(err?.response?.data?.message || "Failed to fetch incident banners");
     } finally {
-      setLoading(false);
+      if (!activeSignal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchBanners();
+    const controller = new AbortController();
+    fetchBanners(controller.signal);
+    return () => controller.abort();
   }, [fetchBanners]);
 
   const handleCreate = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -140,7 +150,7 @@ export function AdminIncidentBanners() {
           <Button
             variant="outline"
             size="sm"
-            onClick={fetchBanners}
+            onClick={() => fetchBanners()}
             disabled={loading}
             title="Refresh"
             className="h-8"
