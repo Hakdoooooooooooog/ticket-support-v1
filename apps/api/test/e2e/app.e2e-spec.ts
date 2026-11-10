@@ -10,6 +10,7 @@ import { AppModule } from '../../src/app.module.js';
 import { ZodValidationPipe } from '../../src/common/pipes/zod-validation.pipe.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { MailService } from '../../src/mail/mail.service.js';
+import { MailQueueService } from '../../src/mail/mail-queue.service.js';
 import { ThrottlerStorage } from '@nestjs/throttler';
 
 describe('TicketSupport API (e2e)', () => {
@@ -53,6 +54,27 @@ describe('TicketSupport API (e2e)', () => {
         sendTestEmail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
         sendMail: vi.fn().mockResolvedValue({ delivered: true, transport: 'e2e-mock' }),
         getSmtpConfig: vi.fn().mockResolvedValue({ host: 'smtp.example.com', port: 587, user: 'test' }),
+      })
+      .overrideProvider(MailQueueService)
+      .useValue({
+        enqueueEmail: vi.fn().mockResolvedValue({ id: 'e2e-mock-log-id' }),
+        listDeliveryLogs: vi.fn().mockResolvedValue({
+          summary: {
+            sentCount: 0,
+            retryingCount: 0,
+            failedRetryableCount: 0,
+            failedPermanentCount: 0,
+            totalFailedCount: 0,
+          },
+          items: [],
+          total: 0,
+          limit: 20,
+          offset: 0,
+        }),
+        getTicketDeliveryLogs: vi.fn().mockResolvedValue([]),
+        retrySingleDelivery: vi.fn().mockResolvedValue({ id: 'e2e-mock-log-id', status: 'QUEUED' }),
+        replayFailedDeliveries: vi.fn().mockResolvedValue({ replayedCount: 0, failedCount: 0, results: [] }),
+        purgeEmailLogs: vi.fn().mockResolvedValue({ count: 0 }),
       })
       .compile();
 
@@ -637,7 +659,9 @@ describe('TicketSupport API (e2e)', () => {
         .expect(400);
 
       // Clean up
-      await prisma.ticket.deleteMany({ where: { id: cancelTicketId } });
+      if (cancelTicketId) {
+        await prisma.ticket.deleteMany({ where: { id: cancelTicketId } });
+      }
     });
 
     it('PATCH /tickets/:id -> should allow customer to reopen an unrated closed ticket', async () => {
@@ -680,24 +704,39 @@ describe('TicketSupport API (e2e)', () => {
       expect(reopenRes.body.status).not.toBe('CLOSED');
 
       // Clean up
-      await prisma.ticket.deleteMany({ where: { id: unratedTicketId } });
+      if (unratedTicketId) {
+        await prisma.ticket.deleteMany({ where: { id: unratedTicketId } });
+      }
     });
 
     it('DELETE /tickets/:id -> should forbid customer from deleting ticket and allow admin', async () => {
+      let targetTicketId = createdTicketId;
+      if (!targetTicketId) {
+        const createRes = await request(app.getHttpServer())
+          .post('/tickets')
+          .set('Authorization', `Bearer ${customerToken}`)
+          .send({
+            title: 'Dedicated Ticket for Delete Test',
+            description: 'Created to test DELETE endpoint permissions',
+            priority: 'LOW',
+          });
+        targetTicketId = createRes.body.id;
+      }
+
       // 1. Unauthenticated gets 401
       await request(app.getHttpServer())
-        .delete(`/tickets/${createdTicketId}`)
+        .delete(`/tickets/${targetTicketId}`)
         .expect(401);
 
       // 2. Customer gets 403 Forbidden
       await request(app.getHttpServer())
-        .delete(`/tickets/${createdTicketId}`)
+        .delete(`/tickets/${targetTicketId}`)
         .set('Authorization', `Bearer ${customerToken}`)
         .expect(403);
 
       // 3. Admin gets 204 No Content
       await request(app.getHttpServer())
-        .delete(`/tickets/${createdTicketId}`)
+        .delete(`/tickets/${targetTicketId}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(204);
 
