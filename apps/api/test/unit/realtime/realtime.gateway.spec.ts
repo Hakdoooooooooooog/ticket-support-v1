@@ -119,6 +119,49 @@ describe('RealtimeGateway', () => {
     );
   });
 
+  it('ignores ticket:view and does not join ticket room when user is CUSTOMER', async () => {
+    const mockSocket = {
+      id: 'socket-cust',
+      data: {
+        user: {
+          id: 'cust-1',
+          email: 'customer@example.com',
+          fullName: 'Customer Doe',
+          role: 'CUSTOMER',
+        },
+      },
+      join: vi.fn(),
+    };
+
+    await gateway.handleTicketView(mockSocket as any, { ticketId: 'ticket-999' });
+
+    expect(mockSocket.join).not.toHaveBeenCalled();
+    expect(mockServer.emit).not.toHaveBeenCalled();
+  });
+
+  it('ignores ticket:typing when user is CUSTOMER', () => {
+    const mockTo = vi.fn().mockReturnValue({ emit: vi.fn() });
+    const mockSocket = {
+      id: 'socket-cust',
+      data: {
+        user: {
+          id: 'cust-1',
+          email: 'customer@example.com',
+          fullName: 'Customer Doe',
+          role: 'CUSTOMER',
+        },
+      },
+      to: mockTo,
+    };
+
+    gateway.handleTicketTyping(mockSocket as any, {
+      ticketId: 'ticket-999',
+      isTyping: true,
+    });
+
+    expect(mockTo).not.toHaveBeenCalled();
+  });
+
   it('relays typing indicator to other viewers in the ticket room', () => {
     const mockTo = vi.fn().mockReturnValue({ emit: vi.fn() });
     const mockSocket = {

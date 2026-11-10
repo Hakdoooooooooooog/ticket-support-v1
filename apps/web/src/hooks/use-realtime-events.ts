@@ -59,6 +59,8 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
 
     const onConnect = () => {
       setStatus('connected');
+      queryClient.invalidateQueries({ queryKey: ['tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     };
 
     const onDisconnect = () => {
@@ -143,7 +145,7 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
           const targetTicketId = envelope.payload?.ticketId;
           if (targetTicketId) {
             queryClient.invalidateQueries({
-              queryKey: ['/tickets', targetTicketId, 'email-logs'],
+              queryKey: [`/tickets/${targetTicketId}/email-logs`],
               refetchType: 'active',
             });
           }

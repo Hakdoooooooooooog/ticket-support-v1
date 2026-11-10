@@ -156,15 +156,13 @@ export class MailQueueService {
     });
     if (!log) return;
 
-    try {
-      await this.prisma.emailDeliveryLog.update({
-        where: { id: logId },
-        data: {
-          status: 'PROCESSING',
-          attemptsMade: log.attemptsMade + 1,
-        },
-      });
+    const processingUpdated = await this.safeUpdateLog(logId, {
+      status: 'PROCESSING',
+      attemptsMade: log.attemptsMade + 1,
+    });
+    if (!processingUpdated) return;
 
+    try {
       const result = await this.mailService.sendMail({
         to: log.recipientEmail,
         subject: log.subject,
@@ -173,15 +171,12 @@ export class MailQueueService {
         strictThrow: true,
       });
 
-      await this.prisma.emailDeliveryLog.update({
-        where: { id: logId },
-        data: {
-          status: 'SENT',
-          transport: result.transport,
-          messageId: result.messageId || null,
-          sentAt: new Date(),
-          lastError: null,
-        },
+      await this.safeUpdateLog(logId, {
+        status: 'SENT',
+        transport: result.transport,
+        messageId: result.messageId || null,
+        sentAt: new Date(),
+        lastError: null,
       });
 
       this.emitRealtimeUpdate({
@@ -192,13 +187,10 @@ export class MailQueueService {
       });
     } catch (err: any) {
       const { isRetryable, reason } = this.classifyEmailError(err);
-      await this.prisma.emailDeliveryLog.update({
-        where: { id: logId },
-        data: {
-          status: 'FAILED',
-          isRetryable,
-          lastError: reason,
-        },
+      await this.safeUpdateLog(logId, {
+        status: 'FAILED',
+        isRetryable,
+        lastError: reason,
       });
 
       this.emitRealtimeUpdate({
@@ -393,7 +385,7 @@ export class MailQueueService {
         failedPermanentCount,
         totalFailedCount: failedRetryableCount + failedPermanentCount,
       },
-      items,
+      items: items.map((item) => this.mapDeliveryLogItem(item)),
       total,
       limit,
       offset,
@@ -404,11 +396,41 @@ export class MailQueueService {
    * Query email deliveries for a specific ticket (Staff inspection)
    */
   async getTicketDeliveryLogs(ticketId: string) {
-    return this.prisma.emailDeliveryLog.findMany({
+    const logs = await this.prisma.emailDeliveryLog.findMany({
       where: { ticketId },
       orderBy: { createdAt: 'desc' },
       take: 10,
     });
+    return logs.map((log) => this.mapDeliveryLogItem(log));
+  }
+
+  private mapDeliveryLogItem(log: any) {
+    if (!log) return log;
+    return {
+      ...log,
+      attempts: log.attemptsMade ?? log.attempts ?? 0,
+      attemptsMade: log.attemptsMade ?? log.attempts ?? 0,
+    };
+  }
+
+  private async safeUpdateLog(
+    logId: string,
+    data: Parameters<PrismaService['emailDeliveryLog']['update']>[0]['data'],
+  ): Promise<boolean> {
+    try {
+      await this.prisma.emailDeliveryLog.update({
+        where: { id: logId },
+        data,
+      });
+      return true;
+    } catch (err: any) {
+      if (err?.code === 'P2025' || err?.message?.includes('Record to update not found')) {
+        this.logger.warn(`Email delivery log ${logId} was removed before status update could be recorded.`);
+        return false;
+      }
+      this.logger.error(`Failed to update email delivery log ${logId}: ${err?.message}`);
+      return false;
+    }
   }
 
   /**
@@ -445,9 +467,13 @@ export class MailQueueService {
 
   private emitRealtimeUpdate(payload: Record<string, unknown>) {
     if (this.realtimeService) {
+      const recipientRoles: Array<'ADMIN' | 'AGENT'> = payload.ticketId
+        ? ['ADMIN', 'AGENT']
+        : ['ADMIN'];
+
       this.realtimeService.emit({
         type: 'EMAIL_DELIVERY_UPDATED',
-        recipientRoles: ['ADMIN', 'AGENT'],
+        recipientRoles,
         payload,
       });
     }

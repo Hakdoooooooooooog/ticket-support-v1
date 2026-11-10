@@ -82,6 +82,11 @@ export function useTicketPresence({ ticketId, isTyping = false }: UseTicketPrese
       });
     };
 
+    const onConnect = () => {
+      socket.emit('ticket:view', { ticketId });
+    };
+
+    socket.on('connect', onConnect);
     socket.on('ticket:presence', onPresence);
     socket.on('ticket:typing', onTyping);
 
@@ -90,6 +95,7 @@ export function useTicketPresence({ ticketId, isTyping = false }: UseTicketPrese
 
     return () => {
       socket.emit('ticket:leave', { ticketId });
+      socket.off('connect', onConnect);
       socket.off('ticket:presence', onPresence);
       socket.off('ticket:typing', onTyping);
       setOtherViewers([]);

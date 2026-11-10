@@ -874,12 +874,12 @@ export function TicketDetailDrawer({
                     {latestEmailLog.status === "RETRYING" && (
                       <span
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
-                        title={`Retrying delivery (${latestEmailLog.attempts}/${latestEmailLog.maxAttempts})`}
+                        title={`Retrying delivery (${latestEmailLog.attempts ?? (latestEmailLog as any).attemptsMade ?? 0}/${latestEmailLog.maxAttempts ?? 5})`}
                       >
                         <RefreshCw className="size-3 animate-spin" />
                         <span>
-                          Email Retrying ({latestEmailLog.attempts}/
-                          {latestEmailLog.maxAttempts})
+                          Email Retrying ({latestEmailLog.attempts ?? (latestEmailLog as any).attemptsMade ?? 0}/
+                          {latestEmailLog.maxAttempts ?? 5})
                         </span>
                       </span>
                     )}

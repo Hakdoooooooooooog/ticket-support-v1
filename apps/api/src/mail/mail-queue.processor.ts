@@ -34,13 +34,14 @@ export class MailQueueProcessor extends WorkerHost {
     }
 
     const currentAttempt = job.attemptsMade + 1;
-    await this.prisma.emailDeliveryLog.update({
-      where: { id: logId },
-      data: {
-        status: 'PROCESSING',
-        attemptsMade: currentAttempt,
-      },
+    const processingUpdated = await this.safeUpdateLog(logId, {
+      status: 'PROCESSING',
+      attemptsMade: currentAttempt,
     });
+
+    if (!processingUpdated) {
+      return;
+    }
 
     this.emitRealtimeUpdate({
       logId: log.id,
@@ -59,16 +60,13 @@ export class MailQueueProcessor extends WorkerHost {
         strictThrow: true,
       });
 
-      await this.prisma.emailDeliveryLog.update({
-        where: { id: logId },
-        data: {
-          status: 'SENT',
-          transport: result.transport,
-          messageId: result.messageId || null,
-          sentAt: new Date(),
-          lastError: null,
-          nextRetryAt: null,
-        },
+      await this.safeUpdateLog(logId, {
+        status: 'SENT',
+        transport: result.transport,
+        messageId: result.messageId || null,
+        sentAt: new Date(),
+        lastError: null,
+        nextRetryAt: null,
       });
 
       this.emitRealtimeUpdate({
@@ -89,14 +87,11 @@ export class MailQueueProcessor extends WorkerHost {
 
       // Non-retryable error (hard bounce, bad address, etc.)
       if (!isRetryable) {
-        await this.prisma.emailDeliveryLog.update({
-          where: { id: logId },
-          data: {
-            status: 'FAILED',
-            isRetryable: false,
-            lastError: reason,
-            nextRetryAt: null,
-          },
+        await this.safeUpdateLog(logId, {
+          status: 'FAILED',
+          isRetryable: false,
+          lastError: reason,
+          nextRetryAt: null,
         });
 
         if (this.auditService) {
@@ -133,14 +128,11 @@ export class MailQueueProcessor extends WorkerHost {
         const backoffDelayMs = 3000 * Math.pow(2, currentAttempt - 1);
         const nextRetryAt = new Date(Date.now() + backoffDelayMs);
 
-        await this.prisma.emailDeliveryLog.update({
-          where: { id: logId },
-          data: {
-            status: 'RETRYING',
-            isRetryable: true,
-            lastError: reason,
-            nextRetryAt,
-          },
+        await this.safeUpdateLog(logId, {
+          status: 'RETRYING',
+          isRetryable: true,
+          lastError: reason,
+          nextRetryAt,
         });
 
         this.emitRealtimeUpdate({
@@ -159,14 +151,11 @@ export class MailQueueProcessor extends WorkerHost {
       }
 
       // Exhausted all attempts
-      await this.prisma.emailDeliveryLog.update({
-        where: { id: logId },
-        data: {
-          status: 'FAILED',
-          isRetryable: true,
-          lastError: `Exhausted ${maxAttempts} retry attempts: ${reason}`,
-          nextRetryAt: null,
-        },
+      await this.safeUpdateLog(logId, {
+        status: 'FAILED',
+        isRetryable: true,
+        lastError: `Exhausted ${maxAttempts} retry attempts: ${reason}`,
+        nextRetryAt: null,
       });
 
       if (this.auditService) {
@@ -199,11 +188,35 @@ export class MailQueueProcessor extends WorkerHost {
     }
   }
 
+  private async safeUpdateLog(
+    logId: string,
+    data: Parameters<PrismaService['emailDeliveryLog']['update']>[0]['data'],
+  ): Promise<boolean> {
+    try {
+      await this.prisma.emailDeliveryLog.update({
+        where: { id: logId },
+        data,
+      });
+      return true;
+    } catch (err: any) {
+      if (err?.code === 'P2025' || err?.message?.includes('Record to update not found')) {
+        this.logger.warn(`Email delivery log ${logId} was removed before status update could be recorded.`);
+        return false;
+      }
+      this.logger.error(`Failed to update email delivery log ${logId}: ${err?.message}`);
+      return false;
+    }
+  }
+
   private emitRealtimeUpdate(payload: Record<string, unknown>) {
     if (this.realtimeService) {
+      const recipientRoles: Array<'ADMIN' | 'AGENT'> = payload.ticketId
+        ? ['ADMIN', 'AGENT']
+        : ['ADMIN'];
+
       this.realtimeService.emit({
         type: 'EMAIL_DELIVERY_UPDATED',
-        recipientRoles: ['ADMIN', 'AGENT'],
+        recipientRoles,
         payload,
       });
     }

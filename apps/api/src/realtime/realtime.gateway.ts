@@ -134,6 +134,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   ) {
     const user = client.data?.user;
     if (!user || !data?.ticketId) return;
+    if (user.role !== 'ADMIN' && user.role !== 'AGENT') return;
 
     const ticketId = data.ticketId;
     await client.join(`ticket:${ticketId}`);
@@ -181,6 +182,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   ) {
     const user = client.data?.user;
     if (!user || !data?.ticketId) return;
+    if (user.role !== 'ADMIN' && user.role !== 'AGENT') return;
 
     client.to(`ticket:${data.ticketId}`).emit('ticket:typing', {
       ticketId: data.ticketId,

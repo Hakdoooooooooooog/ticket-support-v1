@@ -241,6 +241,13 @@ export function EmailDeliveryOutbox() {
                     const isFailed = log.status === 'FAILED';
                     const isRetrying = log.status === 'RETRYING';
                     const isDelivered = log.status === 'SENT';
+                    const isQueuedOrProcessing =
+                      log.status === 'PENDING' ||
+                      (log.status as string) === 'QUEUED' ||
+                      (log.status as string) === 'PROCESSING';
+                    const isSuppressed = (log.status as string) === 'SUPPRESSED';
+                    const attempts = log.attempts ?? (log as any).attemptsMade ?? 0;
+                    const maxAttempts = log.maxAttempts ?? 5;
 
                     return (
                       <tr
@@ -265,10 +272,22 @@ export function EmailDeliveryOutbox() {
                               Delivered
                             </span>
                           )}
+                          {isQueuedOrProcessing && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-spruce-500/10 text-spruce-700 dark:text-spruce-300 border border-spruce-500/20">
+                              <Loader2 className="size-3 animate-spin" />
+                              {(log.status as string) === 'PROCESSING' ? 'Processing' : 'Queued'}
+                            </span>
+                          )}
+                          {isSuppressed && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+                              <Clock className="size-3" />
+                              Suppressed
+                            </span>
+                          )}
                           {isRetrying && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                               <RefreshCw className="size-3 animate-spin" />
-                              Retrying ({log.attempts}/{log.maxAttempts})
+                              Retrying ({attempts}/{maxAttempts})
                             </span>
                           )}
                           {isFailed && (
@@ -286,7 +305,7 @@ export function EmailDeliveryOutbox() {
                           )}
                         </td>
                         <td className="py-2.5 px-3 text-spruce-600 dark:text-spruce-400 font-mono text-[11px]">
-                          {log.attempts} / {log.maxAttempts}
+                          {attempts} / {maxAttempts}
                         </td>
                         <td className="py-2.5 px-3 text-spruce-500 text-[11px]">
                           {formatRelativeTime(log.sentAt || log.createdAt)}

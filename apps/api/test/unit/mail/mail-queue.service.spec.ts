@@ -186,10 +186,10 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
   });
 
   describe('listDeliveryLogs', () => {
-    it('returns filtered logs, pagination, and KPI delivery stats', async () => {
+    it('returns filtered logs, pagination, and KPI delivery stats with attempts mapped', async () => {
       const mockLogs = [
-        { id: 'log-1', status: 'SENT', recipientEmail: 'alice@company.com' },
-        { id: 'log-2', status: 'FAILED', recipientEmail: 'bob@company.com' },
+        { id: 'log-1', status: 'SENT', recipientEmail: 'alice@company.com', attemptsMade: 1 },
+        { id: 'log-2', status: 'FAILED', recipientEmail: 'bob@company.com', attemptsMade: 5 },
       ];
 
       mockPrisma.emailDeliveryLog.findMany.mockResolvedValue(mockLogs);
@@ -203,6 +203,8 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
       const result = await service.listDeliveryLogs({ status: 'ALL', limit: 20, offset: 0 });
 
       expect(result.items).toHaveLength(2);
+      expect((result.items[0] as any).attempts).toBe(1);
+      expect((result.items[1] as any).attempts).toBe(5);
       expect(result.total).toBe(2);
       expect(result.summary).toEqual({
         sentCount: 10,
@@ -211,6 +213,17 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
         failedPermanentCount: 1,
         totalFailedCount: 2,
       });
+    });
+
+    it('maps attempts field on getTicketDeliveryLogs', async () => {
+      const mockLogs = [
+        { id: 'log-t1', ticketId: 'tick-1', status: 'SENT', attemptsMade: 2 },
+      ];
+      mockPrisma.emailDeliveryLog.findMany.mockResolvedValue(mockLogs);
+
+      const logs = await service.getTicketDeliveryLogs('tick-1');
+      expect(logs).toHaveLength(1);
+      expect((logs[0] as any).attempts).toBe(2);
     });
   });
 

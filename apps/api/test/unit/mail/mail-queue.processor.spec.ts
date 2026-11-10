@@ -101,12 +101,110 @@ describe('MailQueueProcessor (BullMQ Worker Host & Error Classification)', () =>
     expect(mockRealtimeService.emit).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'EMAIL_DELIVERY_UPDATED',
+        recipientRoles: ['ADMIN', 'AGENT'],
         payload: expect.objectContaining({
           status: 'SENT',
           recipientEmail: 'agent@support.com',
         }),
       }),
     );
+  });
+
+  it('scopes realtime update strictly to ADMIN when ticketId is absent or null', async () => {
+    const mockLog = {
+      id: 'log-no-ticket',
+      recipientEmail: 'admin@support.com',
+      subject: 'System Outage Notice',
+      text: 'Global notification',
+      html: '<p>Global notification</p>',
+      ticketId: null,
+    };
+
+    mockPrisma.emailDeliveryLog.findUnique.mockResolvedValue(mockLog);
+    mockMailService.sendMail.mockResolvedValue({
+      success: true,
+      transport: 'smtp',
+      messageId: 'smtp-out-global',
+    });
+
+    const mockJob: any = {
+      id: 'job-no-ticket',
+      data: { logId: 'log-no-ticket' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    };
+
+    await processor.process(mockJob);
+
+    expect(mockRealtimeService.emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'EMAIL_DELIVERY_UPDATED',
+        recipientRoles: ['ADMIN'],
+        payload: expect.objectContaining({
+          recipientEmail: 'admin@support.com',
+        }),
+      }),
+    );
+  });
+
+  it('gracefully exits without sending mail when log row was cascade-deleted before PROCESSING update', async () => {
+    const mockLog = {
+      id: 'log-deleted',
+      recipientEmail: 'test@support.com',
+      ticketId: 't-deleted',
+    };
+
+    mockPrisma.emailDeliveryLog.findUnique.mockResolvedValue(mockLog);
+    // Simulate Prisma throwing P2025 record not found on update
+    const p2025Error = new Error('Record to update not found.');
+    (p2025Error as any).code = 'P2025';
+    mockPrisma.emailDeliveryLog.update.mockRejectedValueOnce(p2025Error);
+
+    const mockJob: any = {
+      id: 'job-deleted',
+      data: { logId: 'log-deleted' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    };
+
+    const res = await processor.process(mockJob);
+    expect(res).toBeUndefined();
+    expect(mockMailService.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('gracefully completes without throwing when log row was cascade-deleted mid-flight after sendMail', async () => {
+    const mockLog = {
+      id: 'log-mid-deleted',
+      recipientEmail: 'test@support.com',
+      ticketId: 't-mid-deleted',
+    };
+
+    mockPrisma.emailDeliveryLog.findUnique.mockResolvedValue(mockLog);
+    mockMailService.sendMail.mockResolvedValue({
+      success: true,
+      transport: 'smtp',
+      messageId: 'mid-flight-sent',
+    });
+
+    // 1st update (PROCESSING) succeeds
+    mockPrisma.emailDeliveryLog.update.mockResolvedValueOnce({
+      ...mockLog,
+      status: 'PROCESSING',
+    });
+    // 2nd update (SENT) throws P2025 because ticket was deleted during sendMail
+    const p2025Error = new Error('Record to update not found.');
+    (p2025Error as any).code = 'P2025';
+    mockPrisma.emailDeliveryLog.update.mockRejectedValueOnce(p2025Error);
+
+    const mockJob: any = {
+      id: 'job-mid-deleted',
+      data: { logId: 'log-mid-deleted' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    };
+
+    const result = await processor.process(mockJob);
+    expect(result).toEqual(expect.objectContaining({ success: true, messageId: 'mid-flight-sent' }));
   });
 
   it('throws UnrecoverableError and marks FAILED when a non-retryable hard bounce occurs', async () => {

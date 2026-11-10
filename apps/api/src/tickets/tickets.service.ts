@@ -707,7 +707,8 @@ export class TicketsService implements OnModuleInit {
     if (this.realtimeService) {
       this.realtimeService.emit({
         type: 'TICKET_UPDATED',
-        recipientRoles: ['ADMIN', 'AGENT', 'CUSTOMER'],
+        recipientRoles: ['ADMIN', 'AGENT'],
+        recipientUserIds: updatedTicket.creatorId ? [updatedTicket.creatorId] : [],
         payload: {
           id: updatedTicket.id,
           ticketId: updatedTicket.id,
