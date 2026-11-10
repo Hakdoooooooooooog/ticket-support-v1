@@ -58,11 +58,16 @@ export interface UserNotificationPreferences {
   preferences: Record<string, boolean>;
 }
 
-export function useEmailDeliveryLogs(params?: SettingsControllerGetEmailLogsParams) {
+export function useEmailDeliveryLogs(
+  params?: SettingsControllerGetEmailLogsParams,
+  options?: { enabled?: boolean },
+) {
+  const isEnabled = options?.enabled ?? true;
   const query = useSettingsControllerGetEmailLogs(params || {}, {
     query: {
+      enabled: isEnabled,
       staleTime: 5000,
-      refetchInterval: 10000,
+      refetchInterval: isEnabled ? 10000 : false,
     },
   });
 

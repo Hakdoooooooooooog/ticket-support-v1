@@ -31,6 +31,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  NotificationPreferencesResponseDto,
   UpdateNotificationPreferencesDto
 } from '../../model';
 
@@ -384,7 +385,7 @@ export const notificationsControllerGetPreferences = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<NotificationPreferencesResponseDto>(
       {url: `/notifications/preferences`, method: 'GET', signal
     },
       options);
@@ -573,7 +574,7 @@ export const notificationsControllerUpdatePreferences = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<NotificationPreferencesResponseDto>(
       {url: `/notifications/preferences`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: updateNotificationPreferencesDto, signal

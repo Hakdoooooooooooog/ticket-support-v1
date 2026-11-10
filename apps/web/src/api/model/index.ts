@@ -34,6 +34,8 @@ export * from './createTicketDtoPriority';
 export * from './forgotPasswordDto';
 export * from './knowledgeBaseControllerFindAllParams';
 export * from './loginDto';
+export * from './notificationPreferencesResponseDto';
+export * from './notificationPreferencesResponseDtoPreferences';
 export * from './operationalSettingsResponseDto';
 export * from './operationalSettingsResponseDtoEmailProvider';
 export * from './operationalSettingsResponseDtoEmailTemplates';

@@ -21,3 +21,12 @@ export const updateNotificationPreferencesSchema = z.object({
 export class UpdateNotificationPreferencesDto extends createZodDto(
   updateNotificationPreferencesSchema,
 ) {}
+
+export const notificationPreferencesResponseSchema = z.object({
+  emailNotificationsEnabled: z.boolean(),
+  preferences: z.record(z.string(), z.boolean()),
+});
+
+export class NotificationPreferencesResponseDto extends createZodDto(
+  notificationPreferencesResponseSchema,
+) {}

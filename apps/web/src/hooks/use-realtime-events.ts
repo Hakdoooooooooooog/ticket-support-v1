@@ -136,11 +136,15 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
         }
 
         case 'EMAIL_DELIVERY_UPDATED': {
-          queryClient.invalidateQueries({ queryKey: ['email-logs'] });
+          queryClient.invalidateQueries({
+            queryKey: ['/settings/operational/email-logs'],
+            refetchType: 'active',
+          });
           const targetTicketId = envelope.payload?.ticketId;
           if (targetTicketId) {
             queryClient.invalidateQueries({
-              queryKey: ['ticket-email-logs', targetTicketId],
+              queryKey: ['/tickets', targetTicketId, 'email-logs'],
+              refetchType: 'active',
             });
           }
           optionsRef.current.onEmailDeliveryUpdated?.(envelope.payload);

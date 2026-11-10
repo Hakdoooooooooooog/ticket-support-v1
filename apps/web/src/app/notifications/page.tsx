@@ -135,6 +135,14 @@ export default function NotificationsPage() {
         user={user}
         realtimeStatus={realtimeStatus}
         onSignOut={handleSignOut}
+        onSelectTicket={(ticketId) => {
+          highlightTicket(ticketId);
+          router.push(
+            user?.role === "ADMIN" || user?.role === "AGENT"
+              ? `/admin?ticketId=${ticketId}`
+              : `/portal?ticketId=${ticketId}`,
+          );
+        }}
         titleBadge=""
         showAdminSwitch={false}
         backLink={{ href: backUrl, label: backLabel }}

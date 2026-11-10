@@ -73,6 +73,7 @@ export interface TicketDetailDrawerProps {
   onCancelAmend?: () => void;
   onConfirmResolution?: (ticketId: string) => void;
   onReopenTicket?: (ticketId: string) => void;
+  onCancelTicket?: (ticketId: string) => void;
   isResolvingOrReopening?: boolean;
   showFieldEdit?: boolean;
   setShowFieldEdit?: (val: boolean | ((prev: boolean) => boolean)) => void;
@@ -147,6 +148,7 @@ export function TicketDetailDrawer({
   onCancelAmend,
   onConfirmResolution,
   onReopenTicket,
+  onCancelTicket,
   isResolvingOrReopening = false,
   showFieldEdit = false,
   setShowFieldEdit,
@@ -361,6 +363,10 @@ export function TicketDetailDrawer({
   const isAgentOrAdmin =
     currentUserRole === "ADMIN" || currentUserRole === "AGENT";
   const isAdmin = currentUserRole === "ADMIN";
+  const isCustomerCancelled = Boolean(
+    ticket?.comments?.some((c) => c.content?.startsWith("[CUSTOMER CANCELLED]")),
+  );
+  const hasCsatRating = Boolean(ticket?.csatRating != null);
 
   // Step tracker active index
   const stepIndex =
@@ -480,13 +486,21 @@ export function TicketDetailDrawer({
             <div className="px-5 py-2.5 bg-spruce-50/80 dark:bg-spruce-950/60 border-b border-spruce-200/80 dark:border-spruce-800/80 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-spruce-500 font-medium">Status:</span>
-                {onQuickUpdateStatus ? (
+                {ticket.status === "CLOSED" ? (
+                  <StatusTag status="CLOSED" size="sm" />
+                ) : onQuickUpdateStatus ? (
                   <select
                     value={ticket.status}
+                    disabled={!ticket.assigneeId}
+                    title={
+                      !ticket.assigneeId
+                        ? "Claim or assign ticket before updating status"
+                        : undefined
+                    }
                     onChange={(e) =>
                       onQuickUpdateStatus(e.target.value as Ticket["status"])
                     }
-                    className="ts-select h-7 text-xs py-0 px-2"
+                    className="ts-select h-7 text-xs py-0 px-2 disabled:opacity-50"
                   >
                     <option value="OPEN">Open</option>
                     <option value="IN_PROGRESS">In progress</option>
@@ -501,7 +515,9 @@ export function TicketDetailDrawer({
                 <span className="text-spruce-500 font-medium ml-1">
                   Priority:
                 </span>
-                {onQuickUpdatePriority ? (
+                {ticket.status === "CLOSED" ? (
+                  <PriorityTag priority={ticket.priority} size="sm" />
+                ) : onQuickUpdatePriority ? (
                   <select
                     value={ticket.priority}
                     onChange={(e) =>
@@ -523,14 +539,28 @@ export function TicketDetailDrawer({
                 <span className="text-spruce-500 font-medium ml-1">
                   Assignee:
                 </span>
-                {assigneeOptions.length > 0 && onQuickAssign ? (
+                {ticket.status === "CLOSED" ? (
+                  ticket.assignee ? (
+                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs">
+                      <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold">
+                        {getUserInitial(ticket.assignee as any)}
+                      </span>
+                      <span>{getUserDisplayName(ticket.assignee as any)}</span>
+                    </div>
+                  ) : (
+                    <span className="text-spruce-500 font-medium">Unassigned</span>
+                  )
+                ) : assigneeOptions.length > 0 && onQuickAssign ? (
                   <select
                     value={ticket.assigneeId || ""}
                     onChange={(e) => onQuickAssign(e.target.value)}
                     className="ts-select h-7 text-xs py-0 px-2"
                   >
                     <option value="">Unassigned</option>
-                    {assigneeOptions.map((agent) => (
+                    {(isAdmin
+                      ? assigneeOptions
+                      : assigneeOptions.filter((a) => a.id === currentUserId)
+                    ).map((agent) => (
                       <option key={agent.id} value={agent.id}>
                         {agent.fullName}
                       </option>
@@ -683,13 +713,97 @@ export function TicketDetailDrawer({
               </div>
             )}
 
+            {/* Resolved Banner & Customer Actions */}
+            {ticket.status === "RESOLVED" && (
+              <div className="p-3.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+                  <div className="text-xs space-y-0.5">
+                    <p className="font-semibold">Resolution provided by support</p>
+                    <p className="text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                      Please verify if the resolution solved your issue. You may confirm and close, or reopen if you need further help.
+                    </p>
+                  </div>
+                </div>
+                {isCustomer && (
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    {onConfirmResolution && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isResolvingOrReopening}
+                        onClick={() => onConfirmResolution(ticket.id)}
+                        className="h-7 text-xs px-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+                      >
+                        Confirm &amp; close
+                      </Button>
+                    )}
+                    {onReopenTicket && !hasCsatRating && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isResolvingOrReopening}
+                        onClick={() => onReopenTicket(ticket.id)}
+                        className="h-7 text-xs px-2.5 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+                      >
+                        Not fixed (re-open)
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Closed & Archived Banner */}
             {ticket.status === "CLOSED" && (
-              <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold">Closed &amp; archived: </span>
-                  <span>This ticket is resolved and closed.</span>
+              <div className="p-3.5 rounded-xl bg-spruce-50 dark:bg-spruce-950/50 border border-spruce-200 dark:border-spruce-800 text-spruce-900 dark:text-spruce-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <span className="font-semibold">
+                    {isCustomerCancelled ? "Ticket Cancelled: " : "Closed & archived: "}
+                  </span>
+                  <span className="text-spruce-600 dark:text-spruce-400">
+                    {isCustomerCancelled
+                      ? "This ticket was cancelled by the customer before resolution."
+                      : hasCsatRating
+                        ? "This ticket is closed and finalized with a satisfaction rating."
+                        : "This ticket is resolved and closed."}
+                  </span>
                 </div>
+                {isCustomer && !hasCsatRating && !isCustomerCancelled && onReopenTicket && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isResolvingOrReopening}
+                    onClick={() => onReopenTicket(ticket.id)}
+                    className="h-7 text-xs px-2.5 shrink-0"
+                  >
+                    Re-open ticket
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* Open Ticket Cancellation for Customer */}
+            {ticket.status === "OPEN" && isCustomer && onCancelTicket && (
+              <div className="p-3 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-white/70 dark:bg-spruce-950/30 flex items-center justify-between gap-3 text-xs">
+                <span className="text-spruce-600 dark:text-spruce-400">
+                  Ticket submitted and queued for specialist triage.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (confirm("Are you sure you want to cancel this ticket?")) {
+                      onCancelTicket(ticket.id);
+                    }
+                  }}
+                  className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/60"
+                >
+                  Cancel ticket
+                </Button>
               </div>
             )}
 
@@ -882,21 +996,22 @@ export function TicketDetailDrawer({
               </div>
             )}
 
-            {/* CSAT Rating (if resolved and viewed by customer) */}
-            {ticket.status === "RESOLVED" && isCustomer && (
-              <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30">
-                <CsatRatingWidget
-                  ticketId={ticket.id}
-                  creatorId={ticket.creatorId}
-                  creatorName={ticket.creator?.fullName}
-                  currentUserId={currentUserId}
-                  currentUserRole={currentUserRole}
-                  initialRating={ticket.csatRating}
-                  initialComment={ticket.csatComment}
-                  ratedAt={ticket.csatRatedAt}
-                />
-              </div>
-            )}
+            {/* CSAT Rating (if resolved or closed, and not cancelled) */}
+            {(ticket.status === "RESOLVED" || ticket.status === "CLOSED") &&
+              !isCustomerCancelled && (
+                <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30">
+                  <CsatRatingWidget
+                    ticketId={ticket.id}
+                    creatorId={ticket.creatorId}
+                    creatorName={ticket.creator?.fullName}
+                    currentUserId={currentUserId}
+                    currentUserRole={currentUserRole}
+                    initialRating={ticket.csatRating}
+                    initialComment={ticket.csatComment}
+                    ratedAt={ticket.csatRatedAt}
+                  />
+                </div>
+              )}
 
             {/* Customer Amendment Form */}
             {isAmending && (

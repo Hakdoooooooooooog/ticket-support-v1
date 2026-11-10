@@ -147,7 +147,7 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
 
       expect(mockRealtimeService.emit).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'NOTIFICATION',
+          type: 'EMAIL_DELIVERY_UPDATED',
           payload: expect.objectContaining({
             status: 'QUEUED',
             recipientEmail: 'agent@company.com',

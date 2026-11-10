@@ -129,6 +129,11 @@ export default function SettingsPage() {
       desc: 'Receive confirmation email with ticket ID whenever you open a request.',
     },
     {
+      key: 'TICKET_ASSIGNED',
+      title: 'Specialist Assignment Updates',
+      desc: 'Notifies when an IT support engineer is assigned to investigate your ticket.',
+    },
+    {
       key: 'TICKET_NOTE_POSTED',
       title: 'Support Replies & Staff Notes',
       desc: 'Get notified as soon as an IT engineer updates your ticket.',
@@ -162,6 +167,11 @@ export default function SettingsPage() {
       desc: 'Alerts when customer uploads additional details or logs.',
     },
     {
+      key: 'TICKET_FOLLOW_UP_REQUESTED',
+      title: 'Follow-Up / Clarification Requests',
+      desc: 'Dispatches when information requests are submitted to customers.',
+    },
+    {
       key: 'TICKET_NOTE_POSTED',
       title: 'Team Notes & Public Updates',
       desc: 'Dispatched when colleagues post resolution notes.',
@@ -191,6 +201,9 @@ export default function SettingsPage() {
         user={user}
         realtimeStatus={realtimeStatus}
         onSignOut={handleSignOut}
+        onSelectTicket={(ticketId) =>
+          router.push(isStaff ? `/admin?ticketId=${ticketId}` : `/portal?ticketId=${ticketId}`)
+        }
         titleBadge="Settings"
         backLink={backLink}
         showAdminSwitch={isStaff}
@@ -323,17 +336,13 @@ export default function SettingsPage() {
               </div>
 
               {/* Event-specific preferences */}
-              <div
-                className={`p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-4 transition-opacity ${
-                  !masterEnabled ? 'opacity-50 pointer-events-none' : ''
-                }`}
-              >
+              <div className="p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-4">
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-spruce-500 dark:text-spruce-400">
-                    Email Notification Preferences ({roleLabel})
+                    Event Notification Preferences ({roleLabel})
                   </h3>
                   <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
-                    Toggle individual event alerts to customize which messages are sent to your inbox.
+                    Toggle individual event alerts to customize which updates create in-app notifications and trigger outbound emails.
                   </p>
                 </div>
 
@@ -358,7 +367,7 @@ export default function SettingsPage() {
                         <input
                           type="checkbox"
                           checked={isChecked}
-                          disabled={!masterEnabled || updatePrefsMutation.isPending}
+                          disabled={updatePrefsMutation.isPending}
                           onChange={(e) => handleToggleEvent(evt.key, e.target.checked)}
                           className="size-4 rounded border-spruce-300 text-spruce-700 focus:ring-spruce-500 cursor-pointer"
                         />

@@ -202,12 +202,9 @@ export class MailQueueProcessor extends WorkerHost {
   private emitRealtimeUpdate(payload: Record<string, unknown>) {
     if (this.realtimeService) {
       this.realtimeService.emit({
-        type: 'NOTIFICATION',
+        type: 'EMAIL_DELIVERY_UPDATED',
         recipientRoles: ['ADMIN', 'AGENT'],
-        payload: {
-          realtimeType: 'EMAIL_DELIVERY_UPDATED',
-          ...payload,
-        },
+        payload,
       });
     }
   }

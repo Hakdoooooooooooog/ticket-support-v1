@@ -601,6 +601,7 @@ export class SlaService implements OnModuleInit {
         type: params.type,
         title: alertTitle,
         message: alertMessage,
+        slaDeadline: params.dueAt.toISOString(),
       });
     }
 
@@ -617,25 +618,12 @@ export class SlaService implements OnModuleInit {
           type: params.type,
           title: alertTitle,
           message: alertMessage,
+          slaDeadline: params.dueAt.toISOString(),
         });
       }
     }
 
-    // 3. Emit Realtime Event
-    if (this.realtimeService) {
-      this.realtimeService.emit({
-        type: 'NOTIFICATION',
-        recipientRoles: ['ADMIN', 'AGENT'],
-        payload: {
-          ticketId: params.ticketId,
-          type: params.type,
-          title: alertTitle,
-          message: alertMessage,
-        },
-      });
-    }
-
-    // 4. Notify Discord Integration if enabled
+    // 3. Notify Discord Integration if enabled
     if (this.discordService) {
       this.discordService
         .notifySlaAlert({

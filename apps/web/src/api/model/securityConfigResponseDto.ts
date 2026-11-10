@@ -10,5 +10,5 @@ export interface SecurityConfigResponseDto {
   /** Whether Cloudflare Turnstile bot protection is active */
   turnstileEnabled: boolean;
   /** Public Cloudflare Turnstile site key for client rendering */
-  turnstileSiteKey: string[];
+  turnstileSiteKey: unknown;
 }

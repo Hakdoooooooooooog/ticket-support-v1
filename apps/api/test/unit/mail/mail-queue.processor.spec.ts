@@ -100,7 +100,7 @@ describe('MailQueueProcessor (BullMQ Worker Host & Error Classification)', () =>
 
     expect(mockRealtimeService.emit).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'NOTIFICATION',
+        type: 'EMAIL_DELIVERY_UPDATED',
         payload: expect.objectContaining({
           status: 'SENT',
           recipientEmail: 'agent@support.com',

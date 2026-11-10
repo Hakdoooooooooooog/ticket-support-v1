@@ -25,6 +25,8 @@ import {
 import {
   UpdateNotificationPreferencesDto,
   updateNotificationPreferencesSchema,
+  NotificationPreferencesResponseDto,
+  notificationPreferencesResponseSchema,
 } from './dto/notification-preferences.dto.js';
 
 interface AuthenticatedRequest {
@@ -86,9 +88,10 @@ export class NotificationsController {
   }
 
   @Get('preferences')
+  @Serialize(notificationPreferencesResponseSchema)
   @ApiOperation({ summary: 'Get current user email notification preferences' })
-  @ApiResponse({ status: 200, description: 'Preferences retrieved' })
-  async getPreferences(@Req() req: AuthenticatedRequest) {
+  @ApiResponse({ status: 200, description: 'Preferences retrieved', type: NotificationPreferencesResponseDto })
+  async getPreferences(@Req() req: AuthenticatedRequest): Promise<NotificationPreferencesResponseDto> {
     if (!req.user?.id) {
       throw new UnauthorizedException('Authentication required');
     }
@@ -97,12 +100,13 @@ export class NotificationsController {
 
   @Patch('preferences')
   @UsePipes(new ZodValidationPipe(updateNotificationPreferencesSchema))
+  @Serialize(notificationPreferencesResponseSchema)
   @ApiOperation({ summary: 'Update current user email notification preferences' })
-  @ApiResponse({ status: 200, description: 'Preferences updated' })
+  @ApiResponse({ status: 200, description: 'Preferences updated', type: NotificationPreferencesResponseDto })
   async updatePreferences(
     @Req() req: AuthenticatedRequest,
     @Body() dto: UpdateNotificationPreferencesDto,
-  ) {
+  ): Promise<NotificationPreferencesResponseDto> {
     if (!req.user?.id) {
       throw new UnauthorizedException('Authentication required');
     }

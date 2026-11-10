@@ -23,6 +23,10 @@ describe('TicketsService', () => {
       findUnique: ReturnType<typeof vi.fn>;
       upsert: ReturnType<typeof vi.fn>;
     };
+    comment: {
+      findFirst: ReturnType<typeof vi.fn>;
+      create: ReturnType<typeof vi.fn>;
+    };
   };
 
   const mockDate = new Date('2026-10-27T10:00:00.000Z');
@@ -60,6 +64,10 @@ describe('TicketsService', () => {
       user: {
         findUnique: vi.fn(),
         upsert: vi.fn(),
+      },
+      comment: {
+        findFirst: vi.fn(),
+        create: vi.fn(),
       },
     };
 
@@ -689,6 +697,63 @@ describe('TicketsService', () => {
         ),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('should auto-close ticket to CLOSED when customer submits CSAT on a RESOLVED ticket', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'RESOLVED',
+        creatorId: 'user-1',
+        assigneeId: 'agent-1',
+        comments: [],
+      });
+
+      prisma.ticket.update.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'CLOSED',
+        csatRating: 5,
+        csatComment: 'Excellent job',
+      });
+
+      const result = await service.submitCsat(
+        'ticket-1',
+        { rating: 5, comment: 'Excellent job' },
+        { id: 'user-1', role: 'CUSTOMER' },
+      );
+
+      expect(prisma.ticket.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'ticket-1' },
+          data: expect.objectContaining({
+            csatRating: 5,
+            status: 'CLOSED',
+          }),
+        }),
+      );
+      expect(result.status).toBe('CLOSED');
+      expect(result.csatRating).toBe(5);
+    });
+
+    it('should throw BadRequestException if submitting CSAT on a customer-cancelled ticket', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'CLOSED',
+        creatorId: 'user-1',
+        comments: [
+          {
+            id: 'c-cancel',
+            content: '[CUSTOMER CANCELLED] No longer needed',
+          },
+        ],
+      });
+
+      await expect(
+        service.submitCsat(
+          'ticket-1',
+          { rating: 4 },
+          { id: 'user-1', role: 'CUSTOMER' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('Closed Ticket Lifecycle & Reopening', () => {
@@ -727,6 +792,121 @@ describe('TicketsService', () => {
       );
 
       expect(result.status).toBe('OPEN');
+    });
+
+    it('should throw BadRequestException when attempting to reopen a ticket with an existing CSAT rating', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'CLOSED',
+        creatorId: 'user-1',
+        csatRating: 5,
+      });
+
+      await expect(
+        service.update(
+          'ticket-1',
+          { status: 'OPEN' as any },
+          { id: 'user-1', role: 'CUSTOMER' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should allow customer to cancel an OPEN ticket by setting status to CLOSED', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'OPEN',
+        creatorId: 'user-1',
+      });
+
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        role: 'CUSTOMER',
+        fullName: 'Alice Walker',
+        email: 'creator@example.com',
+      } as any);
+
+      prisma.comment.create.mockResolvedValue({
+        id: 'c-cancel',
+        ticketId: 'ticket-1',
+        content: '[CUSTOMER CANCELLED] No longer need help',
+        authorId: 'user-1',
+      } as any);
+
+      prisma.ticket.update.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'CLOSED',
+      });
+
+      const result = await service.update(
+        'ticket-1',
+        { status: 'CLOSED' as any, amendmentNote: '[CUSTOMER CANCELLED] No longer need help' },
+        { id: 'user-1', role: 'CUSTOMER' },
+      );
+
+      expect(prisma.ticket.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'ticket-1' },
+          data: expect.objectContaining({ status: 'CLOSED' }),
+        }),
+      );
+      expect(result.status).toBe('CLOSED');
+    });
+
+    it('should allow a customer to comment on an unassigned ticket', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'OPEN',
+        creatorId: 'user-1',
+        assigneeId: null,
+      });
+
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        role: 'CUSTOMER',
+        fullName: 'Jane Customer',
+        email: 'customer@example.com',
+      } as any);
+
+      prisma.comment.findFirst.mockResolvedValue(null);
+      prisma.comment.create.mockResolvedValue({
+        id: 'c-1',
+        ticketId: 'ticket-1',
+        content: 'Customer update on unassigned ticket',
+        authorId: 'user-1',
+        isInternal: false,
+      } as any);
+
+      prisma.ticket.findUnique.mockResolvedValueOnce({
+        ...mockDbTicket,
+        status: 'OPEN',
+        creatorId: 'user-1',
+        assigneeId: null,
+      }).mockResolvedValueOnce({
+        ...mockDbTicket,
+        status: 'OPEN',
+        creatorId: 'user-1',
+        assigneeId: null,
+        comments: [
+          {
+            id: 'c-1',
+            content: 'Customer update on unassigned ticket',
+            isInternal: false,
+            createdAt: new Date(),
+            author: { id: 'user-1', fullName: 'Jane Customer', email: 'customer@example.com', role: 'CUSTOMER' },
+          },
+        ],
+      });
+
+      const result = await service.addComment(
+        'ticket-1',
+        'Customer update on unassigned ticket',
+        undefined,
+        undefined,
+        { id: 'user-1', role: 'CUSTOMER' },
+      );
+
+      expect(result.id).toBe('ticket-1');
+      expect(prisma.comment.create).toHaveBeenCalled();
     });
   });
 });

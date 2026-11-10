@@ -155,9 +155,26 @@ export default function AdminDashboardPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
 
-  const { data: emailLogsData } = useEmailDeliveryLogs();
+  const isAdmin = user?.role === "ADMIN";
+  const { data: emailLogsData } = useEmailDeliveryLogs(undefined, {
+    enabled: isSessionVerified && isAdmin,
+  });
   const retryAllEmailsMutation = useRetryAllFailedEmails();
   const failedRetryableCount = emailLogsData?.summary?.failedRetryableCount || 0;
+
+  useEffect(() => {
+    if (
+      isSessionVerified &&
+      user?.role === "AGENT" &&
+      (activeSection === "TEAM_MANAGEMENT" ||
+        activeSection === "INCIDENT_BANNERS" ||
+        activeSection === "AUDIT_LOGS" ||
+        activeSection === "SLA_POLICIES" ||
+        activeSection === "SETTINGS")
+    ) {
+      setActiveSection("DASHBOARD");
+    }
+  }, [isSessionVerified, user?.role, activeSection, setActiveSection]);
 
   const handleRetryAllFailedEmails = async () => {
     try {
@@ -358,10 +375,11 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const targetTicketId = params.get("ticketId");
+    const targetTicketId = params.get("ticketId") || params.get("ticket");
     if (targetTicketId) {
       setActiveSection("ALL_TICKETS");
       highlightTicket(targetTicketId);
+      setSelectedDrawerTicketId(targetTicketId);
       toggleTicketExpanded(targetTicketId);
     }
   }, [highlightTicket, setActiveSection, toggleTicketExpanded]);
@@ -1050,6 +1068,12 @@ export default function AdminDashboardPage() {
                   "Knowledge Base & Troubleshooting Guides"}
                 {activeSection === "INCIDENT_BANNERS" &&
                   "Platform Outage & Maintenance Alerts"}
+                {activeSection === "AUDIT_LOGS" &&
+                  "Security Audit Logs & Compliance Trail"}
+                {activeSection === "SLA_POLICIES" &&
+                  "Service Level Agreement (SLA) Policies"}
+                {activeSection === "SETTINGS" &&
+                  "Operational Settings & Mail Outbox"}
               </h1>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400 mt-1 max-w-xl leading-relaxed">
                 {activeSection === "DASHBOARD" &&
@@ -1068,6 +1092,12 @@ export default function AdminDashboardPage() {
                   "Author, preview in Markdown, publish self-service deflection guides, and monitor helpful ratings across departments."}
                 {activeSection === "INCIDENT_BANNERS" &&
                   "Broadcast active outage banners, scheduled downtime notices, and degraded service warnings."}
+                {activeSection === "AUDIT_LOGS" &&
+                  "Inspect immutable audit trail events, administrative actions, and data changes across the enterprise."}
+                {activeSection === "SLA_POLICIES" &&
+                  "Configure first-response and resolution SLA targets, business hours, and operational escalation rules."}
+                {activeSection === "SETTINGS" &&
+                  "Manage platform operational toggles, outbound SMTP delivery, BullMQ worker queues, and retry mechanisms."}
               </p>
             </div>
 
@@ -1192,19 +1222,21 @@ export default function AdminDashboardPage() {
                 }}
               />
 
-              <AdminAgentWorkload
-                agents={agents}
-                assignedTickets={allAssignedTickets}
-                currentUserId={user?.id}
-                onViewAllAssigned={() => {
-                  setAssignedScope("ALL_ASSIGNED");
-                  setActiveSection("ASSIGNED_TICKETS");
-                }}
-                onSelectAgentQueue={(scope) => {
-                  setAssignedScope(scope);
-                  setActiveSection("ASSIGNED_TICKETS");
-                }}
-              />
+              {isAdmin && (
+                <AdminAgentWorkload
+                  agents={agents}
+                  assignedTickets={allAssignedTickets}
+                  currentUserId={user?.id}
+                  onViewAllAssigned={() => {
+                    setAssignedScope("ALL_ASSIGNED");
+                    setActiveSection("ASSIGNED_TICKETS");
+                  }}
+                  onSelectAgentQueue={(scope) => {
+                    setAssignedScope(scope);
+                    setActiveSection("ASSIGNED_TICKETS");
+                  }}
+                />
+              )}
 
               {/* Immediate Triage Queue */}
               <div className="space-y-3">
@@ -1314,6 +1346,7 @@ export default function AdminDashboardPage() {
                 myAssignedCount={myAssignedTickets.length}
                 allAssignedCount={allAssignedTickets.length}
                 allTickets={allAssignedTickets}
+                isAdmin={isAdmin}
               />
 
               <div className="space-y-3">
@@ -1365,7 +1398,9 @@ export default function AdminDashboardPage() {
           )}
 
           {/* SECTION 8: GLOBAL INCIDENT OUTAGE BANNERS */}
-          {activeSection === "INCIDENT_BANNERS" && <AdminIncidentBanners />}
+          {activeSection === "INCIDENT_BANNERS" && isAdmin && (
+            <AdminIncidentBanners />
+          )}
 
           {/* SECTION 9: AUDIT LOGS */}
           {activeSection === "AUDIT_LOGS" && user?.role === "ADMIN" && <AdminAuditLogs />}

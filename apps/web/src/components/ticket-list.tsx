@@ -429,6 +429,17 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
                   },
                 })
               }
+              onCancelTicket={(id) =>
+                amendTicketMutation.mutate({
+                  id,
+                  payload: {
+                    status: "CLOSED",
+                    amendmentNote:
+                      "[CUSTOMER CANCELLED] Ticket cancelled by customer.",
+                    actorId: user?.id,
+                  },
+                })
+              }
               isResolvingOrReopening={amendTicketMutation.isPending}
               showFieldEdit={showFieldEdit}
               setShowFieldEdit={setShowFieldEdit}
@@ -513,6 +524,16 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             payload: {
               status: "OPEN",
               amendmentNote: "[CUSTOMER RE-OPEN] Issue still persists after resolution.",
+              actorId: user?.id,
+            },
+          })
+        }
+        onCancelTicket={(id) =>
+          amendTicketMutation.mutate({
+            id,
+            payload: {
+              status: "CLOSED",
+              amendmentNote: "[CUSTOMER CANCELLED] Ticket cancelled by customer.",
               actorId: user?.id,
             },
           })
