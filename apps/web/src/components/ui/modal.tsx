@@ -1,9 +1,10 @@
 "use client";
 
 import { cn } from "@lib/helpers";
-import { ButtonHTMLAttributes, forwardRef, HTMLAttributes, useEffect } from "react";
+import { ButtonHTMLAttributes, forwardRef, HTMLAttributes } from "react";
 import { motion, AnimatePresence, HTMLMotionProps } from "framer-motion";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
 
 interface ModalProps extends HTMLAttributes<HTMLDivElement> {
   isOpen: boolean;
@@ -12,16 +13,8 @@ interface ModalProps extends HTMLAttributes<HTMLDivElement> {
 
 const Modal = forwardRef<HTMLDivElement, ModalProps>(
   ({ isOpen, onClose, className, children, ...props }, ref) => {
-    // Lock body scroll when modal is open
-    useEffect(() => {
-      if (isOpen) {
-        document.body.style.overflow = "hidden";
-      }
-
-      return () => {
-        document.body.style.overflow = "auto";
-      };
-    }, [isOpen]);
+    // Lock body scroll with gutter preservation when modal is open
+    useBodyScrollLock(isOpen);
 
     // Discrete Escape key dismissal with modal priority
     useKeyHoldRateLimit({
@@ -91,7 +84,7 @@ const ModalContent = forwardRef<
     exit={{ opacity: 0, scale: 0.95, y: 8 }}
     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
     className={cn(
-      "relative flex flex-col w-full max-h-[90vh] rounded-xl border border-spruce-800/80 bg-[#0d2226] text-spruce-100 shadow-2xl overflow-hidden",
+      "relative flex flex-col w-full max-h-[90vh] rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50 shadow-2xl overflow-hidden",
       className
     )}
     {...props}
@@ -106,7 +99,7 @@ const ModalHeader = forwardRef<
   <div
     ref={ref}
     className={cn(
-      "flex flex-col gap-1.5 px-6 pt-6 pb-4 border-b border-spruce-900/60 shrink-0",
+      "flex flex-col gap-1.5 px-6 pt-6 pb-4 border-b border-spruce-200 dark:border-spruce-800 shrink-0",
       className
     )}
     {...props}
@@ -121,7 +114,7 @@ const ModalTitle = forwardRef<
   <h2
     ref={ref}
     className={cn(
-      "text-xl font-semibold leading-none tracking-tight text-white",
+      "text-xl font-semibold leading-none tracking-tight text-spruce-950 dark:text-white",
       className
     )}
     {...props}
@@ -135,7 +128,7 @@ const ModalDescription = forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-xs text-spruce-300/70", className)}
+    className={cn("text-xs text-spruce-600 dark:text-spruce-400", className)}
     {...props}
   />
 ));
@@ -160,7 +153,7 @@ const ModalFooter = forwardRef<
   <div
     ref={ref}
     className={cn(
-      "flex items-center justify-end gap-3 px-6 py-4 border-t border-spruce-900/60 bg-[#0a1b1e] shrink-0",
+      "flex items-center justify-end gap-3 px-6 py-4 border-t border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/50 shrink-0",
       className
     )}
     {...props}
@@ -176,7 +169,7 @@ const ModalClose = forwardRef<
     ref={ref}
     type="button"
     className={cn(
-      "absolute right-6 top-6 rounded-sm text-xs font-medium text-spruce-400 hover:text-white transition-colors focus:outline-none",
+      "absolute right-6 top-6 rounded-sm text-xs font-medium text-spruce-500 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white transition-colors focus:outline-none",
       className
     )}
     {...props}

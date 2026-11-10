@@ -135,7 +135,7 @@ export function CannedResponseModal({
         </ModalHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <ModalBody className="p-5 space-y-4 overflow-y-auto max-h-[75vh]">
+          <ModalBody className="p-5 space-y-4 overflow-y-auto max-h-[75vh] [scrollbar-gutter:stable]">
             {error && (
               <div className="p-3 text-xs rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300">
                 {error}

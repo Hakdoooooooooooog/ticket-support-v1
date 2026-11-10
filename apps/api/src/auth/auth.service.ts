@@ -1810,6 +1810,32 @@ export class AuthService implements OnModuleInit {
 
     const now = new Date();
     if (tokenRecord.revokedAt !== null) {
+      // Concurrency Grace Window: If this token was rotated very recently (< 10 seconds)
+      // by a near-simultaneous concurrent refresh request (e.g. page mount burst), and has a valid replacement,
+      // return a valid session for the replacement token rather than falsely revoking the family.
+      const elapsedSinceRevoke = now.getTime() - new Date(tokenRecord.revokedAt).getTime();
+      if (tokenRecord.replacedById && elapsedSinceRevoke <= 10_000) {
+        const replacement = await this.prisma.refreshToken.findUnique({
+          where: { id: tokenRecord.replacedById },
+          include: { user: true },
+        });
+
+        if (replacement && replacement.revokedAt === null && new Date(replacement.expiresAt) > now) {
+          const sanitizedReplacementUser = AuthMapper.toUserResponseDto(replacement.user);
+          const accessToken = this.generateAuthToken(
+            sanitizedReplacementUser.id,
+            sanitizedReplacementUser.email,
+            sanitizedReplacementUser.role,
+          );
+
+          return {
+            accessToken,
+            user: sanitizedReplacementUser,
+            refreshToken: '', // Empty: do not overwrite active replacement cookie
+          };
+        }
+      }
+
       await this.prisma.refreshToken.updateMany({
         where: { familyId: tokenRecord.familyId },
         data: { revokedAt: now },

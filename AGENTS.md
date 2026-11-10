@@ -25,6 +25,8 @@ This monorepo is managed with Turborepo and npm workspaces:
 - **Fail-Fast & Zero Fallbacks on Secrets**: Never use default or fallback values for credentials, JWT secrets, or encryption keys in code.
 - **Theme Hydration & FOUC**: In `apps/web/src/app/layout.tsx`, maintain the synchronous `<script>` in `<head>` to initialize `localStorage` theme preferences before paint without flickering.
 - **React 19 Form Standards**: `FormEvent` and `FormEventHandler` are deprecated in React 19. All form submission handlers, props, and callbacks must use `SubmitEvent<HTMLFormElement>` from `'react'` (e.g. `(e: SubmitEvent<HTMLFormElement>) => void`), or React 19 native form actions (`action={...}`). Refer to the `react-19-forms` skill.
+- **Data Fetching & Request Cancellation (`AbortSignal`)**: Always forward `{ signal }` from TanStack Query (`QueryFunctionContext`) or an `AbortController` into Orval/Axios requests (`customInstance({ ..., signal })`) so unmounted or superseded fetches abort immediately. When a user navigates away while loading, the in-flight fetch must signal to stop. Refer to `tanstack-query-best-practices` and `axios`.
+- **Waterfall Elimination & Safe Concurrency (`Promise.all`)**: Start independent asynchronous operations concurrently using `Promise.all` across frontend routes/actions and backend business services. Avoid sequential `await` loops for independent lookups, notifications, and cache invalidations, while keeping Prisma interactive transaction (`tx`) queries sequential to avoid connection contention and Postgres `25P02` cascades. Refer to `vercel-react-best-practices` and `nestjs-features-performance`.
 
 ## 4. Command Execution & Completion Waiting Gate
 

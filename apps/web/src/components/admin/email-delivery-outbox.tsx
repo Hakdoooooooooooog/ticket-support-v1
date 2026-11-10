@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
 import { Input } from '@ui/input';
@@ -23,24 +23,44 @@ import {
 import { toast } from '@store/toast.store';
 import { formatRelativeTime } from '@lib/helpers';
 
-export function EmailDeliveryOutbox() {
+export interface EmailDeliveryOutboxProps {
+  isActive?: boolean;
+}
+
+export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProps) {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { data, isLoading, refetch } = useEmailDeliveryLogs({
-    status: statusFilter || undefined,
-    search: debouncedSearch || undefined,
-    limit: 25,
-  });
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const { data, isLoading, refetch } = useEmailDeliveryLogs(
+    {
+      status: statusFilter || undefined,
+      search: debouncedSearch || undefined,
+      limit: 25,
+    },
+    { enabled: isActive },
+  );
 
   const retryAllMutation = useRetryAllFailedEmails();
   const retrySingleMutation = useRetrySingleEmail();
 
   const handleSearchChange = (val: string) => {
     setSearchTerm(val);
-    const timer = setTimeout(() => setDebouncedSearch(val.trim()), 300);
-    return () => clearTimeout(timer);
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    searchTimeoutRef.current = setTimeout(() => {
+      setDebouncedSearch(val.trim());
+    }, 300);
   };
 
   const handleRetryAll = async () => {

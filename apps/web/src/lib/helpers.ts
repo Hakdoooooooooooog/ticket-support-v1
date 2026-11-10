@@ -8,9 +8,9 @@ import {
 } from '../api/endpoints/storage/storage';
 import {
   authControllerGetProfile,
-  authControllerRefresh,
   authControllerLogout,
 } from '../api/endpoints/authentication/authentication';
+import { refreshSessionSingleFlight } from './api-client';
 import {
   ticketsControllerGetAttachment,
   ticketsControllerGetCommentAttachment,
@@ -291,7 +291,7 @@ export async function verifyPassportSession(
 
 export async function refreshPassportSession(): Promise<AuthSession | null> {
   try {
-    const res = (await authControllerRefresh()) as any;
+    const res = await refreshSessionSingleFlight();
     if (res?.accessToken && res?.user) {
       const sanitized = sanitizeAuthUser(res.user);
       if (sanitized) {
@@ -976,8 +976,9 @@ export async function compressAndEncryptImageFile(
  */
 export async function fetchAndDecryptTicketAttachment(
   ticketId: string,
+  signal?: AbortSignal,
 ): Promise<DecryptedAttachmentResult> {
-  const res = (await ticketsControllerGetAttachment(ticketId)) as any;
+  const res = (await ticketsControllerGetAttachment(ticketId, { signal }, signal)) as any;
 
   let encrypted = res.encrypted;
 
@@ -985,7 +986,7 @@ export async function fetchAndDecryptTicketAttachment(
     let payloadText: string | null = null;
     if (res.downloadUrl) {
       try {
-        const s3Get = await fetch(res.downloadUrl);
+        const s3Get = await fetch(res.downloadUrl, { signal });
         if (s3Get.ok) {
           payloadText = await s3Get.text();
         }
@@ -998,7 +999,7 @@ export async function fetchAndDecryptTicketAttachment(
       try {
         const streamRes = (await storageControllerStreamAttachment(
           { key: res.storageKey },
-          { responseType: 'text' as any },
+          { responseType: 'text' as any, signal },
         )) as any;
         payloadText = typeof streamRes === 'string' ? streamRes : JSON.stringify(streamRes);
       } catch {
@@ -1047,8 +1048,9 @@ export async function fetchAndDecryptTicketAttachment(
 export async function fetchAndDecryptCommentAttachment(
   ticketId: string,
   commentId: string,
+  signal?: AbortSignal,
 ): Promise<DecryptedAttachmentResult> {
-  const res = (await ticketsControllerGetCommentAttachment(ticketId, commentId)) as any;
+  const res = (await ticketsControllerGetCommentAttachment(ticketId, commentId, { signal }, signal)) as any;
 
   let encrypted = res.encrypted;
 
@@ -1056,7 +1058,7 @@ export async function fetchAndDecryptCommentAttachment(
     let payloadText: string | null = null;
     if (res.downloadUrl) {
       try {
-        const s3Get = await fetch(res.downloadUrl);
+        const s3Get = await fetch(res.downloadUrl, { signal });
         if (s3Get.ok) {
           payloadText = await s3Get.text();
         }
@@ -1069,7 +1071,7 @@ export async function fetchAndDecryptCommentAttachment(
       try {
         const streamRes = (await storageControllerStreamAttachment(
           { key: res.storageKey },
-          { responseType: 'text' as any },
+          { responseType: 'text' as any, signal },
         )) as any;
         payloadText = typeof streamRes === 'string' ? streamRes : JSON.stringify(streamRes);
       } catch {

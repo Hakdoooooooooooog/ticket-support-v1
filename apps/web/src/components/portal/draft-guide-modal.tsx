@@ -111,7 +111,7 @@ export function DraftGuideModal({
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
       <ModalOverlay onClick={onClose} />
-      <ModalContent className="max-w-4xl border-2 border-spruce-600 dark:border-spruce-400 bg-white dark:bg-spruce-950 shadow-2xl">
+      <ModalContent className="max-w-4xl border-2 border-spruce-600 dark:border-spruce-400 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50 shadow-2xl">
         <ModalHeader className="border-b border-spruce-200 dark:border-spruce-800 pb-3">
           <div className="flex items-center justify-between">
             <div>

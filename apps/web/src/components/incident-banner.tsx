@@ -1,7 +1,8 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState, useCallback } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   AlertCircle,
@@ -24,26 +25,25 @@ export interface IncidentBannerData {
 }
 
 export function GlobalIncidentBanner() {
-  const [banners, setBanners] = useState<IncidentBannerData[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
-  const fetchActiveBanners = useCallback(async () => {
-    try {
-      const data = await incidentBannersControllerFindActive();
-      if (Array.isArray(data)) {
-        setBanners(data as any);
+  const { data: banners = [] } = useQuery<IncidentBannerData[]>({
+    queryKey: ["incident-banners", "active"],
+    queryFn: async ({ signal }) => {
+      try {
+        const data = (await incidentBannersControllerFindActive({ signal }, signal)) as any;
+        return Array.isArray(data) ? data : [];
+      } catch (err: any) {
+        if (err?.code === "ERR_CANCELED" || signal.aborted) {
+          throw err;
+        }
+        return [];
       }
-    } catch {
-      // Non-blocking if API is momentarily unreachable
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchActiveBanners();
-    const interval = setInterval(fetchActiveBanners, 30000); // 30s polling
-    return () => clearInterval(interval);
-  }, [fetchActiveBanners]);
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
 
   const activeVisibleBanners = banners.filter(
     (b) => b.isActive && !dismissedIds.has(b.id),

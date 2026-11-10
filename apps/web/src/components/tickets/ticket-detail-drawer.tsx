@@ -43,6 +43,7 @@ import { CannedResponsesMenu } from "@components/canned-responses-menu";
 import { useTicketPresence } from "@hooks/use-ticket-presence";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useShortcutsStore } from "@store/shortcuts.store";
+import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
 
 export interface TicketDetailDrawerProps {
   ticket: Ticket | null;
@@ -255,17 +256,8 @@ export function TicketDetailDrawer({
     }
   };
 
-  // Lock body scroll when drawer is open
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isOpen]);
+  // Lock body scroll with gutter preservation when drawer is open
+  useBodyScrollLock(isOpen);
 
   // Reset staff composer when switching tickets
   useEffect(() => {
@@ -635,7 +627,7 @@ export function TicketDetailDrawer({
           )}
 
           {/* Scrollable Content Container */}
-          <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5 overscroll-contain bg-white dark:bg-spruce-900">
+          <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5 overscroll-contain bg-white dark:bg-spruce-900 [scrollbar-gutter:stable]">
             {/* Customer Progress Steps */}
             {isCustomer && (
               <div className="p-3.5 rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/50 dark:bg-spruce-950/40 space-y-2.5">

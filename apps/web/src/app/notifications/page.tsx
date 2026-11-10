@@ -53,8 +53,8 @@ export default function NotificationsPage() {
   const { data, isLoading, refetch, isFetching } =
     useQuery<NotificationListResponse>({
       queryKey,
-      queryFn: async () => {
-        const res = (await notificationsControllerGetMyNotifications()) as any;
+      queryFn: async ({ signal }) => {
+        const res = (await notificationsControllerGetMyNotifications({ signal }, signal)) as any;
         return res;
       },
       staleTime: 0,
@@ -62,13 +62,6 @@ export default function NotificationsPage() {
       refetchOnWindowFocus: true,
       refetchInterval: 15000,
     });
-
-  // Always automatically fetch latest notifications as soon as user navigates to this page
-  useEffect(() => {
-    if (user?.id) {
-      void refetch();
-    }
-  }, [user?.id, refetch]);
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {

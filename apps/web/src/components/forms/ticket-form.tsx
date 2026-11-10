@@ -90,6 +90,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const attachmentSeqRef = useRef<number>(0);
 
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -167,6 +168,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
   };
 
   const processImageFile = async (file: File) => {
+    const seq = ++attachmentSeqRef.current;
     setAttachmentError(null);
     if (!file.type.startsWith("image/")) {
       setAttachmentError("Please select a valid image file (PNG, JPG, WebP, GIF).");
@@ -176,13 +178,19 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     setIsEncryptingImage(true);
     try {
       const payload = await compressAndEncryptImageFile(file);
-      setEncryptedAttachment(payload);
+      if (seq === attachmentSeqRef.current) {
+        setEncryptedAttachment(payload);
+      }
     } catch (err) {
-      console.error("Failed to process attachment:", err);
-      setAttachmentError("Could not attach the selected image.");
-      setEncryptedAttachment(null);
+      if (seq === attachmentSeqRef.current) {
+        console.error("Failed to process attachment:", err);
+        setAttachmentError("Could not attach the selected image.");
+        setEncryptedAttachment(null);
+      }
     } finally {
-      setIsEncryptingImage(false);
+      if (seq === attachmentSeqRef.current) {
+        setIsEncryptingImage(false);
+      }
     }
   };
 
@@ -191,7 +199,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     if (file) {
       processImageFile(file);
     } else {
-      setEncryptedAttachment(null);
+      clearAttachment();
     }
   };
 
@@ -221,8 +229,10 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
   };
 
   const clearAttachment = () => {
+    attachmentSeqRef.current++;
     setEncryptedAttachment(null);
     setAttachmentError(null);
+    setIsEncryptingImage(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }

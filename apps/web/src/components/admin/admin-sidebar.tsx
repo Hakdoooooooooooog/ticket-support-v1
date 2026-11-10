@@ -79,7 +79,7 @@ export function AdminSidebar({
       )}
 
       {/* Navigation Routes */}
-      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto [scrollbar-gutter:stable]">
         <button
           type="button"
           onClick={() => onSelectSection("DASHBOARD")}

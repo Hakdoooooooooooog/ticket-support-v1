@@ -18,6 +18,7 @@ export class StorageService implements OnModuleInit {
   private s3Client: S3Client | null = null;
   private bucketName: string;
   private isConfigured = false;
+  private inFlightInitPromise: Promise<void> | null = null;
 
   constructor(private readonly config: ConfigService) {
     this.bucketName =
@@ -30,7 +31,19 @@ export class StorageService implements OnModuleInit {
     await this.initS3Client();
   }
 
-  private async initS3Client() {
+  private async initS3Client(): Promise<void> {
+    if (this.inFlightInitPromise) {
+      return this.inFlightInitPromise;
+    }
+    this.inFlightInitPromise = this.doInitS3Client();
+    try {
+      await this.inFlightInitPromise;
+    } finally {
+      this.inFlightInitPromise = null;
+    }
+  }
+
+  private async doInitS3Client(): Promise<void> {
     const endpoint =
       this.config.get<string>('S3_ENDPOINT') || process.env.S3_ENDPOINT || 'http://localhost:9000';
     const region =

@@ -93,8 +93,8 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   const { data, isLoading, isError, refetch, isFetching, dataUpdatedAt } =
     useQuery<Ticket[]>({
       queryKey: ["tickets"],
-      queryFn: async () => {
-        const res = (await ticketsControllerFindAll()) as any;
+      queryFn: async ({ signal }) => {
+        const res = (await ticketsControllerFindAll(undefined, { signal }, signal)) as any;
         return res;
       },
       staleTime: 60 * 1000,

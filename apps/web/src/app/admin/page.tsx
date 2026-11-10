@@ -9,6 +9,7 @@ import {
   ChangeEvent,
 } from "react";
 import { useRouter } from "next/navigation";
+import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
@@ -410,8 +411,9 @@ export default function AdminDashboardPage() {
     refetch,
   } = useQuery<Ticket[]>({
     queryKey: ["tickets"],
-    queryFn: async () => {
-      const res = (await ticketsControllerFindAll()) as any;
+    enabled: isSessionVerified && Boolean(user) && (user?.role === "ADMIN" || user?.role === "AGENT"),
+    queryFn: async ({ signal }) => {
+      const res = (await ticketsControllerFindAll(undefined, { signal }, signal)) as any;
       return res;
     },
     staleTime: 60 * 1000,
@@ -435,11 +437,15 @@ export default function AdminDashboardPage() {
   // Agents query
   const { data: queriedAgents, refetch: refetchAgents } = useQuery<AuthUser[]>({
     queryKey: ["agents"],
-    queryFn: async () => {
+    enabled: isSessionVerified && Boolean(user) && (user?.role === "ADMIN" || user?.role === "AGENT"),
+    queryFn: async ({ signal }) => {
       try {
-        const res = (await authControllerGetAgents()) as any;
+        const res = (await authControllerGetAgents({ signal }, signal)) as any;
         return res;
-      } catch {
+      } catch (err: any) {
+        if (axios.isCancel(err) || err.code === "ERR_CANCELED" || signal.aborted) {
+          throw err;
+        }
         return [];
       }
     },
@@ -572,17 +578,20 @@ export default function AdminDashboardPage() {
     },
   });
 
-  // Staff Invitations Query (Administrators only)
+  // Staff Invitations Query (Administrators only, active when in TEAM_MANAGEMENT section)
   const { data: invites = [], refetch: refetchInvites } = useQuery<
     StaffInviteRecord[]
   >({
     queryKey: ["admin-invites"],
-    enabled: user?.role === "ADMIN",
-    queryFn: async () => {
+    enabled: isSessionVerified && user?.role === "ADMIN" && activeSection === "TEAM_MANAGEMENT",
+    queryFn: async ({ signal }) => {
       try {
-        const res = (await authControllerListInvites()) as any;
+        const res = (await authControllerListInvites({ signal }, signal)) as any;
         return res;
-      } catch {
+      } catch (err: any) {
+        if (axios.isCancel(err) || err.code === "ERR_CANCELED" || signal.aborted) {
+          throw err;
+        }
         return [];
       }
     },
@@ -1143,8 +1152,10 @@ export default function AdminDashboardPage() {
                   <ContextualLoader context="ticket-delete" />
                 )}
               </div>
-              <ThemeToggle />
-              <NotificationCenter onSelectTicket={handleSelectTicket} />
+              <div className="hidden lg:flex items-center gap-2">
+                <ThemeToggle />
+                <NotificationCenter onSelectTicket={handleSelectTicket} />
+              </div>
               <Button
                 type="button"
                 variant="outline"

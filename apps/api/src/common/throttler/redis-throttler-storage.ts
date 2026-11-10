@@ -66,11 +66,13 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
         }
 
         const hits = await this.redis.incr(redisKey);
-        if (hits === 1) {
+        const pttl = await this.redis.pttl(redisKey);
+
+        // Self-heal TTL: If newly incremented or missing an expiration (-1), ensure pexpire is set
+        if (hits === 1 || pttl < 0) {
           await this.redis.pexpire(redisKey, ttl);
         }
-        const pttl = await this.redis.pttl(redisKey);
-        const timeToExpire = Math.max(0, Math.ceil(pttl / 1000));
+        const timeToExpire = Math.max(0, Math.ceil((pttl > 0 ? pttl : ttl) / 1000));
 
         if (hits > limit) {
           if (blockDuration > 0) {
@@ -113,6 +115,17 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
   ): ThrottlerStorageRecord {
     const memoryKey = `${throttlerName}:${key}`;
     const now = Date.now();
+
+    // Prevent unbounded memory fallback growth by periodically pruning expired entries
+    if (this.memoryFallback.size > 1000) {
+      for (const [mKey, mVal] of this.memoryFallback.entries()) {
+        const isEntryExpired = mVal.expiresAt <= now && (!mVal.blockExpiresAt || mVal.blockExpiresAt <= now);
+        if (isEntryExpired) {
+          this.memoryFallback.delete(mKey);
+        }
+      }
+    }
+
     const entry = this.memoryFallback.get(memoryKey);
 
     if (entry) {

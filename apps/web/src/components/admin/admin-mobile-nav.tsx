@@ -8,6 +8,7 @@ import { ThemeToggle } from "@components/theme-toggle";
 import { NotificationCenter } from "@components/notification-center";
 import { AuthUser, getUserDisplayName, formatEnumLabel } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
+import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
 
 interface AdminMobileNavProps {
   user: AuthUser | null;
@@ -36,6 +37,9 @@ export function AdminMobileNav({
   onSelectTicket,
   onSignOut,
 }: AdminMobileNavProps) {
+  // Lock body scroll with gutter preservation when mobile navigation is open
+  useBodyScrollLock(isOpen);
+
   return (
     <>
       <div className="lg:hidden sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-md px-3 sm:px-4 h-16 flex items-center justify-between">
@@ -109,7 +113,7 @@ export function AdminMobileNav({
           <div
             role="dialog"
             aria-modal="true"
-            className="lg:hidden fixed inset-0 z-40"
+            className="lg:hidden fixed inset-0 z-[60]"
           >
             {/* Backdrop */}
             <motion.div
@@ -130,10 +134,10 @@ export function AdminMobileNav({
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 280 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative z-10 w-72 max-w-[80vw] h-full bg-white dark:bg-spruce-950 p-4 flex flex-col justify-between shadow-2xl"
+              className="relative z-10 w-72 max-w-[80vw] h-full max-h-screen bg-white dark:bg-spruce-950 flex flex-col shadow-2xl overflow-hidden"
             >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-spruce-200 dark:border-spruce-800">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 overscroll-contain touch-pan-y min-h-0 [scrollbar-gutter:stable]">
+                <div className="flex items-center justify-between pb-3 border-b border-spruce-200 dark:border-spruce-800">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-md bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-[11px] shadow-sm shrink-0">
                     TS
@@ -400,7 +404,7 @@ export function AdminMobileNav({
               </nav>
             </div>
 
-            <div className="pt-4 border-t border-spruce-200 dark:border-spruce-800">
+            <div className="p-4 border-t border-spruce-200 dark:border-spruce-800 shrink-0 bg-white dark:bg-spruce-950">
               <Button
                 type="button"
                 variant="outline"

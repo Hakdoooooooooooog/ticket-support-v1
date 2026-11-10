@@ -54,11 +54,14 @@ export function PortalKnowledgeBase() {
 
   const { data: serverArticles } = useQuery({
     queryKey: ["knowledge-base-articles"],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const list = await fetchKnowledgeBaseArticles();
+        const list = await fetchKnowledgeBaseArticles(undefined, { signal });
         return list && list.length > 0 ? list : KNOWLEDGE_BASE_ARTICLES;
-      } catch {
+      } catch (err: any) {
+        if (err?.code === "ERR_CANCELED" || signal.aborted) {
+          throw err;
+        }
         return KNOWLEDGE_BASE_ARTICLES;
       }
     },

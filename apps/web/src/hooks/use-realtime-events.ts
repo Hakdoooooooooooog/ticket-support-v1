@@ -17,6 +17,7 @@ export interface RealtimeMessage {
     | 'CSAT_SUBMITTED'
     | 'NOTIFICATION'
     | 'EMAIL_DELIVERY_UPDATED'
+    | 'INCIDENT_BANNER_CHANGED'
     | 'HEARTBEAT';
   payload: any;
   timestamp: string;
@@ -30,6 +31,7 @@ export interface UseRealtimeEventsOptions {
   onCsatSubmitted?: (payload: any) => void;
   onNotification?: (payload: any) => void;
   onEmailDeliveryUpdated?: (payload: any) => void;
+  onIncidentBannerChanged?: (payload: any) => void;
 }
 
 /**
@@ -150,6 +152,12 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
             });
           }
           optionsRef.current.onEmailDeliveryUpdated?.(envelope.payload);
+          break;
+        }
+
+        case 'INCIDENT_BANNER_CHANGED': {
+          queryClient.invalidateQueries({ queryKey: ['incident-banners'] });
+          optionsRef.current.onIncidentBannerChanged?.(envelope.payload);
           break;
         }
       }

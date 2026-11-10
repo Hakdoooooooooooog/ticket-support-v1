@@ -39,11 +39,14 @@ export function CannedResponsesMenu({
   // Fetch organization canned responses from API when not provided via props
   const { data: fetchedTemplates } = useQuery<CannedResponseTemplate[]>({
     queryKey: ["canned-responses"],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const res = (await cannedResponsesControllerFindAll()) as any;
+        const res = (await cannedResponsesControllerFindAll({ signal }, signal)) as any;
         return res;
-      } catch {
+      } catch (err: any) {
+        if (err?.code === "ERR_CANCELED" || signal.aborted) {
+          throw err;
+        }
         return CANNED_RESPONSES;
       }
     },
@@ -144,7 +147,7 @@ export function CannedResponsesMenu({
             </span>
           </div>
 
-          <div className="max-h-64 overflow-y-auto p-1.5 space-y-2">
+          <div className="max-h-64 overflow-y-auto p-1.5 space-y-2 [scrollbar-gutter:stable]">
             {categories.map(([category, items]) => (
               <div key={category} className="space-y-1">
                 <div className="px-2 pt-1 text-[10px] font-bold text-spruce-600 dark:text-spruce-400">

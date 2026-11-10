@@ -333,17 +333,22 @@ export function searchKnowledgeBaseArticles(
   return scored.sort((a, b) => b.score - a.score);
 }
 
-export async function fetchKnowledgeBaseArticles(params?: {
-  department?: string;
-  status?: string;
-  search?: string;
-}): Promise<KnowledgeArticle[]> {
-  const data = await knowledgeBaseControllerFindAll(params);
+export async function fetchKnowledgeBaseArticles(
+  params?: {
+    department?: string;
+    status?: string;
+    search?: string;
+  },
+  options?: { signal?: AbortSignal },
+): Promise<KnowledgeArticle[]> {
+  const data = await knowledgeBaseControllerFindAll(params, options, options?.signal);
   return (data as unknown) as KnowledgeArticle[];
 }
 
-export async function fetchKnowledgeBaseStats(): Promise<KnowledgeBaseStats> {
-  const data = await knowledgeBaseControllerGetStats();
+export async function fetchKnowledgeBaseStats(options?: {
+  signal?: AbortSignal;
+}): Promise<KnowledgeBaseStats> {
+  const data = await knowledgeBaseControllerGetStats(options, options?.signal);
   return (data as unknown) as KnowledgeBaseStats;
 }
 

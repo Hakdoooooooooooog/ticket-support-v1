@@ -39,27 +39,29 @@ export class KnowledgeBaseService implements OnModuleInit {
           });
         }
 
-        for (const initial of INITIAL_KNOWLEDGE_ARTICLES) {
-          await this.prisma.knowledgeArticle.create({
-            data: {
-              slug: initial.slug,
-              title: initial.title,
-              summary: initial.summary,
-              body: initial.summary,
-              steps: initial.steps || [],
-              department: initial.department,
-              tags: initial.tags || [],
-              keywords: initial.keywords || [],
-              status: 'PUBLISHED',
-              authorId: systemAuthor.id,
-              publishedById: systemAuthor.id,
-              publishedAt: new Date(),
-              helpfulCount: initial.helpfulCount || 0,
-              unhelpfulCount: initial.unhelpfulCount || 0,
-              deflectionCount: initial.deflectionCount || 0,
-            },
-          });
-        }
+        await Promise.all(
+          INITIAL_KNOWLEDGE_ARTICLES.map((initial) =>
+            this.prisma.knowledgeArticle.create({
+              data: {
+                slug: initial.slug,
+                title: initial.title,
+                summary: initial.summary,
+                body: initial.summary,
+                steps: initial.steps || [],
+                department: initial.department,
+                tags: initial.tags || [],
+                keywords: initial.keywords || [],
+                status: 'PUBLISHED',
+                authorId: systemAuthor.id,
+                publishedById: systemAuthor.id,
+                publishedAt: new Date(),
+                helpfulCount: initial.helpfulCount || 0,
+                unhelpfulCount: initial.unhelpfulCount || 0,
+                deflectionCount: initial.deflectionCount || 0,
+              },
+            }),
+          ),
+        );
       }
     } catch {
       // Non-blocking in test / migration environments
@@ -375,26 +377,31 @@ export class KnowledgeBaseService implements OnModuleInit {
   async recordDeflection(idOrSlug: string, userId?: string): Promise<KnowledgeArticle> {
     const article = await this.findByIdOrSlug(idOrSlug);
 
-    if (typeof this.prisma?.articleDeflection?.create === 'function') {
-      await this.prisma.articleDeflection.create({
-        data: {
-          articleId: article.id,
-          userId: userId || null,
-        },
-      });
-    }
+    const deflectionPromise = typeof this.prisma?.articleDeflection?.create === 'function'
+      ? this.prisma.articleDeflection.create({
+          data: {
+            articleId: article.id,
+            userId: userId || null,
+          },
+        })
+      : Promise.resolve(null);
 
-    if (typeof this.prisma?.knowledgeArticle?.update === 'function') {
-      const updated = await this.prisma.knowledgeArticle.update({
-        where: { id: article.id },
-        data: {
-          deflectionCount: { increment: 1 },
-        },
-        include: {
-          author: { select: { id: true, fullName: true, role: true } },
-          publishedBy: { select: { id: true, fullName: true } },
-        },
-      });
+    const updatePromise = typeof this.prisma?.knowledgeArticle?.update === 'function'
+      ? this.prisma.knowledgeArticle.update({
+          where: { id: article.id },
+          data: {
+            deflectionCount: { increment: 1 },
+          },
+          include: {
+            author: { select: { id: true, fullName: true, role: true } },
+            publishedBy: { select: { id: true, fullName: true } },
+          },
+        })
+      : Promise.resolve(null);
+
+    const [, updated] = await Promise.all([deflectionPromise, updatePromise]);
+
+    if (updated) {
       return this.mapRecord(updated);
     }
 

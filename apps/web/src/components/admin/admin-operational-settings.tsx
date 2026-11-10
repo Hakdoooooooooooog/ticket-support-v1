@@ -1358,7 +1358,7 @@ export function AdminOperationalSettings() {
           </Card>
 
           {/* Section 4B: Outbound Email Queue & Delivery Outbox */}
-          <EmailDeliveryOutbox />
+          <EmailDeliveryOutbox isActive={activeCategoryTab === "integrations"} />
 
           {/* Section 5: Outbound Discord Notifications */}
           <Card
@@ -1483,6 +1483,7 @@ export function AdminOperationalSettings() {
             </CardHeader>
             <CardContent className="pt-2">
               <EmailTemplatesCustomizer
+                isActive={activeCategoryTab === "templates"}
                 value={emailTemplatesValue}
                 onChange={(updated) =>
                   setValue("emailTemplates", updated, { shouldDirty: true })

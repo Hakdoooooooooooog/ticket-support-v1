@@ -53,6 +53,8 @@ export interface TicketsState {
   setLightboxImage: (image: DecryptedAttachmentResult | null) => void;
 }
 
+const activeAttachmentControllers = new Map<string, AbortController>();
+
 export const useTicketsStore = create<TicketsState>()(
   persist(
     (set, get) => ({
@@ -120,6 +122,19 @@ export const useTicketsStore = create<TicketsState>()(
       },
 
       resetTicketsStore: () => {
+        activeAttachmentControllers.forEach((ctrl) => ctrl.abort());
+        activeAttachmentControllers.clear();
+
+        Object.values(get().decryptedAttachments).forEach((att) => {
+          if (att?.dataUrl?.startsWith('blob:')) {
+            try {
+              URL.revokeObjectURL(att.dataUrl);
+            } catch {
+              // ignore
+            }
+          }
+        });
+
         set({
           tickets: [],
           hasLoadedTickets: false,
@@ -286,6 +301,9 @@ export const useTicketsStore = create<TicketsState>()(
           return;
         }
 
+        const controller = new AbortController();
+        activeAttachmentControllers.set(key, controller);
+
         set({
           loadingAttachmentKeys: {
             ...get().loadingAttachmentKeys,
@@ -295,17 +313,20 @@ export const useTicketsStore = create<TicketsState>()(
         });
 
         try {
-          const result = await fetchAndDecryptTicketAttachment(ticketId);
-          set({
-            decryptedAttachments: {
-              ...get().decryptedAttachments,
-              [key]: result,
-              [altKey]: result,
-            },
-          });
+          const result = await fetchAndDecryptTicketAttachment(ticketId, controller.signal);
+          if (!controller.signal.aborted) {
+            set({
+              decryptedAttachments: {
+                ...get().decryptedAttachments,
+                [key]: result,
+                [altKey]: result,
+              },
+            });
+          }
         } catch {
           // Ignore transient fetch errors so user can retry if needed
         } finally {
+          activeAttachmentControllers.delete(key);
           set({
             loadingAttachmentKeys: {
               ...get().loadingAttachmentKeys,
@@ -324,6 +345,9 @@ export const useTicketsStore = create<TicketsState>()(
           return;
         }
 
+        const controller = new AbortController();
+        activeAttachmentControllers.set(key, controller);
+
         set({
           loadingAttachmentKeys: {
             ...get().loadingAttachmentKeys,
@@ -333,17 +357,20 @@ export const useTicketsStore = create<TicketsState>()(
         });
 
         try {
-          const result = await fetchAndDecryptCommentAttachment(ticketId, commentId);
-          set({
-            decryptedAttachments: {
-              ...get().decryptedAttachments,
-              [key]: result,
-              [altKey]: result,
-            },
-          });
+          const result = await fetchAndDecryptCommentAttachment(ticketId, commentId, controller.signal);
+          if (!controller.signal.aborted) {
+            set({
+              decryptedAttachments: {
+                ...get().decryptedAttachments,
+                [key]: result,
+                [altKey]: result,
+              },
+            });
+          }
         } catch {
           // Ignore transient fetch errors
         } finally {
+          activeAttachmentControllers.delete(key);
           set({
             loadingAttachmentKeys: {
               ...get().loadingAttachmentKeys,
