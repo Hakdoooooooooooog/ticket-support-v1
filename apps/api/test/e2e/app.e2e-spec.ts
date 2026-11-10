@@ -406,6 +406,24 @@ describe('TicketSupport API (e2e)', () => {
       expect(res.body.id).toBe(createdTicketId);
     });
 
+    it('POST /tickets/:id/comments -> should allow customer to append comment on their unassigned ticket', async () => {
+      // Ensure ticket is unassigned
+      await prisma.ticket.update({
+        where: { id: createdTicketId },
+        data: { assigneeId: null },
+      });
+
+      const res = await request(app.getHttpServer())
+        .post(`/tickets/${createdTicketId}/comments`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          content: 'Customer adding more context while waiting for agent claim.',
+        })
+        .expect(201);
+
+      expect(res.body.comments.length).toBeGreaterThanOrEqual(1);
+    });
+
     it('PATCH /tickets/:id -> should require staff assignment before status update, and update once assigned', async () => {
       // Ensure ticket is unassigned
       await prisma.ticket.update({
@@ -449,7 +467,36 @@ describe('TicketSupport API (e2e)', () => {
         })
         .expect(201);
 
-      expect(res.body.comments).toHaveLength(1);
+      expect(res.body.comments.length).toBeGreaterThanOrEqual(2);
+      expect(res.body.comments.some((c: any) => c.content?.includes('Investigating database pool limits'))).toBe(true);
+    });
+
+    it('POST /tickets/:id/comments -> should allow staff internal note and hide it from customer', async () => {
+      // Staff posts internal note
+      await request(app.getHttpServer())
+        .post(`/tickets/${createdTicketId}/comments`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          content: 'Confidential staff note: investigated server cluster metrics.',
+          isInternal: true,
+        })
+        .expect(201);
+
+      // Staff view sees the internal note
+      const staffView = await request(app.getHttpServer())
+        .get(`/tickets/${createdTicketId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(staffView.body.comments.some((c: any) => c.content?.includes('Confidential staff note'))).toBe(true);
+
+      // Customer view strips the internal note
+      const customerView = await request(app.getHttpServer())
+        .get(`/tickets/${createdTicketId}`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .expect(200);
+
+      expect(customerView.body.comments.some((c: any) => c.content?.includes('Confidential staff note'))).toBe(false);
     });
 
     it('PATCH /tickets/:id & GET /tickets/:id/attachment -> should support follow-up and encrypted customer amendment', async () => {
@@ -546,6 +593,13 @@ describe('TicketSupport API (e2e)', () => {
         .patch(`/tickets/${createdTicketId}`)
         .set('Authorization', `Bearer ${customerToken}`)
         .send({ status: 'OPEN' })
+        .expect(400);
+
+      // 6. Submitting a duplicate CSAT rating on an already rated ticket is rejected with 400
+      await request(app.getHttpServer())
+        .post(`/tickets/${createdTicketId}/csat`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ rating: 4, comment: 'Trying to change rating' })
         .expect(400);
     });
 

@@ -1522,6 +1522,15 @@ export class TicketsService implements OnModuleInit {
         );
       }
 
+      if (
+        (existingTicket as any).csatRating !== null &&
+        (existingTicket as any).csatRating !== undefined
+      ) {
+        throw new BadRequestException(
+          'A customer satisfaction rating has already been recorded for this ticket and cannot be modified.',
+        );
+      }
+
       const shouldAutoClose = status === 'RESOLVED';
       const updated = await tx.ticket.update({
         where: { id },
