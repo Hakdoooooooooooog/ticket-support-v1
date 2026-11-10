@@ -1,85 +1,71 @@
 # TicketSupport Web Application
 
-The TicketSupport web application is the user-facing interface for the TicketSupport platform. Built with Next.js 16 and Tailwind CSS v4, it provides dedicated, responsive experiences tailored for customers submitting support requests and IT staff managing service desk operations.
+The frontend web application for TicketSupport, built with Next.js 16 and Tailwind CSS v4. It provides dedicated interfaces for customers and support staff.
 
 ---
 
-## Why and How the Frontend Was Built
+## Workspaces & Routes
 
-Traditional support interfaces often create confusion by mixing customer self-service tools with complex administrative options on the same screens. The TicketSupport frontend was built to solve this by cleanly dividing operations into two purpose-built workspaces.
-
-### The Customer Experience (`/portal`)
-The Customer Portal provides a straightforward, uncluttered environment for end users. Customers can quickly check system outage announcements, draft support requests, track ongoing resolutions, and submit 5-star satisfaction ratings. As users draft a ticket title, the system automatically searches the knowledge base and displays relevant solution articles on the spot, allowing users to solve common problems immediately without waiting in queue.
-
-### The IT Service Desk Console (`/admin`)
-The Service Desk Console is designed for support engineers and administrators who need to manage high-volume inquiry queues efficiently. Staff members can claim unassigned tickets with a single click, trigger automated round-robin distribution, insert pre-written canned troubleshooting responses, and collaborate via private internal notes that remain hidden from the customer.
-
-![IT Service Desk Queue](../../docs/assets/it-service-desk-queue.jpg)
-
-### Collaborative Guardrails and Live Sync
-Support teams waste time when two engineers accidentally work on the same problem simultaneously. The frontend connects to bidirectional WebSockets to update queues, ticket statuses, and notifications instantly. When an engineer views a ticket or begins drafting a resolution, active presence indicators alert colleagues immediately, eliminating duplicate replies.
-
-### Built-In Security and Comfort
-To keep customer systems safe, diagnostic screenshots and files are compressed and encrypted directly within the browser before upload. Authentication pages are guarded by Cloudflare Turnstile challenges to prevent spam registrations. For visual comfort, the interface supports light, dark, and system themes with pre-paint initialization that eliminates screen flicker.
-
----
-
-## Workspace Routes
-
-The web application organizes routes into clear functional areas:
-
-| Path | Purpose | Primary Audience |
+| Route | Purpose | Audience |
 |:---|:---|:---|
-| `/` | Authentication hub for sign-in, registration, OTP email verification, and staff invites | All Users |
-| `/portal` | Customer support portal for ticket submission, self-service search, and CSAT ratings | Customers |
-| `/admin` | Central IT service desk console for queue triage, workload balancing, and settings | Support Agents & Administrators |
+| `/` | Login, signup, email OTP verification, and staff invites | All Users |
+| `/portal` | Create tickets, view real-time status, self-service deflection, and rate service (CSAT) | Customers |
+| `/admin` | Shared staff console with role-scoped navigation (Queue triage for Agents; Settings & Outbox for Admins) | Support Agents & Admins |
+| `/notifications` | Notification center and personal notification preferences (In-app & Email toggles) | All Authenticated Users |
 
 ---
 
-## Technology Stack
+## Core Capabilities
 
-| Layer | Library or Framework |
+- **Customer Self-Service (`/portal`)**: Suggests relevant help articles as customers type their ticket title to solve questions before submission. Customers can cancel open tickets before resolution or rate resolved tickets with 1–5 stars.
+- **Staff Console (`/admin`)**: Shared interface with strict role separation:
+  - **Agents**: Claim tickets, update status, insert canned responses, post internal notes, and monitor per-ticket email delivery pills.
+  - **Admins**: All agent tools plus operational settings (SMTP, Turnstile), email delivery outbox with bulk retry, team invites, incident banners, and audit logs.
+- **Real-Time Sync & Collision Detection**: Live WebSockets update queues without page refreshes and alert agents when a colleague is already viewing or typing on a ticket. Reconnection automatically refreshes query caches.
+- **Client-Side File Encryption**: Compresses and encrypts diagnostic attachments in the browser with AES-GCM before upload.
+- **Theme Hydration**: Supports dark, light, and system themes with a pre-paint script that avoids flickering on page load.
+
+---
+
+## Tech Stack
+
+| Layer | Tools |
 |:---|:---|
 | **Framework** | Next.js 16 (App Router, Turbopack, React 19) |
 | **Styling & Animation** | Tailwind CSS v4, Framer Motion 12 |
 | **State & Data Fetching** | TanStack Query v5, Zustand 5 |
-| **API Client** | Orval 8 (automated typed Axios client generation) |
-| **Bot Protection** | `@marsidev/react-turnstile` (Cloudflare Turnstile) |
+| **API Client** | Orval 8 (automated typed Axios client) |
+| **Bot Protection** | `@marsidev/react-turnstile` |
 | **Real-Time Client** | Socket.IO Client |
-| **UI Components** | Radix UI primitives, Lucide Icons |
+| **UI Components** | Radix UI, Lucide Icons |
 
 ---
 
-## Running the Web Application Locally
+## Local Setup
 
-Follow these numbered steps to start the frontend application independently.
+### 1. Prerequisites
+Ensure the backend API is running on [http://localhost:3001](http://localhost:3001).
 
-### 1. Verify Prerequisites and Environment
-Confirm that the backend API is running on `http://localhost:3001`. The frontend reads its configuration from the root `.env` file, including `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:3001`), `NEXT_PUBLIC_ATTACHMENT_KEY` (secret key for client-side file transit encryption), and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public site key for Cloudflare Turnstile bot challenges).
-
-### 2. Generate Typed API Client Hooks
-Generate the typed API client code from the backend OpenAPI specification:
-
+### 2. Generate Typed API Client
 ```bash
 npm run codegen
 ```
 
-### 3. Start the Next.js Development Server
-Launch the development server with Turbopack hot reload:
-
+### 3. Start Development Server
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser to access the web application.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### 4. Run Code Quality Checks
-Verify the frontend code against test suites and compiler checks:
-
+### 4. Run Tests & Checks
 ```bash
-# Run unit tests
-npm test
+# Unit tests
+npm test --workspace=apps/web
 
-# Run TypeScript compiler checks
-npm run typecheck
+# TypeScript checks
+npm run typecheck --workspace=apps/web
+
+# Linting
+npm run lint --workspace=apps/web
 ```
