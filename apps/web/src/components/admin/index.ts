@@ -12,6 +12,7 @@ export { AdminKnowledgeBase } from './admin-knowledge-base';
 export { AdminIncidentBanners } from './admin-incident-banners';
 
 export { AdminAuditLogs } from './admin-audit-logs';
+export { AdminSystemLogs } from './admin-system-logs';
 export { AdminSlaPolicies } from './admin-sla-policies';
 export { AdminOperationalSettings } from './admin-operational-settings';
 export { EmailTemplatesCustomizer } from './email-templates-customizer';

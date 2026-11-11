@@ -27,6 +27,7 @@ import {
   Server,
   RotateCcw,
   Share2,
+  Info,
 } from "lucide-react";
 import {
   useSettingsControllerGetOperationalSettings,
@@ -40,7 +41,6 @@ import {
   EmailTemplatesCustomizer,
   EmailTemplateKey,
 } from "./email-templates-customizer";
-import { EmailDeliveryOutbox } from "./email-delivery-outbox";
 
 export const operationalSettingsFormSchema = z
   .object({
@@ -1068,18 +1068,14 @@ export function AdminOperationalSettings() {
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setValue("emailProvider", "sendgrid", {
-                        shouldDirty: true,
-                      })
-                    }
-                    className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                      selectedProvider === "sendgrid"
-                        ? "bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-sm"
-                        : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white"
-                    }`}
+                    disabled
+                    title="SendGrid Web API integration is coming soon"
+                    className="py-1.5 px-3 rounded-lg text-xs font-medium transition-all opacity-60 cursor-not-allowed text-spruce-500 dark:text-spruce-400 flex items-center justify-center gap-1.5 border border-dashed border-spruce-300 dark:border-spruce-700"
                   >
-                    SendGrid Web API v3
+                    <span>SendGrid Web API v3</span>
+                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-spruce-200 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
+                      Coming Soon
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1357,9 +1353,6 @@ export function AdminOperationalSettings() {
             </CardContent>
           </Card>
 
-          {/* Section 4B: Outbound Email Queue & Delivery Outbox */}
-          <EmailDeliveryOutbox isActive={activeCategoryTab === "integrations"} />
-
           {/* Section 5: Outbound Discord Notifications */}
           <Card
             className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
@@ -1374,19 +1367,31 @@ export function AdminOperationalSettings() {
                   <Bell className="size-4 text-spruce-600 dark:text-spruce-300" />
                   Discord Webhook Alerts &amp; Dispatch
                 </CardTitle>
-                {isDiscordDirty && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                    Modified
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-850 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                    Coming Soon
                   </span>
-                )}
+                  {isDiscordDirty && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      Modified
+                    </span>
+                  )}
+                </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-5">
-              <div className="flex items-start justify-between gap-4">
+              <div className="rounded-lg p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+                <Info className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p className="text-[11px]">
+                  Discord webhook dispatching is temporarily disabled while we upgrade the outbound notification service. Controls are currently read-only.
+                </p>
+              </div>
+
+              <div className="flex items-start justify-between gap-4 opacity-60">
                 <div className="space-y-0.5">
                   <Label
                     htmlFor="discordEnabled"
-                    className="text-xs font-semibold cursor-pointer"
+                    className="text-xs font-semibold cursor-not-allowed"
                   >
                     Enable Outbound Discord Webhook
                   </Label>
@@ -1399,15 +1404,16 @@ export function AdminOperationalSettings() {
                 <input
                   id="discordEnabled"
                   type="checkbox"
+                  disabled
                   {...register("discordEnabled")}
-                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
+                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-not-allowed opacity-60"
                 />
               </div>
 
-              <div>
+              <div className="opacity-60">
                 <Label
                   htmlFor="discordWebhookUrl"
-                  className="text-xs font-semibold"
+                  className="text-xs font-semibold cursor-not-allowed"
                 >
                   Discord Webhook Endpoint URL
                 </Label>
@@ -1415,9 +1421,10 @@ export function AdminOperationalSettings() {
                   <Input
                     id="discordWebhookUrl"
                     type="url"
+                    disabled
                     placeholder="https://discord.com/api/webhooks/..."
                     {...register("discordWebhookUrl")}
-                    className="h-8 text-xs font-mono"
+                    className="h-8 text-xs font-mono cursor-not-allowed bg-spruce-50 dark:bg-spruce-900/40"
                   />
                 </div>
                 <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
@@ -1426,11 +1433,11 @@ export function AdminOperationalSettings() {
                 </p>
               </div>
 
-              <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
+              <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800 opacity-60">
                 <div className="space-y-0.5">
                   <Label
                     htmlFor="discordRedactPii"
-                    className="text-xs font-semibold cursor-pointer"
+                    className="text-xs font-semibold cursor-not-allowed"
                   >
                     Mask Customer PII in Discord Embeds
                   </Label>
@@ -1442,8 +1449,9 @@ export function AdminOperationalSettings() {
                 <input
                   id="discordRedactPii"
                   type="checkbox"
+                  disabled
                   {...register("discordRedactPii")}
-                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
+                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-not-allowed opacity-60"
                 />
               </div>
             </CardContent>
