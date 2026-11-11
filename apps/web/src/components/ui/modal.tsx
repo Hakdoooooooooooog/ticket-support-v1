@@ -140,7 +140,10 @@ const ModalBody = forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex-1 overflow-y-auto px-6 py-4 space-y-5", className)}
+    className={cn(
+      "flex-1 overflow-y-auto [overflow-y:overlay] px-6 py-4 space-y-5",
+      className
+    )}
     {...props}
   />
 ));

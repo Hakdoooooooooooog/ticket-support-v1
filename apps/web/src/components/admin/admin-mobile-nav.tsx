@@ -136,7 +136,7 @@ export function AdminMobileNav({
               onClick={(e) => e.stopPropagation()}
               className="relative z-10 w-72 max-w-[80vw] h-full max-h-screen bg-white dark:bg-spruce-950 flex flex-col shadow-2xl overflow-hidden"
             >
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 overscroll-contain touch-pan-y min-h-0 [scrollbar-gutter:stable]">
+              <div className="flex-1 overflow-y-auto [overflow-y:overlay] p-4 space-y-4 overscroll-contain touch-pan-y min-h-0">
                 <div className="flex items-center justify-between pb-3 border-b border-spruce-200 dark:border-spruce-800">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-md bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-[11px] shadow-sm shrink-0">
@@ -342,7 +342,7 @@ export function AdminMobileNav({
                         : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                     }`}
                   >
-                    <span>Audit logs</span>
+                    <span>System &amp; audit logs</span>
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-500/20 text-purple-500">
                       Logs
                     </span>

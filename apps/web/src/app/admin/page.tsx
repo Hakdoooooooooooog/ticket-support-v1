@@ -63,7 +63,7 @@ import {
   AdminReports,
   AdminKnowledgeBase,
   AdminIncidentBanners,
-  AdminAuditLogs,
+  AdminSystemLogs,
   AdminSlaPolicies,
   AdminOperationalSettings,
   type StaffInviteRecord,
@@ -155,6 +155,7 @@ export default function AdminDashboardPage() {
   >(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
+  const [systemLogsTab, setSystemLogsTab] = useState<"audit" | "email" | "system">("audit");
 
   const isAdmin = user?.role === "ADMIN";
   const { data: emailLogsData } = useEmailDeliveryLogs(undefined, {
@@ -1050,7 +1051,10 @@ export default function AdminDashboardPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setActiveSection("SETTINGS")}
+                  onClick={() => {
+                    setSystemLogsTab("email");
+                    setActiveSection("AUDIT_LOGS");
+                  }}
                   className="h-7 text-xs px-2.5 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 cursor-pointer"
                 >
                   View Outbox
@@ -1078,11 +1082,11 @@ export default function AdminDashboardPage() {
                 {activeSection === "INCIDENT_BANNERS" &&
                   "Platform Outage & Maintenance Alerts"}
                 {activeSection === "AUDIT_LOGS" &&
-                  "Security Audit Logs & Compliance Trail"}
+                  "System & Audit Logs Hub"}
                 {activeSection === "SLA_POLICIES" &&
                   "Service Level Agreement (SLA) Policies"}
                 {activeSection === "SETTINGS" &&
-                  "Operational Settings & Mail Outbox"}
+                  "Operational System Settings"}
               </h1>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400 mt-1 max-w-xl leading-relaxed">
                 {activeSection === "DASHBOARD" &&
@@ -1102,11 +1106,11 @@ export default function AdminDashboardPage() {
                 {activeSection === "INCIDENT_BANNERS" &&
                   "Broadcast active outage banners, scheduled downtime notices, and degraded service warnings."}
                 {activeSection === "AUDIT_LOGS" &&
-                  "Inspect immutable audit trail events, administrative actions, and data changes across the enterprise."}
+                  "Unified enterprise logs: inspect security audit trails, outbound email delivery & bounces, and system worker stream."}
                 {activeSection === "SLA_POLICIES" &&
                   "Configure first-response and resolution SLA targets, business hours, and operational escalation rules."}
                 {activeSection === "SETTINGS" &&
-                  "Manage platform operational toggles, outbound SMTP delivery, BullMQ worker queues, and retry mechanisms."}
+                  "Manage platform operational toggles, outbound SMTP delivery, and service integrations."}
               </p>
             </div>
 
@@ -1413,8 +1417,13 @@ export default function AdminDashboardPage() {
             <AdminIncidentBanners />
           )}
 
-          {/* SECTION 9: AUDIT LOGS */}
-          {activeSection === "AUDIT_LOGS" && user?.role === "ADMIN" && <AdminAuditLogs />}
+          {/* SECTION 9: SYSTEM & AUDIT LOGS HUB */}
+          {activeSection === "AUDIT_LOGS" && user?.role === "ADMIN" && (
+            <AdminSystemLogs
+              activeTab={systemLogsTab}
+              onTabChange={setSystemLogsTab}
+            />
+          )}
 
           {/* SECTION 10: SLA POLICIES & CALENDARS */}
           {activeSection === "SLA_POLICIES" && user?.role === "ADMIN" && <AdminSlaPolicies />}

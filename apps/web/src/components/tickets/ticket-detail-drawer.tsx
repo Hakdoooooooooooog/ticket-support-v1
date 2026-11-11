@@ -627,7 +627,7 @@ export function TicketDetailDrawer({
           )}
 
           {/* Scrollable Content Container */}
-          <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5 overscroll-contain bg-white dark:bg-spruce-900 [scrollbar-gutter:stable]">
+          <div className="flex-1 overflow-y-auto [overflow-y:overlay] px-5 py-5 space-y-5 overscroll-contain bg-white dark:bg-spruce-900">
             {/* Customer Progress Steps */}
             {isCustomer && (
               <div className="p-3.5 rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/50 dark:bg-spruce-950/40 space-y-2.5">

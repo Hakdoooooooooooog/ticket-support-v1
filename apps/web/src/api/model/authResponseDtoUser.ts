@@ -13,5 +13,8 @@ export type AuthResponseDtoUser = {
   fullName?: string;
   role?: AuthResponseDtoUserRole;
   emailVerified?: boolean;
+  /** @nullable */
+  pendingEmail?: string | null;
+  isDemo?: boolean;
   createdAt?: string;
 };

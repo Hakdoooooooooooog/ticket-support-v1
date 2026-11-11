@@ -15,6 +15,7 @@ enum Role {
 enum VerificationPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
+  EMAIL_CHANGE
 }
 
 enum NotificationType {
@@ -74,6 +75,7 @@ model User {
   lastAssignedAt  DateTime?
   emailVerified   Boolean        @default(false)
   emailVerifiedAt DateTime?
+  pendingEmail    String?
   emailNotificationsEnabled Boolean   @default(true)
   emailNotificationPreferences Json?
   isDemo          Boolean        @default(false)

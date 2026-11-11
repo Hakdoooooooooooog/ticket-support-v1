@@ -13,5 +13,7 @@ export interface UserResponseDto {
   fullName?: string;
   role?: UserResponseDtoRole;
   emailVerified?: boolean;
+  pendingEmail?: unknown;
+  isDemo?: boolean;
   createdAt?: string;
 }

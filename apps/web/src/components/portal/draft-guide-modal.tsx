@@ -111,7 +111,7 @@ export function DraftGuideModal({
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
       <ModalOverlay onClick={onClose} />
-      <ModalContent className="max-w-4xl border-2 border-spruce-600 dark:border-spruce-400 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50 shadow-2xl">
+      <ModalContent className="max-w-4xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50 shadow-2xl">
         <ModalHeader className="border-b border-spruce-200 dark:border-spruce-800 pb-3">
           <div className="flex items-center justify-between">
             <div>
@@ -141,7 +141,7 @@ export function DraftGuideModal({
           onSubmit={handleSave}
           className="flex flex-col flex-1 overflow-hidden"
         >
-          <ModalBody className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+          <ModalBody className="p-4 sm:p-6 space-y-4 overflow-y-auto [overflow-y:overlay]">
             {/* Row 1: Title & Department */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-2 space-y-1.5">

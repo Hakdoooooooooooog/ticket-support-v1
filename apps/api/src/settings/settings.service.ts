@@ -134,7 +134,7 @@ export class SettingsService {
       autoAssignEnabled: raw.autoAssignEnabled,
       offHoursSlaDeferralEnabled: raw.offHoursSlaDeferralEnabled,
       autoEscalateOnBreachEnabled: raw.autoEscalateOnBreachEnabled,
-      discordEnabled: raw.discordEnabled,
+      discordEnabled: false,
       discordWebhookUrl: raw.discordWebhookUrl,
       discordRedactPii: raw.discordRedactPii,
       turnstileEnabled: raw.turnstileEnabled,
@@ -201,7 +201,7 @@ export class SettingsService {
       updateData.autoEscalateOnBreachEnabled = dto.autoEscalateOnBreachEnabled;
     }
     if (dto.discordEnabled !== undefined) {
-      updateData.discordEnabled = dto.discordEnabled;
+      updateData.discordEnabled = false; // Discord integration frozen / coming soon
     }
     if (dto.discordWebhookUrl !== undefined) {
       updateData.discordWebhookUrl = dto.discordWebhookUrl;
@@ -239,7 +239,7 @@ export class SettingsService {
       updateData.smtpFrom = dto.smtpFrom;
     }
     if (dto.emailProvider !== undefined) {
-      updateData.emailProvider = dto.emailProvider;
+      updateData.emailProvider = 'smtp'; // SendGrid Web API selector is coming soon
     }
     // Write-only preservation: only update SendGrid API key if explicitly supplied
     if (dto.sendgridApiKey !== undefined && dto.sendgridApiKey !== '') {

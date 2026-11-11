@@ -79,7 +79,7 @@ export function AdminSidebar({
       )}
 
       {/* Navigation Routes */}
-      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto [scrollbar-gutter:stable]">
+      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto [overflow-y:overlay]">
         <button
           type="button"
           onClick={() => onSelectSection("DASHBOARD")}
@@ -264,7 +264,7 @@ export function AdminSidebar({
                 : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
             }`}
           >
-            <span>Audit logs</span>
+            <span>System &amp; audit logs</span>
             <span
               className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
                 activeSection === "AUDIT_LOGS"
@@ -272,7 +272,7 @@ export function AdminSidebar({
                   : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
               }`}
             >
-              Audit
+              Logs
             </span>
           </button>
         )}
