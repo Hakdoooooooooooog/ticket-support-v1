@@ -22,6 +22,7 @@ import {
   useUpdateUserNotificationPreferences,
 } from '@lib/email-delivery-api';
 import { toast } from '@store/toast.store';
+import { ProfileSecuritySettings } from '@components/profile/profile-security-settings';
 
 type SettingsTab = 'shortcuts' | 'notifications' | 'profile';
 
@@ -381,45 +382,49 @@ export default function SettingsPage() {
 
           {/* TAB 3: PROFILE */}
           {activeTab === 'profile' && (
-            <div className="p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-6">
-              <div className="flex items-center gap-4">
-                <div className="size-14 rounded-full bg-spruce-800 text-spruce-200 dark:bg-spruce-200 dark:text-spruce-900 font-extrabold flex items-center justify-center text-lg shrink-0 shadow-xs">
-                  {getUserInitial(user as any)}
+            <div className="space-y-6">
+              <div className="p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-6">
+                <div className="flex items-center gap-4">
+                  <div className="size-14 rounded-full bg-spruce-800 text-spruce-200 dark:bg-spruce-200 dark:text-spruce-900 font-extrabold flex items-center justify-center text-lg shrink-0 shadow-xs">
+                    {getUserInitial(user as any)}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold text-spruce-900 dark:text-white truncate">
+                      {getUserDisplayName(user, 'User')}
+                    </h2>
+                    <p className="text-xs text-spruce-500 dark:text-spruce-400 truncate">
+                      {user?.email}
+                    </p>
+                    <div className="mt-1">
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                        {roleLabel}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-base font-bold text-spruce-900 dark:text-white truncate">
-                    {getUserDisplayName(user, 'User')}
-                  </h2>
-                  <p className="text-xs text-spruce-500 dark:text-spruce-400 truncate">
-                    {user?.email}
-                  </p>
-                  <div className="mt-1">
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                      {roleLabel}
+
+                <div className="pt-4 border-t border-spruce-100 dark:border-spruce-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-3.5 rounded-lg bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/60 dark:border-spruce-800/60">
+                    <span className="text-[11px] font-medium text-spruce-500 dark:text-spruce-400">
+                      Full Name
                     </span>
+                    <p className="text-xs sm:text-sm font-semibold text-spruce-900 dark:text-white mt-0.5">
+                      {user?.fullName || 'Not provided'}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-lg bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/60 dark:border-spruce-800/60">
+                    <span className="text-[11px] font-medium text-spruce-500 dark:text-spruce-400">
+                      Email Address
+                    </span>
+                    <p className="text-xs sm:text-sm font-semibold text-spruce-900 dark:text-white mt-0.5">
+                      {user?.email || 'Not provided'}
+                    </p>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-spruce-100 dark:border-spruce-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-3.5 rounded-lg bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/60 dark:border-spruce-800/60">
-                  <span className="text-[11px] font-medium text-spruce-500 dark:text-spruce-400">
-                    Full Name
-                  </span>
-                  <p className="text-xs sm:text-sm font-semibold text-spruce-900 dark:text-white mt-0.5">
-                    {user?.fullName || 'Not provided'}
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-lg bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/60 dark:border-spruce-800/60">
-                  <span className="text-[11px] font-medium text-spruce-500 dark:text-spruce-400">
-                    Email Address
-                  </span>
-                  <p className="text-xs sm:text-sm font-semibold text-spruce-900 dark:text-white mt-0.5">
-                    {user?.email || 'Not provided'}
-                  </p>
-                </div>
-              </div>
+              <ProfileSecuritySettings user={user} />
             </div>
           )}
         </div>

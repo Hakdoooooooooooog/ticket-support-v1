@@ -114,6 +114,8 @@ export interface AuthUser {
   fullName: string;
   role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
   createdAt?: string;
+  isDemo?: boolean;
+  pendingEmail?: string | null;
 }
 
 export interface AuthSession {
@@ -123,12 +125,16 @@ export interface AuthSession {
 
 export function sanitizeAuthUser(user: Partial<AuthUser> | null | undefined): AuthUser | null {
   if (!user || !user.id || !user.email) return null;
+  const email = String(user.email).toLowerCase().trim();
+  const isDemo = user.isDemo === true || email.endsWith('@ticketsupport.local');
   return {
     id: String(user.id),
     email: String(user.email),
     fullName: String(user.fullName || ''),
     role: (user.role as AuthUser['role']) || 'CUSTOMER',
     ...(user.createdAt ? { createdAt: String(user.createdAt) } : {}),
+    isDemo,
+    pendingEmail: user.pendingEmail ?? null,
   };
 }
 
