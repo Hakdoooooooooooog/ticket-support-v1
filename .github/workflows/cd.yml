@@ -1,0 +1,201 @@
+name: CD
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      deploy_render:
+        description: 'Deploy Backend to Render'
+        type: boolean
+        required: true
+        default: true
+      deploy_netlify:
+        description: 'Deploy Frontend to Netlify'
+        type: boolean
+        required: true
+        default: true
+      dry_run:
+        description: 'Dry run (build only, do not trigger deploy hooks)'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: cd-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    name: Build & Push Images to GHCR
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine Release Version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="manual-${GITHUB_SHA::7}"
+          fi
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "Building release version: ${TAG}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare Backend Docker Metadata
+        id: meta-api
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/ticketsupport-api
+          tags: |
+            type=raw,value=${{ steps.version.outputs.tag }}
+            type=raw,value=latest
+            type=sha,prefix=sha-
+
+      - name: Build & Push Backend API Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/api/Dockerfile
+          push: true
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prepare Frontend Docker Metadata
+        id: meta-web
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/ticketsupport-web
+          tags: |
+            type=raw,value=${{ steps.version.outputs.tag }}
+            type=raw,value=latest
+            type=sha,prefix=sha-
+
+      - name: Build & Push Frontend Web Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/web/Dockerfile
+          push: true
+          tags: ${{ steps.meta-web.outputs.tags }}
+          labels: ${{ steps.meta-web.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-render:
+    name: Deploy Backend API to Render
+    needs: build-and-push
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_render == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        shell: bash
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run enabled: Skipping Render deploy hook trigger."
+            echo "ℹ️ Render deployment skipped (dry run)." >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          if [ -z "$RENDER_HOOK" ]; then
+            echo "::notice ::RENDER_DEPLOY_HOOK_URL secret is not configured. Render backend deployment was skipped."
+            echo "### ⚠️ Render Backend Deploy Skipped" >> $GITHUB_STEP_SUMMARY
+            echo "Docker image was published to GHCR successfully, but no Render Deploy Hook is configured." >> $GITHUB_STEP_SUMMARY
+            echo "To enable automatic deployment, add \`RENDER_DEPLOY_HOOK_URL\` in **Repository Settings > Secrets > Actions**." >> $GITHUB_STEP_SUMMARY
+            echo "See [docs/deployment.md](docs/deployment.md) for full instructions." >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          echo "Triggering Render deployment webhook..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$RENDER_HOOK")
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✅ Render deployment successfully triggered (HTTP $HTTP_STATUS)!"
+            echo "### ✅ Render Backend Deployed" >> $GITHUB_STEP_SUMMARY
+            echo "Triggered Render build successfully for version \`${{ needs.build-and-push.outputs.version }}\`." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ Error: Failed to trigger Render deploy hook. Received HTTP $HTTP_STATUS."
+            exit 1
+          fi
+
+  deploy-netlify:
+    name: Deploy Frontend Web to Netlify
+    needs: build-and-push
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_netlify == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Netlify Deploy Hook
+        shell: bash
+        env:
+          NETLIFY_HOOK: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run enabled: Skipping Netlify deploy hook trigger."
+            echo "ℹ️ Netlify deployment skipped (dry run)." >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          if [ -z "$NETLIFY_HOOK" ]; then
+            echo "::notice ::NETLIFY_DEPLOY_HOOK_URL secret is not configured. Netlify frontend deployment was skipped."
+            echo "### ⚠️ Netlify Frontend Deploy Skipped" >> $GITHUB_STEP_SUMMARY
+            echo "Docker image was published to GHCR successfully, but no Netlify Build Hook is configured." >> $GITHUB_STEP_SUMMARY
+            echo "To enable automatic deployment, add \`NETLIFY_DEPLOY_HOOK_URL\` in **Repository Settings > Secrets > Actions**." >> $GITHUB_STEP_SUMMARY
+            echo "See [docs/deployment.md](docs/deployment.md) for full instructions." >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          echo "Triggering Netlify build hook..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" "$NETLIFY_HOOK")
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✅ Netlify build successfully triggered (HTTP $HTTP_STATUS)!"
+            echo "### ✅ Netlify Frontend Deployed" >> $GITHUB_STEP_SUMMARY
+            echo "Triggered Netlify build hook successfully for version \`${{ needs.build-and-push.outputs.version }}\`." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ Error: Failed to trigger Netlify deploy hook. Received HTTP $HTTP_STATUS."
+            exit 1
+          fi
+
+  cd-summary:
+    name: CD Pipeline Summary
+    needs: [build-and-push, deploy-render, deploy-netlify]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize CD Release
+        run: |
+          echo "## 🚀 Continuous Delivery Pipeline Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Stage | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
+          echo "| GHCR Image Build & Push | \`${{ needs.build-and-push.result }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Render Backend Deploy | \`${{ needs.deploy-render.result }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Netlify Frontend Deploy | \`${{ needs.deploy-netlify.result }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Images published to GitHub Container Registry under \`ghcr.io/${{ github.repository }}\`." >> $GITHUB_STEP_SUMMARY
