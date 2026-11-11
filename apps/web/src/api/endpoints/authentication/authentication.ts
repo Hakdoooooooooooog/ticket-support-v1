@@ -38,12 +38,16 @@ import type {
   ForgotPasswordDto,
   LoginDto,
   RegisterDto,
+  RequestEmailChangeDto,
   ResendVerificationDto,
   ResetPasswordDto,
+  SecurityActionResponseDto,
   SecurityConfigResponseDto,
   UserResponseDto,
+  VerifyEmailChangeDto,
   VerifyEmailDto,
-  VerifyInviteResponseDto
+  VerifyInviteResponseDto,
+  VerifyPasswordChangeDto
 } from '../../model';
 
 import { customInstance } from '../../../lib/custom-instance';
@@ -1826,4 +1830,335 @@ export const useAuthControllerAdminCreateUser = <TError = void,
       > => {
       const backupQueryClient = useQueryClient();
       return useMutation(getAuthControllerAdminCreateUserMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
+    }
+    /**
+ * @summary Request profile email change with 6-digit OTP verification
+ */
+export const authControllerRequestEmailChange = (
+    requestEmailChangeDto: RequestEmailChangeDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SecurityActionResponseDto>(
+      {url: `/auth/email/change-request`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: requestEmailChangeDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerRequestEmailChangeMutationKey = () => ['authControllerRequestEmailChange'] as const;
+
+export const getAuthControllerRequestEmailChangeMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestEmailChange>>, TError,AuthControllerRequestEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestEmailChange>>, TError,AuthControllerRequestEmailChangeMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerRequestEmailChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerRequestEmailChange>>, AuthControllerRequestEmailChangeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerRequestEmailChange(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerRequestEmailChangeMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerRequestEmailChange>>>
+    export type AuthControllerRequestEmailChangeMutationBody = RequestEmailChangeDto
+    export type AuthControllerRequestEmailChangeMutationError = void
+    export type AuthControllerRequestEmailChangeMutationVariables = {data: RequestEmailChangeDto}
+
+    /**
+ * @summary Request profile email change with 6-digit OTP verification
+ */
+export const useAuthControllerRequestEmailChange = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestEmailChange>>, TError,AuthControllerRequestEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerRequestEmailChange>>,
+        TError,
+        AuthControllerRequestEmailChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerRequestEmailChangeMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Cancel pending profile email change
+ */
+export const authControllerCancelEmailChange = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SecurityActionResponseDto>(
+      {url: `/auth/email/change-request`, method: 'DELETE', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerCancelEmailChangeMutationKey = () => ['authControllerCancelEmailChange'] as const;
+
+export const getAuthControllerCancelEmailChangeMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerCancelEmailChange>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerCancelEmailChange>>, TError,void, TContext> => {
+
+const mutationKey = getAuthControllerCancelEmailChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerCancelEmailChange>>, void> = () => {
+
+
+          return  authControllerCancelEmailChange(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerCancelEmailChangeMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerCancelEmailChange>>>
+
+    export type AuthControllerCancelEmailChangeMutationError = void
+
+
+    /**
+ * @summary Cancel pending profile email change
+ */
+export const useAuthControllerCancelEmailChange = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerCancelEmailChange>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerCancelEmailChange>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAuthControllerCancelEmailChangeMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Verify OTP code and update account email address
+ */
+export const authControllerVerifyEmailChange = (
+    verifyEmailChangeDto: VerifyEmailChangeDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<AuthResponseDto>(
+      {url: `/auth/email/change-verify`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: verifyEmailChangeDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerVerifyEmailChangeMutationKey = () => ['authControllerVerifyEmailChange'] as const;
+
+export const getAuthControllerVerifyEmailChangeMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmailChange>>, TError,AuthControllerVerifyEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmailChange>>, TError,AuthControllerVerifyEmailChangeMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerVerifyEmailChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerVerifyEmailChange>>, AuthControllerVerifyEmailChangeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerVerifyEmailChange(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerVerifyEmailChangeMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerVerifyEmailChange>>>
+    export type AuthControllerVerifyEmailChangeMutationBody = VerifyEmailChangeDto
+    export type AuthControllerVerifyEmailChangeMutationError = void
+    export type AuthControllerVerifyEmailChangeMutationVariables = {data: VerifyEmailChangeDto}
+
+    /**
+ * @summary Verify OTP code and update account email address
+ */
+export const useAuthControllerVerifyEmailChange = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmailChange>>, TError,AuthControllerVerifyEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerVerifyEmailChange>>,
+        TError,
+        AuthControllerVerifyEmailChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerVerifyEmailChangeMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Request profile password change with 6-digit OTP verification
+ */
+export const authControllerRequestPasswordChange = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SecurityActionResponseDto>(
+      {url: `/auth/password/change-request`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerRequestPasswordChangeMutationKey = () => ['authControllerRequestPasswordChange'] as const;
+
+export const getAuthControllerRequestPasswordChangeMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestPasswordChange>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestPasswordChange>>, TError,void, TContext> => {
+
+const mutationKey = getAuthControllerRequestPasswordChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerRequestPasswordChange>>, void> = () => {
+
+
+          return  authControllerRequestPasswordChange(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerRequestPasswordChangeMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerRequestPasswordChange>>>
+
+    export type AuthControllerRequestPasswordChangeMutationError = void
+
+
+    /**
+ * @summary Request profile password change with 6-digit OTP verification
+ */
+export const useAuthControllerRequestPasswordChange = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestPasswordChange>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerRequestPasswordChange>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAuthControllerRequestPasswordChangeMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Verify OTP code and update account password
+ */
+export const authControllerVerifyPasswordChange = (
+    verifyPasswordChangeDto: VerifyPasswordChangeDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<AuthResponseDto>(
+      {url: `/auth/password/change-verify`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: verifyPasswordChangeDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerVerifyPasswordChangeMutationKey = () => ['authControllerVerifyPasswordChange'] as const;
+
+export const getAuthControllerVerifyPasswordChangeMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyPasswordChange>>, TError,AuthControllerVerifyPasswordChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyPasswordChange>>, TError,AuthControllerVerifyPasswordChangeMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerVerifyPasswordChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerVerifyPasswordChange>>, AuthControllerVerifyPasswordChangeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerVerifyPasswordChange(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerVerifyPasswordChangeMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerVerifyPasswordChange>>>
+    export type AuthControllerVerifyPasswordChangeMutationBody = VerifyPasswordChangeDto
+    export type AuthControllerVerifyPasswordChangeMutationError = void
+    export type AuthControllerVerifyPasswordChangeMutationVariables = {data: VerifyPasswordChangeDto}
+
+    /**
+ * @summary Verify OTP code and update account password
+ */
+export const useAuthControllerVerifyPasswordChange = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyPasswordChange>>, TError,AuthControllerVerifyPasswordChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerVerifyPasswordChange>>,
+        TError,
+        AuthControllerVerifyPasswordChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerVerifyPasswordChangeMutationOptions(options), queryClient);
     }

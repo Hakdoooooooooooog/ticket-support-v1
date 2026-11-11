@@ -27,6 +27,16 @@ export class AuthMapper {
    * Strips passwordHash and populates default values.
    */
   static toUserResponseDto(rawUser: unknown): UserResponseDto {
+    if (rawUser && typeof rawUser === 'object') {
+      const u = rawUser as Record<string, any>;
+      const email = typeof u.email === 'string' ? u.email.toLowerCase().trim() : '';
+      const isDemo = u.isDemo === true || email.endsWith('@ticketsupport.local');
+      return userResponseSchema.parse({
+        ...u,
+        isDemo,
+        pendingEmail: u.pendingEmail ?? null,
+      });
+    }
     return userResponseSchema.parse(rawUser);
   }
 

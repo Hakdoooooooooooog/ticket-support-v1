@@ -38,6 +38,10 @@ import {
   ForgotPasswordDto,
   ResetPasswordDto,
   SecurityConfigResponseDto,
+  RequestEmailChangeDto,
+  VerifyEmailChangeDto,
+  VerifyPasswordChangeDto,
+  SecurityActionResponseDto,
 } from './dto/index.js';
 import { AuthMapper } from './mappers/auth.mapper.js';
 import { getJwtSecret, verifyJwtToken as verifyJwtTokenUtil } from './strategies/jwt.strategy.js';
@@ -418,7 +422,7 @@ export class AuthService implements OnModuleInit {
   computeOtpHash(
     rawCode: string,
     email: string,
-    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET' = 'EMAIL_VERIFICATION',
+    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET' | 'EMAIL_CHANGE' = 'EMAIL_VERIFICATION',
   ): string {
     const secret = getJwtSecret();
     return createHmac('sha256', secret)
@@ -433,7 +437,7 @@ export class AuthService implements OnModuleInit {
     rawCode: string,
     storedHash: string,
     email: string,
-    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET',
+    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET' | 'EMAIL_CHANGE',
   ): boolean {
     const hmacCandidate = this.computeOtpHash(rawCode, email, purpose);
     if (
@@ -459,7 +463,7 @@ export class AuthService implements OnModuleInit {
   async issueOrReuseOtpToken(
     userId: string,
     email: string,
-    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET',
+    purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET' | 'EMAIL_CHANGE',
     options: { strictCooldownThrow: boolean },
   ): Promise<{ issued: boolean; rawCode?: string; retryAfterSeconds: number }> {
     const normalizedEmail = email.toLowerCase().trim();
@@ -1447,6 +1451,484 @@ export class AuthService implements OnModuleInit {
 
     return {
       message: 'Password reset successfully. You can now sign in with your new password.',
+    };
+  }
+
+  /**
+   * Initiates a profile email change request with 6-digit OTP verification.
+   */
+  async requestEmailChange(
+    userId: string,
+    dto: RequestEmailChangeDto,
+  ): Promise<SecurityActionResponseDto> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    if (this.isDemoAccount(user.email, user)) {
+      throw new ForbiddenException(
+        'Demonstration accounts are read-only and cannot change their email address.',
+      );
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      dto.currentPassword,
+      user.passwordHash,
+    );
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Current password does not match');
+    }
+
+    const normalizedNewEmail = dto.newEmail.toLowerCase().trim();
+    if (normalizedNewEmail === user.email.toLowerCase().trim()) {
+      throw new BadRequestException(
+        'New email address must be different from current email address.',
+      );
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: normalizedNewEmail },
+    });
+    if (existingUser) {
+      throw new ConflictException(
+        'An account with this email address already exists.',
+      );
+    }
+
+    // Guard against another concurrent account claiming the same pending email
+    const conflictPending = await this.prisma.user.findFirst({
+      where: {
+        pendingEmail: normalizedNewEmail,
+        id: { not: user.id },
+      },
+    });
+    if (conflictPending) {
+      throw new ConflictException(
+        'Another account has an active email change request for this address.',
+      );
+    }
+
+    if (typeof (this.prisma as any)?.stagedRegistration?.findUnique === 'function') {
+      const staged = await (this.prisma as any).stagedRegistration.findUnique({
+        where: { email: normalizedNewEmail },
+      });
+      if (staged) {
+        throw new ConflictException(
+          'An account registration with this email is currently pending verification.',
+        );
+      }
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { pendingEmail: normalizedNewEmail },
+    });
+
+    const otpResult = await this.issueOrReuseOtpToken(
+      user.id,
+      normalizedNewEmail,
+      'EMAIL_CHANGE',
+      { strictCooldownThrow: true },
+    );
+
+    if (otpResult.rawCode) {
+      await this.dispatchEmail({
+        to: normalizedNewEmail,
+        templateKey: 'VERIFICATION_CODE',
+        variables: {
+          fullName: user.fullName,
+          code: otpResult.rawCode,
+          expiresInMinutes: OTP_TTL_MINUTES,
+        },
+        userId: user.id,
+      });
+    }
+
+    await this.auditService.record(this.prisma, {
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role as any,
+      action: 'AUTH_EMAIL_CHANGE_REQUESTED',
+      entityType: 'AUTH',
+      entityId: user.id,
+      summary: `Email change requested to ${normalizedNewEmail}`,
+      changes: { pendingEmail: { from: user.pendingEmail, to: normalizedNewEmail } },
+    });
+
+    return {
+      message: 'Verification code sent to your new email address.',
+      retryAfterSeconds: otpResult.retryAfterSeconds,
+    };
+  }
+
+  /**
+   * Verifies the 6-digit OTP sent to the pending email and atomically switches the email address.
+   * Hardened against race conditions, replay attacks, and brute-force attempts.
+   */
+  async verifyEmailChange(
+    userId: string,
+    dto: VerifyEmailChangeDto,
+  ): Promise<AuthResponseDto> {
+    const { updatedUser, rawToken } = await this.runInTx(async (tx) => {
+      // Reload user inside interactive transaction to guard against concurrent mutations
+      const user = await tx.user.findUnique({ where: { id: userId } });
+      if (!user) {
+        throw new NotFoundException('User account not found');
+      }
+
+      if (this.isDemoAccount(user.email, user)) {
+        throw new ForbiddenException(
+          'Demonstration accounts are read-only and cannot change their email address.',
+        );
+      }
+
+      if (!user.pendingEmail) {
+        throw new BadRequestException(
+          'No pending email change found. Please submit an email change request first.',
+        );
+      }
+
+      const pendingEmail = user.pendingEmail.toLowerCase().trim();
+      const now = new Date();
+
+      const latestToken = await tx.verificationToken.findFirst({
+        where: {
+          userId: user.id,
+          purpose: 'EMAIL_CHANGE',
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (!latestToken) {
+        throw new BadRequestException('Invalid or expired verification code');
+      }
+
+      // Brute-force protection: lock out after 5 invalid attempts
+      if (latestToken.attempts >= 5) {
+        throw new BadRequestException(
+          'Too many invalid verification attempts. Please request a new code.',
+        );
+      }
+
+      const isMatch = this.matchesOtpHash(
+        dto.code,
+        latestToken.codeHash,
+        pendingEmail,
+        'EMAIL_CHANGE',
+      );
+
+      if (!isMatch) {
+        await tx.verificationToken.updateMany({
+          where: { id: latestToken.id, usedAt: null, attempts: { lt: 5 } },
+          data: { attempts: { increment: 1 } },
+        });
+        throw new BadRequestException('Invalid 6-digit verification code.');
+      }
+
+      // Concurrency & Replay Barrier: atomically consume the token in transaction
+      const consumed = await tx.verificationToken.updateMany({
+        where: { id: latestToken.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+
+      if (consumed.count === 0) {
+        throw new BadRequestException('Verification code already used or expired.');
+      }
+
+      const conflict = await tx.user.findUnique({
+        where: { email: pendingEmail },
+      });
+      if (conflict && conflict.id !== user.id) {
+        throw new ConflictException(
+          'Email address is already in use by another user.',
+        );
+      }
+
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          email: pendingEmail,
+          pendingEmail: null,
+          emailVerified: true,
+          emailVerifiedAt: new Date(),
+        },
+      });
+
+      // Prune all pending email change tokens for this user
+      await tx.verificationToken.deleteMany({
+        where: { userId: user.id, purpose: 'EMAIL_CHANGE' },
+      });
+
+      await this.auditService.record(tx, {
+        actorId: user.id,
+        actorEmail: updated.email,
+        actorRole: user.role as any,
+        action: 'AUTH_EMAIL_CHANGED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        summary: `Email changed from ${user.email} to ${updated.email}`,
+        changes: { email: { from: user.email, to: updated.email } },
+      });
+
+      const { rawToken } = await this.generateRefreshToken(
+        updated.id,
+        undefined,
+        tx,
+      );
+
+      return { updatedUser: updated, rawToken };
+    });
+
+    const sanitizedUser = AuthMapper.toUserResponseDto(updatedUser);
+    const accessToken = this.generateAuthToken(
+      sanitizedUser.id,
+      sanitizedUser.email,
+      sanitizedUser.role,
+    );
+
+    return {
+      accessToken,
+      user: sanitizedUser,
+      refreshToken: rawToken,
+      message: 'Email address updated successfully.',
+      requiresVerification: false,
+    };
+  }
+
+  /**
+   * Cancels a pending profile email change and emits an audit event.
+   */
+  async cancelEmailChange(userId: string): Promise<SecurityActionResponseDto> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    if (this.isDemoAccount(user.email, user)) {
+      throw new ForbiddenException(
+        'Demonstration accounts cannot modify email change settings.',
+      );
+    }
+
+    if (!user.pendingEmail) {
+      return {
+        message: 'No pending email change to cancel.',
+      };
+    }
+
+    const previousPending = user.pendingEmail;
+    await this.runInTx(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { pendingEmail: null },
+      });
+
+      await tx.verificationToken.deleteMany({
+        where: { userId: user.id, purpose: 'EMAIL_CHANGE' },
+      });
+
+      await this.auditService.record(tx, {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role as any,
+        action: 'AUTH_EMAIL_CHANGE_CANCELLED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        summary: `Pending email change to ${previousPending} cancelled`,
+        changes: { pendingEmail: { from: previousPending, to: null } },
+      });
+    });
+
+    return {
+      message: 'Pending email change cancelled.',
+    };
+  }
+
+  /**
+   * Initiates a profile password change request by sending a 6-digit OTP to current email.
+   */
+  async requestPasswordChange(userId: string): Promise<SecurityActionResponseDto> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    if (this.isDemoAccount(user.email, user)) {
+      throw new ForbiddenException(
+        'Demonstration accounts are read-only and cannot change password.',
+      );
+    }
+
+    const otpResult = await this.issueOrReuseOtpToken(
+      user.id,
+      user.email,
+      'PASSWORD_RESET',
+      { strictCooldownThrow: true },
+    );
+
+    if (otpResult.rawCode) {
+      await this.dispatchEmail({
+        to: user.email,
+        templateKey: 'PASSWORD_RESET',
+        variables: {
+          fullName: user.fullName,
+          code: otpResult.rawCode,
+          expiresInMinutes: OTP_TTL_MINUTES,
+        },
+        userId: user.id,
+      });
+    }
+
+    await this.auditService.record(this.prisma, {
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role as any,
+      action: 'AUTH_PASSWORD_CHANGE_REQUESTED',
+      entityType: 'AUTH',
+      entityId: user.id,
+      summary: `Authenticated password change code requested for ${user.email}`,
+    });
+
+    return {
+      message: 'Verification code sent to your email address.',
+      retryAfterSeconds: otpResult.retryAfterSeconds,
+    };
+  }
+
+  /**
+   * Verifies the 6-digit OTP and updates the user's password while keeping active session valid.
+   * Enforces brute-force limits, single-use token consumption, and password-difference validation.
+   */
+  async verifyPasswordChange(
+    userId: string,
+    dto: VerifyPasswordChangeDto,
+  ): Promise<AuthResponseDto> {
+    const { updatedUser, rawToken } = await this.runInTx(async (tx) => {
+      const user = await tx.user.findUnique({ where: { id: userId } });
+      if (!user) {
+        throw new NotFoundException('User account not found');
+      }
+
+      if (this.isDemoAccount(user.email, user)) {
+        throw new ForbiddenException(
+          'Demonstration accounts are read-only and cannot change password.',
+        );
+      }
+
+      const now = new Date();
+      const latestToken = await tx.verificationToken.findFirst({
+        where: {
+          userId: user.id,
+          purpose: 'PASSWORD_RESET',
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (!latestToken) {
+        throw new BadRequestException('Invalid or expired verification code');
+      }
+
+      if (latestToken.attempts >= 5) {
+        throw new BadRequestException(
+          'Too many invalid reset attempts. Please request a new password reset code.',
+        );
+      }
+
+      const isMatch = this.matchesOtpHash(
+        dto.code,
+        latestToken.codeHash,
+        user.email,
+        'PASSWORD_RESET',
+      );
+
+      if (!isMatch) {
+        await tx.verificationToken.updateMany({
+          where: { id: latestToken.id, usedAt: null, attempts: { lt: 5 } },
+          data: { attempts: { increment: 1 } },
+        });
+        throw new BadRequestException('Invalid 6-digit verification code.');
+      }
+
+      // Check if new password is identical to current password
+      const isSamePassword = await bcrypt.compare(
+        dto.newPassword,
+        user.passwordHash,
+      );
+      if (isSamePassword) {
+        throw new BadRequestException(
+          'New password must be different from your current password.',
+        );
+      }
+
+      // Concurrency & Replay Barrier: atomically consume the token
+      const consumed = await tx.verificationToken.updateMany({
+        where: { id: latestToken.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+
+      if (consumed.count === 0) {
+        throw new BadRequestException('Verification code already used or expired.');
+      }
+
+      const newPasswordHash = await bcrypt.hash(dto.newPassword, 12);
+
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash: newPasswordHash,
+          pendingEmail: null, // Cancel any pending unverified email change upon password change
+        },
+      });
+
+      // Invalidate all tokens for this user
+      await tx.verificationToken.deleteMany({
+        where: { userId: user.id },
+      });
+
+      // Revoke prior refresh sessions
+      await tx.refreshToken.deleteMany({
+        where: { userId: user.id },
+      });
+
+      // Issue fresh refresh session for the current authenticated client
+      const { rawToken } = await this.generateRefreshToken(
+        user.id,
+        undefined,
+        tx,
+      );
+
+      await this.auditService.record(tx, {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role as any,
+        action: 'AUTH_PASSWORD_CHANGED',
+        entityType: 'AUTH',
+        entityId: user.id,
+        summary: `Password changed successfully for ${user.email}`,
+        changes: { password: { from: '***', to: '***' } },
+      });
+
+      return { updatedUser: updated, rawToken };
+    });
+
+    const sanitizedUser = AuthMapper.toUserResponseDto(updatedUser);
+    const accessToken = this.generateAuthToken(
+      sanitizedUser.id,
+      sanitizedUser.email,
+      sanitizedUser.role,
+    );
+
+    return {
+      accessToken,
+      user: sanitizedUser,
+      refreshToken: rawToken,
+      message: 'Password changed successfully.',
+      requiresVerification: false,
     };
   }
 

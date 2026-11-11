@@ -5,3 +5,4 @@ export * from './invite.dto.js';
 export * from './verify-email.dto.js';
 export * from './password-reset.dto.js';
 export * from './security-config.dto.js';
+export * from './profile-security.dto.js';

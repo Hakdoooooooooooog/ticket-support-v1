@@ -38,6 +38,13 @@ import {
   AuthResponseDto,
   UserResponseDto,
   VerifyInviteResponseDto,
+  RequestEmailChangeDto,
+  requestEmailChangeSchema,
+  VerifyEmailChangeDto,
+  verifyEmailChangeSchema,
+  VerifyPasswordChangeDto,
+  verifyPasswordChangeSchema,
+  SecurityActionResponseDto,
 } from './dto/index.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { getAdminActorEmail } from '../common/utils/actor.util.js';
@@ -364,5 +371,98 @@ export class AuthController {
       role: req.user?.role || 'ADMIN',
       email: req.user?.email || getAdminActorEmail(),
     });
+  }
+
+  @Post('email/change-request')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 10, ttl: 60000 } })
+  @UsePipes(new ZodValidationPipe(requestEmailChangeSchema))
+  @ApiOperation({ summary: 'Request profile email change with 6-digit OTP verification' })
+  @ApiResponse({
+    status: 200,
+    description: 'Verification code sent to the new email address',
+    type: SecurityActionResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid input or cooldown active' })
+  @ApiResponse({ status: 401, description: 'Current password invalid' })
+  @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
+  @ApiResponse({ status: 409, description: 'Email address already registered' })
+  requestEmailChange(
+    @Body() dto: RequestEmailChangeDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.authService.requestEmailChange(req.user!.id, dto);
+  }
+
+  @Post('email/change-verify')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @UsePipes(new ZodValidationPipe(verifyEmailChangeSchema))
+  @ApiOperation({ summary: 'Verify OTP code and update account email address' })
+  @ApiResponse({
+    status: 200,
+    description: 'Email address updated successfully',
+    type: AuthResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid or expired verification code' })
+  @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
+  verifyEmailChange(
+    @Body() dto: VerifyEmailChangeDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.authService.verifyEmailChange(req.user!.id, dto);
+  }
+
+  @Delete('email/change-request')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @ApiOperation({ summary: 'Cancel pending profile email change' })
+  @ApiResponse({
+    status: 200,
+    description: 'Pending email change cancelled',
+    type: SecurityActionResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
+  cancelEmailChange(@Req() req: AuthenticatedRequest) {
+    return this.authService.cancelEmailChange(req.user!.id);
+  }
+
+  @Post('password/change-request')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 10, ttl: 60000 } })
+  @ApiOperation({ summary: 'Request profile password change with 6-digit OTP verification' })
+  @ApiResponse({
+    status: 200,
+    description: 'Verification code sent to current email address',
+    type: SecurityActionResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Cooldown active' })
+  @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
+  requestPasswordChange(@Req() req: AuthenticatedRequest) {
+    return this.authService.requestPasswordChange(req.user!.id);
+  }
+
+  @Post('password/change-verify')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @UsePipes(new ZodValidationPipe(verifyPasswordChangeSchema))
+  @ApiOperation({ summary: 'Verify OTP code and update account password' })
+  @ApiResponse({
+    status: 200,
+    description: 'Password changed successfully',
+    type: AuthResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid or expired verification code' })
+  @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
+  verifyPasswordChange(
+    @Body() dto: VerifyPasswordChangeDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.authService.verifyPasswordChange(req.user!.id, dto);
   }
 }

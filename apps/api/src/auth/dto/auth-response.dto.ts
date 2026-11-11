@@ -8,6 +8,8 @@ export const userResponseSchema = z.object({
   fullName: z.string().default('User'),
   role: z.enum(['ADMIN', 'AGENT', 'CUSTOMER']).default('CUSTOMER'),
   emailVerified: z.boolean().default(true),
+  pendingEmail: z.string().nullable().optional().default(null),
+  isDemo: z.boolean().optional().default(false),
   createdAt: dateToIsoString.default(() => new Date().toISOString()),
 });
 
