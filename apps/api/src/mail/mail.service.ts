@@ -401,9 +401,14 @@ export class MailService {
       this.transporterCache.delete(key);
 
       if (options.strictThrow || process.env.NODE_ENV === 'production') {
-        throw new BadRequestException(
-          `SMTP delivery failed (${config.host}:${config.port}): ${err.message}`,
+        const errorDetail = err.response || err.message;
+        const ex = new BadRequestException(
+          `SMTP delivery failed (${config.host}:${config.port}): ${errorDetail}`,
         );
+        (ex as any).responseCode = err.responseCode;
+        (ex as any).code = err.code;
+        (ex as any).response = err.response;
+        throw ex;
       }
       this.logger.warn(`Fallback to console email log for: ${cleanTo}`);
       return this.logConsoleFallback(options, 'DEV EMAIL FALLBACK ON SMTP ERROR');

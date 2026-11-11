@@ -10,6 +10,7 @@ import {
   EmailTemplateKey,
 } from './templates/email-template.types.js';
 import { EnterpriseEmailBuilder } from './templates/enterprise-email-builder.js';
+import { getSystemActorEmail } from '../common/utils/actor.util.js';
 
 export interface EnqueueEmailParams {
   recipientEmail: string;
@@ -43,21 +44,58 @@ export class MailQueueService {
    * Classifies email errors into transient (soft bounce / retryable) vs permanent (hard bounce / non-retryable)
    */
   classifyEmailError(err: any): { isRetryable: boolean; reason: string } {
-    const rawMsg = err?.message || String(err || 'Unknown error');
+    const rawMsg = err?.message || err?.response || String(err || 'Unknown error');
     const msg = rawMsg.toLowerCase();
     const code = err?.responseCode || err?.code;
 
-    // Hard bounces and permanent non-retryable recipient/syntax errors
+    // Soft bounces: Mailbox full, quota exceeded, temporary rate limit, or greylisting (should be retried)
+    const isMailboxQuotaOrRateLimit =
+      msg.includes('mailbox full') ||
+      msg.includes('over quota') ||
+      msg.includes('quota exceeded') ||
+      msg.includes('insufficient system storage') ||
+      msg.includes('4.2.2') ||
+      msg.includes('5.2.2') ||
+      msg.includes('rate limit') ||
+      msg.includes('too many connections') ||
+      msg.includes('temporarily deferred') ||
+      msg.includes('try again later') ||
+      code === 421 ||
+      code === 450 ||
+      code === 451 ||
+      code === 452;
+
+    if (isMailboxQuotaOrRateLimit) {
+      return { isRetryable: true, reason: rawMsg };
+    }
+
+    // Hard bounces and permanent non-retryable recipient/syntax/host errors
     if (
       code === 550 ||
       code === 551 ||
       code === 552 ||
       code === 553 ||
       code === 554 ||
+      msg.includes('5.1.1') ||
+      msg.includes('5.1.2') ||
+      msg.includes('5.1.3') ||
+      msg.includes('5.1.6') ||
+      msg.includes('5.1.10') ||
+      msg.includes('5.2.1') ||
       msg.includes('user not found') ||
+      msg.includes('user unknown') ||
+      msg.includes('no such user') ||
+      msg.includes('unknown user') ||
       msg.includes('invalid recipient') ||
       msg.includes('recipient rejected') ||
+      msg.includes('recipient address rejected') ||
+      msg.includes('address rejected') ||
+      msg.includes('does not exist') ||
       msg.includes('mailbox unavailable') ||
+      msg.includes('mailbox not found') ||
+      msg.includes('domain not found') ||
+      msg.includes('unrouteable address') ||
+      msg.includes('account disabled') ||
       (msg.includes('sender address') && msg.includes('invalid')) ||
       msg.includes('blocked in production to protect internal network')
     ) {
@@ -193,11 +231,29 @@ export class MailQueueService {
         lastError: reason,
       });
 
+      if (!isRetryable && this.auditService) {
+        await this.auditService.recordEntry({
+          actorEmail: getSystemActorEmail(),
+          actorRole: 'ADMIN',
+          action: 'EMAIL_HARD_BOUNCE',
+          entityType: 'EmailDeliveryLog',
+          entityId: log.id,
+          summary: `Hard bounce delivery failure for ${log.recipientEmail}: ${reason}`,
+          changes: {
+            templateKey: log.templateKey,
+            subject: log.subject,
+            error: reason,
+          },
+        }).catch(() => {});
+      }
+
       this.emitRealtimeUpdate({
         logId: log.id,
         ticketId: log.ticketId,
         status: 'FAILED',
+        isRetryable,
         recipientEmail: log.recipientEmail,
+        error: reason,
       });
     }
   }

@@ -85,6 +85,11 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
         isRetryable: true,
         reason: 'socket hang up',
       });
+
+      expect(service.classifyEmailError({ responseCode: 452, message: '452 4.2.2 Mailbox full' })).toEqual({
+        isRetryable: true,
+        reason: '452 4.2.2 Mailbox full',
+      });
     });
   });
 
