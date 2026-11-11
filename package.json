@@ -26,7 +26,7 @@
     "generate:api": "npm run generate:api --workspace=web",
     "openapi:dump": "npm run openapi:dump --workspace=api",
     "codegen": "npm run openapi:dump && npm run generate:api",
-    "prepare": "husky",
+    "prepare": "node -e \"if (require('fs').existsSync('.git')) try { require('child_process').execSync('husky', { stdio: 'inherit' }); } catch {}\"",
     "postinstall": "node -e \"const fs = require('fs'); const path = require('path'); const src = path.resolve('apps/web/node_modules/next'); const dest = path.resolve('node_modules/next'); if (fs.existsSync(src) && !fs.existsSync(dest)) { try { fs.symlinkSync(src, dest, process.platform === 'win32' ? 'junction' : 'dir'); } catch {} }\""
   },
   "devDependencies": {
