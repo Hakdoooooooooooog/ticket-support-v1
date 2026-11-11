@@ -197,7 +197,7 @@ export function QuickReportDrawer({
           </div>
 
           {/* Form Content */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 [scrollbar-gutter:stable]">
+          <div className="flex-1 overflow-y-auto [overflow-y:overlay] p-4 sm:p-5">
             <TicketForm creatorId={creatorId} onSuccess={onClose} isDrawer />
           </div>
         </motion.div>

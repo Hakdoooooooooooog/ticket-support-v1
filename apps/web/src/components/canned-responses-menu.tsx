@@ -147,7 +147,7 @@ export function CannedResponsesMenu({
             </span>
           </div>
 
-          <div className="max-h-64 overflow-y-auto p-1.5 space-y-2 [scrollbar-gutter:stable]">
+          <div className="max-h-64 overflow-y-auto [overflow-y:overlay] p-1.5 space-y-2">
             {categories.map(([category, items]) => (
               <div key={category} className="space-y-1">
                 <div className="px-2 pt-1 text-[10px] font-bold text-spruce-600 dark:text-spruce-400">

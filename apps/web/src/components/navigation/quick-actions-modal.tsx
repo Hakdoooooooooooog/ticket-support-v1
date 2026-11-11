@@ -340,7 +340,7 @@ export function QuickActionsModal({
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto divide-y divide-spruce-100 dark:divide-spruce-800/60 p-3 sm:p-4 space-y-4 [scrollbar-gutter:stable]">
+            <div className="flex-1 overflow-y-auto [overflow-y:overlay] divide-y divide-spruce-100 dark:divide-spruce-800/60 p-3 sm:p-4 space-y-4">
               {/* Actions Section */}
               <div>
                 <div className="flex items-center justify-between mb-2 px-1">
