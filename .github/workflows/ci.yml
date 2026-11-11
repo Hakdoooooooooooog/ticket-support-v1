@@ -18,6 +18,42 @@ permissions:
   pull-requests: read
 
 jobs:
+  pr-title:
+    name: Validate Conventional PR Title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Validate Conventional Commits PR Title
+        uses: amannn/action-semantic-pull-request@v5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            style
+            refactor
+            perf
+            test
+            build
+            ci
+            chore
+            revert
+          scopes: |
+            api
+            web
+            deps
+            db
+            auth
+            ci
+            release
+            repo
+            docs
+          requireScope: false
+
   changes:
     name: Detect Changed Paths
     runs-on: ubuntu-latest
@@ -206,9 +242,37 @@ jobs:
           }
           echo "Verified: Next.js standalone bundle generated successfully."
 
+  docker-check:
+    name: Dockerfile Build Verification
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build & Verify Backend API Container
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/api/Dockerfile
+          push: false
+          tags: ticketsupport-api:ci-check
+
+      - name: Build & Verify Frontend Web Container
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/web/Dockerfile
+          push: false
+          tags: ticketsupport-web:ci-check
+
   ci-gate:
     name: CI Pipeline Status Gate
-    needs: [changes, quality, test-api, test-web]
+    needs: [changes, pr-title, quality, test-api, test-web, docker-check]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -218,10 +282,12 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Check | Status |" >> $GITHUB_STEP_SUMMARY
           echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
+          echo "| Conventional PR Title | \`${{ needs.pr-title.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Path Changes Detection | \`${{ needs.changes.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Monorepo Code Quality & Typecheck | \`${{ needs.quality.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Backend API Build & Integration | \`${{ needs.test-api.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Web Build & Unit Tests | \`${{ needs.test-web.result }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Dockerfile Build Verification | \`${{ needs.docker-check.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           FAILED=0
@@ -236,10 +302,12 @@ jobs:
             fi
           }
 
+          check_job "Conventional PR Title" "${{ needs.pr-title.result }}"
           check_job "Path Changes Detection" "${{ needs.changes.result }}"
           check_job "Monorepo Code Quality & Typecheck" "${{ needs.quality.result }}"
           check_job "Backend API Build & Integration" "${{ needs.test-api.result }}"
           check_job "Frontend Web Build & Unit Tests" "${{ needs.test-web.result }}"
+          check_job "Dockerfile Build Verification" "${{ needs.docker-check.result }}"
 
           if [[ "$FAILED" -ne 0 || "${{ needs.changes.result }}" != "success" ]]; then
             echo "❌ CI Quality Gate Failed!" >> $GITHUB_STEP_SUMMARY
