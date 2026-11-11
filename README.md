@@ -12,17 +12,17 @@ TicketSupport is a helpdesk platform that connects customers with IT support tea
 
 - **Live Ticket Queue**: View and filter active tickets by status, priority, and department. Support agents can claim open tickets with one click.
 - **Fair Auto-Assignment**: Automatically assigns new tickets to available department specialists using round-robin distribution.
-- **Real-Time Updates & Collision Detection**: Uses WebSockets to update queues instantly and show when another agent is already viewing or typing on a ticket.
-- **Philippine SLA Tracking**: Calculates response and resolution deadlines against Philippine working hours (`Asia/Manila`, Mon–Fri 8am–5pm), pausing automatically on holidays, off-hours, and when waiting on customer info.
-- **Asynchronous Email Outbox**: Queues notification emails via BullMQ with automatic retries (up to 5 attempts) and an admin log viewer with single-click retry.
+- **Real-Time Updates & Collision Detection**: Shows queue changes instantly and alerts agents when someone else is already viewing or typing on a ticket.
+- **Philippine SLA Tracking**: Calculates response and resolution deadlines against Philippine working hours (`Asia/Manila`, Mon–Fri 8am–5pm), pausing on holidays, off-hours, and when waiting on customer info.
+- **Profile Security & Verification**: Change email addresses or passwords safely using a 6-digit code sent to your inbox. Demo accounts are locked to prevent accidental changes.
+- **Unified System Logs**: Central hub for administrators combining security audit trails, outbound email logs, and bounce reports in one place.
+- **Smart Email Delivery & Bounce Tracking**: Automatically retries temporary delivery failures (like full inboxes or server timeouts) up to 5 times, while flagging permanent errors (like non-existent addresses) right away without wasting retries.
+- **Smooth Layouts & Clean Scrollbars**: Floating scrollbars that don't shift content or stutter the screen when opening modals or drawers.
 - **Client-Side File Encryption**: Encrypts and compresses diagnostic screenshots in the browser before upload so sensitive data stays private.
-- **Self-Service Deflection**: Searches knowledge base articles as customers type their ticket title to solve common questions before submission.
+- **Self-Service Deflection**: Recommends troubleshooting articles as customers type their ticket title to answer common questions before submission.
 - **Customer Feedback (CSAT)**: Collects 1–5 star ratings on resolved tickets. Rated tickets are locked from reopening to maintain accurate records.
 - **Customer Ticket Cancellation**: Customers can cancel open tickets anytime before work starts, closing the ticket cleanly and skipping surveys.
-- **Resilient Rate Limiting & Auth Quota Isolation**: Tiered Redis throttler with dedicated auth buckets (`POST /auth/login`, `POST /auth/register`, `POST /auth/refresh`) isolated from general IP browsing traffic, supporting high-throughput authenticated sessions (600 req/min) without false 429 lockouts.
-- **In-Flight Fetch Cancellation & AbortSignals**: Automatically aborts superseded HTTP requests via `AbortSignal` when users navigate between views, eliminating network traffic waste and state race conditions.
-- **Zero-Stutter Stable Layout & WCAG Accessibility**: Built with `scrollbar-gutter: stable`, reference-counted scroll locking to eliminate layout jitter during modal/drawer transitions, and high-contrast WCAG AAA typography across light and dark modes.
-- **Bot Defense & Security**: Protects auth forms with Cloudflare Turnstile challenges and locks critical audit logs at the database level.
+- **Bot Defense & Data Protection**: Protects sign-up and login forms with Cloudflare Turnstile challenges and prevents tampering with security logs at the database level.
 
 ---
 
@@ -68,16 +68,16 @@ Resolution confirmed & CSAT rated
 | Post private internal staff notes | No | Yes | Yes |
 | View per-ticket email delivery status & retry | No | Yes | Yes |
 | Manage canned response templates | No | No | Yes |
-| View global email delivery outbox & retry all | No | No | Yes |
+| View system logs (audit trail & email outbox) | No | No | Yes |
 | Reassign tickets across agents | No | No | Yes |
 | Manage knowledge base articles | No | No | Yes |
 | Invite team members | No | No | Yes |
 | Manage incident banners | No | No | Yes |
-| View security audit logs | No | No | Yes |
 | Configure operational settings (SMTP, Turnstile) | No | No | Yes |
 | Configure SLA policies & calendars | No | View Only | Yes |
 | View reports & export ticket CSV | No | Yes | Yes |
 | Set notification preferences (In-app / Email) | Yes | Yes | Yes |
+| Update profile email & password via code | Yes | Yes | Yes |
 
 ---
 
