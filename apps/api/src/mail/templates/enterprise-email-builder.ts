@@ -141,14 +141,20 @@ export class EnterpriseEmailBuilder {
       TEMPLATE_DEFINITIONS[templateKey] || TEMPLATE_DEFINITIONS.TEST_DELIVERY;
 
     // Merge template configuration with defaults
+    const bundledCount = Number(variables?.bundledCount || 0);
+    const isBundled = Number.isFinite(bundledCount) && bundledCount > 1;
+    const bundledOverrides = isBundled
+      ? this.getBundledDefaults(templateKey)
+      : null;
+
     const effectiveSubjectTpl =
       typeof config?.subject === 'string' && config.subject.trim()
         ? config.subject.trim()
-        : def.defaultSubject;
+        : bundledOverrides?.subject || def.defaultSubject;
     const effectiveHeadlineTpl =
       typeof config?.headline === 'string' && config.headline.trim()
         ? config.headline.trim()
-        : def.defaultHeadline;
+        : bundledOverrides?.headline || def.defaultHeadline;
     const effectiveBodyTpl =
       typeof config?.body === 'string' && config.body.trim()
         ? config.body.trim()
@@ -207,9 +213,26 @@ export class EnterpriseEmailBuilder {
     // 2. Compile Headline (escaped by Handlebars)
     const renderedHeadline = this.safeCompile(effectiveHeadlineTpl, def.defaultHeadline, context, false);
 
-    // 3. Compile Body
-    const interpolatedBody = this.safeCompile(effectiveBodyTpl, def.defaultBody, context, false);
-    const formattedBodyHtml = this.formatTextToHtml(interpolatedBody);
+    // 3. Compile Body (with chronological digest list when multiple messages are bundled)
+    const bundledSnippets = Array.isArray(context.bundledSnippets)
+      ? context.bundledSnippets.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+      : [];
+    const hasCustomBody = typeof config?.body === 'string' && config.body.trim().length > 0;
+
+    let interpolatedBody = this.safeCompile(effectiveBodyTpl, def.defaultBody, context, false);
+    let formattedBodyHtml = this.formatTextToHtml(interpolatedBody);
+
+    if (isBundled && bundledSnippets.length > 1 && !hasCustomBody) {
+      const digest = this.renderBundledDigestBody(
+        templateKey,
+        context,
+        bundledSnippets,
+        Number(context.bundledOmittedCount || 0),
+        effectiveAccentColor,
+      );
+      interpolatedBody = digest.text;
+      formattedBodyHtml = digest.html;
+    }
 
     // 4. Compile Footer Note
     const renderedFooterNote = this.safeCompile(effectiveFooterNoteTpl, def.defaultFooterNote, context, false);
@@ -378,6 +401,92 @@ TicketSupport Enterprise IT Helpdesk Platform
       html: inlinedHtml,
       text: textOutput,
     };
+  }
+
+  private static getBundledDefaults(
+    templateKey: EmailTemplateKey,
+  ): { subject: string; headline: string } | null {
+    switch (templateKey) {
+      case 'TICKET_NOTE_POSTED':
+        return {
+          subject: '[{{ticketId}}] {{bundledCount}} New Replies: {{ticketTitle}}',
+          headline: '{{bundledCount}} New Messages from {{actorName}}',
+        };
+      case 'TICKET_CUSTOMER_AMENDED':
+        return {
+          subject: '[{{ticketId}}] {{bundledCount}} Customer Follow-Ups: {{ticketTitle}}',
+          headline: '{{bundledCount}} Customer Updates on Ticket #{{ticketId}}',
+        };
+      case 'TICKET_STATUS_CHANGED':
+        return {
+          subject: '[{{ticketId}}] {{bundledCount}} Status Updates: {{ticketStatus}}',
+          headline: '{{bundledCount}} Updates — Current Status: {{ticketStatus}}',
+        };
+      case 'TICKET_ASSIGNED':
+        return {
+          subject: '[{{ticketId}}] {{bundledCount}} Assignment Updates: {{ticketTitle}}',
+          headline: '{{bundledCount}} Assignment Updates',
+        };
+      case 'TICKET_FOLLOW_UP_REQUESTED':
+        return {
+          subject: '[{{ticketId}}] {{bundledCount}} Follow-Up Requests',
+          headline: '{{bundledCount}} Action Requests on Ticket #{{ticketId}}',
+        };
+      default:
+        return null;
+    }
+  }
+
+  private static renderBundledDigestBody(
+    templateKey: EmailTemplateKey,
+    context: Record<string, unknown>,
+    snippets: string[],
+    omittedCount: number,
+    accentColor = '#0f766e',
+  ): { html: string; text: string } {
+    const recipient = String(context.recipientName || 'there');
+    const ticketId = String(context.ticketId || '');
+    const count = Number(context.bundledCount || snippets.length);
+
+    let introText = `${count} updates were recorded on ticket #${ticketId}:`;
+    if (templateKey === 'TICKET_NOTE_POSTED') {
+      introText = `The following ${count} replies were posted on ticket #${ticketId}:`;
+    } else if (templateKey === 'TICKET_CUSTOMER_AMENDED') {
+      introText = `The customer submitted ${count} follow-up updates on ticket #${ticketId}:`;
+    } else if (templateKey === 'TICKET_STATUS_CHANGED') {
+      introText = `${count} status updates were recorded on ticket #${ticketId} (current status: ${String(context.ticketStatus || 'OPEN')}):`;
+    } else if (templateKey === 'TICKET_ASSIGNED') {
+      introText = `${count} assignment updates were recorded on ticket #${ticketId}:`;
+    } else if (templateKey === 'TICKET_FOLLOW_UP_REQUESTED') {
+      introText = `Support posted ${count} follow-up requests on ticket #${ticketId}:`;
+    }
+
+    const htmlItems = snippets
+      .map(
+        (snippet, idx) =>
+          `<li style="margin: 0 0 8px 0; padding: 10px 12px; background-color: #f8fafc; border-left: 3px solid ${accentColor}; border-radius: 6px; color: #1e293b; font-size: 13px; line-height: 1.5;"><span style="color: ${accentColor}; font-weight: 700; margin-right: 6px;">#${idx + 1}</span>${Handlebars.escapeExpression(snippet)}</li>`,
+      )
+      .join('');
+
+    const omittedHtml =
+      omittedCount > 0
+        ? `<p style="margin: 8px 0 0 0; font-size: 12px; color: #64748b;">+ ${omittedCount} earlier ${omittedCount === 1 ? 'message' : 'messages'} in the portal thread.</p>`
+        : '';
+
+    const html =
+      `<p style="margin: 0 0 12px 0; line-height: 1.6;">Hello ${Handlebars.escapeExpression(recipient)},</p>` +
+      `<p style="margin: 0 0 12px 0; line-height: 1.6;">${Handlebars.escapeExpression(introText)}</p>` +
+      `<ul style="margin: 0 0 12px 0; padding: 0; list-style: none;">${htmlItems}</ul>` +
+      omittedHtml;
+
+    const textLines = snippets.map((snippet, idx) => `${idx + 1}. ${snippet}`).join('\n');
+    const omittedText =
+      omittedCount > 0
+        ? `\n(+ ${omittedCount} earlier ${omittedCount === 1 ? 'message' : 'messages'} in the portal thread)`
+        : '';
+
+    const text = `Hello ${recipient},\n\n${introText}\n\n${textLines}${omittedText}`;
+    return { html, text };
   }
 
   private static getBadgeLabel(templateKey: EmailTemplateKey): string {

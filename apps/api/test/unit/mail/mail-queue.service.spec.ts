@@ -17,10 +17,15 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
       emailDeliveryLog: {
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
         findUnique: vi.fn(),
-        findMany: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
         count: vi.fn(),
         deleteMany: vi.fn(),
+      },
+      ticket: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
 
@@ -188,6 +193,145 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
       expect(result).toBeDefined();
       expect(mockMailService.sendMail).toHaveBeenCalled();
     });
+
+    it('debounces ticket status/assignment updates with BullMQ deduplication and suppresses prior QUEUED logs', async () => {
+      const mockCreatedLog = {
+        id: 'log-new',
+        recipientEmail: 'customer@company.com',
+        templateKey: 'TICKET_STATUS_CHANGED',
+        subject: 'Status changed',
+        status: 'QUEUED',
+        isRetryable: true,
+        ticketId: 'tick-debounce-1',
+      };
+      mockPrisma.emailDeliveryLog.create.mockResolvedValue(mockCreatedLog);
+      mockPrisma.emailDeliveryLog.findMany
+        .mockResolvedValueOnce([
+          { variables: { messageSnippet: 'First reply' } },
+          { variables: { messageSnippet: 'Second reply' } },
+        ])
+        .mockResolvedValueOnce([{ id: 'log-old' }]);
+      mockPrisma.emailDeliveryLog.updateMany.mockResolvedValueOnce({ count: 1 });
+      mockPrisma.emailDeliveryLog.update.mockResolvedValue({
+        ...mockCreatedLog,
+        jobId: 'bullmq-job-1',
+      });
+
+      await service.enqueueEmail({
+        recipientEmail: 'customer@company.com',
+        templateKey: 'TICKET_NOTE_POSTED',
+        ticketId: 'tick-debounce-1',
+        notificationId: 'notif-coalesced-1',
+        variables: {
+          ticketId: '7V55OZ',
+          ticketTitle: 'VPN issue',
+          actorName: 'Alex Rivera',
+          messageSnippet: 'Latest reply',
+        },
+      });
+
+      expect(mockPrisma.emailDeliveryLog.updateMany).toHaveBeenCalledWith({
+        where: { notificationId: 'notif-coalesced-1' },
+        data: { notificationId: null },
+      });
+
+      expect(mockPrisma.emailDeliveryLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            subject: '[7V55OZ] 3 New Replies: VPN issue',
+            variables: expect.objectContaining({
+              bundledCount: 3,
+              bundledSnippets: ['First reply', 'Second reply', 'Latest reply'],
+              rawSnippet: 'Latest reply',
+            }),
+          }),
+        }),
+      );
+
+      expect(mockPrisma.emailDeliveryLog.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['log-old'] } },
+        data: {
+          status: 'SUPPRESSED',
+          jobId: null,
+          notificationId: null,
+          lastError: 'Superseded by newer update',
+        },
+      });
+
+      expect(mockRealtimeService.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'EMAIL_DELIVERY_UPDATED',
+          payload: expect.objectContaining({
+            logId: 'log-old',
+            status: 'SUPPRESSED',
+            error: 'Superseded by newer update',
+          }),
+        }),
+      );
+
+      expect(mockQueue.add).toHaveBeenCalledWith(
+        'send-email',
+        { logId: 'log-new' },
+        expect.objectContaining({
+          delay: 45000,
+          deduplication: {
+            id: 'ticket-email:tick-debounce-1:customer@company.com:TICKET_NOTE_POSTED',
+            ttl: 45000,
+            extend: true,
+            replace: true,
+          },
+        }),
+      );
+    });
+
+    it('caps bundledSnippets at 5 and tracks bundledOmittedCount for large bursts', async () => {
+      const mockCreatedLog = {
+        id: 'log-burst-7',
+        recipientEmail: 'customer@company.com',
+        templateKey: 'TICKET_NOTE_POSTED',
+        subject: '[7V55OZ] 7 New Replies: VPN issue',
+        status: 'QUEUED',
+        isRetryable: true,
+        ticketId: 'tick-burst',
+      };
+      mockPrisma.emailDeliveryLog.findMany
+        .mockResolvedValueOnce([
+          { variables: { rawSnippet: 'Msg 1' } },
+          { variables: { rawSnippet: 'Msg 2' } },
+          { variables: { rawSnippet: 'Msg 3' } },
+          { variables: { rawSnippet: 'Msg 4' } },
+          { variables: { rawSnippet: 'Msg 5' } },
+          { variables: { rawSnippet: 'Msg 6' } },
+        ])
+        .mockResolvedValueOnce([]);
+      mockPrisma.emailDeliveryLog.create.mockResolvedValue(mockCreatedLog);
+      mockPrisma.emailDeliveryLog.update.mockResolvedValue(mockCreatedLog);
+
+      await service.enqueueEmail({
+        recipientEmail: 'customer@company.com',
+        templateKey: 'TICKET_NOTE_POSTED',
+        ticketId: 'tick-burst',
+        notificationId: 'notif-burst',
+        variables: {
+          ticketId: '7V55OZ',
+          ticketTitle: 'VPN issue',
+          actorName: 'Alex Rivera',
+          messageSnippet: 'Msg 7',
+        },
+      });
+
+      expect(mockPrisma.emailDeliveryLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            variables: expect.objectContaining({
+              bundledCount: 7,
+              bundledOmittedCount: 2,
+              bundledSnippets: ['Msg 3', 'Msg 4', 'Msg 5', 'Msg 6', 'Msg 7'],
+            }),
+          }),
+        }),
+      );
+    });
   });
 
   describe('listDeliveryLogs', () => {
@@ -203,7 +347,8 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
         .mockResolvedValueOnce(10) // sent
         .mockResolvedValueOnce(2) // retrying
         .mockResolvedValueOnce(1) // failed retryable
-        .mockResolvedValueOnce(1); // failed permanent
+        .mockResolvedValueOnce(1) // failed permanent
+        .mockResolvedValueOnce(4); // suppressed
 
       const result = await service.listDeliveryLogs({ status: 'ALL', limit: 20, offset: 0 });
 
@@ -217,6 +362,7 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
         failedRetryableCount: 1,
         failedPermanentCount: 1,
         totalFailedCount: 2,
+        suppressedCount: 4,
       });
     });
 

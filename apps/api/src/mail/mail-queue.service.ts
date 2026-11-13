@@ -28,6 +28,14 @@ export interface EmailLogsFilterDto {
   search?: string;
 }
 
+const DEBOUNCED_TICKET_TEMPLATES = new Set<EmailTemplateKey>([
+  'TICKET_ASSIGNED',
+  'TICKET_STATUS_CHANGED',
+  'TICKET_NOTE_POSTED',
+  'TICKET_FOLLOW_UP_REQUESTED',
+  'TICKET_CUSTOMER_AMENDED',
+]);
+
 @Injectable()
 export class MailQueueService {
   private readonly logger = new Logger(MailQueueService.name);
@@ -96,6 +104,9 @@ export class MailQueueService {
       msg.includes('domain not found') ||
       msg.includes('unrouteable address') ||
       msg.includes('account disabled') ||
+      msg.includes('invalid template') ||
+      msg.includes('missing template') ||
+      msg.includes('handlebars') ||
       (msg.includes('sender address') && msg.includes('invalid')) ||
       msg.includes('blocked in production to protect internal network')
     ) {
@@ -114,12 +125,97 @@ export class MailQueueService {
       const config = await this.mailService.getSmtpConfig();
       const templateConfig = config.emailTemplates?.[params.templateKey];
 
+      const shouldDebounce = Boolean(
+        this.emailQueue &&
+          params.ticketId &&
+          DEBOUNCED_TICKET_TEMPLATES.has(params.templateKey),
+      );
+
+      let effectiveVariables: Record<string, unknown> = {
+        ...params.variables,
+        ...(params.variables?.messageSnippet
+          ? { rawSnippet: params.variables.messageSnippet }
+          : {}),
+      };
+
+      if (
+        shouldDebounce &&
+        params.ticketId &&
+        typeof this.prisma?.emailDeliveryLog?.findMany === 'function'
+      ) {
+        const debounceWindowStart = new Date(Date.now() - 45000);
+        const priorLogs = await this.prisma.emailDeliveryLog.findMany({
+          where: {
+            ticketId: params.ticketId,
+            recipientEmail: params.recipientEmail,
+            templateKey: params.templateKey,
+            OR: [
+              { status: 'QUEUED' },
+              { status: 'SUPPRESSED', createdAt: { gte: debounceWindowStart } },
+            ],
+          },
+          orderBy: { createdAt: 'asc' },
+          select: { variables: true },
+        });
+
+        if (priorLogs.length > 0) {
+          const allSnippets = priorLogs
+            .map((row: any) => {
+              const vars = row?.variables as Record<string, unknown> | null;
+              const raw = vars?.rawSnippet ?? vars?.messageSnippet;
+              return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+            })
+            .filter((s): s is string => Boolean(s));
+
+          const currentSnippet =
+            typeof params.variables?.messageSnippet === 'string' &&
+            params.variables.messageSnippet.trim()
+              ? params.variables.messageSnippet.trim()
+              : null;
+
+          if (currentSnippet) {
+            allSnippets.push(currentSnippet);
+          }
+
+          const maxDigestItems = 5;
+          const bundledSnippets = allSnippets.slice(-maxDigestItems);
+          const bundledOmittedCount = Math.max(0, allSnippets.length - maxDigestItems);
+          const bundledCount = priorLogs.length + 1;
+
+          effectiveVariables = {
+            ...effectiveVariables,
+            bundledCount,
+            bundledSnippets,
+            bundledOmittedCount,
+            ...(bundledSnippets.length > 0
+              ? {
+                  messageSnippet: bundledSnippets
+                    .map((s, idx) => `${idx + 1}. ${s}`)
+                    .join('\n'),
+                }
+              : {}),
+          };
+        }
+      }
+
       // Pre-render template for durable outbox storage and previewing
       const rendered = EnterpriseEmailBuilder.render({
         templateKey: params.templateKey,
         config: templateConfig,
-        variables: params.variables,
+        variables: effectiveVariables,
       });
+
+      // Coalesced in-app notifications reuse the same notificationId across rapid updates;
+      // detach it from any prior delivery log so the newest log does not hit P2002 on @unique notificationId.
+      if (
+        params.notificationId &&
+        typeof this.prisma?.emailDeliveryLog?.updateMany === 'function'
+      ) {
+        await this.prisma.emailDeliveryLog.updateMany({
+          where: { notificationId: params.notificationId },
+          data: { notificationId: null },
+        });
+      }
 
       const log = await this.prisma.emailDeliveryLog.create({
         data: {
@@ -131,7 +227,7 @@ export class MailQueueService {
           subject: rendered.subject,
           html: rendered.html,
           text: rendered.text,
-          variables: params.variables as any,
+          variables: effectiveVariables as any,
           status: 'QUEUED',
           isRetryable: true,
           attemptsMade: 0,
@@ -148,17 +244,46 @@ export class MailQueueService {
 
       if (this.emailQueue) {
         try {
+          const shouldDebounce = Boolean(
+            params.ticketId && DEBOUNCED_TICKET_TEMPLATES.has(params.templateKey),
+          );
+
+          if (shouldDebounce && params.ticketId) {
+            await this.suppressPriorQueuedLogs(
+              params.ticketId,
+              params.recipientEmail,
+              params.templateKey,
+              log.id,
+            );
+          }
+
+          const deduplicationId =
+            shouldDebounce && params.ticketId
+              ? `ticket-email:${params.ticketId}:${params.recipientEmail}:${params.templateKey}`
+              : undefined;
+
           const job = await this.emailQueue.add(
             'send-email',
             { logId: log.id },
             {
+              ...(deduplicationId
+                ? {
+                    delay: 45000,
+                    deduplication: {
+                      id: deduplicationId,
+                      ttl: 45000,
+                      extend: true,
+                      replace: true,
+                    },
+                  }
+                : {}),
               attempts: 5,
               backoff: {
                 type: 'exponential',
                 delay: 3000,
               },
-              removeOnComplete: 100,
-              removeOnFail: 250,
+              removeOnComplete: { age: 3600, count: 100 },
+              removeOnFail: { age: 86400, count: 500 },
             },
           );
 
@@ -185,6 +310,103 @@ export class MailQueueService {
     }
   }
 
+  async getTicketThreadingContext(ticketId?: string | null): Promise<{
+    headers?: Record<string, string>;
+    hasInitialMessageId: boolean;
+  }> {
+    if (!ticketId || typeof this.prisma?.ticket?.findUnique !== 'function') {
+      return { hasInitialMessageId: false };
+    }
+    try {
+      const ticket = await this.prisma.ticket.findUnique({
+        where: { id: ticketId },
+        select: { initialEmailMessageId: true },
+      });
+      if (ticket?.initialEmailMessageId) {
+        return {
+          hasInitialMessageId: true,
+          headers: {
+            'In-Reply-To': ticket.initialEmailMessageId,
+            References: ticket.initialEmailMessageId,
+          },
+        };
+      }
+    } catch {
+      // Ignore threading lookup failures
+    }
+    return { hasInitialMessageId: false };
+  }
+
+  async persistInitialEmailMessageId(
+    ticketId?: string | null,
+    messageId?: string | null,
+    hasInitialMessageId = false,
+  ): Promise<void> {
+    if (
+      !ticketId ||
+      !messageId ||
+      hasInitialMessageId ||
+      typeof this.prisma?.ticket?.updateMany !== 'function'
+    ) {
+      return;
+    }
+    try {
+      await this.prisma.ticket.updateMany({
+        where: { id: ticketId, initialEmailMessageId: null },
+        data: { initialEmailMessageId: messageId },
+      });
+    } catch {
+      // Ignore persistence errors
+    }
+  }
+
+  private async suppressPriorQueuedLogs(
+    ticketId: string,
+    recipientEmail: string,
+    templateKey: EmailTemplateKey,
+    excludeLogId: string,
+  ): Promise<void> {
+    try {
+      const priorLogs = await this.prisma.emailDeliveryLog.findMany({
+        where: {
+          ticketId,
+          recipientEmail,
+          templateKey,
+          status: 'QUEUED',
+          id: { not: excludeLogId },
+        },
+        select: { id: true },
+      });
+
+      if (priorLogs.length === 0) {
+        return;
+      }
+
+      const ids = priorLogs.map((item) => item.id);
+      await this.prisma.emailDeliveryLog.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          status: 'SUPPRESSED',
+          jobId: null,
+          notificationId: null,
+          lastError: 'Superseded by newer update',
+        },
+      });
+
+      for (const id of ids) {
+        this.emitRealtimeUpdate({
+          logId: id,
+          ticketId,
+          status: 'SUPPRESSED',
+          recipientEmail,
+          error: 'Superseded by newer update',
+        });
+      }
+    } catch (err: any) {
+      this.logger.warn(`Failed to suppress prior queued logs: ${err?.message}`);
+    }
+  }
+
   /**
    * Direct execution fallback when BullMQ is bypassed or offline
    */
@@ -201,13 +423,21 @@ export class MailQueueService {
     if (!processingUpdated) return;
 
     try {
+      const threading = await this.getTicketThreadingContext(log.ticketId);
       const result = await this.mailService.sendMail({
         to: log.recipientEmail,
         subject: log.subject,
         text: log.text || '',
         html: log.html || undefined,
+        headers: threading.headers,
         strictThrow: true,
       });
+
+      await this.persistInitialEmailMessageId(
+        log.ticketId,
+        result.messageId,
+        threading.hasInitialMessageId,
+      );
 
       await this.safeUpdateLog(logId, {
         status: 'SENT',
@@ -412,26 +642,36 @@ export class MailQueueService {
       ];
     }
 
-    const [items, total, sentCount, retryingCount, failedRetryableCount, failedPermanentCount] =
-      await Promise.all([
-        this.prisma.emailDeliveryLog.findMany({
-          where,
-          orderBy: { createdAt: 'desc' },
-          skip: offset,
-          take: limit,
-        }),
-        this.prisma.emailDeliveryLog.count({ where }),
-        this.prisma.emailDeliveryLog.count({ where: { status: 'SENT' } }),
-        this.prisma.emailDeliveryLog.count({
-          where: { status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] } },
-        }),
-        this.prisma.emailDeliveryLog.count({
-          where: { status: 'FAILED', isRetryable: true },
-        }),
-        this.prisma.emailDeliveryLog.count({
-          where: { status: 'FAILED', isRetryable: false },
-        }),
-      ]);
+    const [
+      items,
+      total,
+      sentCount,
+      retryingCount,
+      failedRetryableCount,
+      failedPermanentCount,
+      suppressedCount,
+    ] = await Promise.all([
+      this.prisma.emailDeliveryLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: offset,
+        take: limit,
+      }),
+      this.prisma.emailDeliveryLog.count({ where }),
+      this.prisma.emailDeliveryLog.count({ where: { status: 'SENT' } }),
+      this.prisma.emailDeliveryLog.count({
+        where: { status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] } },
+      }),
+      this.prisma.emailDeliveryLog.count({
+        where: { status: 'FAILED', isRetryable: true },
+      }),
+      this.prisma.emailDeliveryLog.count({
+        where: { status: 'FAILED', isRetryable: false },
+      }),
+      this.prisma.emailDeliveryLog.count({
+        where: { status: 'SUPPRESSED' },
+      }),
+    ]);
 
     return {
       summary: {
@@ -440,6 +680,7 @@ export class MailQueueService {
         failedRetryableCount,
         failedPermanentCount,
         totalFailedCount: failedRetryableCount + failedPermanentCount,
+        suppressedCount,
       },
       items: items.map((item) => this.mapDeliveryLogItem(item)),
       total,

@@ -141,7 +141,7 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
 
       <CardContent className="space-y-4">
         {/* KPI Summary Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
@@ -178,6 +178,18 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
             </p>
           </div>
 
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                Suppressed
+              </span>
+              <Clock className="size-3.5 text-slate-500" />
+            </div>
+            <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-1">
+              {summary.suppressedCount ?? 0}
+            </p>
+          </div>
+
           <div className="p-3 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-spruce-50/50 dark:bg-spruce-900/20">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-spruce-700 dark:text-spruce-300">
@@ -198,6 +210,13 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
               { id: '', label: 'All Logs' },
               { id: 'FAILED', label: `Failed (${summary.totalFailedCount})` },
               { id: 'RETRYING', label: `Retrying (${summary.retryingCount})` },
+              {
+                id: 'SUPPRESSED',
+                label:
+                  summary.suppressedCount !== undefined
+                    ? `Suppressed (${summary.suppressedCount})`
+                    : 'Suppressed',
+              },
               { id: 'SENT', label: 'Delivered' },
             ].map((tab) => (
               <button
@@ -299,10 +318,23 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
                             </span>
                           )}
                           {isSuppressed && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
-                              <Clock className="size-3" />
-                              Suppressed
-                            </span>
+                            <div className="space-y-0.5">
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20"
+                                title={log.lastError || 'Suppressed'}
+                              >
+                                <Clock className="size-3" />
+                                Suppressed
+                              </span>
+                              {log.lastError && (
+                                <p
+                                  className="text-[10px] text-spruce-500 dark:text-spruce-400 max-w-[180px] truncate"
+                                  title={log.lastError}
+                                >
+                                  {log.lastError}
+                                </p>
+                              )}
+                            </div>
                           )}
                           {isRetrying && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">

@@ -338,6 +338,42 @@ const COLOR_PRESETS = [
   { label: 'Midnight Slate', hex: '#334155' },
 ];
 
+const DIGEST_PREVIEW_SNIPPETS: Partial<Record<EmailTemplateKey, string[]>> = {
+  TICKET_NOTE_POSTED: [
+    'Morgan Hayes: "Investigating the VPN profile issue now."',
+    'Morgan Hayes: "Updated gateway certificate and pushed new config."',
+    'Morgan Hayes: "Please reconnect and confirm if resolved."',
+  ],
+  TICKET_CUSTOMER_AMENDED: [
+    'Jane Doe: "Attached the macOS diagnostic logs."',
+    'Jane Doe: "Issue happens only on corporate Wi-Fi."',
+    'Jane Doe: "Confirmed the new profile connects cleanly now."',
+  ],
+  TICKET_STATUS_CHANGED: [
+    'Status changed from OPEN to IN_PROGRESS by Morgan Hayes.',
+    'Priority updated to HIGH by Morgan Hayes.',
+    'Status changed from IN_PROGRESS to RESOLVED by Morgan Hayes.',
+  ],
+  TICKET_ASSIGNED: [
+    'Ticket assigned to Sam Chen by Alex Rivera.',
+    'Ticket reassigned to Morgan Hayes by Alex Rivera.',
+    'Assignment confirmed with HIGH priority SLA.',
+  ],
+  TICKET_FOLLOW_UP_REQUESTED: [
+    'Morgan Hayes: "Please share your macOS version."',
+    'Morgan Hayes: "Please attach the VPN client log file."',
+    'Morgan Hayes: "Let us know if the issue persists after reboot."',
+  ],
+};
+
+const DEBOUNCED_DIGEST_TEMPLATES = new Set<EmailTemplateKey>([
+  'TICKET_ASSIGNED',
+  'TICKET_STATUS_CHANGED',
+  'TICKET_NOTE_POSTED',
+  'TICKET_FOLLOW_UP_REQUESTED',
+  'TICKET_CUSTOMER_AMENDED',
+]);
+
 export interface EmailTemplatesCustomizerProps {
   value?: Record<string, EmailTemplateConfig>;
   onChange: (updated: Record<string, EmailTemplateConfig>) => void;
@@ -360,7 +396,11 @@ export function EmailTemplatesCustomizer({
   const [activeGroup, setActiveGroup] = useState<'auth' | 'lifecycle'>('auth');
   const [selectedKey, setSelectedKey] = useState<EmailTemplateKey>('TEST_DELIVERY');
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewMode, setPreviewMode] = useState<'single' | 'digest'>('single');
   const [copiedVariable, setCopiedVariable] = useState<string | null>(null);
+
+  const supportsDigestPreview = DEBOUNCED_DIGEST_TEMPLATES.has(selectedKey);
+  const isDigestPreview = supportsDigestPreview && previewMode === 'digest';
 
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const requestSeqRef = useRef<number>(0);
@@ -387,17 +427,41 @@ export function EmailTemplatesCustomizer({
     () => ({
       templateType: selectedKey,
       actorEmail: actorEmail || undefined,
-      template: {
-        subject: effectiveSubject,
-        headline: effectiveHeadline,
-        body: effectiveBody,
-        accentColor: effectiveAccentColor,
-        footerNote: effectiveFooterNote,
-      },
+      template: isDigestPreview
+        ? {
+            ...(currentConfig.subject !== undefined ? { subject: currentConfig.subject } : {}),
+            ...(currentConfig.headline !== undefined ? { headline: currentConfig.headline } : {}),
+            ...(currentConfig.body !== undefined ? { body: currentConfig.body } : {}),
+            accentColor: effectiveAccentColor,
+            ...(currentConfig.footerNote !== undefined ? { footerNote: currentConfig.footerNote } : {}),
+          }
+        : {
+            subject: effectiveSubject,
+            headline: effectiveHeadline,
+            body: effectiveBody,
+            accentColor: effectiveAccentColor,
+            footerNote: effectiveFooterNote,
+          },
+      ...(isDigestPreview
+        ? {
+            variables: {
+              bundledCount: 3,
+              bundledOmittedCount: 0,
+              bundledSnippets:
+                DIGEST_PREVIEW_SNIPPETS[selectedKey] ||
+                DIGEST_PREVIEW_SNIPPETS.TICKET_NOTE_POSTED,
+            },
+          }
+        : {}),
     }),
     [
       selectedKey,
       actorEmail,
+      isDigestPreview,
+      currentConfig.subject,
+      currentConfig.headline,
+      currentConfig.body,
+      currentConfig.footerNote,
       effectiveSubject,
       effectiveHeadline,
       effectiveBody,
@@ -419,6 +483,7 @@ export function EmailTemplatesCustomizer({
 
   // Debounced preview compilation with monotonic sequence number to avoid out-of-order race conditions
   const prevSelectedKeyRef = useRef<EmailTemplateKey>(selectedKey);
+  const prevPreviewModeRef = useRef<'single' | 'digest'>(previewMode);
   const isInitialMountRef = useRef<boolean>(true);
 
   useEffect(() => {
@@ -458,9 +523,11 @@ export function EmailTemplatesCustomizer({
     }
 
     const isTabSwitch = prevSelectedKeyRef.current !== selectedKey;
+    const isModeSwitch = prevPreviewModeRef.current !== previewMode;
     prevSelectedKeyRef.current = selectedKey;
+    prevPreviewModeRef.current = previewMode;
 
-    if (isTabSwitch) {
+    if (isTabSwitch || isModeSwitch) {
       triggerPreview();
       return;
     }
@@ -470,7 +537,7 @@ export function EmailTemplatesCustomizer({
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [currentPayload, selectedKey, mutate]);
+  }, [currentPayload, selectedKey, previewMode, isActive, mutate]);
 
   const handleFieldChange = (field: keyof EmailTemplateConfig, val: string) => {
     const updatedForSelected: EmailTemplateConfig = {
@@ -577,8 +644,36 @@ export function EmailTemplatesCustomizer({
           </div>
         </div>
 
-        {/* Viewport switcher */}
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-spruce-100 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
+        {/* Preview mode & viewport switchers */}
+        <div className="flex items-center gap-2">
+          {supportsDigestPreview && (
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-spruce-100 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
+              <button
+                type="button"
+                onClick={() => setPreviewMode('single')}
+                className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                  previewMode === 'single'
+                    ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
+                    : 'text-spruce-500 hover:text-spruce-900 dark:hover:text-white'
+                }`}
+              >
+                Single
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode('digest')}
+                className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                  previewMode === 'digest'
+                    ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
+                    : 'text-spruce-500 hover:text-spruce-900 dark:hover:text-white'
+                }`}
+              >
+                Multi-Message Digest
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-spruce-100 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
           <button
             type="button"
             title="Desktop View (580px)"
@@ -603,6 +698,7 @@ export function EmailTemplatesCustomizer({
           >
             <Smartphone className="size-3.5" />
           </button>
+        </div>
         </div>
       </div>
 

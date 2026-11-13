@@ -173,5 +173,75 @@ describe('EnterpriseEmailBuilder (Handlebars, sanitize-html, juice)', () => {
       expect(output.html).toContain('Corporate policy disclaimer text repeated.');
       expect(output.html.length).toBeGreaterThan(longText.length);
     });
+
+    it('renders a chronological digest variant for subject, headline, HTML, and text when multiple messages are bundled', () => {
+      const output = EnterpriseEmailBuilder.render({
+        templateKey: 'TICKET_NOTE_POSTED',
+        variables: {
+          recipientName: 'Jane Doe',
+          actorName: 'Alex Rivera',
+          ticketId: '7V55OZ',
+          ticketTitle: 'Production Email Outbox Pipeline Test Incident',
+          bundledCount: 4,
+          bundledOmittedCount: 1,
+          bundledSnippets: [
+            'Alex Rivera: "Second message"',
+            'Alex Rivera: "Third message"',
+            'Alex Rivera: "Fourth message"',
+          ],
+          messageSnippet: 'Alex Rivera: "Fourth message"',
+        },
+      });
+
+      expect(output.subject).toBe('[7V55OZ] 4 New Replies: Production Email Outbox Pipeline Test Incident');
+      expect(output.html).toContain('4 New Messages from Alex Rivera');
+      expect(output.html).toContain('The following 4 replies were posted on ticket #7V55OZ:');
+      expect(output.html).toContain('#1');
+      expect(output.html).toContain('Second message');
+      expect(output.html).toContain('Fourth message');
+      expect(output.html).toContain('+ 1 earlier message in the portal thread.');
+      expect(output.text).toContain('1. Alex Rivera: "Second message"');
+      expect(output.text).toContain('3. Alex Rivera: "Fourth message"');
+    });
+
+    it('renders standardized digest variants with template accent color for status and customer amendment events', () => {
+      const statusDigest = EnterpriseEmailBuilder.render({
+        templateKey: 'TICKET_STATUS_CHANGED',
+        config: { accentColor: '#2563eb' },
+        variables: {
+          recipientName: 'Jane Doe',
+          ticketId: '7V55OZ',
+          ticketStatus: 'RESOLVED',
+          bundledCount: 2,
+          bundledOmittedCount: 0,
+          bundledSnippets: [
+            'Status changed to IN_PROGRESS.',
+            'Status changed to RESOLVED.',
+          ],
+        },
+      });
+
+      expect(statusDigest.subject).toBe('[7V55OZ] 2 Status Updates: RESOLVED');
+      expect(statusDigest.html).toContain('2 Updates — Current Status: RESOLVED');
+      expect(statusDigest.html).toContain('2 status updates were recorded on ticket #7V55OZ (current status: RESOLVED):');
+      expect(statusDigest.html).toContain('border-left: 3px solid #2563eb');
+
+      const amendmentDigest = EnterpriseEmailBuilder.render({
+        templateKey: 'TICKET_CUSTOMER_AMENDED',
+        config: { accentColor: '#2563eb' },
+        variables: {
+          recipientName: 'Alex Rivera',
+          ticketId: '7V55OZ',
+          ticketTitle: 'VPN failure',
+          bundledCount: 3,
+          bundledOmittedCount: 0,
+          bundledSnippets: ['Detail 1', 'Detail 2', 'Detail 3'],
+        },
+      });
+
+      expect(amendmentDigest.subject).toBe('[7V55OZ] 3 Customer Follow-Ups: VPN failure');
+      expect(amendmentDigest.html).toContain('3 Customer Updates on Ticket #7V55OZ');
+      expect(amendmentDigest.html).toContain('The customer submitted 3 follow-up updates on ticket #7V55OZ:');
+    });
   });
 });

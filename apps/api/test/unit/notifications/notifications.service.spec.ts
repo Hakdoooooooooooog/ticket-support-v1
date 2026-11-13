@@ -385,4 +385,160 @@ describe('NotificationsService', () => {
     expect(mockPrisma.notification.create).toHaveBeenCalledTimes(1);
     expect(mockMailQueue.enqueueEmail).not.toHaveBeenCalled();
   });
+
+  it('coalesces rapid unread notifications of the same type and ticket in place', async () => {
+    const mockRealtime = { emit: vi.fn() };
+    const notifService = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+      mockRealtime as any,
+    );
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'agent-1',
+      role: 'AGENT',
+      email: 'agent@company.com',
+      fullName: 'Agent',
+      emailNotificationsEnabled: false,
+      emailNotificationPreferences: {},
+    });
+    mockPrisma.ticket.findUnique.mockResolvedValue({
+      id: 'ticket-1',
+      title: 'Burst Ticket',
+      status: 'OPEN',
+      priority: 'HIGH',
+      department: 'GENERAL',
+      firstResponseDueAt: null,
+      resolutionDueAt: null,
+      creatorId: 'cust-1',
+      assigneeId: 'agent-1',
+    });
+    mockPrisma.notification.findFirst.mockResolvedValue({
+      id: 'notif-existing',
+      userId: 'agent-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_NOTE_POSTED',
+      title: '[#CKET-1] 2 New Replies',
+      message: 'Customer: "second"',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+    mockPrisma.notification.update.mockResolvedValue({
+      id: 'notif-existing',
+      userId: 'agent-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_NOTE_POSTED',
+      title: '[#CKET-1] 3 New Replies',
+      message: 'Customer: "third" (+2 earlier)',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+
+    const res = await notifService.createNotification({
+      userId: 'agent-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_NOTE_POSTED',
+      title: 'Customer Replied',
+      message: 'Customer: "third"',
+    });
+
+    expect(mockPrisma.notification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.notification.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'notif-existing' },
+        data: expect.objectContaining({
+          title: '[#CKET-1] 3 New Replies',
+          message: 'Customer: "third" (+2 earlier)',
+        }),
+      }),
+    );
+    expect(res?.title).toBe('[#CKET-1] 3 New Replies');
+    expect(mockRealtime.emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'NOTIFICATION',
+        recipientUserIds: ['agent-1'],
+      }),
+    );
+  });
+
+  it('formats ticket-scoped single titles and explicit status update counts when coalescing', async () => {
+    const notifService = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+    );
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'cust-1',
+      role: 'CUSTOMER',
+      email: 'cust@company.com',
+      fullName: 'Customer',
+      emailNotificationsEnabled: false,
+      emailNotificationPreferences: {},
+    });
+    mockPrisma.ticket.findUnique.mockResolvedValue({
+      id: 'ticket-abc123',
+      title: 'Login issue',
+      status: 'IN_PROGRESS',
+      priority: 'HIGH',
+      department: 'GENERAL',
+      firstResponseDueAt: null,
+      resolutionDueAt: null,
+      creatorId: 'cust-1',
+      assigneeId: 'agent-1',
+    });
+
+    mockPrisma.notification.findFirst.mockResolvedValueOnce(null);
+    mockPrisma.notification.create.mockResolvedValueOnce({
+      id: 'notif-single',
+      userId: 'cust-1',
+      ticketId: 'ticket-abc123',
+      type: 'TICKET_STATUS_CHANGED',
+      title: '[#ABC123] Status Updated',
+      message: 'Moved to IN_PROGRESS',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+
+    const single = await notifService.createNotification({
+      userId: 'cust-1',
+      ticketId: 'ticket-abc123',
+      type: 'TICKET_STATUS_CHANGED',
+      title: 'Status Updated',
+      message: 'Moved to IN_PROGRESS',
+    });
+    expect(single?.title).toBe('[#ABC123] Status Updated');
+
+    mockPrisma.notification.findFirst.mockResolvedValueOnce({
+      id: 'notif-single',
+      userId: 'cust-1',
+      ticketId: 'ticket-abc123',
+      type: 'TICKET_STATUS_CHANGED',
+      title: '[#ABC123] Status Updated',
+      message: 'Moved to IN_PROGRESS',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+    mockPrisma.notification.update.mockResolvedValueOnce({
+      id: 'notif-single',
+      userId: 'cust-1',
+      ticketId: 'ticket-abc123',
+      type: 'TICKET_STATUS_CHANGED',
+      title: '[#ABC123] 2 Status Updates',
+      message: 'Moved to RESOLVED (+1 earlier)',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+
+    const coalesced = await notifService.createNotification({
+      userId: 'cust-1',
+      ticketId: 'ticket-abc123',
+      type: 'TICKET_STATUS_CHANGED',
+      title: 'Status Updated',
+      message: 'Moved to RESOLVED',
+    });
+    expect(coalesced?.title).toBe('[#ABC123] 2 Status Updates');
+  });
 });
