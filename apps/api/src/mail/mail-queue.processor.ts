@@ -40,6 +40,7 @@ export class MailQueueProcessor extends WorkerHost {
         ? await this.mailQueueService.shouldSuppressForOnlineUser(
             log.userId,
             log.templateKey,
+            log.ticketId,
           )
         : false;
 

@@ -410,16 +410,20 @@ export class MailQueueService {
   async shouldSuppressForOnlineUser(
     userId?: string | null,
     templateKey?: string | null,
+    ticketId?: string | null,
   ): Promise<boolean> {
     if (
       !userId ||
       !templateKey ||
-      !DEBOUNCED_TICKET_TEMPLATES.has(templateKey as EmailTemplateKey) ||
-      typeof this.realtimeService?.isUserOnline !== 'function'
+      !ticketId ||
+      !DEBOUNCED_TICKET_TEMPLATES.has(templateKey as EmailTemplateKey)
     ) {
       return false;
     }
-    return this.realtimeService.isUserOnline(userId);
+    if (typeof this.realtimeService?.isUserViewingTicket === 'function') {
+      return this.realtimeService.isUserViewingTicket(userId, ticketId);
+    }
+    return false;
   }
 
   /**
@@ -431,7 +435,7 @@ export class MailQueueService {
     });
     if (!log) return;
 
-    if (await this.shouldSuppressForOnlineUser(log.userId, log.templateKey)) {
+    if (await this.shouldSuppressForOnlineUser(log.userId, log.templateKey, log.ticketId)) {
       await this.safeUpdateLog(logId, {
         status: 'SUPPRESSED',
         jobId: null,

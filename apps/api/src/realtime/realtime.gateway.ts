@@ -207,6 +207,18 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     });
   }
 
+  isUserViewingTicket(userId: string, ticketId: string): boolean {
+    if (!userId || !ticketId) return false;
+    const viewersMap = this.ticketViewers.get(ticketId);
+    if (!viewersMap) return false;
+    for (const viewer of viewersMap.values()) {
+      if (viewer.userId === userId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   async isUserOnline(userId: string): Promise<boolean> {
     if (!userId) return false;
     const room = `user:${userId}`;
