@@ -4,7 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppThrottlerGuard } from './common/throttler/app-throttler.guard.js';
-import path from 'path';
+import { resolveEnvFilePaths } from './common/utils/env.util.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './database/prisma.module.js';
@@ -29,13 +29,7 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storag
     ScheduleModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: [
-        path.resolve(process.cwd(), '.env'),
-        path.resolve(process.cwd(), '../../.env'),
-        path.resolve(process.cwd(), '../.env'),
-        path.resolve(import.meta.dirname, '../../../.env'),
-        path.resolve(import.meta.dirname, '../../.env'),
-      ],
+      envFilePath: resolveEnvFilePaths(import.meta.dirname),
     }),
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],

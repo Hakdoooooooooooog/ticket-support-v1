@@ -103,6 +103,9 @@ jobs:
           push: true
           tags: ${{ steps.meta-web.outputs.tags }}
           labels: ${{ steps.meta-web.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:3001' }}
+            NEXT_PUBLIC_ATTACHMENT_KEY=${{ secrets.NEXT_PUBLIC_ATTACHMENT_KEY || 'placeholder_attachment_key_32_bytes_long!' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

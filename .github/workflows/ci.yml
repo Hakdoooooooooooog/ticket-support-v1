@@ -164,6 +164,8 @@ jobs:
       NEXT_PUBLIC_ATTACHMENT_KEY: "ci_aes_256_gcm_transit_key_for_testing_32chars!"
       S3_BUCKET_NAME: "test-bucket"
       S3_REGION: "ap-southeast-1"
+      FRONTEND_URL: "http://localhost:3000"
+      DISCORD_MOCK_MODE: "true"
 
     steps:
       - name: Checkout Code Repository
