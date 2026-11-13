@@ -9,38 +9,51 @@ function loadMonorepoRootEnv(): Record<string, string> {
     process.cwd(),
   ];
 
-  const monorepoRoot = candidateRoots.find((dir) => fs.existsSync(path.join(dir, ".env"))) || process.cwd();
-  const envFilePath = path.join(monorepoRoot, ".env");
+  const nodeEnv = process.env.NODE_ENV?.trim();
+  const envFileNames = [
+    ...(nodeEnv ? [`.env.${nodeEnv}.local`, `.env.${nodeEnv}`] : []),
+    ".env.local",
+    ".env",
+  ];
+
   const envMap: Record<string, string> = {};
 
-  if (!fs.existsSync(envFilePath)) {
-    return envMap;
+  for (const fileName of envFileNames) {
+    for (const dir of candidateRoots) {
+      const envFilePath = path.join(dir, fileName);
+      if (!fs.existsSync(envFilePath)) {
+        continue;
+      }
+
+      const content = fs.readFileSync(envFilePath, "utf8");
+      for (const rawLine of content.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#")) continue;
+        const eqIdx = line.indexOf("=");
+        if (eqIdx === -1) continue;
+        const key = line.slice(0, eqIdx).trim();
+        if (!key || key === "__proto__" || key === "constructor" || key === "prototype") {
+          continue;
+        }
+        let val = line.slice(eqIdx + 1).trim();
+        if (
+          (val.startsWith('"') && val.endsWith('"')) ||
+          (val.startsWith("'") && val.endsWith("'"))
+        ) {
+          val = val.slice(1, -1);
+        }
+        // Explicitly inject into process.env if not already set by host/CI/higher-priority file
+        if (process.env[key] === undefined || process.env[key] === "") {
+          process.env[key] = val;
+        }
+      }
+    }
   }
 
-  const content = fs.readFileSync(envFilePath, "utf8");
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#")) continue;
-    const eqIdx = line.indexOf("=");
-    if (eqIdx === -1) continue;
-    const key = line.slice(0, eqIdx).trim();
-    if (!key || key === "__proto__" || key === "constructor" || key === "prototype") {
-      continue;
-    }
-    let val = line.slice(eqIdx + 1).trim();
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
-      val = val.slice(1, -1);
-    }
-    // Explicitly inject into process.env if not already set by host/CI
-    if (process.env[key] === undefined || process.env[key] === "") {
-      process.env[key] = val;
-    }
-    const resolvedVal = process.env[key] || val;
-    if (key.startsWith("NEXT_PUBLIC_")) {
-      envMap[key] = resolvedVal;
+  // Always forward NEXT_PUBLIC_* from process.env (covers Docker/Netlify without .env files on disk)
+  for (const [key, val] of Object.entries(process.env)) {
+    if (key.startsWith("NEXT_PUBLIC_") && val !== undefined) {
+      envMap[key] = val;
     }
   }
 

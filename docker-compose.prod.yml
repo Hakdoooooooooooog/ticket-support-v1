@@ -16,6 +16,9 @@ services:
       - REDIS_URL=${REDIS_URL}
       - JWT_SECRET=${JWT_SECRET}
       - CORS_ORIGIN=${CORS_ORIGIN:-https://ticketsupport.netlify.app}
+      - FRONTEND_URL=${FRONTEND_URL:-https://ticketsupport.netlify.app}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+      - DISCORD_MOCK_MODE=${DISCORD_MOCK_MODE:-false}
       - NEXT_PUBLIC_ATTACHMENT_KEY=${NEXT_PUBLIC_ATTACHMENT_KEY}
       - S3_BUCKET_NAME=${S3_BUCKET_NAME:-}
       - S3_REGION=${S3_REGION:-}
@@ -45,7 +48,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
     volumes:
       - redisdata:/data
     healthcheck:

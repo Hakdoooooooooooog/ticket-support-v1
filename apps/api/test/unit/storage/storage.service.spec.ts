@@ -69,4 +69,23 @@ describe('StorageService', () => {
     expect(result.downloadUrl).toContain('https://mock-s3.amazonaws.com');
     expect(result.expiresIn).toBe(900);
   });
+
+  it('should accept S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY aliases', async () => {
+    const aliasConfig = {
+      get: vi.fn((key: string) => {
+        if (key === 'S3_BUCKET_NAME') return 'alias-bucket';
+        if (key === 'S3_REGION') return 'us-east-1';
+        if (key === 'S3_ENDPOINT') return 'http://localhost:9000';
+        if (key === 'S3_ACCESS_KEY_ID') return 'alias-key-id';
+        if (key === 'S3_SECRET_ACCESS_KEY') return 'alias-secret-key';
+        return null;
+      }),
+    };
+    const aliasService = new StorageService(aliasConfig as any);
+    await aliasService.onModuleInit();
+
+    expect(aliasService.isReady()).toBe(true);
+    expect(aliasConfig.get).toHaveBeenCalledWith('S3_ACCESS_KEY_ID');
+    expect(aliasConfig.get).toHaveBeenCalledWith('S3_SECRET_ACCESS_KEY');
+  });
 });

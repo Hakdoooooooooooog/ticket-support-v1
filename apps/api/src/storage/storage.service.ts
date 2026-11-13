@@ -49,9 +49,17 @@ export class StorageService implements OnModuleInit {
     const region =
       this.config.get<string>('S3_REGION') || process.env.S3_REGION || 'ap-southeast-1';
     const accessKeyId =
-      this.config.get<string>('S3_ACCESS_KEY') || process.env.S3_ACCESS_KEY || 'minioadmin';
+      this.config.get<string>('S3_ACCESS_KEY') ||
+      this.config.get<string>('S3_ACCESS_KEY_ID') ||
+      process.env.S3_ACCESS_KEY ||
+      process.env.S3_ACCESS_KEY_ID ||
+      'minioadmin';
     const secretAccessKey =
-      this.config.get<string>('S3_SECRET_KEY') || process.env.S3_SECRET_KEY || 'minioadmin';
+      this.config.get<string>('S3_SECRET_KEY') ||
+      this.config.get<string>('S3_SECRET_ACCESS_KEY') ||
+      process.env.S3_SECRET_KEY ||
+      process.env.S3_SECRET_ACCESS_KEY ||
+      'minioadmin';
     const forcePathStyle =
       (this.config.get<string>('S3_FORCE_PATH_STYLE') || process.env.S3_FORCE_PATH_STYLE) !== 'false';
 

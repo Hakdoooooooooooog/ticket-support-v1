@@ -1,23 +1,7 @@
-import dotenv from 'dotenv';
-import path from 'path';
-import fs from 'fs';
+import { loadEnvCascade } from './common/utils/env.util.js';
 
-// Resolve and load root or local .env file before anything else
-const possibleEnvPaths = [
-  path.resolve(process.cwd(), '.env'),
-  path.resolve(process.cwd(), '../../.env'),
-  path.resolve(process.cwd(), '../.env'),
-  path.resolve(import.meta.dirname, '../../../.env'),
-  path.resolve(import.meta.dirname, '../../.env'),
-  path.resolve(import.meta.dirname, '../.env'),
-];
-
-for (const envPath of possibleEnvPaths) {
-  if (fs.existsSync(envPath)) {
-    dotenv.config({ path: envPath });
-    break;
-  }
-}
+// Resolve and load .env cascade before anything else
+loadEnvCascade(import.meta.dirname);
 
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
