@@ -19,6 +19,7 @@ export interface UpdateOperationalSettingsDto {
   autoEscalateOnBreachEnabled?: boolean;
   discordEnabled?: boolean;
   discordWebhookUrl?: string | '' | null;
+  discordChannelId?: string | '' | null;
   discordRedactPii?: boolean;
   turnstileEnabled?: boolean;
   turnstileSiteKey?: string | '' | null;

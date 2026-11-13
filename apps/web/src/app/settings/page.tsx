@@ -334,6 +334,11 @@ export default function SettingsPage() {
                     className="size-5 rounded border-spruce-300 text-spruce-700 focus:ring-spruce-500 cursor-pointer"
                   />
                 </div>
+                {user?.role === 'ADMIN' && (
+                  <p className="text-[11px] text-spruce-600 dark:text-spruce-300 bg-spruce-50 dark:bg-spruce-800/60 border border-spruce-200 dark:border-spruce-700 rounded-lg px-3 py-2">
+                    When Discord webhook integration is enabled in Operational Settings, admin ticket-creation and SLA alert emails are routed to Discord instead of email while in-app notifications remain active.
+                  </p>
+                )}
               </div>
 
               {/* Event-specific preferences */}

@@ -27,6 +27,7 @@ export interface CreateNotificationParams {
   message: string;
   actorName?: string;
   slaDeadline?: string | Date | null;
+  suppressEmail?: boolean;
 }
 
 @Injectable()
@@ -203,7 +204,7 @@ export class NotificationsService {
       const effectiveType = params.effectiveType || params.type || 'TICKET_CREATED';
       const excludeIds = params.excludeUserIds || [];
 
-      const [admins, ticket] = await Promise.all([
+      const [admins, ticket, settings] = await Promise.all([
         this.prisma.user.findMany({
           where: {
             role: 'ADMIN',
@@ -229,7 +230,16 @@ export class NotificationsService {
             resolutionDueAt: true,
           },
         }),
+        this.prisma.systemSettings?.findUnique({
+          where: { id: 'singleton' },
+          select: { discordEnabled: true, discordWebhookUrl: true },
+        }) ?? Promise.resolve(null),
       ]);
+
+      const discordActive = Boolean(
+        settings?.discordEnabled &&
+          (settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL),
+      );
 
       const frontendUrl =
         this.configService?.get<string>('FRONTEND_URL') ||
@@ -252,8 +262,9 @@ export class NotificationsService {
           },
         });
 
-        // Enqueue email if admin has email notifications enabled
+        // Enqueue email if admin has email notifications enabled and Discord is not offloading admin emails
         if (
+          !discordActive &&
           admin.emailNotificationsEnabled &&
           this.mailQueueService &&
           ticket
@@ -389,7 +400,12 @@ export class NotificationsService {
       }
 
       // 6. Check master outbound email setting and enqueue email delivery
-      if (recipientUser.emailNotificationsEnabled && this.mailQueueService && ticket) {
+      if (
+        !params.suppressEmail &&
+        recipientUser.emailNotificationsEnabled &&
+        this.mailQueueService &&
+        ticket
+      ) {
         const frontendUrl =
           this.configService?.get<string>('FRONTEND_URL') ||
           process.env.FRONTEND_URL ||

@@ -57,6 +57,8 @@ export * from './securityConfigResponseDto';
 export * from './settingsControllerGetEmailLogsParams';
 export * from './storageControllerPresignDownloadParams';
 export * from './storageControllerStreamAttachmentParams';
+export * from './testDiscordDto';
+export * from './testDiscordResponseDto';
 export * from './testEmailDto';
 export * from './testEmailDtoTemplateType';
 export * from './ticketsControllerFindAllParams';

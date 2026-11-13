@@ -1,12 +1,15 @@
-import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { MailQueueService, EmailLogsFilterDto } from '../mail/mail-queue.service.js';
+import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
 import {
   UpdateOperationalSettingsDto,
   TestEmailDto,
+  TestDiscordDto,
+  TestDiscordResponseDto,
   PreviewEmailDto,
   PreviewEmailResponseDto,
 } from './dto/settings.dto.js';
@@ -26,6 +29,7 @@ export interface SanitizedOperationalSettings {
   autoEscalateOnBreachEnabled: boolean;
   discordEnabled: boolean;
   discordWebhookUrl: string | null;
+  discordChannelId: string | null;
   discordRedactPii: boolean;
   turnstileEnabled: boolean;
   turnstileSiteKey: string | null;
@@ -54,6 +58,7 @@ const DEFAULT_SETTINGS = {
   autoEscalateOnBreachEnabled: true,
   discordEnabled: false,
   discordWebhookUrl: null,
+  discordChannelId: null,
   discordRedactPii: false,
   turnstileEnabled: false,
   turnstileSiteKey: null,
@@ -80,6 +85,9 @@ export class SettingsService {
     private readonly auditService: AuditService,
     private readonly mailService: MailService,
     @Optional() private readonly mailQueueService?: MailQueueService,
+    @Optional()
+    @Inject(forwardRef(() => DiscordIntegrationService))
+    private readonly discordService?: DiscordIntegrationService,
   ) {}
 
   /**
@@ -134,8 +142,9 @@ export class SettingsService {
       autoAssignEnabled: raw.autoAssignEnabled,
       offHoursSlaDeferralEnabled: raw.offHoursSlaDeferralEnabled,
       autoEscalateOnBreachEnabled: raw.autoEscalateOnBreachEnabled,
-      discordEnabled: false,
+      discordEnabled: raw.discordEnabled,
       discordWebhookUrl: raw.discordWebhookUrl,
+      discordChannelId: raw.discordChannelId ?? null,
       discordRedactPii: raw.discordRedactPii,
       turnstileEnabled: raw.turnstileEnabled,
       turnstileSiteKey: effectiveSiteKey,
@@ -201,13 +210,66 @@ export class SettingsService {
       updateData.autoEscalateOnBreachEnabled = dto.autoEscalateOnBreachEnabled;
     }
     if (dto.discordEnabled !== undefined) {
-      updateData.discordEnabled = false; // Discord integration frozen / coming soon
+      updateData.discordEnabled = dto.discordEnabled;
     }
     if (dto.discordWebhookUrl !== undefined) {
       updateData.discordWebhookUrl = dto.discordWebhookUrl;
     }
+    if (dto.discordChannelId !== undefined) {
+      updateData.discordChannelId = dto.discordChannelId;
+    }
     if (dto.discordRedactPii !== undefined) {
       updateData.discordRedactPii = dto.discordRedactPii;
+    }
+
+    const effectiveDiscordEnabled =
+      dto.discordEnabled !== undefined ? dto.discordEnabled : current.discordEnabled;
+    const effectiveDiscordUrl = (
+      dto.discordWebhookUrl !== undefined ? dto.discordWebhookUrl : current.discordWebhookUrl
+    )?.trim();
+    const effectiveDiscordChannelId = (
+      dto.discordChannelId !== undefined ? dto.discordChannelId : current.discordChannelId
+    )?.trim() || null;
+
+    const discordEnablingNow =
+      dto.discordEnabled === true && !current.discordEnabled;
+    const discordUrlChanged =
+      dto.discordWebhookUrl !== undefined &&
+      (dto.discordWebhookUrl?.trim() || null) !==
+        (current.discordWebhookUrl?.trim() || null);
+    const discordChannelChanged =
+      dto.discordChannelId !== undefined &&
+      (dto.discordChannelId?.trim() || null) !==
+        (current.discordChannelId?.trim() || null);
+
+    if (effectiveDiscordEnabled && !effectiveDiscordUrl) {
+      throw new BadRequestException(
+        'Discord Webhook URL is required when enabling Discord integration.',
+      );
+    }
+
+    if (
+      effectiveDiscordEnabled &&
+      (discordEnablingNow || discordUrlChanged || discordChannelChanged) &&
+      effectiveDiscordUrl &&
+      this.discordService
+    ) {
+      const validation = await this.discordService.validateWebhookUrl(
+        effectiveDiscordUrl,
+        effectiveDiscordChannelId,
+      );
+      if (!validation.valid) {
+        throw new BadRequestException(
+          validation.reason || 'Invalid Discord webhook URL.',
+        );
+      }
+      if (
+        !effectiveDiscordChannelId &&
+        validation.channelId &&
+        /^\d{17,20}$/.test(validation.channelId)
+      ) {
+        updateData.discordChannelId = validation.channelId;
+      }
     }
     if (dto.turnstileEnabled !== undefined) {
       updateData.turnstileEnabled = dto.turnstileEnabled;
@@ -347,6 +409,16 @@ export class SettingsService {
       recipient: targetEmail,
       templateType,
     };
+  }
+
+  async sendTestDiscord(
+    dto: TestDiscordDto,
+    _actor: { email: string },
+  ): Promise<TestDiscordResponseDto> {
+    if (!this.discordService) {
+      throw new BadRequestException('Discord integration service is not available');
+    }
+    return this.discordService.sendTestWebhook(dto.webhookUrl, dto.channelId);
   }
 
   async listEmailLogs(filter: EmailLogsFilterDto) {

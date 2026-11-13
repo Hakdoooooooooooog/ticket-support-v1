@@ -605,7 +605,12 @@ export class SlaService implements OnModuleInit {
       });
     }
 
-    // 2. Notify Admins
+    // 2. Notify Admins (suppress email if Discord is active to offload admin SLA alert emails)
+    const discordConfig = this.discordService
+      ? await this.discordService.getActiveConfig().catch(() => null)
+      : null;
+    const discordActive = Boolean(discordConfig?.enabled);
+
     const admins = await this.prisma.user.findMany({
       where: { role: 'ADMIN' },
       select: { id: true },
@@ -619,6 +624,7 @@ export class SlaService implements OnModuleInit {
           title: alertTitle,
           message: alertMessage,
           slaDeadline: params.dueAt.toISOString(),
+          suppressEmail: discordActive,
         });
       }
     }

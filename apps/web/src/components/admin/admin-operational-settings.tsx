@@ -33,6 +33,7 @@ import {
   useSettingsControllerGetOperationalSettings,
   useSettingsControllerUpdateOperationalSettings,
   useSettingsControllerSendTestEmail,
+  useSettingsControllerSendTestDiscord,
   getSettingsControllerGetOperationalSettingsQueryKey,
 } from "@api/endpoints/settings/settings";
 import { toast } from "@store/toast.store";
@@ -50,6 +51,14 @@ export const operationalSettingsFormSchema = z
     autoEscalateOnBreachEnabled: z.boolean(),
     discordEnabled: z.boolean(),
     discordWebhookUrl: z.string().optional(),
+    discordChannelId: z
+      .string()
+      .trim()
+      .refine(
+        (val) => !val || /^\d{17,20}$/.test(val),
+        "Discord Channel ID must be a 17-20 digit snowflake ID",
+      )
+      .optional(),
     discordRedactPii: z.boolean(),
     turnstileEnabled: z.boolean(),
     turnstileSiteKey: z.string().optional(),
@@ -106,6 +115,7 @@ export function AdminOperationalSettings() {
   const updateSettingsMutation =
     useSettingsControllerUpdateOperationalSettings();
   const sendTestEmailMutation = useSettingsControllerSendTestEmail();
+  const sendTestDiscordMutation = useSettingsControllerSendTestDiscord();
 
   const [hasTurnstileSecretKey, setHasTurnstileSecretKey] = useState(false);
   const [hasSmtpPass, setHasSmtpPass] = useState(false);
@@ -142,6 +152,7 @@ export function AdminOperationalSettings() {
       autoEscalateOnBreachEnabled: true,
       discordEnabled: false,
       discordWebhookUrl: "",
+      discordChannelId: "",
       discordRedactPii: false,
       turnstileEnabled: false,
       turnstileSiteKey: "",
@@ -176,6 +187,7 @@ export function AdminOperationalSettings() {
         autoEscalateOnBreachEnabled: s.autoEscalateOnBreachEnabled ?? true,
         discordEnabled: s.discordEnabled ?? false,
         discordWebhookUrl: s.discordWebhookUrl ?? "",
+        discordChannelId: s.discordChannelId ?? "",
         discordRedactPii: s.discordRedactPii ?? false,
         turnstileEnabled: s.turnstileEnabled ?? false,
         turnstileSiteKey: s.turnstileSiteKey ?? "",
@@ -205,7 +217,39 @@ export function AdminOperationalSettings() {
   const selectedProvider = watch("emailProvider") || "smtp";
   const isTurnstileEnabled = Boolean(watch("turnstileEnabled"));
   const isSmtpEnabled = Boolean(watch("smtpEnabled"));
+  const isDiscordEnabled = Boolean(watch("discordEnabled"));
+  const discordWebhookUrlValue = watch("discordWebhookUrl") || "";
+  const discordChannelIdValue = watch("discordChannelId") || "";
   const emailTemplatesValue = watch("emailTemplates") || {};
+
+  const handleSendTestDiscord = async () => {
+    try {
+      const trimmedUrl = discordWebhookUrlValue.trim();
+      const trimmedChannelId = discordChannelIdValue.trim();
+      const res = (await sendTestDiscordMutation.mutateAsync({
+        data: {
+          ...(trimmedUrl ? { webhookUrl: trimmedUrl } : {}),
+          ...(trimmedChannelId ? { channelId: trimmedChannelId } : {}),
+        },
+      })) as any;
+      if (!res?.success) {
+        toast.error(res?.message || "Discord webhook test failed.");
+        return;
+      }
+      if (!trimmedChannelId && res?.channelId && /^\d{17,20}$/.test(res.channelId)) {
+        setValue("discordChannelId", res.channelId, { shouldDirty: true });
+      }
+      toast.success(
+        res?.message || "Test message dispatched to Discord webhook.",
+      );
+    } catch (err: any) {
+      const errMsg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to send test Discord webhook.";
+      toast.error(errMsg);
+    }
+  };
   const dirtyCount = Object.keys(dirtyFields).length;
 
   // Card-level modified detection
@@ -238,6 +282,7 @@ export function AdminOperationalSettings() {
   const isDiscordDirty = Boolean(
     dirtyFields.discordEnabled ||
     dirtyFields.discordWebhookUrl ||
+    dirtyFields.discordChannelId ||
     dirtyFields.discordRedactPii,
   );
 
@@ -257,6 +302,7 @@ export function AdminOperationalSettings() {
         autoEscalateOnBreachEnabled: s.autoEscalateOnBreachEnabled ?? true,
         discordEnabled: s.discordEnabled ?? false,
         discordWebhookUrl: s.discordWebhookUrl ?? "",
+        discordChannelId: s.discordChannelId ?? "",
         discordRedactPii: s.discordRedactPii ?? false,
         turnstileEnabled: s.turnstileEnabled ?? false,
         turnstileSiteKey: s.turnstileSiteKey ?? "",
@@ -320,6 +366,7 @@ export function AdminOperationalSettings() {
         autoEscalateOnBreachEnabled: data.autoEscalateOnBreachEnabled,
         discordEnabled: data.discordEnabled,
         discordWebhookUrl: trimmedWebhook || null,
+        discordChannelId: (data.discordChannelId || "").trim() || null,
         discordRedactPii: data.discordRedactPii,
         turnstileEnabled: data.turnstileEnabled,
         turnstileSiteKey: trimmedSiteKey || null,
@@ -1368,9 +1415,11 @@ export function AdminOperationalSettings() {
                   Discord Webhook Alerts &amp; Dispatch
                 </CardTitle>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-850 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                    Coming Soon
-                  </span>
+                  {isDiscordEnabled && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                      Active
+                    </span>
+                  )}
                   {isDiscordDirty && (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                       Modified
@@ -1380,18 +1429,18 @@ export function AdminOperationalSettings() {
               </div>
             </CardHeader>
             <CardContent className="space-y-5">
-              <div className="rounded-lg p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
-                <Info className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                <p className="text-[11px]">
-                  Discord webhook dispatching is temporarily disabled while we upgrade the outbound notification service. Controls are currently read-only.
+              <div className="rounded-lg p-3 bg-spruce-50 dark:bg-spruce-900/50 border border-spruce-200 dark:border-spruce-800 text-spruce-700 dark:text-spruce-300 text-xs flex items-start gap-2">
+                <Info className="size-4 shrink-0 text-spruce-600 dark:text-spruce-400 mt-0.5" />
+                <p className="text-[11px] leading-relaxed">
+                  Use a Discord <strong>Forum channel</strong> webhook to create a dedicated thread per ticket (with automatic flat-message fallback for standard text channels). When enabled, admin ticket-creation and SLA email alerts are offloaded to Discord while in-app notifications stay active.
                 </p>
               </div>
 
-              <div className="flex items-start justify-between gap-4 opacity-60">
+              <div className="flex items-start justify-between gap-4">
                 <div className="space-y-0.5">
                   <Label
                     htmlFor="discordEnabled"
-                    className="text-xs font-semibold cursor-not-allowed"
+                    className="text-xs font-semibold cursor-pointer"
                   >
                     Enable Outbound Discord Webhook
                   </Label>
@@ -1404,40 +1453,84 @@ export function AdminOperationalSettings() {
                 <input
                   id="discordEnabled"
                   type="checkbox"
-                  disabled
                   {...register("discordEnabled")}
-                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-not-allowed opacity-60"
+                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
                 />
               </div>
 
-              <div className="opacity-60">
+              <div>
                 <Label
                   htmlFor="discordWebhookUrl"
-                  className="text-xs font-semibold cursor-not-allowed"
+                  className="text-xs font-semibold"
                 >
                   Discord Webhook Endpoint URL
                 </Label>
-                <div className="mt-1.5">
+                <div className="mt-1.5 flex items-center gap-2">
                   <Input
                     id="discordWebhookUrl"
                     type="url"
-                    disabled
                     placeholder="https://discord.com/api/webhooks/..."
                     {...register("discordWebhookUrl")}
-                    className="h-8 text-xs font-mono cursor-not-allowed bg-spruce-50 dark:bg-spruce-900/40"
+                    className="h-8 text-xs font-mono flex-1"
                   />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSendTestDiscord}
+                    disabled={sendTestDiscordMutation.isPending}
+                    className="h-8 text-xs shrink-0 gap-1.5"
+                  >
+                    {sendTestDiscordMutation.isPending ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Send className="size-3.5" />
+                    )}
+                    <span>Test Webhook</span>
+                  </Button>
                 </div>
+                {errors.discordWebhookUrl && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                    {errors.discordWebhookUrl.message}
+                  </p>
+                )}
                 <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
                   Target Discord channel webhook endpoint (must start with
                   https://discord.com/api/webhooks/).
                 </p>
               </div>
 
-              <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800 opacity-60">
+              <div>
+                <Label
+                  htmlFor="discordChannelId"
+                  className="text-xs font-semibold"
+                >
+                  Target Discord Channel ID (Optional)
+                </Label>
+                <div className="mt-1.5">
+                  <Input
+                    id="discordChannelId"
+                    type="text"
+                    placeholder="e.g. 1234567890123456789 (auto-detected if left blank)"
+                    {...register("discordChannelId")}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                {errors.discordChannelId && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                    {errors.discordChannelId.message}
+                  </p>
+                )}
+                <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
+                  Enforces that the webhook belongs to this exact Discord channel ID (right-click channel in Discord → Copy Channel ID). Leave blank to auto-detect on save or test.
+                </p>
+              </div>
+
+              <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
                 <div className="space-y-0.5">
                   <Label
                     htmlFor="discordRedactPii"
-                    className="text-xs font-semibold cursor-not-allowed"
+                    className="text-xs font-semibold cursor-pointer"
                   >
                     Mask Customer PII in Discord Embeds
                   </Label>
@@ -1449,9 +1542,8 @@ export function AdminOperationalSettings() {
                 <input
                   id="discordRedactPii"
                   type="checkbox"
-                  disabled
                   {...register("discordRedactPii")}
-                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-not-allowed opacity-60"
+                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
                 />
               </div>
             </CardContent>

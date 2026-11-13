@@ -278,4 +278,111 @@ describe('NotificationsService', () => {
       }),
     );
   });
+
+  it('suppresses email in createNotification when suppressEmail is true while keeping in-app bell', async () => {
+    const mockMailQueue = { enqueueEmail: vi.fn() };
+    const notifService = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+      undefined,
+      mockMailQueue as any,
+    );
+
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      role: 'ADMIN',
+      email: 'admin@company.com',
+      fullName: 'Admin',
+      emailNotificationsEnabled: true,
+      emailNotificationPreferences: {},
+    });
+    mockPrisma.ticket.findUnique.mockResolvedValue({
+      id: 'ticket-1',
+      title: 'SLA test',
+      status: 'OPEN',
+      priority: 'URGENT',
+      department: 'TECHNICAL_SUPPORT',
+      firstResponseDueAt: new Date(),
+      resolutionDueAt: new Date(),
+      creatorId: 'cust-1',
+      assigneeId: 'agent-1',
+    });
+    mockPrisma.notification.create.mockResolvedValue({
+      id: 'notif-sla',
+      userId: 'admin-1',
+      ticketId: 'ticket-1',
+      type: 'SLA_BREACHED',
+      title: 'SLA Breached',
+      message: 'Breached',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+
+    const res = await notifService.createNotification({
+      userId: 'admin-1',
+      ticketId: 'ticket-1',
+      type: 'SLA_BREACHED',
+      title: 'SLA Breached',
+      message: 'Breached',
+      suppressEmail: true,
+    });
+
+    expect(res).not.toBeNull();
+    expect(mockPrisma.notification.create).toHaveBeenCalledTimes(1);
+    expect(mockMailQueue.enqueueEmail).not.toHaveBeenCalled();
+  });
+
+  it('offloads admin emails in notifyAdmins when Discord is enabled', async () => {
+    const mockMailQueue = { enqueueEmail: vi.fn() };
+    mockPrisma.systemSettings = {
+      findUnique: vi.fn().mockResolvedValue({
+        discordEnabled: true,
+        discordWebhookUrl: 'https://discord.com/api/webhooks/123/xyz',
+      }),
+    };
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: 'admin-1',
+        email: 'admin@company.com',
+        fullName: 'Admin',
+        emailNotificationsEnabled: true,
+        emailNotificationPreferences: {},
+      },
+    ]);
+    mockPrisma.ticket.findUnique.mockResolvedValue({
+      id: 'ticket-1',
+      title: 'New Ticket',
+      status: 'OPEN',
+      priority: 'HIGH',
+      department: 'GENERAL',
+      firstResponseDueAt: null,
+      resolutionDueAt: null,
+    });
+    mockPrisma.notification.create.mockResolvedValue({
+      id: 'notif-admin',
+      userId: 'admin-1',
+      ticketId: 'ticket-1',
+      type: 'TICKET_CREATED',
+      title: 'New Ticket',
+      message: 'Opened',
+      read: false,
+      readAt: null,
+      createdAt: new Date(),
+    });
+
+    const notifService = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+      undefined,
+      mockMailQueue as any,
+    );
+
+    await notifService.notifyAdmins({
+      ticketId: 'ticket-1',
+      title: 'New Ticket',
+      message: 'Opened',
+    });
+
+    expect(mockPrisma.notification.create).toHaveBeenCalledTimes(1);
+    expect(mockMailQueue.enqueueEmail).not.toHaveBeenCalled();
+  });
 });

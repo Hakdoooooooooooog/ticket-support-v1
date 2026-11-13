@@ -16,6 +16,7 @@ export interface OperationalSettingsResponseDto {
   autoEscalateOnBreachEnabled: boolean;
   discordEnabled: boolean;
   discordWebhookUrl: unknown;
+  discordChannelId: unknown;
   discordRedactPii: boolean;
   turnstileEnabled: boolean;
   turnstileSiteKey: unknown;
