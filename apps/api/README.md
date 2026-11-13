@@ -8,8 +8,9 @@ The backend API service for TicketSupport, built with NestJS 12 and Prisma ORM 7
 
 - **Automated Round-Robin Routing**: Distributes incoming tickets to available department specialists without manual triage.
 - **Philippine SLA Engine**: Evaluates response and resolution deadlines every minute against Philippine business hours (`Asia/Manila`, Mon–Fri 8am–5pm), automatically pausing during off-hours, public holidays, and `NEEDS_INFO` states.
-- **BullMQ Email Outbox Pipeline**: Queues outbound emails in Redis (`email-delivery`) with exponential backoff retries (up to 5 attempts), classification for hard bounces vs transient errors, and automatic in-process fallback if Redis is unreachable.
-- **Real-Time WebSockets**: Pushes live queue updates, status transitions, collision alerts, and notifications via Socket.IO.
+- **BullMQ Email Outbox Pipeline**: Queues outbound emails in Redis (`email-delivery`) with 45-second debounce/coalescing for rapid ticket updates into multi-message digests, RFC `In-Reply-To`/`References` threading, Socket.IO online presence suppression (`SUPPRESSED` when active online), exponential backoff retries (up to 5 attempts), hard-bounce classification, and direct in-process fallback if Redis is unreachable.
+- **Discord Webhook Integration**: Queues ticket lifecycle alerts to Discord (`discord-delivery`) with thread-per-ticket support, 10-second burst coalescing into multi-message digest embeds, 5-second status/assignment debouncing, optional PII redaction, and 429 rate-limit backoff.
+- **Real-Time WebSockets**: Pushes live queue updates, status transitions, collision alerts, online presence tracking (`isUserOnline`), and grouped notifications via Socket.IO.
 - **Role-Based Guards**: Restricts administrative tools (operational settings, outbox logs, invite codes) strictly to `ADMIN` while allowing `AGENT`s to triage tickets and post notes.
 - **Security & Bot Protection**: Validates Cloudflare Turnstile tokens on registration and login, enforces 6-digit email OTPs on signup, and uses PostgreSQL triggers to lock audit logs permanently.
 

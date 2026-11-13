@@ -106,4 +106,19 @@ describe('RealtimeService', () => {
 
     expect(received).toHaveLength(0);
   });
+
+  it('returns false for isUserOnline when no gateway is registered or userId is empty', async () => {
+    await expect(service.isUserOnline('')).resolves.toBe(false);
+    await expect(service.isUserOnline('user-1')).resolves.toBe(false);
+  });
+
+  it('delegates isUserOnline to the registered gateway', async () => {
+    const gateway = {
+      isUserOnline: async (userId: string) => userId === 'online-user',
+    } as any;
+    const serviceWithGateway = new RealtimeService(gateway);
+
+    await expect(serviceWithGateway.isUserOnline('online-user')).resolves.toBe(true);
+    await expect(serviceWithGateway.isUserOnline('offline-user')).resolves.toBe(false);
+  });
 });

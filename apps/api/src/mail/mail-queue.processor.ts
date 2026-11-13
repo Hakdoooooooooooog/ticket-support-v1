@@ -35,6 +35,33 @@ export class MailQueueProcessor extends WorkerHost {
       return;
     }
 
+    const isOnlineSuppressed =
+      typeof this.mailQueueService.shouldSuppressForOnlineUser === 'function'
+        ? await this.mailQueueService.shouldSuppressForOnlineUser(
+            log.userId,
+            log.templateKey,
+          )
+        : false;
+
+    if (isOnlineSuppressed) {
+      const suppressedUpdated = await this.safeUpdateLog(logId, {
+        status: 'SUPPRESSED',
+        jobId: null,
+        lastError: 'Recipient active online',
+        nextRetryAt: null,
+      });
+      if (suppressedUpdated) {
+        this.emitRealtimeUpdate({
+          logId: log.id,
+          ticketId: log.ticketId,
+          status: 'SUPPRESSED',
+          recipientEmail: log.recipientEmail,
+          error: 'Recipient active online',
+        });
+      }
+      return { suppressed: true, reason: 'Recipient active online' };
+    }
+
     const currentAttempt = job.attemptsMade + 1;
     const processingUpdated = await this.safeUpdateLog(logId, {
       status: 'PROCESSING',
