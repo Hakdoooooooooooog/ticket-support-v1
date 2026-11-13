@@ -16,6 +16,7 @@ export interface OperationalSettingsResponseDto {
   autoEscalateOnBreachEnabled: boolean;
   discordEnabled: boolean;
   discordWebhookUrl: unknown;
+  discordWebhookUrlPreview: unknown;
   hasDiscordWebhookUrl: boolean;
   discordChannelId: unknown;
   discordRedactPii: boolean;

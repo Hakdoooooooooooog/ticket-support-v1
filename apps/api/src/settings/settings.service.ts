@@ -29,6 +29,7 @@ export interface SanitizedOperationalSettings {
   autoEscalateOnBreachEnabled: boolean;
   discordEnabled: boolean;
   discordWebhookUrl: string | null;
+  discordWebhookUrlPreview: string | null;
   hasDiscordWebhookUrl: boolean;
   discordChannelId: string | null;
   discordRedactPii: boolean;
@@ -132,15 +133,26 @@ export class SettingsService {
     return this.redactPublicSettings(settings);
   }
 
+  private maskDiscordWebhookUrl(url?: string | null): string | null {
+    const trimmed = url?.trim();
+    if (!trimmed) return null;
+    const match = trimmed.match(/^(https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d+)\/[^/?#]+/);
+    if (match) {
+      return `${match[1]}/••••••••••••`;
+    }
+    return `${trimmed.slice(0, 36)}••••••••••••`;
+  }
+
   redactPublicSettings(
     settings: SanitizedOperationalSettings,
   ): SanitizedOperationalSettings {
+    const effectiveUrl =
+      settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL || null;
     return {
       ...settings,
       discordWebhookUrl: null,
-      hasDiscordWebhookUrl: Boolean(
-        settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
-      ),
+      discordWebhookUrlPreview: this.maskDiscordWebhookUrl(effectiveUrl),
+      hasDiscordWebhookUrl: Boolean(effectiveUrl),
     };
   }
 
@@ -162,6 +174,9 @@ export class SettingsService {
       autoEscalateOnBreachEnabled: raw.autoEscalateOnBreachEnabled,
       discordEnabled: raw.discordEnabled,
       discordWebhookUrl: raw.discordWebhookUrl,
+      discordWebhookUrlPreview: this.maskDiscordWebhookUrl(
+        raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
+      ),
       hasDiscordWebhookUrl: Boolean(
         raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
       ),

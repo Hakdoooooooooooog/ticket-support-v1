@@ -118,6 +118,7 @@ export function AdminOperationalSettings() {
   const sendTestDiscordMutation = useSettingsControllerSendTestDiscord();
 
   const [hasDiscordWebhookUrl, setHasDiscordWebhookUrl] = useState(false);
+  const [discordWebhookUrlPreview, setDiscordWebhookUrlPreview] = useState<string | null>(null);
   const [hasTurnstileSecretKey, setHasTurnstileSecretKey] = useState(false);
   const [hasSmtpPass, setHasSmtpPass] = useState(false);
   const [hasSendgridApiKey, setHasSendgridApiKey] = useState(false);
@@ -207,6 +208,7 @@ export function AdminOperationalSettings() {
         emailTemplates: s.emailTemplates ?? {},
       });
       setHasDiscordWebhookUrl(Boolean(s.hasDiscordWebhookUrl));
+      setDiscordWebhookUrlPreview(s.discordWebhookUrlPreview ?? null);
       setHasTurnstileSecretKey(Boolean(s.hasTurnstileSecretKey));
       setHasSmtpPass(Boolean(s.hasSmtpPass));
       setHasSendgridApiKey(Boolean(s.hasSendgridApiKey));
@@ -1480,7 +1482,7 @@ export function AdminOperationalSettings() {
                     type="password"
                     placeholder={
                       hasDiscordWebhookUrl
-                        ? "•••••••••••• (configured - leave empty to keep)"
+                        ? `${discordWebhookUrlPreview || "https://discord.com/api/webhooks/.../••••••••••••"} (leave empty to keep)`
                         : "https://discord.com/api/webhooks/..."
                     }
                     {...register("discordWebhookUrl")}
