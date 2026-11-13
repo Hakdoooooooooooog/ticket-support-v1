@@ -854,6 +854,29 @@ export function TicketDetailDrawer({
                 {/* Staff-only Email Delivery Status Pill */}
                 {isStaff && latestEmailLog && (
                   <>
+                    {(latestEmailLog.status === "QUEUED" ||
+                      latestEmailLog.status === "PROCESSING" ||
+                      latestEmailLog.status === "PENDING") && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-spruce-500/10 text-spruce-700 dark:text-spruce-300 border border-spruce-500/20"
+                        title={`Queued for ${latestEmailLog.recipientEmail} (${latestEmailLog.templateKey})`}
+                      >
+                        <Clock className="size-3" />
+                        <span>Email Queued</span>
+                      </span>
+                    )}
+                    {latestEmailLog.status === "SUPPRESSED" && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20"
+                        title={
+                          latestEmailLog.lastError ||
+                          "Email delivery suppressed"
+                        }
+                      >
+                        <Clock className="size-3" />
+                        <span>Email Suppressed</span>
+                      </span>
+                    )}
                     {latestEmailLog.status === "SENT" && (
                       <span
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"

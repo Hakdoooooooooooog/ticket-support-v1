@@ -8,7 +8,9 @@ import { RealtimeService } from '../realtime/realtime.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { getSystemActorEmail } from '../common/utils/actor.util.js';
 
-@Processor('email-delivery')
+@Processor('email-delivery', {
+  limiter: { max: 5, duration: 1000 },
+})
 export class MailQueueProcessor extends WorkerHost {
   private readonly logger = new Logger(MailQueueProcessor.name);
 
@@ -52,13 +54,27 @@ export class MailQueueProcessor extends WorkerHost {
     });
 
     try {
+      const threading =
+        typeof this.mailQueueService.getTicketThreadingContext === 'function'
+          ? await this.mailQueueService.getTicketThreadingContext(log.ticketId)
+          : { hasInitialMessageId: false, headers: undefined };
+
       const result = await this.mailService.sendMail({
         to: log.recipientEmail,
         subject: log.subject,
         text: log.text || '',
         html: log.html || undefined,
+        headers: threading.headers,
         strictThrow: true,
       });
+
+      if (typeof this.mailQueueService.persistInitialEmailMessageId === 'function') {
+        await this.mailQueueService.persistInitialEmailMessageId(
+          log.ticketId,
+          result.messageId,
+          threading.hasInitialMessageId,
+        );
+      }
 
       await this.safeUpdateLog(logId, {
         status: 'SENT',

@@ -248,6 +248,68 @@ describe('MailQueueProcessor (BullMQ Worker Host & Error Classification)', () =>
         entityId: 'log-hard-bounce',
       }),
     );
+
+    await expect(Promise.resolve()).resolves.toBeUndefined();
+  });
+
+  it('passes In-Reply-To/References threading headers and persists initialEmailMessageId', async () => {
+    const mockLog = {
+      id: 'log-thread-1',
+      recipientEmail: 'customer@support.com',
+      subject: 'Update',
+      text: 'Status updated',
+      ticketId: 'tick-thread-1',
+    };
+
+    mockPrisma.emailDeliveryLog.findUnique.mockResolvedValue(mockLog);
+    mockMailQueueService.getTicketThreadingContext = vi
+      .fn()
+      .mockResolvedValueOnce({
+        hasInitialMessageId: false,
+        headers: undefined,
+      })
+      .mockResolvedValueOnce({
+        hasInitialMessageId: true,
+        headers: {
+          'In-Reply-To': '<first-msg@ticketsupport>',
+          References: '<first-msg@ticketsupport>',
+        },
+      });
+    mockMailQueueService.persistInitialEmailMessageId = vi.fn().mockResolvedValue(undefined);
+    mockMailService.sendMail.mockResolvedValue({
+      delivered: true,
+      transport: 'smtp',
+      messageId: '<first-msg@ticketsupport>',
+    });
+
+    await processor.process({
+      id: 'job-thread-1',
+      data: { logId: 'log-thread-1' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    } as any);
+
+    expect(mockMailQueueService.persistInitialEmailMessageId).toHaveBeenCalledWith(
+      'tick-thread-1',
+      '<first-msg@ticketsupport>',
+      false,
+    );
+
+    await processor.process({
+      id: 'job-thread-2',
+      data: { logId: 'log-thread-1' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    } as any);
+
+    expect(mockMailService.sendMail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        headers: {
+          'In-Reply-To': '<first-msg@ticketsupport>',
+          References: '<first-msg@ticketsupport>',
+        },
+      }),
+    );
   });
 
   it('marks status as RETRYING and schedules nextRetryAt when error is transient and attempts remain', async () => {

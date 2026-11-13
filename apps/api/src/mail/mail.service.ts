@@ -15,6 +15,14 @@ export interface EmailDeliveryResult {
   messageId?: string;
 }
 
+export interface EmailAttachmentInput {
+  filename: string;
+  content?: Buffer | string;
+  size?: number;
+  contentType?: string;
+  downloadUrl?: string;
+}
+
 export interface SendMailOptions {
   to: string;
   subject: string;
@@ -23,6 +31,9 @@ export interface SendMailOptions {
   templateId?: string | null;
   dynamicTemplateData?: Record<string, unknown>;
   strictThrow?: boolean;
+  headers?: Record<string, string>;
+  isAutomated?: boolean;
+  attachments?: EmailAttachmentInput[];
 }
 
 export interface SmtpConfigSnapshot {
@@ -234,6 +245,96 @@ export class MailService {
     return transporter;
   }
 
+  private static readonly MAX_RAW_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+  private buildMailHeaders(options: SendMailOptions): Record<string, string> {
+    const baseHeaders: Record<string, string> =
+      options.isAutomated === false
+        ? {}
+        : {
+            'Auto-Submitted': 'auto-generated',
+            'X-Auto-Response-Suppress': 'OOF, AutoReply',
+            Precedence: 'bulk',
+          };
+
+    const merged = { ...baseHeaders, ...(options.headers || {}) };
+    const sanitized: Record<string, string> = {};
+    for (const [k, v] of Object.entries(merged)) {
+      if (typeof v === 'string' && v.trim()) {
+        sanitized[k] = v.replace(/[\r\n]+/g, ' ').trim();
+      }
+    }
+    return sanitized;
+  }
+
+  private prepareAttachmentsAndBody(options: SendMailOptions): {
+    text: string;
+    html?: string;
+    attachments?: Array<{ filename: string; content?: Buffer | string; contentType?: string }>;
+  } {
+    if (!options.attachments || options.attachments.length === 0) {
+      return { text: options.text, html: options.html };
+    }
+
+    const kept: Array<{ filename: string; content?: Buffer | string; contentType?: string }> = [];
+    const strippedNotes: Array<{ filename: string; url: string }> = [];
+    const portalBase = this.getFrontendUrl();
+
+    for (const att of options.attachments) {
+      const byteSize =
+        typeof att.size === 'number'
+          ? att.size
+          : typeof att.content === 'string'
+            ? Buffer.byteLength(att.content)
+            : Buffer.isBuffer(att.content)
+              ? att.content.length
+              : 0;
+
+      if (byteSize > MailService.MAX_RAW_ATTACHMENT_BYTES) {
+        strippedNotes.push({
+          filename: att.filename,
+          url: att.downloadUrl || `${portalBase}/portal`,
+        });
+      } else {
+        kept.push({
+          filename: att.filename,
+          content: att.content,
+          contentType: att.contentType,
+        });
+      }
+    }
+
+    if (strippedNotes.length === 0) {
+      return {
+        text: options.text,
+        html: options.html,
+        attachments: kept,
+      };
+    }
+
+    const textNotice =
+      '\n\n---\nLarge attachments (> 5MB) are available via the TicketSupport portal:\n' +
+      strippedNotes.map((item) => `- ${item.filename}: ${item.url}`).join('\n');
+
+    const htmlNotice =
+      '<hr style="margin:16px 0;border:none;border-top:1px solid #e2e8f0;" />' +
+      '<p style="font-size:12px;color:#475569;">Large attachments (&gt; 5MB) are available via the TicketSupport portal:</p>' +
+      '<ul style="font-size:12px;color:#0f766e;">' +
+      strippedNotes
+        .map(
+          (item) =>
+            `<li><a href="${item.url}">${item.filename}</a></li>`,
+        )
+        .join('') +
+      '</ul>';
+
+    return {
+      text: `${options.text}${textNotice}`,
+      html: options.html ? `${options.html}${htmlNotice}` : undefined,
+      attachments: kept.length > 0 ? kept : undefined,
+    };
+  }
+
   private async sendViaSendGridApi(
     options: SendMailOptions,
     config: SmtpConfigSnapshot,
@@ -249,6 +350,8 @@ export class MailService {
 
     const sender = this.parseSenderAddress(config.from);
     const activeTemplateId = options.templateId?.trim() || null;
+    const headers = this.buildMailHeaders(options);
+    const prepared = this.prepareAttachmentsAndBody(options);
 
     const payload: Record<string, unknown> = {
       from: sender.name
@@ -262,6 +365,7 @@ export class MailService {
             : {}),
         },
       ],
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
     };
 
     if (activeTemplateId) {
@@ -269,8 +373,8 @@ export class MailService {
     } else {
       payload.subject = options.subject.replace(/[\r\n]+/g, ' ').trim();
       payload.content = [
-        { type: 'text/plain', value: options.text },
-        ...(options.html ? [{ type: 'text/html', value: options.html }] : []),
+        { type: 'text/plain', value: prepared.text },
+        ...(prepared.html ? [{ type: 'text/html', value: prepared.html }] : []),
       ];
     }
 
@@ -380,13 +484,17 @@ export class MailService {
     try {
       const transporter = this.getTransporter(config);
       const cleanSubject = options.subject.replace(/[\r\n]+/g, ' ').trim();
+      const headers = this.buildMailHeaders(options);
+      const prepared = this.prepareAttachmentsAndBody(options);
 
       const info = await transporter.sendMail({
         from: config.from,
         to: cleanTo,
         subject: cleanSubject,
-        text: options.text,
-        html: options.html || options.text,
+        text: prepared.text,
+        html: prepared.html || prepared.text,
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
+        ...(prepared.attachments?.length ? { attachments: prepared.attachments } : {}),
       });
 
       return {

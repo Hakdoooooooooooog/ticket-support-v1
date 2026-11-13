@@ -30,6 +30,45 @@ export interface CreateNotificationParams {
   suppressEmail?: boolean;
 }
 
+const COALESCIBLE_NOTIFICATION_TYPES = new Set<CreateNotificationParams['type']>([
+  'TICKET_ASSIGNED',
+  'TICKET_STATUS_CHANGED',
+  'TICKET_NOTE_POSTED',
+  'TICKET_FOLLOW_UP_REQUESTED',
+  'TICKET_CUSTOMER_AMENDED',
+]);
+
+const NOTIFICATION_COALESCE_WINDOW_MS = 2 * 60 * 1000;
+
+function formatCoalescedNotificationTitle(
+  type: CreateNotificationParams['type'],
+  ticketId: string,
+  baseTitle: string,
+  count: number,
+): string {
+  const shortId = ticketId.slice(-6).toUpperCase();
+  const prefix = `[#${shortId}]`;
+  if (count <= 1) {
+    return baseTitle.startsWith(prefix) ? baseTitle : `${prefix} ${baseTitle}`;
+  }
+  switch (type) {
+    case 'TICKET_NOTE_POSTED':
+      return baseTitle.toLowerCase().includes('internal')
+        ? `${prefix} ${count} Internal Notes`
+        : `${prefix} ${count} New Replies`;
+    case 'TICKET_STATUS_CHANGED':
+      return `${prefix} ${count} Status Updates`;
+    case 'TICKET_ASSIGNED':
+      return `${prefix} ${count} Assignment Updates`;
+    case 'TICKET_FOLLOW_UP_REQUESTED':
+      return `${prefix} ${count} Follow-Up Requests`;
+    case 'TICKET_CUSTOMER_AMENDED':
+      return `${prefix} ${count} Customer Updates`;
+    default:
+      return `${prefix} ${baseTitle} (${count})`;
+  }
+}
+
 @Injectable()
 export class NotificationsService {
   constructor(
@@ -373,16 +412,76 @@ export class NotificationsService {
         }
       }
 
-      // 4. Create in-app notification record
-      const created = await this.prisma.notification.create({
-        data: {
-          userId: params.userId,
-          ticketId: params.ticketId,
-          type: params.type,
-          title: params.title,
-          message: params.message,
-        },
-      });
+      // 4. Coalesce rapid-fire unread notifications for the same (userId, ticketId, type)
+      let created: any = null;
+      if (
+        params.ticketId &&
+        COALESCIBLE_NOTIFICATION_TYPES.has(params.type) &&
+        typeof this.prisma?.notification?.findFirst === 'function' &&
+        typeof this.prisma?.notification?.update === 'function'
+      ) {
+        const recentUnread = await this.prisma.notification.findFirst({
+          where: {
+            userId: params.userId,
+            ticketId: params.ticketId,
+            type: params.type,
+            readAt: null,
+            createdAt: { gte: new Date(Date.now() - NOTIFICATION_COALESCE_WINDOW_MS) },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        if (recentUnread) {
+          const countMatch = recentUnread.title.match(
+            /\b(\d+)\s+(?:New Replies|Internal Notes|Status Updates|Assignment Updates|Follow-Up Requests|Customer Updates)\b|\((\d+)\)$/,
+          );
+          const prevCount = countMatch
+            ? Number(countMatch[1] || countMatch[2])
+            : 1;
+          const nextCount = prevCount + 1;
+          const baseTitle = params.title.replace(/\s*\(\d+\)$/, '').trim();
+          const coalescedTitle = formatCoalescedNotificationTitle(
+            params.type,
+            params.ticketId,
+            baseTitle,
+            nextCount,
+          );
+          const coalescedMessage =
+            recentUnread.message === params.message
+              ? params.message
+              : `${params.message} (+${nextCount - 1} earlier)`;
+
+          created = await this.prisma.notification.update({
+            where: { id: recentUnread.id },
+            data: {
+              title: coalescedTitle,
+              message: coalescedMessage,
+              createdAt: new Date(),
+            },
+          });
+        }
+      }
+
+      if (!created) {
+        const singleTitle =
+          params.ticketId && COALESCIBLE_NOTIFICATION_TYPES.has(params.type)
+            ? formatCoalescedNotificationTitle(
+                params.type,
+                params.ticketId,
+                params.title,
+                1,
+              )
+            : params.title;
+        created = await this.prisma.notification.create({
+          data: {
+            userId: params.userId,
+            ticketId: params.ticketId,
+            type: params.type,
+            title: singleTitle,
+            message: params.message,
+          },
+        });
+      }
 
       const result = notificationResponseSchema.parse({
         ...created,

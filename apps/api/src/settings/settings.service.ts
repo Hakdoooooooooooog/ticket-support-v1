@@ -430,6 +430,7 @@ export class SettingsService {
           failedRetryableCount: 0,
           failedPermanentCount: 0,
           totalFailedCount: 0,
+          suppressedCount: 0,
         },
         items: [],
         total: 0,

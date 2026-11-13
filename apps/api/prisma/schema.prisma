@@ -180,6 +180,7 @@ model Ticket {
   firstResponseBreachedAt  DateTime?
   resolutionBreachedAt     DateTime?
   discordThreadId          String?
+  initialEmailMessageId    String?
 
   @@index([creatorId, status, title])
   @@index([department, status, createdAt])

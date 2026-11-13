@@ -196,4 +196,51 @@ describe('MailService (SendGrid Web API v3, Dynamic Templates & Standard SMTP)',
       service.sendTestEmail('admin@company.com', 'admin@company.com'),
     ).rejects.toThrow(/Outbound email delivery is currently disabled/i);
   });
+
+  it('includes RFC automated email headers and strips raw attachments > 5MB', async () => {
+    prisma.systemSettings.findUnique.mockResolvedValue({
+      id: 'singleton',
+      emailProvider: 'sendgrid',
+      sendgridApiKey: 'SG.valid_key',
+      smtpFrom: 'TicketSupport <no-reply@company.com>',
+      smtpEnabled: true,
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'sg-msg-123' },
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await service.sendMail({
+      to: 'customer@company.com',
+      subject: 'Ticket Update',
+      text: 'Your ticket was updated.',
+      html: '<p>Your ticket was updated.</p>',
+      headers: {
+        'In-Reply-To': '<init@ticketsupport>',
+        References: '<init@ticketsupport>',
+      },
+      attachments: [
+        {
+          filename: 'huge-dump.zip',
+          size: 6 * 1024 * 1024,
+          downloadUrl: 'https://portal.company.com/tickets/123',
+        },
+      ],
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, reqInit] = fetchMock.mock.calls[0];
+    const body = JSON.parse(reqInit.body as string);
+    expect(body.headers).toEqual({
+      'Auto-Submitted': 'auto-generated',
+      'X-Auto-Response-Suppress': 'OOF, AutoReply',
+      Precedence: 'bulk',
+      'In-Reply-To': '<init@ticketsupport>',
+      References: '<init@ticketsupport>',
+    });
+    expect(body.content[0].value).toContain('Large attachments (> 5MB)');
+    expect(body.content[0].value).toContain('https://portal.company.com/tickets/123');
+  });
 });

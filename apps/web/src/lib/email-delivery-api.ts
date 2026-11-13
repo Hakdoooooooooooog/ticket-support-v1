@@ -26,6 +26,7 @@ export interface EmailDeliverySummary {
   failedRetryableCount: number;
   failedPermanentCount: number;
   totalFailedCount: number;
+  suppressedCount?: number;
 }
 
 export interface EmailDeliveryLogItem {
@@ -33,7 +34,7 @@ export interface EmailDeliveryLogItem {
   recipientEmail: string;
   templateKey: string;
   subject: string;
-  status: 'PENDING' | 'SENT' | 'RETRYING' | 'FAILED';
+  status: 'PENDING' | 'QUEUED' | 'PROCESSING' | 'RETRYING' | 'SENT' | 'FAILED' | 'SUPPRESSED';
   attempts: number;
   maxAttempts: number;
   lastError: string | null;

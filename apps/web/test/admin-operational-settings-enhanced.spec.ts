@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { operationalSettingsFormSchema } from '../src/components/admin/admin-operational-settings';
 import { TEMPLATE_METADATA } from '../src/components/admin/email-templates-customizer';
 
@@ -156,5 +158,29 @@ describe('Operational Settings & Email Templates Form Schemas', () => {
       expect(parsed.data.emailTemplates?.['TEST_DELIVERY']?.subject).toBe('Custom Subject');
       expect(parsed.data.emailTemplates?.['VERIFICATION_CODE']?.accentColor).toBe('#059669');
     }
+  });
+
+  it('wires Multi-Message Digest preview, Suppressed Outbox KPI/filter, and TicketDetailDrawer queued/suppressed pills', () => {
+    const customizerSrc = readFileSync(
+      resolve(__dirname, '../src/components/admin/email-templates-customizer.tsx'),
+      'utf8',
+    );
+    expect(customizerSrc).toContain('Multi-Message Digest');
+    expect(customizerSrc).toContain('DIGEST_PREVIEW_SNIPPETS');
+    expect(customizerSrc).toContain('bundledCount: 3');
+
+    const outboxSrc = readFileSync(
+      resolve(__dirname, '../src/components/admin/email-delivery-outbox.tsx'),
+      'utf8',
+    );
+    expect(outboxSrc).toContain('summary.suppressedCount ?? 0');
+    expect(outboxSrc).toContain("id: 'SUPPRESSED'");
+
+    const drawerSrc = readFileSync(
+      resolve(__dirname, '../src/components/tickets/ticket-detail-drawer.tsx'),
+      'utf8',
+    );
+    expect(drawerSrc).toContain('Email Queued');
+    expect(drawerSrc).toContain('Email Suppressed');
   });
 });

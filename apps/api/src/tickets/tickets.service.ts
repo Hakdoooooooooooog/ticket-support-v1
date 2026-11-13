@@ -889,15 +889,20 @@ export class TicketsService implements OnModuleInit {
             );
           }
         } else if (txResult.creatorId === txResult.author.id) {
-          // Customer commented: notify assigned agent, or admins if unassigned
+          const isAuthorCustomer = txResult.author.role === 'CUSTOMER';
+          const replyTitle = isAuthorCustomer ? 'Customer Replied' : 'Support Replied';
+          const unassignedTitle = isAuthorCustomer
+            ? 'Customer Replied on Unassigned Ticket'
+            : 'Support Replied on Unassigned Ticket';
+          // Creator commented: notify assigned agent, or admins if unassigned
           if (txResult.assigneeId) {
             notificationTasks.push(
               this.notificationsService.createNotification({
                 userId: txResult.assigneeId,
                 ticketId,
                 type: 'TICKET_NOTE_POSTED',
-                title: 'Customer Replied',
-                message: `${txResult.author.fullName || 'Customer'}: "${trimmedContent.slice(0, 100)}${trimmedContent.length > 100 ? '...' : ''}"`,
+                title: replyTitle,
+                message: `${txResult.author.fullName || (isAuthorCustomer ? 'Customer' : 'Staff')}: "${trimmedContent.slice(0, 100)}${trimmedContent.length > 100 ? '...' : ''}"`,
                 actorName: txResult.author.fullName,
               }),
             );
@@ -905,8 +910,8 @@ export class TicketsService implements OnModuleInit {
             notificationTasks.push(
               this.notificationsService.notifyAdmins({
                 ticketId,
-                title: 'Customer Replied on Unassigned Ticket',
-                message: `${txResult.author.fullName || 'Customer'} posted: "${trimmedContent.slice(0, 80)}"`,
+                title: unassignedTitle,
+                message: `${txResult.author.fullName || (isAuthorCustomer ? 'Customer' : 'Staff')} posted: "${trimmedContent.slice(0, 80)}"`,
                 effectiveType: 'TICKET_NOTE_POSTED',
                 excludeUserIds: [txResult.author.id],
                 actorName: txResult.author.fullName,
