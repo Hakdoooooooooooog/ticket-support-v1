@@ -489,7 +489,7 @@ export function AdminOperationalSettings() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl pb-24 relative">
+    <div className="space-y-6 w-full pb-24 relative">
       {/* Header Bar with Live Save Status & Quick Save */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-spruce-200 dark:border-spruce-800 pb-4">
         <div>
