@@ -29,6 +29,7 @@ export interface SanitizedOperationalSettings {
   autoEscalateOnBreachEnabled: boolean;
   discordEnabled: boolean;
   discordWebhookUrl: string | null;
+  hasDiscordWebhookUrl: boolean;
   discordChannelId: string | null;
   discordRedactPii: boolean;
   turnstileEnabled: boolean;
@@ -126,6 +127,23 @@ export class SettingsService {
     return this.sanitizeSettings(raw);
   }
 
+  async getPublicSettings(): Promise<SanitizedOperationalSettings> {
+    const settings = await this.getSettings();
+    return this.redactPublicSettings(settings);
+  }
+
+  redactPublicSettings(
+    settings: SanitizedOperationalSettings,
+  ): SanitizedOperationalSettings {
+    return {
+      ...settings,
+      discordWebhookUrl: null,
+      hasDiscordWebhookUrl: Boolean(
+        settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
+      ),
+    };
+  }
+
   private sanitizeSettings(raw: any): SanitizedOperationalSettings {
     const effectiveSiteKey =
       raw.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY || null;
@@ -144,6 +162,9 @@ export class SettingsService {
       autoEscalateOnBreachEnabled: raw.autoEscalateOnBreachEnabled,
       discordEnabled: raw.discordEnabled,
       discordWebhookUrl: raw.discordWebhookUrl,
+      hasDiscordWebhookUrl: Boolean(
+        raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
+      ),
       discordChannelId: raw.discordChannelId ?? null,
       discordRedactPii: raw.discordRedactPii,
       turnstileEnabled: raw.turnstileEnabled,
@@ -212,7 +233,7 @@ export class SettingsService {
     if (dto.discordEnabled !== undefined) {
       updateData.discordEnabled = dto.discordEnabled;
     }
-    if (dto.discordWebhookUrl !== undefined) {
+    if (dto.discordWebhookUrl !== undefined && dto.discordWebhookUrl !== '') {
       updateData.discordWebhookUrl = dto.discordWebhookUrl;
     }
     if (dto.discordChannelId !== undefined) {
@@ -418,7 +439,15 @@ export class SettingsService {
     if (!this.discordService) {
       throw new BadRequestException('Discord integration service is not available');
     }
-    return this.discordService.sendTestWebhook(dto.webhookUrl, dto.channelId);
+    const targetUrl =
+      dto.webhookUrl?.trim() ||
+      (await this.getSettings()).discordWebhookUrl ||
+      process.env.DISCORD_WEBHOOK_URL ||
+      null;
+    if (!targetUrl) {
+      throw new BadRequestException('Discord Webhook URL is required to run a test.');
+    }
+    return this.discordService.sendTestWebhook(targetUrl, dto.channelId);
   }
 
   async listEmailLogs(filter: EmailLogsFilterDto) {

@@ -175,6 +175,7 @@ export const operationalSettingsResponseSchema = z.object({
   autoEscalateOnBreachEnabled: z.boolean(),
   discordEnabled: z.boolean(),
   discordWebhookUrl: z.string().nullable(),
+  hasDiscordWebhookUrl: z.boolean(),
   discordChannelId: z.string().nullable(),
   discordRedactPii: z.boolean(),
   turnstileEnabled: z.boolean(),
