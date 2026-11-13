@@ -67,7 +67,7 @@ export class SettingsController {
   })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   getOperationalSettings() {
-    return this.settingsService.getSettings();
+    return this.settingsService.getPublicSettings();
   }
 
   @Patch('operational')
@@ -81,16 +81,17 @@ export class SettingsController {
   })
   @ApiResponse({ status: 400, description: 'Invalid settings or Turnstile key mismatch' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  updateOperationalSettings(
+  async updateOperationalSettings(
     @Body() dto: UpdateOperationalSettingsDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.settingsService.updateSettings(dto, {
+    const updated = await this.settingsService.updateSettings(dto, {
       id: req.user?.id,
       email: req.user?.email || getAdminActorEmail(),
       role: req.user?.role || 'ADMIN',
       ip: req.ip,
     });
+    return this.settingsService.redactPublicSettings(updated);
   }
 
   @Post('operational/test-email')

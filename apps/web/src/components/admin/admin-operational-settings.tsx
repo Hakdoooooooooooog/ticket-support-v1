@@ -117,6 +117,8 @@ export function AdminOperationalSettings() {
   const sendTestEmailMutation = useSettingsControllerSendTestEmail();
   const sendTestDiscordMutation = useSettingsControllerSendTestDiscord();
 
+  const [hasDiscordWebhookUrl, setHasDiscordWebhookUrl] = useState(false);
+  const [discordWebhookUrlPreview, setDiscordWebhookUrlPreview] = useState<string | null>(null);
   const [hasTurnstileSecretKey, setHasTurnstileSecretKey] = useState(false);
   const [hasSmtpPass, setHasSmtpPass] = useState(false);
   const [hasSendgridApiKey, setHasSendgridApiKey] = useState(false);
@@ -186,7 +188,7 @@ export function AdminOperationalSettings() {
         offHoursSlaDeferralEnabled: s.offHoursSlaDeferralEnabled ?? true,
         autoEscalateOnBreachEnabled: s.autoEscalateOnBreachEnabled ?? true,
         discordEnabled: s.discordEnabled ?? false,
-        discordWebhookUrl: s.discordWebhookUrl ?? "",
+        discordWebhookUrl: "",
         discordChannelId: s.discordChannelId ?? "",
         discordRedactPii: s.discordRedactPii ?? false,
         turnstileEnabled: s.turnstileEnabled ?? false,
@@ -205,6 +207,8 @@ export function AdminOperationalSettings() {
         sendgridInviteTemplateId: s.sendgridInviteTemplateId ?? "",
         emailTemplates: s.emailTemplates ?? {},
       });
+      setHasDiscordWebhookUrl(Boolean(s.hasDiscordWebhookUrl));
+      setDiscordWebhookUrlPreview(s.discordWebhookUrlPreview ?? null);
       setHasTurnstileSecretKey(Boolean(s.hasTurnstileSecretKey));
       setHasSmtpPass(Boolean(s.hasSmtpPass));
       setHasSendgridApiKey(Boolean(s.hasSendgridApiKey));
@@ -301,7 +305,7 @@ export function AdminOperationalSettings() {
         offHoursSlaDeferralEnabled: s.offHoursSlaDeferralEnabled ?? true,
         autoEscalateOnBreachEnabled: s.autoEscalateOnBreachEnabled ?? true,
         discordEnabled: s.discordEnabled ?? false,
-        discordWebhookUrl: s.discordWebhookUrl ?? "",
+        discordWebhookUrl: "",
         discordChannelId: s.discordChannelId ?? "",
         discordRedactPii: s.discordRedactPii ?? false,
         turnstileEnabled: s.turnstileEnabled ?? false,
@@ -329,6 +333,13 @@ export function AdminOperationalSettings() {
     setFeedback(null);
 
     const trimmedWebhook = (data.discordWebhookUrl || "").trim();
+    if (data.discordEnabled && !trimmedWebhook && !hasDiscordWebhookUrl) {
+      const msg =
+        "Discord webhook URL is required before enabling Discord integration.";
+      setFeedback({ type: "error", message: msg });
+      toast.error(msg);
+      return;
+    }
     if (
       data.discordEnabled &&
       trimmedWebhook &&
@@ -365,7 +376,7 @@ export function AdminOperationalSettings() {
         offHoursSlaDeferralEnabled: data.offHoursSlaDeferralEnabled,
         autoEscalateOnBreachEnabled: data.autoEscalateOnBreachEnabled,
         discordEnabled: data.discordEnabled,
-        discordWebhookUrl: trimmedWebhook || null,
+        ...(trimmedWebhook ? { discordWebhookUrl: trimmedWebhook } : {}),
         discordChannelId: (data.discordChannelId || "").trim() || null,
         discordRedactPii: data.discordRedactPii,
         turnstileEnabled: data.turnstileEnabled,
@@ -489,7 +500,7 @@ export function AdminOperationalSettings() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl pb-24 relative">
+    <div className="space-y-6 w-full pb-24 relative">
       {/* Header Bar with Live Save Status & Quick Save */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-spruce-200 dark:border-spruce-800 pb-4">
         <div>
@@ -1463,13 +1474,17 @@ export function AdminOperationalSettings() {
                   htmlFor="discordWebhookUrl"
                   className="text-xs font-semibold"
                 >
-                  Discord Webhook Endpoint URL
+                  Discord Webhook Endpoint URL (Write-Only)
                 </Label>
                 <div className="mt-1.5 flex items-center gap-2">
                   <Input
                     id="discordWebhookUrl"
-                    type="url"
-                    placeholder="https://discord.com/api/webhooks/..."
+                    type="password"
+                    placeholder={
+                      hasDiscordWebhookUrl
+                        ? `${discordWebhookUrlPreview || "https://discord.com/api/webhooks/.../••••••••••••"} (leave empty to keep)`
+                        : "https://discord.com/api/webhooks/..."
+                    }
                     {...register("discordWebhookUrl")}
                     className="h-8 text-xs font-mono flex-1"
                   />
