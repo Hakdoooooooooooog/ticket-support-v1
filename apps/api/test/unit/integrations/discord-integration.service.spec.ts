@@ -269,4 +269,111 @@ describe('DiscordIntegrationService', () => {
     expect(res.mocked).toBe(true);
     expect(res.success).toBe(true);
   });
+
+  it('debounces and coalesces rapid comment bursts in BullMQ queue', async () => {
+    const existingRemove = vi.fn().mockResolvedValue(undefined);
+    const mockQueue = {
+      getJob: vi
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          getState: vi.fn().mockResolvedValue('delayed'),
+          remove: existingRemove,
+          data: {
+            kind: 'ticket-comment',
+            authorName: 'Jane Doe',
+            snippet: 'First message',
+            bundledMessages: [{ authorName: 'Jane Doe', snippet: 'First message', attachmentName: null }],
+            totalCount: 1,
+          },
+        }),
+      add: vi.fn().mockResolvedValue({ id: 'discord-comment-ticket-burst-customer' }),
+    };
+
+    const queuedService = new DiscordIntegrationService(
+      configService,
+      settingsService,
+      mockPrisma,
+      mockQueue as any,
+    );
+
+    const ticket = {
+      id: 'ticket-burst',
+      title: 'Burst Ticket',
+      status: 'OPEN',
+      priority: 'HIGH',
+      department: 'TECHNICAL_SUPPORT',
+    };
+
+    await queuedService.notifyTicketComment({
+      ticket,
+      authorName: 'Jane Doe',
+      authorRole: 'CUSTOMER',
+      snippet: 'First message',
+      isInternal: false,
+    });
+
+    await queuedService.notifyTicketComment({
+      ticket,
+      authorName: 'Jane Doe',
+      authorRole: 'CUSTOMER',
+      snippet: 'Second message',
+      isInternal: false,
+    });
+
+    expect(existingRemove).toHaveBeenCalledTimes(1);
+    expect(mockQueue.add).toHaveBeenLastCalledWith(
+      'ticket-comment',
+      expect.objectContaining({
+        totalCount: 2,
+        bundledMessages: [
+          expect.objectContaining({ authorName: 'Jane Doe', snippet: 'First message' }),
+          expect.objectContaining({ authorName: 'Jane Doe', snippet: 'Second message' }),
+        ],
+      }),
+      expect.objectContaining({
+        jobId: 'discord-comment-ticket-burst-customer',
+        delay: 10_000,
+      }),
+    );
+  });
+
+  it('renders a multi-message digest embed when bundledMessages has multiple replies', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ id: 'msg-digest' }),
+    });
+    global.fetch = mockFetch;
+
+    await service.processJob({
+      kind: 'ticket-comment',
+      ticket: {
+        id: 'ticket-burst',
+        title: 'Burst Ticket',
+        status: 'OPEN',
+        priority: 'HIGH',
+        department: 'TECHNICAL_SUPPORT',
+        discordThreadId: 'thread-123',
+      },
+      authorName: 'Jane Doe',
+      authorRole: 'CUSTOMER',
+      snippet: 'Msg 7',
+      isInternal: false,
+      totalCount: 7,
+      bundledMessages: [
+        { authorName: 'Jane Doe', snippet: 'Msg 3' },
+        { authorName: 'Jane Doe', snippet: 'Msg 4' },
+        { authorName: 'Jane Doe', snippet: 'Msg 5' },
+        { authorName: 'Jane Doe', snippet: 'Msg 6' },
+        { authorName: 'Jane Doe', snippet: 'Msg 7' },
+      ],
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body.embeds[0].title).toBe('💬 [Ticket #-burst] 7 Customer Replies');
+    expect(body.embeds[0].description).toContain('_+2 earlier message(s)_');
+    expect(body.embeds[0].description).toContain('• **Jane Doe**: Msg 7');
+  });
 });

@@ -16,7 +16,9 @@ TicketSupport is a helpdesk platform that connects customers with IT support tea
 - **Philippine SLA Tracking**: Calculates response and resolution deadlines against Philippine working hours (`Asia/Manila`, Mon–Fri 8am–5pm), pausing on holidays, off-hours, and when waiting on customer info.
 - **Profile Security & Verification**: Change email addresses or passwords safely using a 6-digit code sent to your inbox. Demo accounts are locked to prevent accidental changes.
 - **Unified System Logs**: Central hub for administrators combining security audit trails, outbound email logs, and bounce reports in one place.
-- **Smart Email Delivery & Bounce Tracking**: Automatically retries temporary delivery failures (like full inboxes or server timeouts) up to 5 times, while flagging permanent errors (like non-existent addresses) right away without wasting retries.
+- **Smart Email Delivery, Debouncing & Online Suppression**: Coalesces rapid ticket updates over a 45-second BullMQ debounce window into multi-message digests, threads replies via `In-Reply-To`/`References` headers, suppresses redundant ticket-update emails when the recipient is already active online via WebSocket (logging them as `SUPPRESSED`), and retries transient failures up to 5 times while flagging hard bounces immediately.
+- **Discord Webhook Notifications**: Sends ticket lifecycle alerts to Discord with thread-per-ticket routing, 10-second burst coalescing into digest embeds, optional PII redaction, and rate-limit retries.
+- **Grouped In-App Notifications**: Coalesces rapid ticket messages into grouped notifications with live unread counts.
 - **Smooth Layouts & Clean Scrollbars**: Floating scrollbars that don't shift content or stutter the screen when opening modals or drawers.
 - **Client-Side File Encryption**: Encrypts and compresses diagnostic screenshots in the browser before upload so sensitive data stays private.
 - **Self-Service Deflection**: Recommends troubleshooting articles as customers type their ticket title to answer common questions before submission.
@@ -73,7 +75,7 @@ Resolution confirmed & CSAT rated
 | Manage knowledge base articles | No | No | Yes |
 | Invite team members | No | No | Yes |
 | Manage incident banners | No | No | Yes |
-| Configure operational settings (SMTP, Turnstile) | No | No | Yes |
+| Configure operational settings (SMTP, Discord, Turnstile) | No | No | Yes |
 | Configure SLA policies & calendars | No | View Only | Yes |
 | View reports & export ticket CSV | No | Yes | Yes |
 | Set notification preferences (In-app / Email) | Yes | Yes | Yes |

@@ -20,7 +20,7 @@ The frontend web application for TicketSupport, built with Next.js 16 and Tailwi
 - **Customer Self-Service (`/portal`)**: Suggests relevant help articles as customers type their ticket title to solve questions before submission. Customers can cancel open tickets before resolution or rate resolved tickets with 1–5 stars.
 - **Staff Console (`/admin`)**: Shared interface with strict role separation:
   - **Agents**: Claim tickets, update status, insert canned responses, post internal notes, and monitor per-ticket email delivery pills.
-  - **Admins**: All agent tools plus operational settings (SMTP, Turnstile), email delivery outbox with bulk retry, team invites, incident banners, and audit logs.
+  - **Admins**: All agent tools plus operational settings (SMTP, Discord webhooks, Turnstile), email template customization with single/multi-message live previews, email delivery outbox (with `SUPPRESSED` tracking and bulk retry), team invites, incident banners, and audit logs.
 - **Real-Time Sync & Collision Detection**: Live WebSockets update queues without page refreshes and alert agents when a colleague is already viewing or typing on a ticket. Reconnection automatically refreshes query caches.
 - **Client-Side File Encryption**: Compresses and encrypts diagnostic attachments in the browser with AES-GCM before upload.
 - **Theme Hydration**: Supports dark, light, and system themes with a pre-paint script that avoids flickering on page load.

@@ -195,4 +195,55 @@ describe('RealtimeGateway', () => {
 
     expect(mockServer.to).toHaveBeenCalledWith(['role:AGENT', 'role:ADMIN']);
   });
+
+  it('detects online user via fetchSockets()', async () => {
+    mockServer.in = vi.fn().mockReturnValue({
+      fetchSockets: vi.fn().mockResolvedValue([{ id: 'socket-1' }]),
+    });
+
+    await expect(gateway.isUserOnline('user-1')).resolves.toBe(true);
+    expect(mockServer.in).toHaveBeenCalledWith('user:user-1');
+  });
+
+  it('detects online user via adapter rooms fallback', async () => {
+    mockServer.sockets = {
+      adapter: {
+        rooms: new Map([['user:user-2', new Set(['socket-2'])]]),
+      },
+    };
+
+    await expect(gateway.isUserOnline('user-2')).resolves.toBe(true);
+    await expect(gateway.isUserOnline('user-missing')).resolves.toBe(false);
+  });
+
+  it('tracks onlineUsers across handleConnection and handleDisconnect', async () => {
+    const mockSocket = {
+      id: 'socket-123',
+      handshake: {
+        auth: { token: 'valid-jwt-token' },
+      },
+      join: vi.fn(),
+      disconnect: vi.fn(),
+      data: {} as any,
+    };
+
+    vi.mocked(authService.verifyJwtToken).mockReturnValue({
+      sub: 'user-1',
+      email: 'agent@example.com',
+      role: 'AGENT',
+    });
+
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
+      email: 'agent@example.com',
+      fullName: 'Agent Smith',
+      role: 'AGENT',
+    } as any);
+
+    await gateway.handleConnection(mockSocket as any);
+    await expect(gateway.isUserOnline('user-1')).resolves.toBe(true);
+
+    gateway.handleDisconnect(mockSocket as any);
+    await expect(gateway.isUserOnline('user-1')).resolves.toBe(false);
+  });
 });

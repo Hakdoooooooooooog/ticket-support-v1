@@ -28,7 +28,7 @@ export interface EmailLogsFilterDto {
   search?: string;
 }
 
-const DEBOUNCED_TICKET_TEMPLATES = new Set<EmailTemplateKey>([
+export const DEBOUNCED_TICKET_TEMPLATES = new Set<EmailTemplateKey>([
   'TICKET_ASSIGNED',
   'TICKET_STATUS_CHANGED',
   'TICKET_NOTE_POSTED',
@@ -407,6 +407,21 @@ export class MailQueueService {
     }
   }
 
+  async shouldSuppressForOnlineUser(
+    userId?: string | null,
+    templateKey?: string | null,
+  ): Promise<boolean> {
+    if (
+      !userId ||
+      !templateKey ||
+      !DEBOUNCED_TICKET_TEMPLATES.has(templateKey as EmailTemplateKey) ||
+      typeof this.realtimeService?.isUserOnline !== 'function'
+    ) {
+      return false;
+    }
+    return this.realtimeService.isUserOnline(userId);
+  }
+
   /**
    * Direct execution fallback when BullMQ is bypassed or offline
    */
@@ -415,6 +430,23 @@ export class MailQueueService {
       where: { id: logId },
     });
     if (!log) return;
+
+    if (await this.shouldSuppressForOnlineUser(log.userId, log.templateKey)) {
+      await this.safeUpdateLog(logId, {
+        status: 'SUPPRESSED',
+        jobId: null,
+        lastError: 'Recipient active online',
+        nextRetryAt: null,
+      });
+      this.emitRealtimeUpdate({
+        logId: log.id,
+        ticketId: log.ticketId,
+        status: 'SUPPRESSED',
+        recipientEmail: log.recipientEmail,
+        error: 'Recipient active online',
+      });
+      return;
+    }
 
     const processingUpdated = await this.safeUpdateLog(logId, {
       status: 'PROCESSING',

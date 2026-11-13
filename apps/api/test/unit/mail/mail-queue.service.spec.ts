@@ -47,6 +47,7 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
 
     mockRealtimeService = {
       emit: vi.fn(),
+      isUserOnline: vi.fn().mockResolvedValue(false),
     };
 
     mockAuditService = {
@@ -434,6 +435,79 @@ describe('MailQueueService (BullMQ Outbox, Error Classification & Retry)', () =>
       await service.pruneOldDeliveryLogs();
 
       expect(mockPrisma.emailDeliveryLog.deleteMany).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('shouldSuppressForOnlineUser & direct fallback online suppression', () => {
+    it('returns true for debounced ticket update templates when recipient is online', async () => {
+      mockRealtimeService.isUserOnline.mockResolvedValue(true);
+
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'TICKET_NOTE_POSTED')).resolves.toBe(true);
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'TICKET_STATUS_CHANGED')).resolves.toBe(true);
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'TICKET_ASSIGNED')).resolves.toBe(true);
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'TICKET_FOLLOW_UP_REQUESTED')).resolves.toBe(true);
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'TICKET_CUSTOMER_AMENDED')).resolves.toBe(true);
+    });
+
+    it('returns false for non-debounced templates even when recipient is online', async () => {
+      mockRealtimeService.isUserOnline.mockResolvedValue(true);
+
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'VERIFICATION_CODE')).resolves.toBe(false);
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'SLA_BREACHED')).resolves.toBe(false);
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'TICKET_CREATED')).resolves.toBe(false);
+      expect(mockRealtimeService.isUserOnline).not.toHaveBeenCalled();
+    });
+
+    it('returns false when userId is missing or user is offline', async () => {
+      mockRealtimeService.isUserOnline.mockResolvedValue(false);
+
+      await expect(service.shouldSuppressForOnlineUser(null, 'TICKET_NOTE_POSTED')).resolves.toBe(false);
+      await expect(service.shouldSuppressForOnlineUser('user-1', 'TICKET_NOTE_POSTED')).resolves.toBe(false);
+    });
+
+    it('suppresses direct fallback delivery when user is active online', async () => {
+      const directService = new MailQueueService(
+        mockPrisma as unknown as PrismaService,
+        mockMailService as unknown as MailService,
+        undefined,
+        mockRealtimeService,
+        mockAuditService,
+      );
+
+      mockRealtimeService.isUserOnline.mockResolvedValue(true);
+      mockPrisma.emailDeliveryLog.findUnique.mockResolvedValue({
+        id: 'log-direct-1',
+        userId: 'user-online-1',
+        templateKey: 'TICKET_STATUS_CHANGED',
+        recipientEmail: 'agent@example.com',
+        subject: 'Status updated',
+        text: 'Status changed',
+        html: '<p>Status changed</p>',
+      });
+
+      await (directService as any).processDirectly('log-direct-1');
+
+      expect(mockMailService.sendMail).not.toHaveBeenCalled();
+      expect(mockPrisma.emailDeliveryLog.update).toHaveBeenCalledWith({
+        where: { id: 'log-direct-1' },
+        data: {
+          status: 'SUPPRESSED',
+          lastError: 'Recipient active online',
+          jobId: null,
+          nextRetryAt: null,
+        },
+      });
+      expect(mockRealtimeService.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'EMAIL_DELIVERY_UPDATED',
+          recipientRoles: ['ADMIN'],
+          payload: expect.objectContaining({
+            logId: 'log-direct-1',
+            status: 'SUPPRESSED',
+            error: 'Recipient active online',
+          }),
+        }),
+      );
     });
   });
 });

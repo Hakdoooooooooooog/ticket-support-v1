@@ -32,6 +32,12 @@ export interface DiscordSlaAlertContext {
   attachmentName?: string | null;
 }
 
+export interface DiscordBundledMessage {
+  authorName: string;
+  snippet: string;
+  attachmentName?: string | null;
+}
+
 export type DiscordJobPayload =
   | { kind: 'ticket-created'; ticket: DiscordTicketContext }
   | { kind: 'ticket-assigned'; ticket: DiscordTicketContext; actorName?: string }
@@ -61,6 +67,8 @@ export type DiscordJobPayload =
       snippet: string;
       isInternal: boolean;
       attachmentName?: string | null;
+      bundledMessages?: DiscordBundledMessage[];
+      totalCount?: number;
     }
   | { kind: 'sla-alert'; alert: DiscordSlaAlertContext };
 
@@ -77,6 +85,9 @@ export class DiscordThreadInvalidError extends Error {
 }
 
 const SUPPRESS_NOTIFICATIONS_FLAG = 1 << 12; // 4096
+const DISCORD_COMMENT_DEBOUNCE_MS = 10_000;
+const DISCORD_UPDATE_DEBOUNCE_MS = 5_000;
+const DISCORD_MAX_BUNDLED_MESSAGES = 5;
 
 @Injectable()
 export class DiscordIntegrationService {
@@ -493,12 +504,97 @@ export class DiscordIntegrationService {
   private async enqueueOrDeliver(jobPayload: DiscordJobPayload, ticketId: string): Promise<void> {
     if (this.discordQueue) {
       try {
-        await this.discordQueue.add(jobPayload.kind, jobPayload, {
+        const baseOpts = {
           attempts: 5,
-          backoff: { type: 'exponential', delay: 2000 },
+          backoff: { type: 'exponential' as const, delay: 2000 },
           removeOnComplete: { age: 3600, count: 200 },
           removeOnFail: { age: 86400, count: 500 },
-        });
+        };
+
+        if (jobPayload.kind === 'ticket-comment' || jobPayload.kind === 'internal-note') {
+          const isInternal = jobPayload.kind === 'internal-note' ? true : jobPayload.isInternal;
+          const authorRole = jobPayload.kind === 'internal-note' ? 'AGENT' : jobPayload.authorRole;
+          const bucket = isInternal ? 'internal' : authorRole === 'CUSTOMER' ? 'customer' : 'staff';
+          const dedupKey = `discord-comment-${ticketId}-${bucket}`;
+
+          let mergedPayload: Extract<DiscordJobPayload, { kind: 'ticket-comment' }> = {
+            kind: 'ticket-comment',
+            ticket: jobPayload.ticket,
+            authorName: jobPayload.authorName,
+            authorRole,
+            snippet: jobPayload.snippet,
+            isInternal,
+            attachmentName: jobPayload.kind === 'ticket-comment' ? jobPayload.attachmentName : null,
+            bundledMessages: [
+              {
+                authorName: jobPayload.authorName,
+                snippet: jobPayload.snippet,
+                attachmentName: jobPayload.kind === 'ticket-comment' ? jobPayload.attachmentName : null,
+              },
+            ],
+            totalCount: 1,
+          };
+
+          if (typeof this.discordQueue.getJob === 'function') {
+            const existingJob = await this.discordQueue.getJob(dedupKey);
+            const state = existingJob && typeof existingJob.getState === 'function'
+              ? await existingJob.getState()
+              : null;
+
+            if (existingJob && (state === 'delayed' || state === 'waiting')) {
+              const prevData = existingJob.data as Extract<DiscordJobPayload, { kind: 'ticket-comment' }>;
+              const prevMessages: DiscordBundledMessage[] = prevData.bundledMessages?.length
+                ? prevData.bundledMessages
+                : [
+                    {
+                      authorName: prevData.authorName,
+                      snippet: prevData.snippet,
+                      attachmentName: prevData.attachmentName,
+                    },
+                  ];
+              const combined = [...prevMessages, ...mergedPayload.bundledMessages!].slice(
+                -DISCORD_MAX_BUNDLED_MESSAGES,
+              );
+              mergedPayload = {
+                ...mergedPayload,
+                bundledMessages: combined,
+                totalCount: (prevData.totalCount ?? prevMessages.length) + 1,
+              };
+              if (typeof existingJob.remove === 'function') {
+                await existingJob.remove();
+              }
+            }
+          }
+
+          await this.discordQueue.add(mergedPayload.kind, mergedPayload, {
+            ...baseOpts,
+            jobId: dedupKey,
+            delay: DISCORD_COMMENT_DEBOUNCE_MS,
+          });
+          return;
+        }
+
+        if (jobPayload.kind === 'ticket-status' || jobPayload.kind === 'ticket-assigned') {
+          const dedupKey = `discord-${jobPayload.kind}-${ticketId}`;
+          if (typeof this.discordQueue.getJob === 'function') {
+            const existingJob = await this.discordQueue.getJob(dedupKey);
+            const state = existingJob && typeof existingJob.getState === 'function'
+              ? await existingJob.getState()
+              : null;
+            if (existingJob && (state === 'delayed' || state === 'waiting') && typeof existingJob.remove === 'function') {
+              await existingJob.remove();
+            }
+          }
+
+          await this.discordQueue.add(jobPayload.kind, jobPayload, {
+            ...baseOpts,
+            jobId: dedupKey,
+            delay: DISCORD_UPDATE_DEBOUNCE_MS,
+          });
+          return;
+        }
+
+        await this.discordQueue.add(jobPayload.kind, jobPayload, baseOpts);
         return;
       } catch (err: any) {
         this.logger.warn(`Failed to enqueue Discord job (${ticketId}): ${err?.message}. Running directly.`);
@@ -541,6 +637,8 @@ export class DiscordIntegrationService {
           payload.isInternal,
           payload.attachmentName,
           options,
+          payload.bundledMessages,
+          payload.totalCount,
         );
         return null;
       case 'sla-alert':
@@ -919,6 +1017,8 @@ export class DiscordIntegrationService {
     isInternal: boolean,
     attachmentName?: string | null,
     options?: { throwOnRateLimit?: boolean },
+    bundledMessages?: DiscordBundledMessage[],
+    totalCount?: number,
   ): Promise<void> {
     const config = await this.getActiveConfig();
     if (!config.enabled || !config.webhookUrl) return;
@@ -927,15 +1027,41 @@ export class DiscordIntegrationService {
     const safeAuthor = isCustomer
       ? this.sanitizeText(authorName, config.redactPii, true)
       : authorName;
+    const effectiveCount = totalCount ?? bundledMessages?.length ?? 1;
+    const isMulti = effectiveCount > 1 && bundledMessages && bundledMessages.length > 1;
     const safeSnippet = this.truncate(this.sanitizeText(snippet, config.redactPii), 1000);
     const frontendUrl = this.getFrontendUrl();
     const adminUrl = `${frontendUrl}/admin?ticketId=${ticket.id}`;
 
-    const title = isInternal
-      ? `📝 [Ticket #${ticket.id.slice(-6)}] Internal Staff Note`
-      : isCustomer
-        ? `💬 [Ticket #${ticket.id.slice(-6)}] Customer Reply`
-        : `💬 [Ticket #${ticket.id.slice(-6)}] Support Reply`;
+    const shortId = ticket.id.slice(-6);
+    const title = isMulti
+      ? isInternal
+        ? `📝 [Ticket #${shortId}] ${effectiveCount} Internal Staff Notes`
+        : isCustomer
+          ? `💬 [Ticket #${shortId}] ${effectiveCount} Customer Replies`
+          : `💬 [Ticket #${shortId}] ${effectiveCount} Support Replies`
+      : isInternal
+        ? `📝 [Ticket #${shortId}] Internal Staff Note`
+        : isCustomer
+          ? `💬 [Ticket #${shortId}] Customer Reply`
+          : `💬 [Ticket #${shortId}] Support Reply`;
+
+    let description = safeSnippet || (attachmentName ? '📎 Attachment uploaded.' : '');
+    if (isMulti && bundledMessages) {
+      const lines: string[] = [];
+      if (effectiveCount > bundledMessages.length) {
+        lines.push(`_+${effectiveCount - bundledMessages.length} earlier message(s)_`);
+      }
+      for (const msg of bundledMessages) {
+        const msgAuthor = isCustomer
+          ? this.sanitizeText(msg.authorName, config.redactPii, true)
+          : msg.authorName;
+        const msgText = this.truncate(this.sanitizeText(msg.snippet, config.redactPii), 240);
+        const body = msgText || (msg.attachmentName ? '📎 Attachment uploaded.' : '');
+        lines.push(`• **${msgAuthor}**: ${body}`);
+      }
+      description = this.truncate(lines.join('\n'), 3500);
+    }
 
     await this.postToTicketThread(
       ticket,
@@ -946,7 +1072,7 @@ export class DiscordIntegrationService {
         embeds: [
           {
             title: this.truncate(title, 256),
-            description: safeSnippet || (attachmentName ? '📎 Attachment uploaded.' : ''),
+            description,
             color: isInternal ? 0x8b5cf6 : isCustomer ? 0xf59e0b : 0x0ea5e9,
             fields: [
               { name: 'Author', value: this.truncate(safeAuthor, 1024), inline: true },

@@ -59,6 +59,17 @@ export class RealtimeService {
     }
   }
 
+  async isUserOnline(userId: string): Promise<boolean> {
+    if (!userId || !this.realtimeGateway) {
+      return false;
+    }
+    try {
+      return await this.realtimeGateway.isUserOnline(userId);
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Generates a filtered MessageEvent stream (retained for backward test compatibility).
    */

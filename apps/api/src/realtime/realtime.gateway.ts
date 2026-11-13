@@ -52,6 +52,8 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   // Map of ticketId -> Map<socketId, TicketViewer>
   private readonly ticketViewers = new Map<string, Map<string, TicketViewer>>();
+  // Map of userId -> Set<socketId> for fast local presence fallback
+  private readonly onlineUsers = new Map<string, Set<string>>();
 
   constructor(
     @Optional() private readonly authService?: AuthService,
@@ -102,6 +104,11 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       await client.join(`role:${user.role}`);
       await client.join('authenticated');
 
+      if (!this.onlineUsers.has(user.id)) {
+        this.onlineUsers.set(user.id, new Set());
+      }
+      this.onlineUsers.get(user.id)!.add(client.id);
+
       this.logger.log(`WS client connected: ${maskEmail(user.email)} [${user.role}] (${client.id})`);
     } catch (err) {
       this.logger.error(`Error during WS handshake authentication: ${err}`);
@@ -112,6 +119,13 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   handleDisconnect(client: Socket) {
     const user = client.data?.user;
     if (user) {
+      const sockets = this.onlineUsers.get(user.id);
+      if (sockets) {
+        sockets.delete(client.id);
+        if (sockets.size === 0) {
+          this.onlineUsers.delete(user.id);
+        }
+      }
       this.logger.log(`WS client disconnected: ${maskEmail(user.email)} (${client.id})`);
     }
 
@@ -191,6 +205,30 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       fullName: user.fullName,
       isTyping: Boolean(data.isTyping),
     });
+  }
+
+  async isUserOnline(userId: string): Promise<boolean> {
+    if (!userId) return false;
+    const room = `user:${userId}`;
+
+    try {
+      if (typeof (this.server as any)?.in === 'function') {
+        const roomOperator = (this.server as any).in(room);
+        if (typeof roomOperator?.fetchSockets === 'function') {
+          const sockets = await roomOperator.fetchSockets();
+          return Array.isArray(sockets) && sockets.length > 0;
+        }
+      }
+
+      const adapterRoom = (this.server as any)?.sockets?.adapter?.rooms?.get?.(room);
+      if (adapterRoom && typeof adapterRoom.size === 'number') {
+        return adapterRoom.size > 0;
+      }
+    } catch {
+      // Fall back to local socket tracking
+    }
+
+    return (this.onlineUsers.get(userId)?.size ?? 0) > 0;
   }
 
   private broadcastPresence(ticketId: string) {

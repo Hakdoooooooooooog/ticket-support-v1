@@ -27,6 +27,7 @@ describe('MailQueueProcessor (BullMQ Worker Host & Error Classification)', () =>
 
     mockMailQueueService = {
       classifyEmailError: vi.fn(),
+      shouldSuppressForOnlineUser: vi.fn().mockResolvedValue(false),
     };
 
     mockRealtimeService = {
@@ -391,5 +392,92 @@ describe('MailQueueProcessor (BullMQ Worker Host & Error Classification)', () =>
         entityId: 'log-exhausted',
       }),
     );
+  });
+
+  it('marks debounced ticket update emails as SUPPRESSED when recipient is active online', async () => {
+    const mockLog = {
+      id: 'log-online-suppressed',
+      userId: 'user-online-1',
+      templateKey: 'TICKET_NOTE_POSTED',
+      recipientEmail: 'agent@support.com',
+      subject: 'New Message on #1234',
+      text: 'Hello',
+      ticketId: 'tick-1234',
+    };
+
+    mockPrisma.emailDeliveryLog.findUnique.mockResolvedValue(mockLog);
+    mockMailQueueService.shouldSuppressForOnlineUser.mockResolvedValue(true);
+
+    const mockJob: any = {
+      id: 'job-suppressed',
+      data: { logId: 'log-online-suppressed' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    };
+
+    const result = await processor.process(mockJob);
+
+    expect(result).toEqual({ suppressed: true, reason: 'Recipient active online' });
+    expect(mockMailQueueService.shouldSuppressForOnlineUser).toHaveBeenCalledWith(
+      'user-online-1',
+      'TICKET_NOTE_POSTED',
+    );
+    expect(mockMailService.sendMail).not.toHaveBeenCalled();
+    expect(mockPrisma.emailDeliveryLog.update).toHaveBeenCalledWith({
+      where: { id: 'log-online-suppressed' },
+      data: {
+        status: 'SUPPRESSED',
+        lastError: 'Recipient active online',
+        jobId: null,
+        nextRetryAt: null,
+      },
+    });
+    expect(mockRealtimeService.emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'EMAIL_DELIVERY_UPDATED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        payload: expect.objectContaining({
+          logId: 'log-online-suppressed',
+          status: 'SUPPRESSED',
+          error: 'Recipient active online',
+        }),
+      }),
+    );
+  });
+
+  it('sends non-suppressed templates even when recipient is online', async () => {
+    const mockLog = {
+      id: 'log-critical',
+      userId: 'user-online-1',
+      templateKey: 'VERIFICATION_CODE',
+      recipientEmail: 'agent@support.com',
+      subject: 'Your verification code',
+      text: 'Code: 123456',
+      ticketId: null,
+    };
+
+    mockPrisma.emailDeliveryLog.findUnique.mockResolvedValue(mockLog);
+    mockMailQueueService.shouldSuppressForOnlineUser.mockResolvedValue(false);
+    mockMailService.sendMail.mockResolvedValue({
+      success: true,
+      transport: 'smtp',
+      messageId: 'smtp-critical-1',
+    });
+
+    const mockJob: any = {
+      id: 'job-critical',
+      data: { logId: 'log-critical' },
+      attemptsMade: 0,
+      opts: { attempts: 5 },
+    };
+
+    const result = await processor.process(mockJob);
+
+    expect(result.success).toBe(true);
+    expect(mockMailQueueService.shouldSuppressForOnlineUser).toHaveBeenCalledWith(
+      'user-online-1',
+      'VERIFICATION_CODE',
+    );
+    expect(mockMailService.sendMail).toHaveBeenCalledTimes(1);
   });
 });
