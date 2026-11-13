@@ -357,4 +357,123 @@ describe('SettingsService', () => {
       }
     });
   });
+
+  describe('Discord webhook settings', () => {
+    it('allows enabling Discord when webhook URL is valid', async () => {
+      const mockDiscord = {
+        validateWebhookUrl: vi.fn().mockResolvedValue({ valid: true, webhookName: 'Support' }),
+        sendTestWebhook: vi.fn(),
+      };
+      const prismaAny = prisma as any;
+      const svcWithDiscord = new SettingsService(
+        prisma,
+        auditService,
+        mailService,
+        undefined,
+        mockDiscord as any,
+      );
+
+      prismaAny.systemSettings.upsert.mockResolvedValue({
+        id: 'singleton',
+        maxActiveTicketsPerAgent: 5,
+        autoAssignEnabled: true,
+        offHoursSlaDeferralEnabled: true,
+        autoEscalateOnBreachEnabled: true,
+        discordEnabled: false,
+        discordWebhookUrl: null,
+        discordRedactPii: false,
+        turnstileEnabled: false,
+        turnstileSiteKey: null,
+        turnstileSecretKey: null,
+        smtpEnabled: true,
+        smtpHost: null,
+        smtpPort: 587,
+        smtpUser: null,
+        smtpPass: null,
+        smtpFrom: null,
+        emailProvider: 'smtp',
+        sendgridApiKey: null,
+        sendgridVerifyTemplateId: null,
+        sendgridResetTemplateId: null,
+        sendgridInviteTemplateId: null,
+        emailTemplates: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      prismaAny.systemSettings.update.mockResolvedValue({
+        id: 'singleton',
+        maxActiveTicketsPerAgent: 5,
+        autoAssignEnabled: true,
+        offHoursSlaDeferralEnabled: true,
+        autoEscalateOnBreachEnabled: true,
+        discordEnabled: true,
+        discordWebhookUrl: 'https://discord.com/api/webhooks/123/xyz',
+        discordRedactPii: true,
+        turnstileEnabled: false,
+        turnstileSiteKey: null,
+        turnstileSecretKey: null,
+        smtpEnabled: true,
+        smtpHost: null,
+        smtpPort: 587,
+        smtpUser: null,
+        smtpPass: null,
+        smtpFrom: null,
+        emailProvider: 'smtp',
+        sendgridApiKey: null,
+        sendgridVerifyTemplateId: null,
+        sendgridResetTemplateId: null,
+        sendgridInviteTemplateId: null,
+        emailTemplates: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const res = await svcWithDiscord.updateSettings(
+        {
+          discordEnabled: true,
+          discordWebhookUrl: 'https://discord.com/api/webhooks/123/xyz',
+          discordRedactPii: true,
+        },
+        { email: 'admin@company.com', role: 'ADMIN' },
+      );
+
+      expect(mockDiscord.validateWebhookUrl).toHaveBeenCalledWith(
+        'https://discord.com/api/webhooks/123/xyz',
+        null,
+      );
+      expect(res.discordEnabled).toBe(true);
+      expect(res.discordRedactPii).toBe(true);
+    });
+
+    it('rejects enabling Discord when webhook URL validation fails', async () => {
+      const mockDiscord = {
+        validateWebhookUrl: vi.fn().mockResolvedValue({ valid: false, reason: 'Invalid Discord webhook URL.' }),
+      };
+      const prismaAny = prisma as any;
+      const svcWithDiscord = new SettingsService(
+        prisma,
+        auditService,
+        mailService,
+        undefined,
+        mockDiscord as any,
+      );
+
+      prismaAny.systemSettings.upsert.mockResolvedValue({
+        id: 'singleton',
+        discordEnabled: false,
+        discordWebhookUrl: null,
+      });
+
+      await expect(
+        svcWithDiscord.updateSettings(
+          {
+            discordEnabled: true,
+            discordWebhookUrl: 'https://discord.com/api/webhooks/123/bad',
+          },
+          { email: 'admin@company.com', role: 'ADMIN' },
+        ),
+      ).rejects.toThrow('Invalid Discord webhook URL.');
+    });
+  });
 });

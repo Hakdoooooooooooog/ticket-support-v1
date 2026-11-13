@@ -35,6 +35,8 @@ import type {
   PreviewEmailDto,
   PreviewEmailResponseDto,
   SettingsControllerGetEmailLogsParams,
+  TestDiscordDto,
+  TestDiscordResponseDto,
   TestEmailDto,
   UpdateOperationalSettingsDto
 } from '../../model';
@@ -383,6 +385,73 @@ export const useSettingsControllerSendTestEmail = <TError = void,
         TContext
       > => {
       return useMutation(getSettingsControllerSendTestEmailMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Send a test message to verify Discord webhook configuration (Admin only)
+ */
+export const settingsControllerSendTestDiscord = (
+    testDiscordDto: TestDiscordDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<TestDiscordResponseDto>(
+      {url: `/settings/operational/test-discord`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: testDiscordDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerSendTestDiscordMutationKey = () => ['settingsControllerSendTestDiscord'] as const;
+
+export const getSettingsControllerSendTestDiscordMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestDiscord>>, TError,SettingsControllerSendTestDiscordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestDiscord>>, TError,SettingsControllerSendTestDiscordMutationVariables, TContext> => {
+
+const mutationKey = getSettingsControllerSendTestDiscordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settingsControllerSendTestDiscord>>, SettingsControllerSendTestDiscordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  settingsControllerSendTestDiscord(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettingsControllerSendTestDiscordMutationResult = NonNullable<Awaited<ReturnType<typeof settingsControllerSendTestDiscord>>>
+    export type SettingsControllerSendTestDiscordMutationBody = TestDiscordDto
+    export type SettingsControllerSendTestDiscordMutationError = void
+    export type SettingsControllerSendTestDiscordMutationVariables = {data: TestDiscordDto}
+
+    /**
+ * @summary Send a test message to verify Discord webhook configuration (Admin only)
+ */
+export const useSettingsControllerSendTestDiscord = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestDiscord>>, TError,SettingsControllerSendTestDiscordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof settingsControllerSendTestDiscord>>,
+        TError,
+        SettingsControllerSendTestDiscordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSettingsControllerSendTestDiscordMutationOptions(options), queryClient);
     }
     /**
  * @summary Preview a rendered email template with sample variables (Admin only)

@@ -26,6 +26,17 @@ export const updateOperationalSettingsSchema = z.object({
     ])
     .transform((val) => (!val ? null : val))
     .optional(),
+  discordChannelId: z
+    .union([
+      z
+        .string()
+        .trim()
+        .regex(/^\d{17,20}$/, 'Discord Channel ID must be a 17-20 digit snowflake ID'),
+      z.literal(''),
+      z.null(),
+    ])
+    .transform((val) => (!val ? null : val))
+    .optional(),
   discordRedactPii: z.boolean().optional(),
 
   // Cloudflare Turnstile bot protection
@@ -119,6 +130,43 @@ export const previewEmailResponseSchema = z.object({
 
 export class PreviewEmailResponseDto extends createZodDto(previewEmailResponseSchema) {}
 
+export const testDiscordSchema = z.object({
+  webhookUrl: z
+    .union([
+      z.url().refine(
+        (url) =>
+          url.startsWith('https://discord.com/api/webhooks/') ||
+          url.startsWith('https://discordapp.com/api/webhooks/'),
+        'Discord webhook URL must start with https://discord.com/api/webhooks/',
+      ),
+      z.literal(''),
+      z.null(),
+    ])
+    .optional(),
+  channelId: z
+    .union([
+      z
+        .string()
+        .trim()
+        .regex(/^\d{17,20}$/, 'Discord Channel ID must be a 17-20 digit snowflake ID'),
+      z.literal(''),
+      z.null(),
+    ])
+    .optional(),
+});
+
+export class TestDiscordDto extends createZodDto(testDiscordSchema) {}
+
+export const testDiscordResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  mocked: z.boolean().optional(),
+  channelId: z.string().nullable().optional(),
+  webhookName: z.string().nullable().optional(),
+});
+
+export class TestDiscordResponseDto extends createZodDto(testDiscordResponseSchema) {}
+
 export const operationalSettingsResponseSchema = z.object({
   id: z.string(),
   maxActiveTicketsPerAgent: z.number(),
@@ -127,6 +175,7 @@ export const operationalSettingsResponseSchema = z.object({
   autoEscalateOnBreachEnabled: z.boolean(),
   discordEnabled: z.boolean(),
   discordWebhookUrl: z.string().nullable(),
+  discordChannelId: z.string().nullable(),
   discordRedactPii: z.boolean(),
   turnstileEnabled: z.boolean(),
   turnstileSiteKey: z.string().nullable(),

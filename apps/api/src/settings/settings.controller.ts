@@ -32,6 +32,9 @@ import {
   OperationalSettingsResponseDto,
   TestEmailDto,
   testEmailSchema,
+  TestDiscordDto,
+  testDiscordSchema,
+  TestDiscordResponseDto,
   PreviewEmailDto,
   previewEmailSchema,
   PreviewEmailResponseDto,
@@ -102,6 +105,26 @@ export class SettingsController {
   ) {
     return this.settingsService.sendTestEmail(dto, {
       email: req.user?.email || dto.actorEmail || getAdminActorEmail(),
+    });
+  }
+
+  @Post('operational/test-discord')
+  @Roles('ADMIN')
+  @UsePipes(new ZodValidationPipe(testDiscordSchema))
+  @ApiOperation({ summary: 'Send a test message to verify Discord webhook configuration (Admin only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Test Discord webhook dispatched',
+    type: TestDiscordResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid or unreachable Discord webhook' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  sendTestDiscord(
+    @Body() dto: TestDiscordDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.settingsService.sendTestDiscord(dto, {
+      email: req.user?.email || getAdminActorEmail(),
     });
   }
 

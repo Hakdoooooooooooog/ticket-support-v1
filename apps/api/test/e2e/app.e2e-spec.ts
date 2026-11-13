@@ -33,7 +33,11 @@ describe('TicketSupport API (e2e)', () => {
     return [];
   }
 
+  let originalDiscordMockMode: string | undefined;
+
   beforeAll(async () => {
+    originalDiscordMockMode = process.env.DISCORD_MOCK_MODE;
+    process.env.DISCORD_MOCK_MODE = 'true';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -137,6 +141,11 @@ describe('TicketSupport API (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (originalDiscordMockMode === undefined) {
+      delete process.env.DISCORD_MOCK_MODE;
+    } else {
+      process.env.DISCORD_MOCK_MODE = originalDiscordMockMode;
+    }
     if (createdTicketId) {
       await prisma.ticket.deleteMany({ where: { id: createdTicketId } });
     }
@@ -895,6 +904,54 @@ describe('TicketSupport API (e2e)', () => {
         .expect(200);
 
       expect(res.body).toHaveProperty('smtpEnabled');
+    });
+
+    it('POST /settings/operational/test-discord & PATCH /settings/operational -> should test and toggle Discord webhook in mock mode', async () => {
+      const dummyUrl = 'https://discord.com/api/webhooks/000000000000000000/mock-e2e-token';
+
+      await request(app.getHttpServer())
+        .post('/settings/operational/test-discord')
+        .set('Authorization', `Bearer ${agentToken}`)
+        .send({ webhookUrl: dummyUrl })
+        .expect(403);
+
+      const testRes = await request(app.getHttpServer())
+        .post('/settings/operational/test-discord')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ webhookUrl: dummyUrl })
+        .expect(201);
+
+      expect(testRes.body.success).toBe(true);
+      expect(testRes.body.mocked).toBe(true);
+
+      const initialRes = await request(app.getHttpServer())
+        .get('/settings/operational')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      const patchRes = await request(app.getHttpServer())
+        .patch('/settings/operational')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          discordEnabled: true,
+          discordWebhookUrl: dummyUrl,
+          discordRedactPii: true,
+        })
+        .expect(200);
+
+      expect(patchRes.body.discordEnabled).toBe(true);
+      expect(patchRes.body.discordRedactPii).toBe(true);
+
+      // Restore previous Discord settings
+      await request(app.getHttpServer())
+        .patch('/settings/operational')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          discordEnabled: initialRes.body.discordEnabled ?? false,
+          discordWebhookUrl: initialRes.body.discordWebhookUrl ?? null,
+          discordRedactPii: initialRes.body.discordRedactPii ?? false,
+        })
+        .expect(200);
     });
 
     it('POST /canned-responses -> should forbid agent from mutating templates and allow admin', async () => {

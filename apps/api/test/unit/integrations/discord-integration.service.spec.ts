@@ -7,10 +7,14 @@ describe('DiscordIntegrationService', () => {
   let service: DiscordIntegrationService;
   let configService: ConfigService;
   let settingsService: SettingsService;
+  let mockPrisma: any;
   let originalFetch: typeof global.fetch;
+  let originalMockMode: string | undefined;
 
   beforeEach(() => {
     originalFetch = global.fetch;
+    originalMockMode = process.env.DISCORD_MOCK_MODE;
+    delete process.env.DISCORD_MOCK_MODE;
 
     configService = {
       get: vi.fn((key: string) => {
@@ -27,11 +31,23 @@ describe('DiscordIntegrationService', () => {
       }),
     } as unknown as SettingsService;
 
-    service = new DiscordIntegrationService(configService, settingsService);
+    mockPrisma = {
+      ticket: {
+        findUnique: vi.fn().mockResolvedValue({ discordThreadId: null }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+    };
+
+    service = new DiscordIntegrationService(configService, settingsService, mockPrisma);
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
+    if (originalMockMode === undefined) {
+      delete process.env.DISCORD_MOCK_MODE;
+    } else {
+      process.env.DISCORD_MOCK_MODE = originalMockMode;
+    }
   });
 
   it('no-ops when discord integration is disabled', async () => {
@@ -82,8 +98,15 @@ describe('DiscordIntegrationService', () => {
     const body = JSON.parse(calledInit.body);
     expect(body.embeds[0].title).toBe('[Ticket #ket-99] Database connection failed');
     expect(body.embeds[0].color).toBe(0xef4444); // Urgent red
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(body.flags).toBeUndefined();
+    expect(body.thread_name.length).toBeLessThanOrEqual(100);
     expect(body.embeds[0].fields.some((f: any) => f.value.includes('/admin?ticketId=ticket-99'))).toBe(true);
-    expect(res).toEqual({ discordThreadId: 'msg-123' });
+    expect(res).toEqual({ discordThreadId: 'chan-123' });
+    expect(mockPrisma.ticket.update).toHaveBeenCalledWith({
+      where: { id: 'ticket-99' },
+      data: { discordThreadId: 'chan-123' },
+    });
   });
 
   it('masks PII in Discord embeds when discordRedactPii is enabled', async () => {
@@ -142,5 +165,108 @@ describe('DiscordIntegrationService', () => {
     });
 
     expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('validates webhook URL via GET and accepts type === 1', async () => {
+    const invalid = await service.validateWebhookUrl('https://example.com/hook');
+    expect(invalid.valid).toBe(false);
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ type: 1, channel_id: 'ch-1', name: 'Support Hook' }),
+    });
+    const valid = await service.validateWebhookUrl('https://discord.com/api/webhooks/123/xyz');
+    expect(valid).toEqual({
+      valid: true,
+      type: 1,
+      channelId: 'ch-1',
+      webhookName: 'Support Hook',
+    });
+
+    const mismatch = await service.validateWebhookUrl(
+      'https://discord.com/api/webhooks/123/xyz',
+      '999999999999999999',
+    );
+    expect(mismatch.valid).toBe(false);
+    expect(mismatch.reason).toContain('does not match configured Target Channel ID');
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ type: 2 }),
+    });
+    const wrongType = await service.validateWebhookUrl('https://discord.com/api/webhooks/123/xyz');
+    expect(wrongType.valid).toBe(false);
+  });
+
+  it('falls back to flat message on 400 when webhook channel is not a Forum channel', async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 400 })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue({ id: 'msg-flat', channel_id: 'chan-text' }),
+      });
+    global.fetch = mockFetch;
+
+    const res = await service.notifyTicketCreated({
+      id: 'ticket-flat',
+      title: 'Text channel fallback',
+      status: 'OPEN',
+      priority: 'LOW',
+      department: 'GENERAL',
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const secondBody = JSON.parse(mockFetch.mock.calls[1][1].body);
+    expect(secondBody.thread_name).toBeUndefined();
+    expect(secondBody.flags).toBe(4096); // SUPPRESS_NOTIFICATIONS for LOW priority
+    expect(res).toBeNull();
+  });
+
+  it('clears stale discordThreadId on 404 and re-posts without thread_id', async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue({ id: 'msg-reposted' }),
+      });
+    global.fetch = mockFetch;
+
+    await service.notifyTicketAssigned(
+      {
+        id: 'ticket-stale',
+        title: 'Stale thread',
+        status: 'IN_PROGRESS',
+        priority: 'MEDIUM',
+        department: 'GENERAL',
+        discordThreadId: 'deleted-thread-999',
+        assigneeName: 'Agent Jane',
+      },
+      'Admin User',
+    );
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[0][0]).toContain('thread_id=deleted-thread-999');
+    expect(mockFetch.mock.calls[1][0]).not.toContain('thread_id=');
+    expect(mockPrisma.ticket.update).toHaveBeenCalledWith({
+      where: { id: 'ticket-stale' },
+      data: { discordThreadId: null },
+    });
+  });
+
+  it('skips network fetch in DISCORD_MOCK_MODE=true', async () => {
+    process.env.DISCORD_MOCK_MODE = 'true';
+    const mockFetch = vi.fn();
+    global.fetch = mockFetch;
+
+    const res = await service.sendTestWebhook('https://discord.com/api/webhooks/123/xyz');
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(res.mocked).toBe(true);
+    expect(res.success).toBe(true);
   });
 });

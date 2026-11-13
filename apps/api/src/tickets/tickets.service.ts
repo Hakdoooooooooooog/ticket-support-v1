@@ -602,16 +602,7 @@ export class TicketsService implements OnModuleInit {
           creatorEmail: user.email,
           creatorName: user.fullName,
           assigneeName: assignedAgent?.fullName || null,
-        })
-        .then((discordResult) => {
-          if (discordResult?.discordThreadId && typeof this.prisma?.ticket?.update === 'function') {
-            this.prisma.ticket
-              .update({
-                where: { id: record.id },
-                data: { discordThreadId: discordResult.discordThreadId },
-              })
-              .catch(() => {});
-          }
+          attachmentName: (record as any).attachmentName || null,
         })
         .catch(() => {});
     }
@@ -946,6 +937,29 @@ export class TicketsService implements OnModuleInit {
           preview: trimmedContent.slice(0, 100),
         },
       });
+    }
+
+    if (this.discordService && txResult.updatedTicket) {
+      const t = txResult.updatedTicket as any;
+      this.discordService
+        .notifyTicketComment({
+          ticket: {
+            id: t.id,
+            title: t.title,
+            status: t.status,
+            priority: t.priority,
+            department: t.department,
+            discordThreadId: t.discordThreadId,
+            assigneeName: t.assignee?.fullName || null,
+          },
+          authorName:
+            txResult.author.fullName || txResult.author.email || 'Support Engineer',
+          authorRole: txResult.author.role,
+          snippet: trimmedContent,
+          isInternal,
+          attachmentName: (txResult.newComment as any).attachmentName || null,
+        })
+        .catch(() => {});
     }
 
     return this.presentTicket(txResult.updatedTicket!, actor);
@@ -1501,6 +1515,78 @@ export class TicketsService implements OnModuleInit {
             email: actor?.email,
           },
         )
+        .catch(() => {});
+    } else if (
+      dto.status !== undefined &&
+      dto.status !== (txResult.existingTicket as any).status &&
+      this.discordService
+    ) {
+      this.discordService
+        .notifyTicketStatusChanged(
+          {
+            id: txResult.updated.id,
+            title: txResult.updated.title,
+            status: txResult.updated.status,
+            priority: txResult.updated.priority,
+            department: txResult.updated.department,
+            discordThreadId: (txResult.existingTicket as any).discordThreadId,
+            assigneeName: (txResult.updated as any).assignee?.fullName || null,
+          },
+          (txResult.existingTicket as any).status,
+          txResult.updated.status,
+          actor?.fullName || actor?.email || 'Support Desk',
+        )
+        .catch(() => {});
+    }
+
+    if (
+      dto.assigneeId !== undefined &&
+      dto.assigneeId !== (txResult.existingTicket as any).assigneeId &&
+      this.discordService
+    ) {
+      this.discordService
+        .notifyTicketAssigned(
+          {
+            id: txResult.updated.id,
+            title: txResult.updated.title,
+            status: txResult.updated.status,
+            priority: txResult.updated.priority,
+            department: txResult.updated.department,
+            discordThreadId: (txResult.existingTicket as any).discordThreadId,
+            assigneeName: (txResult.updated as any).assignee?.fullName || null,
+          },
+          actor?.fullName || actor?.email || 'Support Desk',
+        )
+        .catch(() => {});
+    }
+
+    if (
+      (txResult.isCustomerAmendment || dto.amendmentNote) &&
+      this.discordService
+    ) {
+      this.discordService
+        .notifyTicketComment({
+          ticket: {
+            id: txResult.updated.id,
+            title: txResult.updated.title,
+            status: txResult.updated.status,
+            priority: txResult.updated.priority,
+            department: txResult.updated.department,
+            discordThreadId: (txResult.existingTicket as any).discordThreadId,
+            assigneeName: (txResult.updated as any).assignee?.fullName || null,
+          },
+          authorName:
+            (txResult.existingTicket as any).creator?.fullName ||
+            actor?.email ||
+            'Customer',
+          authorRole: 'CUSTOMER',
+          snippet: dto.amendmentNote || 'Customer updated ticket details or uploaded an attachment.',
+          isInternal: false,
+          attachmentName:
+            (txResult.updated as any).attachmentName ||
+            (dto as any).attachmentName ||
+            null,
+        })
         .catch(() => {});
     }
 

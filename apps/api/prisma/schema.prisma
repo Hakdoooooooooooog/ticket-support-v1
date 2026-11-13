@@ -430,6 +430,7 @@ model SystemSettings {
   autoEscalateOnBreachEnabled Boolean  @default(true)
   discordEnabled              Boolean  @default(false)
   discordWebhookUrl           String?
+  discordChannelId            String?
   discordRedactPii            Boolean  @default(false)
   turnstileEnabled            Boolean  @default(false)
   turnstileSiteKey            String?
