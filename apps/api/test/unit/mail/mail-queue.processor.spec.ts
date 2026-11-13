@@ -421,6 +421,7 @@ describe('MailQueueProcessor (BullMQ Worker Host & Error Classification)', () =>
     expect(mockMailQueueService.shouldSuppressForOnlineUser).toHaveBeenCalledWith(
       'user-online-1',
       'TICKET_NOTE_POSTED',
+      'tick-1234',
     );
     expect(mockMailService.sendMail).not.toHaveBeenCalled();
     expect(mockPrisma.emailDeliveryLog.update).toHaveBeenCalledWith({
@@ -477,6 +478,7 @@ describe('MailQueueProcessor (BullMQ Worker Host & Error Classification)', () =>
     expect(mockMailQueueService.shouldSuppressForOnlineUser).toHaveBeenCalledWith(
       'user-online-1',
       'VERIFICATION_CODE',
+      null,
     );
     expect(mockMailService.sendMail).toHaveBeenCalledTimes(1);
   });

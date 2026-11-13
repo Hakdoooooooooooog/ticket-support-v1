@@ -59,6 +59,17 @@ export class RealtimeService {
     }
   }
 
+  async isUserViewingTicket(userId: string, ticketId: string): Promise<boolean> {
+    if (!userId || !ticketId || !this.realtimeGateway) {
+      return false;
+    }
+    try {
+      return this.realtimeGateway.isUserViewingTicket(userId, ticketId);
+    } catch {
+      return false;
+    }
+  }
+
   async isUserOnline(userId: string): Promise<boolean> {
     if (!userId || !this.realtimeGateway) {
       return false;

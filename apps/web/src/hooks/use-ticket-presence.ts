@@ -47,6 +47,52 @@ export function useTicketPresence({ ticketId, isTyping = false }: UseTicketPrese
     }
 
     const socket = getRealtimeSocket(accessToken);
+    const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+
+    let isCurrentlyViewing = false;
+    let isIdle = false;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastActivityResetAt = 0;
+
+    const emitLeave = () => {
+      if (!isCurrentlyViewing) return;
+      isCurrentlyViewing = false;
+      socket.emit('ticket:leave', { ticketId });
+    };
+
+    const syncPresence = () => {
+      const isVisible = document.visibilityState === 'visible';
+      const hasFocus = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+      const shouldView = isVisible && hasFocus && !isIdle;
+
+      if (shouldView && !isCurrentlyViewing) {
+        isCurrentlyViewing = true;
+        socket.emit('ticket:view', { ticketId });
+      } else if (!shouldView && isCurrentlyViewing) {
+        emitLeave();
+      }
+    };
+
+    const scheduleIdleTimer = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        isIdle = true;
+        syncPresence();
+      }, IDLE_TIMEOUT_MS);
+    };
+
+    const handleUserActivity = () => {
+      const now = Date.now();
+      if (!isIdle && now - lastActivityResetAt < 1000) {
+        return;
+      }
+      lastActivityResetAt = now;
+      if (isIdle) {
+        isIdle = false;
+        syncPresence();
+      }
+      scheduleIdleTimer();
+    };
 
     const onPresence = (data: { ticketId: string; viewers: PresenceViewer[] }) => {
       if (data.ticketId !== activeTicketIdRef.current) return;
@@ -83,18 +129,38 @@ export function useTicketPresence({ ticketId, isTyping = false }: UseTicketPrese
     };
 
     const onConnect = () => {
-      socket.emit('ticket:view', { ticketId });
+      isCurrentlyViewing = false;
+      syncPresence();
     };
 
     socket.on('connect', onConnect);
     socket.on('ticket:presence', onPresence);
     socket.on('ticket:typing', onTyping);
 
-    // Announce viewing to server room
-    socket.emit('ticket:view', { ticketId });
+    document.addEventListener('visibilitychange', syncPresence);
+    window.addEventListener('focus', syncPresence);
+    window.addEventListener('blur', syncPresence);
+    window.addEventListener('pagehide', emitLeave);
+
+    const activityEvents = ['mousemove', 'keydown', 'mousedown', 'scroll', 'touchstart'] as const;
+    for (const evt of activityEvents) {
+      window.addEventListener(evt, handleUserActivity, { passive: true });
+    }
+
+    // Initial presence check & idle timer
+    syncPresence();
+    scheduleIdleTimer();
 
     return () => {
-      socket.emit('ticket:leave', { ticketId });
+      if (idleTimer) clearTimeout(idleTimer);
+      document.removeEventListener('visibilitychange', syncPresence);
+      window.removeEventListener('focus', syncPresence);
+      window.removeEventListener('blur', syncPresence);
+      window.removeEventListener('pagehide', emitLeave);
+      for (const evt of activityEvents) {
+        window.removeEventListener(evt, handleUserActivity);
+      }
+      emitLeave();
       socket.off('connect', onConnect);
       socket.off('ticket:presence', onPresence);
       socket.off('ticket:typing', onTyping);
