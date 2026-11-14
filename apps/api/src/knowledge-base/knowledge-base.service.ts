@@ -12,6 +12,7 @@ import {
   UpdateArticleDto,
 } from './knowledge-base.types.js';
 import { INITIAL_KNOWLEDGE_ARTICLES } from './knowledge-base.data.js';
+import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
 
 @Injectable()
 export class KnowledgeBaseService implements OnModuleInit {
@@ -282,6 +283,15 @@ export class KnowledgeBaseService implements OnModuleInit {
     const existing = await this.prisma.knowledgeArticle.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Knowledge base article '${id}' not found.`);
+    }
+
+    const isBaseline = INITIAL_KNOWLEDGE_ARTICLES.some(
+      (article) => article.slug === existing.slug,
+    );
+    if (isBaseline && isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Baseline showcase knowledge base articles cannot be deleted in Demo Mode.',
+      );
     }
 
     await this.prisma.knowledgeArticle.delete({ where: { id } });

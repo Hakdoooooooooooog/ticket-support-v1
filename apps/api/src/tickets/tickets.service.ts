@@ -28,6 +28,7 @@ import { SettingsService } from '../settings/settings.service.js';
 import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
 import { MailQueueService } from '../mail/mail-queue.service.js';
 import { getAdminActorEmail, getDefaultUserActorEmail } from '../common/utils/actor.util.js';
+import { enforceDemoTicketFifoCap } from '../common/utils/demo.util.js';
 
 export interface TicketActorContext {
   id: string;
@@ -606,6 +607,8 @@ export class TicketsService implements OnModuleInit {
         })
         .catch(() => {});
     }
+
+    await enforceDemoTicketFifoCap(this.prisma, record.id);
 
     return this.presentTicket(record, actor);
   }

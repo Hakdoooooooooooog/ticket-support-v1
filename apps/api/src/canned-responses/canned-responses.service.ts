@@ -1,5 +1,11 @@
-import { Injectable, OnModuleInit, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleInit,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
 import {
   CreateCannedResponseInput,
   UpdateCannedResponseInput,
@@ -163,6 +169,12 @@ export class CannedResponsesService implements OnModuleInit {
     const existing = await this.prisma.cannedResponse.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Canned response template with ID ${id} not found`);
+    }
+
+    if (!existing.createdById && isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'System baseline canned response templates cannot be deleted in Demo Mode.',
+      );
     }
 
     await this.prisma.cannedResponse.delete({ where: { id } });

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { KnowledgeBaseService } from '../../../src/knowledge-base/knowledge-base.service.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
@@ -292,6 +292,21 @@ describe('KnowledgeBaseService', () => {
       expect(stats.technicalArticles).toBe(5);
       expect(stats.generalArticles).toBe(5);
       expect(stats.totalHelpfulVotes).toBeGreaterThan(0);
+    });
+  });
+
+  describe('demo sandbox delete protection', () => {
+    const originalDemoMode = process.env.DEMO_MODE;
+
+    afterEach(() => {
+      if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = originalDemoMode;
+    });
+
+    it('blocks deleting baseline showcase KB articles when DEMO_MODE=true', async () => {
+      process.env.DEMO_MODE = 'true';
+      const baseline = articlesDb[0];
+      await expect(service.delete(baseline.id)).rejects.toThrow(ForbiddenException);
     });
   });
 });

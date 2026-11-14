@@ -19,9 +19,11 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import {
   LoginDto,
+  DemoLoginDto,
   RegisterDto,
   registerSchema,
   loginSchema,
+  demoLoginSchema,
   CreateInviteDto,
   createInviteSchema,
   AdminCreateUserDto,
@@ -129,6 +131,30 @@ export class AuthController {
     };
   }
 
+  @Post('demo-login')
+  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 20, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ZodValidationPipe(demoLoginSchema))
+  @ApiOperation({ summary: 'Sign in as an authorized demo persona (Demo Mode)' })
+  @ApiResponse({ status: 200, description: 'Switched demo persona', type: AuthResponseDto })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async demoLogin(
+    @Body() dto: DemoLoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    const result = await this.authService.demoLogin(dto.email, req?.ip);
+    if (result.refreshToken) {
+      this.setRefreshTokenCookie(res, result.refreshToken);
+    }
+    return {
+      message: result.message,
+      user: result.user,
+      accessToken: result.accessToken,
+      requiresVerification: false,
+    };
+  }
+
   @Post('verify-email')
   @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 20, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
@@ -219,16 +245,32 @@ export class AuthController {
   }
 
   /**
+   * Resolves deployment-aware cookie flags for local Docker, same-domain, and split-domain (Netlify + Render) deployments.
+   */
+  private getRefreshCookieOptions() {
+    const rawSameSite = (process.env.COOKIE_SAME_SITE || 'lax').toLowerCase();
+    const sameSite: 'lax' | 'strict' | 'none' =
+      rawSameSite === 'strict' || rawSameSite === 'none' ? rawSameSite : 'lax';
+    const secure = process.env.COOKIE_SECURE
+      ? process.env.COOKIE_SECURE === 'true'
+      : process.env.NODE_ENV === 'production' || sameSite === 'none';
+
+    return {
+      httpOnly: true,
+      secure,
+      sameSite,
+      path: '/',
+      ...(sameSite === 'none' ? { partitioned: true } : {}),
+    };
+  }
+
+  /**
    * Sets the HTTP-only rotating refresh token cookie on the outgoing response.
    */
   private setRefreshTokenCookie(res?: Response, refreshToken?: string): void {
     if (!res || !refreshToken) return;
-    const isProduction = process.env.NODE_ENV === 'production';
     res.cookie('rt', refreshToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-      path: '/',
+      ...this.getRefreshCookieOptions(),
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
@@ -238,13 +280,7 @@ export class AuthController {
    */
   private clearRefreshTokenCookie(res?: Response): void {
     if (!res) return;
-    const isProduction = process.env.NODE_ENV === 'production';
-    res.clearCookie('rt', {
-      path: '/',
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-    });
+    res.clearCookie('rt', this.getRefreshCookieOptions());
   }
 
   /**

@@ -133,6 +133,10 @@ export class AuthService implements OnModuleInit {
             : account.role === 'ADMIN'
               ? ['NETWORK', 'IDENTITY', 'BILLING', 'HARDWARE', 'SOFTWARE']
               : []);
+        const defaultDepartment =
+          account.role === 'AGENT' || account.role === 'ADMIN'
+            ? 'TECHNICAL_SUPPORT'
+            : undefined;
 
         if (typeof tx.user.upsert === 'function') {
           await tx.user.upsert({
@@ -142,6 +146,7 @@ export class AuthService implements OnModuleInit {
               role: account.role,
               passwordHash,
               specialties: defaultSpecialties,
+              ...(defaultDepartment ? { department: defaultDepartment } : {}),
               emailVerified: true,
               emailVerifiedAt: new Date(),
               isDemo: true,
@@ -152,6 +157,7 @@ export class AuthService implements OnModuleInit {
               passwordHash,
               role: account.role,
               specialties: defaultSpecialties,
+              ...(defaultDepartment ? { department: defaultDepartment } : {}),
               emailVerified: true,
               emailVerifiedAt: new Date(),
               isDemo: true,
@@ -169,6 +175,7 @@ export class AuthService implements OnModuleInit {
                 passwordHash,
                 role: account.role,
                 specialties: defaultSpecialties,
+                ...(defaultDepartment ? { department: defaultDepartment } : {}),
                 emailVerified: true,
                 emailVerifiedAt: new Date(),
                 isDemo: true,
@@ -957,6 +964,56 @@ export class AuthService implements OnModuleInit {
       accessToken,
       user: sanitizedUser,
       message: 'Authenticated successfully',
+      refreshToken: rawToken,
+      requiresVerification: false,
+    };
+  }
+
+  /**
+   * Passwordless demo persona login for showcase evaluators.
+   * Disabled when DEMO_MODE=false and restricted strictly to authorized demo accounts.
+   */
+  async demoLogin(email: string, clientIp?: string): Promise<AuthResponseDto> {
+    if (process.env.DEMO_MODE === 'false') {
+      throw new ForbiddenException('Interactive demo mode is disabled');
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user || user.isDemo !== true) {
+      throw new ForbiddenException('Account is not an authorized demo persona');
+    }
+
+    const sanitizedUser = AuthMapper.toUserResponseDto(user);
+    const accessToken = this.generateAuthToken(
+      sanitizedUser.id,
+      sanitizedUser.email,
+      sanitizedUser.role,
+    );
+    const { rawToken } = await this.generateRefreshToken(sanitizedUser.id);
+
+    if (this.auditService) {
+      await this.auditService
+        .recordEntry({
+          actorId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role as 'ADMIN' | 'AGENT' | 'CUSTOMER',
+          action: 'USER_DEMO_SWITCH',
+          entityType: 'USER',
+          entityId: user.id,
+          summary: `Switched active showcase persona to ${user.fullName}`,
+          ip: clientIp || null,
+        })
+        .catch(() => {});
+    }
+
+    return {
+      accessToken,
+      user: sanitizedUser,
+      message: 'Switched demo persona successfully',
       refreshToken: rawToken,
       requiresVerification: false,
     };
