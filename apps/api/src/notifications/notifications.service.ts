@@ -4,6 +4,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { MailQueueService } from '../mail/mail-queue.service.js';
 import { EmailTemplateKey } from '../mail/templates/email-template.types.js';
+import { decryptSettingSecret } from '../settings/settings-crypto.util.js';
 import {
   NotificationResponseDto,
   NotificationListResponseDto,
@@ -277,7 +278,7 @@ export class NotificationsService {
 
       const discordActive = Boolean(
         settings?.discordEnabled &&
-          (settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL),
+          (decryptSettingSecret(settings.discordWebhookUrl) || process.env.DISCORD_WEBHOOK_URL),
       );
 
       const frontendUrl =

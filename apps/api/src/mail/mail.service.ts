@@ -8,6 +8,7 @@ import {
   EmailTemplatesDictionary,
 } from './templates/email-template.types.js';
 import { EnterpriseEmailBuilder } from './templates/enterprise-email-builder.js';
+import { decryptSystemSettingsRow } from '../settings/settings-crypto.util.js';
 
 export interface EmailDeliveryResult {
   delivered: boolean;
@@ -98,9 +99,11 @@ export class MailService {
     let settings: any = null;
     try {
       if (typeof this.prisma?.systemSettings?.findUnique === 'function') {
-        settings = await this.prisma.systemSettings.findUnique({
-          where: { id: 'singleton' },
-        });
+        settings = decryptSystemSettingsRow(
+          await this.prisma.systemSettings.findUnique({
+            where: { id: 'singleton' },
+          }),
+        );
       }
     } catch {
       // Ignore fallback when settings table not initialized

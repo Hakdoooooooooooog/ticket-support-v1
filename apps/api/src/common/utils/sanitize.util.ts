@@ -12,6 +12,8 @@ const RAW_CRYPTO_FIELDS = new Set([
   'smtpPass',
   'sendgridApiKey',
   'turnstileSecretKey',
+  'discordWebhookUrl',
+  'webhookUrl',
   'body',
 ]);
 

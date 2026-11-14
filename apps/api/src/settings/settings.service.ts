@@ -50,6 +50,11 @@ import {
 } from '../mail/templates/email-template.types.js';
 import { EnterpriseEmailBuilder } from '../mail/templates/enterprise-email-builder.js';
 import { getAdminActorEmail } from '../common/utils/actor.util.js';
+import {
+  encryptSettingSecret,
+  decryptSystemSettingsRow,
+  SECRET_SETTING_FIELDS,
+} from './settings-crypto.util.js';
 
 export interface SanitizedOperationalSettings {
   id: string;
@@ -149,11 +154,12 @@ export class SettingsService {
    * Internal retrieval of raw settings including secrets for backend operations.
    */
   async getRawSettings() {
-    return this.prisma.systemSettings.upsert({
+    const row = await this.prisma.systemSettings.upsert({
       where: { id: 'singleton' },
       update: {},
       create: DEFAULT_SETTINGS,
     });
+    return decryptSystemSettingsRow(row);
   }
 
   /**
@@ -523,10 +529,18 @@ export class SettingsService {
       updateData.emailTemplates = dto.emailTemplates ?? Prisma.JsonNull;
     }
 
-    const updated = await this.prisma.systemSettings.update({
+    const dbUpdateData: Record<string, unknown> = { ...updateData };
+    for (const secretField of SECRET_SETTING_FIELDS) {
+      if (typeof dbUpdateData[secretField] === 'string') {
+        dbUpdateData[secretField] = encryptSettingSecret(dbUpdateData[secretField] as string);
+      }
+    }
+
+    const rawUpdated = await this.prisma.systemSettings.update({
       where: { id: 'singleton' },
-      data: updateData,
+      data: dbUpdateData,
     });
+    const updated = decryptSystemSettingsRow(rawUpdated);
 
     // Standardized Audit Diff Formatting
     const changedFields: Record<string, { from: unknown; to: unknown }> = {};

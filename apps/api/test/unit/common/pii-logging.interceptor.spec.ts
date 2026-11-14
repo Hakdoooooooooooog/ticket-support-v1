@@ -281,5 +281,29 @@ describe('PiiRedactingLoggingInterceptor & PII/SPII Utilities', () => {
       expect(warnedMessage).toContain('POST /tickets 400');
       expect(warnedMessage).toContain('err="Title must be at least 5 characters long"');
     });
+
+    it('redacts operational system integration keys and inline webhook/SendGrid tokens', () => {
+      const payload = {
+        smtpPass: 'my-smtp-app-password',
+        sendgridApiKey: 'SG.1234567890abcdef.secretpart123456',
+        turnstileSecretKey: '0x4AAAAAA_turnstile_secret',
+        discordWebhookUrl: 'https://discord.com/api/webhooks/123456789012345678/super-secret-token',
+        webhookUrl: 'https://discordapp.com/api/webhooks/987654321098765432/another-secret-token',
+        notes:
+          'Testing SG.abcdef123456.ghijkl789012 and https://discord.com/api/webhooks/111222333444555666/inline-token',
+      };
+
+      const redacted = redactPii(payload) as Record<string, any>;
+
+      expect(redacted.smtpPass).toBe('[REDACTED]');
+      expect(redacted.sendgridApiKey).toBe('[REDACTED]');
+      expect(redacted.turnstileSecretKey).toBe('[REDACTED]');
+      expect(redacted.discordWebhookUrl).toBe('[REDACTED]');
+      expect(redacted.webhookUrl).toBe('[REDACTED]');
+      expect(redacted.notes).not.toContain('SG.abcdef123456.ghijkl789012');
+      expect(redacted.notes).not.toContain('inline-token');
+      expect(redacted.notes).toContain('[REDACTED_TOKEN]');
+      expect(redacted.notes).toContain('https://discord.com/api/webhooks/111222333444555666/[REDACTED]');
+    });
   });
 });

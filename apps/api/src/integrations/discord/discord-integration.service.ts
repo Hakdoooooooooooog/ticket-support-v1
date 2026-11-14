@@ -4,6 +4,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../database/prisma.service.js';
 import { maskEmail, maskName } from '../../common/interceptors/pii-logging.interceptor.js';
+import { decryptSettingSecret } from '../../settings/settings-crypto.util.js';
 
 export interface DiscordTicketContext {
   id: string;
@@ -131,7 +132,10 @@ export class DiscordIntegrationService {
   async getActiveConfig() {
     if (this.settingsService) {
       const settings = await this.settingsService.getSettings();
-      const webhookUrl = settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL || null;
+      const webhookUrl =
+        decryptSettingSecret(settings.discordWebhookUrl) ||
+        process.env.DISCORD_WEBHOOK_URL ||
+        null;
       return {
         enabled: settings.discordEnabled && Boolean(webhookUrl),
         webhookUrl,
@@ -150,7 +154,10 @@ export class DiscordIntegrationService {
         })
         .catch(() => null);
       if (settings) {
-        const webhookUrl = settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL || null;
+        const webhookUrl =
+          decryptSettingSecret(settings.discordWebhookUrl) ||
+          process.env.DISCORD_WEBHOOK_URL ||
+          null;
         return {
           enabled: settings.discordEnabled && Boolean(webhookUrl),
           webhookUrl,

@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { SettingsService } from '../../../src/settings/settings.service.js';
+import {
+  encryptSettingSecret,
+  decryptSettingSecret,
+  isEncryptedSettingSecret,
+} from '../../../src/settings/settings-crypto.util.js';
 import { updateOperationalSettingsSchema } from '../../../src/settings/dto/settings.dto.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
 import { AuditService } from '../../../src/audit/audit.service.js';
@@ -39,6 +44,8 @@ describe('SettingsService', () => {
   };
 
   beforeEach(() => {
+    process.env.JWT_SECRET ||= 'test-jwt-secret-key-min-32-chars-for-unit-tests';
+
     prisma = {
       systemSettings: {
         upsert: vi.fn().mockResolvedValue({ ...mockSettings }),
@@ -127,9 +134,12 @@ describe('SettingsService', () => {
         maxActiveTicketsPerAgent: 8,
         turnstileEnabled: true,
         turnstileSiteKey: 'site-key-123',
-        turnstileSecretKey: 'secret-key-123',
+        turnstileSecretKey: expect.stringMatching(/^enc:v1:/),
       }),
     });
+    const updateCallArg = vi.mocked(prisma.systemSettings.update).mock.calls[0]?.[0] as any;
+    expect(updateCallArg.data.turnstileSecretKey).not.toBe('secret-key-123');
+    expect(decryptSettingSecret(updateCallArg.data.turnstileSecretKey)).toBe('secret-key-123');
 
     expect(auditService.record).toHaveBeenCalledWith(
       prisma,
@@ -727,6 +737,105 @@ describe('SettingsService', () => {
         deletedCount: 0,
         baselineRestored: false,
       });
+    });
+  });
+
+  describe('AES-256-GCM at-rest encryption for integration secrets', () => {
+    it('encrypts and decrypts secrets with unique random IVs per invocation', () => {
+      const firstCipher = encryptSettingSecret('SG.my_super_secret_key_123');
+      const secondCipher = encryptSettingSecret('SG.my_super_secret_key_123');
+
+      expect(isEncryptedSettingSecret(firstCipher)).toBe(true);
+      expect(isEncryptedSettingSecret(secondCipher)).toBe(true);
+      expect(firstCipher).not.toBe(secondCipher);
+      expect(firstCipher).not.toContain('SG.my_super_secret_key_123');
+      expect(decryptSettingSecret(firstCipher)).toBe('SG.my_super_secret_key_123');
+      expect(decryptSettingSecret(secondCipher)).toBe('SG.my_super_secret_key_123');
+    });
+
+    it('encrypts all integration secrets before persisting via prisma.systemSettings.update', async () => {
+      const mockDiscord = {
+        validateWebhookUrl: vi.fn().mockResolvedValue({ valid: true, channelId: '987654321098765432' }),
+        sendTestWebhook: vi.fn(),
+      };
+      const encSvc = new SettingsService(prisma, auditService, mailService, undefined, mockDiscord as any);
+
+      vi.mocked(prisma.systemSettings.update).mockImplementation((async ({ data }: any) => ({
+        ...mockSettings,
+        ...data,
+        updatedAt: new Date(),
+        createdAt: new Date(),
+      })) as any);
+
+      const res = await encSvc.updateSettings(
+        {
+          turnstileSecretKey: '0x4AAAAAA_turnstile_secret',
+          smtpPass: 'smtp-app-password-xyz',
+          sendgridApiKey: 'SG.sendgrid_secret_key.abc',
+          discordEnabled: true,
+          discordWebhookUrl: 'https://discord.com/api/webhooks/123456789012345678/webhook-secret-token',
+        },
+        { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+      );
+
+      const persistedData = vi.mocked(prisma.systemSettings.update).mock.calls[0]?.[0]?.data as Record<string, any>;
+      expect(persistedData.turnstileSecretKey).toMatch(/^enc:v1:/);
+      expect(persistedData.smtpPass).toMatch(/^enc:v1:/);
+      expect(persistedData.sendgridApiKey).toMatch(/^enc:v1:/);
+      expect(persistedData.discordWebhookUrl).toMatch(/^enc:v1:/);
+
+      expect(persistedData.turnstileSecretKey).not.toContain('0x4AAAAAA_turnstile_secret');
+      expect(persistedData.smtpPass).not.toContain('smtp-app-password-xyz');
+      expect(persistedData.sendgridApiKey).not.toContain('SG.sendgrid_secret_key.abc');
+      expect(persistedData.discordWebhookUrl).not.toContain('webhook-secret-token');
+
+      expect(decryptSettingSecret(persistedData.turnstileSecretKey)).toBe('0x4AAAAAA_turnstile_secret');
+      expect(decryptSettingSecret(persistedData.smtpPass)).toBe('smtp-app-password-xyz');
+      expect(decryptSettingSecret(persistedData.sendgridApiKey)).toBe('SG.sendgrid_secret_key.abc');
+      expect(decryptSettingSecret(persistedData.discordWebhookUrl)).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/webhook-secret-token',
+      );
+
+      expect((res as any).turnstileSecretKey).toBeUndefined();
+      expect((res as any).smtpPass).toBeUndefined();
+      expect((res as any).sendgridApiKey).toBeUndefined();
+      expect(res.hasTurnstileSecretKey).toBe(true);
+      expect(res.hasSmtpPass).toBe(true);
+      expect(res.hasSendgridApiKey).toBe(true);
+      expect(res.hasDiscordWebhookUrl).toBe(true);
+      expect(res.discordWebhookUrlPreview).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/••••••••••••',
+      );
+    });
+
+    it('transparently decrypts stored ciphertexts in getRawSettings without leaking in getPublicSettings', async () => {
+      const encryptedRow = {
+        ...mockSettings,
+        turnstileSecretKey: encryptSettingSecret('0x4AAAAAA_stored_secret'),
+        smtpPass: encryptSettingSecret('stored-smtp-pass'),
+        sendgridApiKey: encryptSettingSecret('SG.stored_key.xyz'),
+        discordWebhookUrl: encryptSettingSecret(
+          'https://discord.com/api/webhooks/123456789012345678/stored-token',
+        ),
+      };
+      vi.mocked(prisma.systemSettings.upsert).mockResolvedValue(encryptedRow as any);
+
+      const raw = await service.getRawSettings();
+      expect(raw.turnstileSecretKey).toBe('0x4AAAAAA_stored_secret');
+      expect(raw.smtpPass).toBe('stored-smtp-pass');
+      expect(raw.sendgridApiKey).toBe('SG.stored_key.xyz');
+      expect(raw.discordWebhookUrl).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/stored-token',
+      );
+
+      const pub = await service.getPublicSettings();
+      expect((pub as any).turnstileSecretKey).toBeUndefined();
+      expect((pub as any).smtpPass).toBeUndefined();
+      expect((pub as any).sendgridApiKey).toBeUndefined();
+      expect(pub.discordWebhookUrl).toBeNull();
+      expect(pub.discordWebhookUrlPreview).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/••••••••••••',
+      );
     });
   });
 });
