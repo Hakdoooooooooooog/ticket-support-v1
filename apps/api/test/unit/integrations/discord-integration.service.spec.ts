@@ -9,12 +9,9 @@ describe('DiscordIntegrationService', () => {
   let settingsService: SettingsService;
   let mockPrisma: any;
   let originalFetch: typeof global.fetch;
-  let originalMockMode: string | undefined;
 
   beforeEach(() => {
     originalFetch = global.fetch;
-    originalMockMode = process.env.DISCORD_MOCK_MODE;
-    delete process.env.DISCORD_MOCK_MODE;
 
     configService = {
       get: vi.fn((key: string) => {
@@ -43,11 +40,6 @@ describe('DiscordIntegrationService', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
-    if (originalMockMode === undefined) {
-      delete process.env.DISCORD_MOCK_MODE;
-    } else {
-      process.env.DISCORD_MOCK_MODE = originalMockMode;
-    }
   });
 
   it('no-ops when discord integration is disabled', async () => {
@@ -259,12 +251,11 @@ describe('DiscordIntegrationService', () => {
     });
   });
 
-  it('skips network fetch in DISCORD_MOCK_MODE=true', async () => {
-    process.env.DISCORD_MOCK_MODE = 'true';
+  it('skips network fetch for dummy zeroed webhook URLs (mock mode)', async () => {
     const mockFetch = vi.fn();
     global.fetch = mockFetch;
 
-    const res = await service.sendTestWebhook('https://discord.com/api/webhooks/123/xyz');
+    const res = await service.sendTestWebhook('https://discord.com/api/webhooks/000000000000000000/xyz');
     expect(mockFetch).not.toHaveBeenCalled();
     expect(res.mocked).toBe(true);
     expect(res.success).toBe(true);

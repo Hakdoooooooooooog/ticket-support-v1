@@ -120,9 +120,6 @@ export class DiscordIntegrationService {
     if (process.env.NODE_ENV === 'production') {
       return false;
     }
-    if (process.env.DISCORD_MOCK_MODE === 'true') {
-      return true;
-    }
     if (webhookUrl && /\/webhooks\/0{15,}\//.test(webhookUrl)) {
       return true;
     }
@@ -386,7 +383,7 @@ export class DiscordIntegrationService {
     return {
       success: true,
       message: result.__mocked
-        ? 'Simulated Discord webhook test succeeded (DISCORD_MOCK_MODE).'
+        ? 'Simulated Discord webhook test succeeded.'
         : verifiedChannelId
           ? `Test notification delivered to Discord channel ${verifiedChannelId}.`
           : 'Test notification delivered to Discord successfully.',

@@ -165,7 +165,6 @@ jobs:
       S3_BUCKET_NAME: "test-bucket"
       S3_REGION: "ap-southeast-1"
       FRONTEND_URL: "http://localhost:3000"
-      DISCORD_MOCK_MODE: "true"
 
     steps:
       - name: Checkout Code Repository

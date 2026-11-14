@@ -63,5 +63,3 @@ services:
         value: ""
       - key: SENDGRID_API_KEY
         value: ""
-      - key: DISCORD_MOCK_MODE
-        value: "true"
