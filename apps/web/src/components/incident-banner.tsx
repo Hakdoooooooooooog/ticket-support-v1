@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -27,6 +27,16 @@ export interface IncidentBannerData {
 export function GlobalIncidentBanner() {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const handleDemoReset = () => {
+      setDismissedIds(new Set());
+    };
+    window.addEventListener("ticketsupport:demo-reset", handleDemoReset);
+    return () => {
+      window.removeEventListener("ticketsupport:demo-reset", handleDemoReset);
+    };
+  }, []);
 
   const { data: banners = [] } = useQuery<IncidentBannerData[]>({
     queryKey: ["incident-banners", "active"],

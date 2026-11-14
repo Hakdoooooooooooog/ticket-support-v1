@@ -386,20 +386,24 @@ describe('Web State Management Stores (Zustand)', () => {
       useToastStore.getState().clearAll();
     });
 
-    it('adds toasts with appropriate variants and durations', () => {
+    it('adds toasts with appropriate variants, durations, and caps visible stack at 3', () => {
       toast.success('Ticket submitted successfully');
       toast.error('Network failure');
       toast.warning('Approaching SLA warning');
-      toast.info('Session auto-extended');
 
-      const toasts = useToastStore.getState().toasts;
-      expect(toasts).toHaveLength(4);
+      let toasts = useToastStore.getState().toasts;
+      expect(toasts).toHaveLength(3);
       expect(toasts[0].type).toBe('success');
       expect(toasts[0].message).toBe('Ticket submitted successfully');
       expect(toasts[1].type).toBe('error');
       expect(toasts[1].duration).toBe(6000);
       expect(toasts[2].type).toBe('warning');
-      expect(toasts[3].type).toBe('info');
+
+      toast.info('Session auto-extended');
+
+      toasts = useToastStore.getState().toasts;
+      expect(toasts).toHaveLength(3);
+      expect(toasts.map((t) => t.type)).toEqual(['error', 'warning', 'info']);
     });
 
     it('deduplicates identical toasts dispatched within the deduplication window', () => {

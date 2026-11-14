@@ -1,9 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useTicketsStore } from '@store/tickets.store';
 import {
   useSettingsControllerGetEmailLogs,
   useSettingsControllerRetryAllFailedEmails,
   useSettingsControllerRetrySingleEmail,
   getSettingsControllerGetEmailLogsQueryKey,
+  useSettingsControllerGetSystemTelemetry,
+  getSettingsControllerGetSystemTelemetryQueryKey,
+  useSettingsControllerSimulateDemoEvent,
 } from '@api/endpoints/settings/settings';
 import {
   useTicketsControllerGetEmailLogs,
@@ -18,6 +22,9 @@ import {
 import type {
   SettingsControllerGetEmailLogsParams,
   UpdateNotificationPreferencesDto,
+  SystemTelemetryResponseDto,
+  SimulateDemoEventDto,
+  SimulateDemoEventResponseDto,
 } from '@api/model';
 
 export interface EmailDeliverySummary {
@@ -170,6 +177,69 @@ export function useUpdateUserNotificationPreferences() {
         queryKey: getNotificationsControllerGetPreferencesQueryKey(),
       });
       return result as unknown as UserNotificationPreferences;
+    },
+  };
+}
+
+export function useSystemTelemetryQuery(options?: {
+  enabled?: boolean;
+  refetchInterval?: number;
+}) {
+  const query = useSettingsControllerGetSystemTelemetry({
+    query: {
+      enabled: options?.enabled ?? true,
+      refetchInterval: options?.refetchInterval ?? 10000,
+      staleTime: 3000,
+    },
+  });
+
+  return {
+    ...query,
+    data: query.data as unknown as SystemTelemetryResponseDto | undefined,
+  };
+}
+
+export function useSimulateDemoEventMutation() {
+  const queryClient = useQueryClient();
+  const mutation = useSettingsControllerSimulateDemoEvent();
+
+  return {
+    ...mutation,
+    mutateAsync: async (data: SimulateDemoEventDto) => {
+      const result = (await mutation.mutateAsync({
+        data,
+      })) as unknown as SimulateDemoEventResponseDto;
+
+      if (data.type === 'RESET_DEMO') {
+        useTicketsStore.getState().resetTicketsStore();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('ticketsupport:demo-reset'));
+        }
+        await queryClient.invalidateQueries();
+        return result;
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getSettingsControllerGetSystemTelemetryQueryKey(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getSettingsControllerGetEmailLogsQueryKey(),
+        }),
+        queryClient.invalidateQueries({ queryKey: ['tickets'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        queryClient.invalidateQueries({ queryKey: ['kb-admin-articles'] }),
+        queryClient.invalidateQueries({ queryKey: ['kb-stats'] }),
+        queryClient.invalidateQueries({ queryKey: ['kb-articles'] }),
+        queryClient.invalidateQueries({ queryKey: ['canned-responses'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['incident-banners'] }),
+        queryClient.invalidateQueries({ queryKey: ['reports-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-invites'] }),
+        queryClient.invalidateQueries({ queryKey: ['agents'] }),
+      ]);
+
+      return result;
     },
   };
 }

@@ -1,25 +1,74 @@
 import { describe, it, expect, afterEach } from 'vitest';
-
-import { DemoAccountsBar } from '../src/components/auth/demo-accounts-bar';
 import { isValidElement } from 'react';
 
-describe('Demo Accounts Production Security Guard', () => {
-  const originalEnv = process.env.NODE_ENV;
+import { DemoAccountsBar } from '../src/components/auth/demo-accounts-bar';
+import {
+  DEMO_ACTION_COOLDOWN_MS,
+  DEMO_PERSONAS,
+  isDemoActionCoolingDown,
+  isDemoModeUiVisible,
+  releaseDemoActionLock,
+  resetDemoActionLockForTests,
+  tryAcquireDemoActionLock,
+} from '../src/lib/demo-showcase';
+
+describe('Demo Accounts Showcase Security Guard', () => {
+  const originalHideDemo = process.env.NEXT_PUBLIC_HIDE_DEMO_MODE;
 
   afterEach(() => {
-    (process.env as Record<string, string | undefined>).NODE_ENV = originalEnv;
+    if (originalHideDemo === undefined) {
+      delete process.env.NEXT_PUBLIC_HIDE_DEMO_MODE;
+    } else {
+      process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = originalHideDemo;
+    }
   });
 
-  it('strictly returns null and renders nothing when NODE_ENV is production', () => {
-    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+  it('returns null and disables UI visibility when NEXT_PUBLIC_HIDE_DEMO_MODE is true', () => {
+    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'true';
+    expect(isDemoModeUiVisible()).toBe(false);
     const element = DemoAccountsBar({ onSelectAccount: () => {} });
     expect(element).toBeNull();
   });
 
-  it('renders demo account options when in development mode', () => {
-    (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
+  it('returns a valid React element wrapping passwordless options when showcase mode is visible', () => {
+    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'false';
+    expect(isDemoModeUiVisible()).toBe(true);
     const element = DemoAccountsBar({ onSelectAccount: () => {} });
     expect(element).not.toBeNull();
-    expect( isValidElement(element)).toBe(true);
+    expect(isValidElement(element)).toBe(true);
+  });
+
+  it('never embeds passwords or credential secrets in client-side persona definitions', () => {
+    for (const persona of DEMO_PERSONAS) {
+      expect('password' in persona).toBe(false);
+      expect(JSON.stringify(persona).toLowerCase()).not.toContain('password123');
+    }
+  });
+
+  it('prevents rapid back-to-back demo actions during execution and cooldown window', () => {
+    resetDemoActionLockForTests();
+
+    const startTime = 1_000_000;
+    expect(isDemoActionCoolingDown(startTime)).toBe(false);
+    expect(tryAcquireDemoActionLock(startTime)).toBe(true);
+
+    // Rapid second click while in-flight is rejected synchronously
+    expect(tryAcquireDemoActionLock(startTime + 25)).toBe(false);
+    expect(isDemoActionCoolingDown(startTime + 25)).toBe(true);
+
+    // Fast API response finishes 60ms later; remaining cooldown stays locked
+    const remainingMs = releaseDemoActionLock(startTime + 60);
+    expect(remainingMs).toBe(DEMO_ACTION_COOLDOWN_MS - 60);
+    expect(isDemoActionCoolingDown(startTime + 100)).toBe(true);
+    expect(tryAcquireDemoActionLock(startTime + 100)).toBe(false);
+
+    // Still blocked 1ms before cooldown ends
+    expect(tryAcquireDemoActionLock(startTime + DEMO_ACTION_COOLDOWN_MS - 1)).toBe(false);
+
+    // Allowed again once full cooldown has elapsed
+    expect(isDemoActionCoolingDown(startTime + DEMO_ACTION_COOLDOWN_MS)).toBe(false);
+    expect(tryAcquireDemoActionLock(startTime + DEMO_ACTION_COOLDOWN_MS)).toBe(true);
+
+    resetDemoActionLockForTests();
   });
 });

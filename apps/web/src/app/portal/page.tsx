@@ -29,6 +29,7 @@ export default function CustomerPortalPage() {
     user,
     isSessionVerified,
     isVerifyingSession,
+    isSwitchingPersona,
     ensureSessionVerified,
     clearSession,
   } = useAuthStore();
@@ -108,8 +109,21 @@ export default function CustomerPortalPage() {
     router.replace("/");
   };
 
-  if (!user?.fullName || isVerifyingSession || !isSessionVerified) {
-    return <ContextualLoader context="portal-auth" />;
+  if (
+    !user?.fullName ||
+    isVerifyingSession ||
+    !isSessionVerified ||
+    isSwitchingPersona
+  ) {
+    return (
+      <ContextualLoader
+        context={
+          user?.role === "ADMIN" || user?.role === "AGENT"
+            ? "admin-auth"
+            : "portal-auth"
+        }
+      />
+    );
   }
 
   const activeTicketsCount = tickets.filter(

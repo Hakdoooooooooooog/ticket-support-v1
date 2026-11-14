@@ -1,0 +1,438 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Sparkles,
+  ChevronUp,
+  ChevronDown,
+  RotateCcw,
+  AlertTriangle,
+  Zap,
+  ShieldAlert,
+  MailX,
+  Loader2,
+} from "lucide-react";
+import { Button } from "@ui/button";
+import {
+  DEMO_PERSONAS,
+  isDemoModeUiVisible,
+  releaseDemoActionLock,
+  tryAcquireDemoActionLock,
+  useApiColdStartWarmup,
+  useSwitchDemoPersona,
+} from "@lib/demo-showcase";
+import { useSimulateDemoEventMutation } from "@lib/email-delivery-api";
+import { useAuthStore } from "@store/auth.store";
+import { toast } from "@store/toast.store";
+import { extractApiErrorMessage } from "@lib/helpers";
+
+type DockTab = "roles" | "simulate";
+
+function getPageHints(pathname: string): readonly string[] {
+  if (pathname.startsWith("/portal")) {
+    return [
+      "Click any Sample Scenario chip above the form for instant KB answers.",
+      "Check Jane's Needs Info or Resolved tickets for 1-click replies & CSAT.",
+    ];
+  }
+  if (pathname.startsWith("/admin")) {
+    return [
+      "Compare Elena (Billing & General) vs Sam (Support Queue) or Alex (Operations Admin).",
+      "Type '/' in any ticket reply box to insert canned response macros.",
+    ];
+  }
+  return [
+    "Demo account email and password edits are locked for public safety.",
+    "Switch back to Portal or Admin anytime using Switch Role above.",
+  ];
+}
+
+export function DemoShowcaseDock() {
+  const pathname = usePathname() || "/";
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const { switchPersona, switchingEmail, isSwitching, isWakingCloud } =
+    useSwitchDemoPersona();
+  const simulateMutation = useSimulateDemoEventMutation();
+
+  const [hasMounted, setHasMounted] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<DockTab>("roles");
+  const [runningSim, setRunningSim] = useState<string | null>(null);
+  const [isSimCoolingDown, setIsSimCoolingDown] = useState(false);
+  const simCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (simCooldownTimerRef.current) {
+        clearTimeout(simCooldownTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    useAuthStore.getState().setSwitchingPersona(false);
+  }, [pathname]);
+
+  useApiColdStartWarmup(true);
+
+  const isWorkspaceRoute =
+    pathname.startsWith("/portal") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/settings");
+
+  if (!hasMounted || !isDemoModeUiVisible() || !isWorkspaceRoute) {
+    return null;
+  }
+
+  const isStaff = user?.role === "ADMIN" || user?.role === "AGENT";
+  const isDemoBusy = isSwitching || Boolean(runningSim) || isSimCoolingDown;
+  const displayFirstName =
+    user?.fullName?.trim()?.split(" ")[0] ||
+    user?.email?.split("@")[0] ||
+    null;
+  const hints = getPageHints(pathname);
+
+  const handleSimulate = async (
+    type:
+      | "AGENT_COLLISION"
+      | "URGENT_TICKET"
+      | "SLA_SWEEP"
+      | "EMAIL_SUPPRESSED"
+      | "RESET_DEMO",
+  ) => {
+    if (!tryAcquireDemoActionLock()) {
+      return;
+    }
+    if (simCooldownTimerRef.current) {
+      clearTimeout(simCooldownTimerRef.current);
+      simCooldownTimerRef.current = null;
+    }
+    setIsSimCoolingDown(true);
+    setRunningSim(type);
+    try {
+      const res = await simulateMutation.mutateAsync({ type });
+      toast.success(res.message);
+
+      if (type === "AGENT_COLLISION" && res.ticketId) {
+        router.push(`/admin?tab=tickets&ticketId=${res.ticketId}`);
+      } else if (type === "URGENT_TICKET" && res.ticketId) {
+        router.push(`/admin?tab=tickets&ticketId=${res.ticketId}`);
+      } else if (type === "EMAIL_SUPPRESSED") {
+        router.push(`/admin?tab=logs&logTab=email`);
+      } else if (type === "RESET_DEMO" && typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("ticketId") || url.searchParams.has("ticket")) {
+          url.searchParams.delete("ticketId");
+          url.searchParams.delete("ticket");
+          router.replace(`${url.pathname}${url.search}`);
+        }
+      }
+    } catch (err) {
+      toast.error(
+        extractApiErrorMessage(err, "Unable to execute demo simulation right now."),
+      );
+    } finally {
+      const remainingMs = releaseDemoActionLock();
+      setRunningSim(null);
+      simCooldownTimerRef.current = setTimeout(() => {
+        setIsSimCoolingDown(false);
+        simCooldownTimerRef.current = null;
+      }, remainingMs);
+    }
+  };
+
+  return (
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+      {isOpen && (
+        <div
+          data-testid="demo-showcase-panel"
+          className="w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl border border-spruce-200 dark:border-spruce-700 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl p-3.5 space-y-3 text-left"
+        >
+          {/* Compact Header */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="size-3.5 text-amber-500 shrink-0" />
+                <span className="text-xs font-bold text-spruce-900 dark:text-white">
+                  Demo Guide
+                </span>
+              </div>
+              <p className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate mt-0.5">
+                {user
+                  ? `${user.fullName || user.email || "Demo User"} (${user.role || "USER"})`
+                  : "Signed out"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Collapse demo guide"
+              className="p-1 rounded-md text-spruce-500 hover:text-spruce-800 hover:bg-spruce-100 dark:hover:bg-spruce-800 dark:text-spruce-400 cursor-pointer shrink-0"
+            >
+              <ChevronDown className="size-4" />
+            </button>
+          </div>
+
+          {isWakingCloud && (
+            <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 font-medium animate-pulse">
+              Waking up cloud sandbox...
+            </div>
+          )}
+
+          {/* Segmented Tab Bar */}
+          <div
+            role="tablist"
+            aria-label="Demo guide sections"
+            className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-spruce-100 dark:bg-spruce-800"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "roles"}
+              onClick={() => setActiveTab("roles")}
+              className={`py-1 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                activeTab === "roles"
+                  ? "bg-white dark:bg-spruce-950 text-spruce-900 dark:text-white shadow-xs"
+                  : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200"
+              }`}
+            >
+              Switch Role
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "simulate"}
+              onClick={() => setActiveTab("simulate")}
+              className={`py-1 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                activeTab === "simulate"
+                  ? "bg-white dark:bg-spruce-950 text-spruce-900 dark:text-white shadow-xs"
+                  : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200"
+              }`}
+            >
+              Simulate
+            </button>
+          </div>
+
+          {activeTab === "roles" ? (
+            <div className="space-y-3">
+              {/* 2x2 Role Picker */}
+              <div className="grid grid-cols-2 gap-1.5">
+                {DEMO_PERSONAS.map((persona) => {
+                  const isCurrent =
+                    user?.email?.toLowerCase() === persona.email.toLowerCase();
+                  const isLoading = switchingEmail === persona.email;
+                  return (
+                    <button
+                      key={persona.email}
+                      type="button"
+                      disabled={isDemoBusy || isCurrent}
+                      onClick={() => {
+                        if (isDemoBusy || isCurrent) return;
+                        setIsOpen(false);
+                        void switchPersona(persona.email);
+                      }}
+                      className={`flex flex-col items-start gap-0.5 p-2 rounded-lg border text-left transition-all cursor-pointer disabled:cursor-not-allowed ${
+                        isCurrent
+                          ? "border-spruce-600 bg-spruce-100/80 dark:border-spruce-400 dark:bg-spruce-800/80 shadow-xs"
+                          : "border-spruce-200 dark:border-spruce-800 hover:bg-spruce-50 dark:hover:bg-spruce-800/40 disabled:opacity-60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full gap-1">
+                        <span className="text-[11px] font-bold text-spruce-900 dark:text-white truncate">
+                          {persona.name}
+                        </span>
+                        {isLoading && (
+                          <Loader2 className="size-3 animate-spin shrink-0" />
+                        )}
+                      </div>
+                      <span className="text-[10px] text-spruce-500 dark:text-spruce-400 truncate w-full">
+                        {persona.roleLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Page Hints */}
+              <div className="rounded-xl bg-spruce-50/80 dark:bg-spruce-950/60 border border-spruce-200/70 dark:border-spruce-800 p-2.5 space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-spruce-500 dark:text-spruce-400">
+                  Try on this page
+                </p>
+                <ul className="space-y-1 text-[11px] text-spruce-600 dark:text-spruce-300">
+                  {hints.map((hint) => (
+                    <li
+                      key={hint}
+                      className="flex items-start gap-1.5 leading-snug"
+                    >
+                      <span className="size-1 rounded-full bg-spruce-500 mt-1.5 shrink-0" />
+                      <span>{hint}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : isStaff ? (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isDemoBusy}
+                  onClick={() => handleSimulate("AGENT_COLLISION")}
+                  className="h-auto py-1.5 px-2 text-[11px] justify-start gap-1.5 text-left"
+                >
+                  {runningSim === "AGENT_COLLISION" ? (
+                    <Loader2 className="size-3 animate-spin shrink-0" />
+                  ) : (
+                    <AlertTriangle className="size-3 text-amber-500 shrink-0" />
+                  )}
+                  <span className="truncate">Agent Collision</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isDemoBusy}
+                  onClick={() => handleSimulate("URGENT_TICKET")}
+                  className="h-auto py-1.5 px-2 text-[11px] justify-start gap-1.5 text-left"
+                >
+                  {runningSim === "URGENT_TICKET" ? (
+                    <Loader2 className="size-3 animate-spin shrink-0" />
+                  ) : (
+                    <Zap className="size-3 text-rose-500 shrink-0" />
+                  )}
+                  <span className="truncate">Urgent Ticket</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isDemoBusy}
+                  onClick={() => handleSimulate("SLA_SWEEP")}
+                  className="h-auto py-1.5 px-2 text-[11px] justify-start gap-1.5 text-left"
+                >
+                  {runningSim === "SLA_SWEEP" ? (
+                    <Loader2 className="size-3 animate-spin shrink-0" />
+                  ) : (
+                    <ShieldAlert className="size-3 text-sky-500 shrink-0" />
+                  )}
+                  <span className="truncate">SLA Sweep</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isDemoBusy}
+                  onClick={() => handleSimulate("EMAIL_SUPPRESSED")}
+                  className="h-auto py-1.5 px-2 text-[11px] justify-start gap-1.5 text-left"
+                >
+                  {runningSim === "EMAIL_SUPPRESSED" ? (
+                    <Loader2 className="size-3 animate-spin shrink-0" />
+                  ) : (
+                    <MailX className="size-3 text-orange-500 shrink-0" />
+                  )}
+                  <span className="truncate">Bounce Guard</span>
+                </Button>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isDemoBusy}
+                onClick={() => handleSimulate("RESET_DEMO")}
+                className="w-full h-7 text-[11px] justify-center gap-1.5 border-dashed border-spruce-300 dark:border-spruce-700"
+              >
+                {runningSim === "RESET_DEMO" ? (
+                  <Loader2 className="size-3 animate-spin" />
+                ) : (
+                  <RotateCcw className="size-3" />
+                )}
+                <span>Reset Demo Data</span>
+              </Button>
+
+              {user?.role === "ADMIN" && (
+                <div className="text-right pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push("/admin?tab=logs&logTab=worker")
+                    }
+                    className="text-[11px] font-semibold text-spruce-600 dark:text-spruce-300 hover:underline cursor-pointer"
+                  >
+                    Open Telemetry →
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-2.5 rounded-xl bg-spruce-50 dark:bg-spruce-950/60 border border-spruce-200/70 dark:border-spruce-800 space-y-2">
+              <p className="text-[11px] text-spruce-600 dark:text-spruce-400 leading-snug">
+                Switch to an engineer or admin role to trigger live ops events.
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isDemoBusy}
+                  onClick={() => {
+                    if (isDemoBusy) return;
+                    void switchPersona("agent@ticketsupport.local");
+                  }}
+                  className="h-7 text-[11px]"
+                >
+                  Sam Chen (Agent)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isDemoBusy}
+                  onClick={() => {
+                    if (isDemoBusy) return;
+                    void switchPersona("admin@ticketsupport.local");
+                  }}
+                  className="h-7 text-[11px]"
+                >
+                  Alex Rivera (Admin)
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Collapsed / Trigger Pill */}
+      <button
+        type="button"
+        data-testid="demo-showcase-toggle"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-spruce-900 dark:bg-spruce-100 text-white dark:text-spruce-950 shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-semibold cursor-pointer border border-spruce-700/40 dark:border-spruce-300"
+      >
+        <Sparkles className="size-3.5 text-amber-400 dark:text-amber-600" />
+        <span>Demo Guide</span>
+        {displayFirstName && (
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/15 dark:bg-spruce-900/15">
+            {displayFirstName}
+          </span>
+        )}
+        {isOpen ? (
+          <ChevronDown className="size-3.5 opacity-80" />
+        ) : (
+          <ChevronUp className="size-3.5 opacity-80" />
+        )}
+      </button>
+    </div>
+  );
+}

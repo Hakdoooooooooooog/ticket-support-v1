@@ -23,6 +23,8 @@ interface ToastStoreState {
   clearAll: () => void;
 }
 
+export const MAX_VISIBLE_TOASTS = 3;
+
 const DEDUPE_WINDOW_MS = 2000;
 const recentToasts = new Map<string, number>();
 
@@ -57,8 +59,8 @@ export const useToastStore = create<ToastStoreState>((set) => ({
     };
 
     set((state) => ({
-      // Maximum 5 visible toasts at a time to prevent viewport clutter
-      toasts: [...state.toasts.slice(-4), toast],
+      // Maximum 3 visible toasts at a time to prevent viewport clutter
+      toasts: [...state.toasts.slice(-(MAX_VISIBLE_TOASTS - 1)), toast],
     }));
 
     return id;

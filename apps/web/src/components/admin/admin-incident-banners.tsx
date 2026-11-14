@@ -77,7 +77,14 @@ export function AdminIncidentBanners() {
   useEffect(() => {
     const controller = new AbortController();
     fetchBanners(controller.signal);
-    return () => controller.abort();
+    const handleDemoReset = () => {
+      void fetchBanners();
+    };
+    window.addEventListener("ticketsupport:demo-reset", handleDemoReset);
+    return () => {
+      controller.abort();
+      window.removeEventListener("ticketsupport:demo-reset", handleDemoReset);
+    };
   }, [fetchBanners]);
 
   const handleCreate = async (e: SubmitEvent<HTMLFormElement>) => {

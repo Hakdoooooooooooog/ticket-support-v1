@@ -99,6 +99,7 @@ export interface RegisterFormProps {
   onVerifyInvite: (code: string) => void;
   error: string | null;
   isSubmitting: boolean;
+  isDemoMode?: boolean;
   onSubmit: (values: RegisterFormValues) => void;
   turnstileSiteKey?: string | null;
   turnstileEnabled?: boolean;
@@ -119,6 +120,7 @@ export function RegisterForm({
   onVerifyInvite,
   error,
   isSubmitting,
+  isDemoMode = false,
   onSubmit,
   turnstileSiteKey,
   turnstileEnabled = false,
@@ -169,10 +171,18 @@ export function RegisterForm({
     watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
     watchedEmail.toLowerCase().includes("demo");
 
-  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey);
+  const isFormLocked = isDemoMode || isSubmitting;
+  const requiresTurnstile = Boolean(!isDemoMode && turnstileEnabled && turnstileSiteKey);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form
+      onSubmit={handleSubmit((values) => {
+        if (!isDemoMode) {
+          onSubmit(values);
+        }
+      })}
+    >
+      <fieldset disabled={isFormLocked} className="disabled:opacity-65">
       <CardContent className="space-y-4">
         <AnimatePresence mode="wait">
           {error ? (
@@ -286,8 +296,9 @@ export function RegisterForm({
             />
             <button
               type="button"
+              disabled={isFormLocked}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer disabled:cursor-not-allowed"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -314,8 +325,9 @@ export function RegisterForm({
             />
             <button
               type="button"
+              disabled={isFormLocked}
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer disabled:cursor-not-allowed"
               aria-label={showConfirmPassword ? "Hide password" : "Show password"}
             >
               {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -333,8 +345,9 @@ export function RegisterForm({
           {!showInviteInput ? (
             <button
               type="button"
+              disabled={isFormLocked}
               onClick={() => setShowInviteInput(true)}
-              className="text-xs text-spruce-600 hover:text-spruce-800 dark:text-spruce-300 dark:hover:text-spruce-100 hover:underline font-medium transition-colors cursor-pointer"
+              className="text-xs text-spruce-600 hover:text-spruce-800 dark:text-spruce-300 dark:hover:text-spruce-100 hover:underline font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:no-underline"
             >
               Have an IT staff invitation code?
             </button>
@@ -349,12 +362,13 @@ export function RegisterForm({
                 </Label>
                 <button
                   type="button"
+                  disabled={isFormLocked}
                   onClick={() => {
                     setShowInviteInput(false);
                     setValue("inviteCode", "");
                     setInviteInfo(null);
                   }}
-                  className="text-[11px] text-spruce-400 hover:text-spruce-600 dark:text-spruce-400 dark:hover:text-spruce-200 cursor-pointer"
+                  className="text-[11px] text-spruce-400 hover:text-spruce-600 dark:text-spruce-400 dark:hover:text-spruce-200 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
@@ -371,7 +385,7 @@ export function RegisterForm({
                   variant="secondary"
                   size="sm"
                   onClick={() => onVerifyInvite(watchedInviteCode)}
-                  disabled={isVerifyingInvite || !watchedInviteCode.trim()}
+                  disabled={isFormLocked || isVerifyingInvite || !watchedInviteCode.trim()}
                   className="text-xs h-8 shrink-0"
                 >
                   {isVerifyingInvite ? "Checking..." : "Apply"}
@@ -402,7 +416,7 @@ export function RegisterForm({
       </CardContent>
 
       <CardFooter className="flex flex-col gap-4">
-        <Button type="submit" className="w-full h-11" disabled={isSubmitting}>
+        <Button type="submit" className="w-full h-11" disabled={isFormLocked}>
           {isSubmitting ? (
             <div className="flex items-center justify-center gap-2">
               <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-orbit" />
@@ -415,6 +429,7 @@ export function RegisterForm({
           )}
         </Button>
       </CardFooter>
+      </fieldset>
     </form>
   );
 }

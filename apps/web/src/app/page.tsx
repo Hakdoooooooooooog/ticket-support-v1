@@ -13,6 +13,11 @@ import {
 import { VerifyEmailForm } from "@components/auth/verify-email-form";
 import { ForgotPasswordForm } from "@components/auth/forgot-password-form";
 import { DemoAccountsBar } from "@components/auth/demo-accounts-bar";
+import { LandingShowcasePanel } from "@components/demo/landing-showcase-panel";
+import {
+  isDemoModeUiVisible,
+  useApiColdStartWarmup,
+} from "@lib/demo-showcase";
 import {
   authControllerVerifyInvite,
   authControllerLogin,
@@ -38,6 +43,8 @@ function AuthContainer() {
   const searchParams = useSearchParams();
   const urlInviteCode =
     searchParams.get("invite") || searchParams.get("inviteCode") || "";
+  const showDemoUi = isDemoModeUiVisible();
+  useApiColdStartWarmup(showDemoUi);
 
   const {
     user: storedUser,
@@ -148,6 +155,7 @@ function AuthContainer() {
   }
 
   const handleLoginSubmit = async (values: LoginFormValues) => {
+    if (showDemoUi) return;
     setError(null);
     setIsSubmitting(true);
     setEmail(values.email);
@@ -184,6 +192,7 @@ function AuthContainer() {
   };
 
   const handleRegisterSubmit = async (values: RegisterFormValues) => {
+    if (showDemoUi) return;
     setError(null);
     setIsSubmitting(true);
     setEmail(values.email);
@@ -257,19 +266,40 @@ function AuthContainer() {
       <div className="absolute top-4 right-4 z-10">
         <ThemeToggle />
       </div>
-      <div className="max-w-md w-full mx-auto space-y-7 relative z-10">
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-spruce-800 dark:text-spruce-300 bg-spruce-100 dark:bg-spruce-900/90 rounded-full border border-spruce-200 dark:border-spruce-700/80 shadow-sm backdrop-blur-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-spruce-500 dark:spruce-400 animate-pulse" />
-            <span>Support desk</span>
+      <div
+        className={
+          showDemoUi
+            ? "max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center relative z-10"
+            : "max-w-md w-full mx-auto space-y-7 relative z-10"
+        }
+      >
+        {showDemoUi && (
+          <div className="lg:col-span-7">
+            <LandingShowcasePanel />
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-spruce-950 dark:text-white drop-shadow-sm">
-            TicketSupport
-          </h1>
-          <p className="text-sm text-spruce-600 dark:text-spruce-300/90 max-w-sm mx-auto">
-            Sign in to submit support requests or manage the service desk queue.
-          </p>
-        </div>
+        )}
+
+        <div
+          className={
+            showDemoUi
+              ? "lg:col-span-5 max-w-md w-full mx-auto space-y-5"
+              : "space-y-7"
+          }
+        >
+          {!showDemoUi && (
+            <div className="text-center space-y-3">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-spruce-800 dark:text-spruce-300 bg-spruce-100 dark:bg-spruce-900/90 rounded-full border border-spruce-200 dark:border-spruce-700/80 shadow-sm backdrop-blur-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-spruce-500 dark:spruce-400 animate-pulse" />
+                <span>Support desk</span>
+              </div>
+              <h1 className="text-4xl font-extrabold tracking-tight text-spruce-950 dark:text-white drop-shadow-sm">
+                TicketSupport
+              </h1>
+              <p className="text-sm text-spruce-600 dark:text-spruce-300/90 max-w-sm mx-auto">
+                Sign in to submit support requests or manage the service desk queue.
+              </p>
+            </div>
+          )}
 
         <AuthCard
           mode={mode}
@@ -279,6 +309,7 @@ function AuthContainer() {
           }}
           isStaffInvite={inviteInfo?.valid}
           staffRole={inviteInfo?.role}
+          isDemoMode={showDemoUi}
         >
           <AnimatePresence mode="wait">
             {mode === "login" ? (
@@ -294,17 +325,22 @@ function AuthContainer() {
                   initialPassword={password}
                   error={error}
                   isSubmitting={isSubmitting}
+                  isDemoMode={showDemoUi}
                   onSubmit={handleLoginSubmit}
-                  onForgotPassword={() => setMode("forgot-password")}
+                  onForgotPassword={
+                    showDemoUi ? undefined : () => setMode("forgot-password")
+                  }
                   turnstileEnabled={securityConfig?.turnstileEnabled}
                   turnstileSiteKey={securityConfig?.turnstileSiteKey}
                   onTurnstileVerify={(token) => setCfToken(token)}
                   onTurnstileExpire={() => setCfToken(null)}
                 >
-                  <DemoAccountsBar
-                    onSelectAccount={handleSelectDevAccount}
-                    disabled={isSubmitting}
-                  />
+                  {!showDemoUi && (
+                    <DemoAccountsBar
+                      onSelectAccount={handleSelectDevAccount}
+                      disabled={isSubmitting}
+                    />
+                  )}
                 </LoginForm>
               </motion.div>
             ) : mode === "register" ? (
@@ -328,6 +364,7 @@ function AuthContainer() {
                   onVerifyInvite={verifyCode}
                   error={error}
                   isSubmitting={isSubmitting}
+                  isDemoMode={showDemoUi}
                   onSubmit={handleRegisterSubmit}
                   turnstileEnabled={securityConfig?.turnstileEnabled}
                   turnstileSiteKey={securityConfig?.turnstileSiteKey}
@@ -381,6 +418,7 @@ function AuthContainer() {
         <p className="text-center font-mono text-[11px] text-spruce-500/80 dark:text-spruce-400/60 pt-2">
           TicketSupport · {APP_VERSION}
         </p>
+        </div>
       </div>
     </main>
   );

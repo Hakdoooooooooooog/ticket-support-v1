@@ -134,10 +134,10 @@ export function PortalQuickStats() {
       >
         <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
           <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
-            Self-service saved
+            Instant answers
           </p>
           <span className="ts-tag-submitted text-[10px] px-1.5 py-0.5 rounded font-semibold self-start xs:self-auto shrink-0">
-            Deflected
+            Self-resolved
           </span>
         </div>
         <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">

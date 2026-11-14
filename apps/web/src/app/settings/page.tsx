@@ -33,11 +33,12 @@ export default function SettingsPage() {
     user,
     isSessionVerified,
     isVerifyingSession,
+    isSwitchingPersona,
     ensureSessionVerified,
     clearSession,
   } = useAuthStore();
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('shortcuts');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
 
   // Verify auth session
   useEffect(() => {
@@ -105,7 +106,12 @@ export default function SettingsPage() {
     }
   };
 
-  if (!user?.fullName || isVerifyingSession || !isSessionVerified) {
+  if (
+    !user?.fullName ||
+    isVerifyingSession ||
+    !isSessionVerified ||
+    isSwitchingPersona
+  ) {
     return <ContextualLoader context="portal-auth" />;
   }
 

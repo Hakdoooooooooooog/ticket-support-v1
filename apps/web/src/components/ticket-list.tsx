@@ -297,7 +297,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
                 }`}
               />
               <span suppressHydrationWarning>
-                Updated {formattedLastUpdated} (15s auto-poll)
+                Updated {formattedLastUpdated} • Live sync active
               </span>
             </p>
           )}

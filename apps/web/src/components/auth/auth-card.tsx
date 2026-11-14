@@ -11,6 +11,7 @@ export interface AuthCardProps {
   onModeChange: (mode: AuthMode) => void;
   isStaffInvite?: boolean;
   staffRole?: "ADMIN" | "AGENT";
+  isDemoMode?: boolean;
   children: ReactNode;
 }
 
@@ -19,6 +20,7 @@ export function AuthCard({
   onModeChange,
   isStaffInvite,
   staffRole,
+  isDemoMode = false,
   children,
 }: AuthCardProps) {
   const isAuthTab = mode === "login" || mode === "register";
@@ -99,6 +101,19 @@ export function AuthCard({
                   : "Follow the steps to regain access to your account."}
           </CardDescription>
         </div>
+
+        {isDemoMode && (
+          <div
+            data-testid="demo-auth-locked-banner"
+            className="flex items-start gap-2 rounded-xl border border-amber-200/80 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/40 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200"
+          >
+            <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="leading-snug">
+              <span className="font-semibold">Demo Sandbox · Read-Only Preview:</span>{" "}
+              Manual sign-in and registration are disabled. Launch any role on the left with 1 click.
+            </div>
+          </div>
+        )}
       </CardHeader>
 
       {children}

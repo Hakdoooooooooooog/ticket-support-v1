@@ -28,7 +28,9 @@ import {
   RotateCcw,
   Share2,
   Info,
+  Lock,
 } from "lucide-react";
+import { isDemoModeUiVisible } from "@lib/demo-showcase";
 import {
   useSettingsControllerGetOperationalSettings,
   useSettingsControllerUpdateOperationalSettings,
@@ -109,6 +111,7 @@ const testEmailSchema = z.object({
 type TestEmailFormValues = z.infer<typeof testEmailSchema>;
 
 export function AdminOperationalSettings() {
+  const isDemoMode = isDemoModeUiVisible();
   const queryClient = useQueryClient();
   const { data: rawSettings, isLoading } =
     useSettingsControllerGetOperationalSettings();
@@ -333,40 +336,42 @@ export function AdminOperationalSettings() {
     setFeedback(null);
 
     const trimmedWebhook = (data.discordWebhookUrl || "").trim();
-    if (data.discordEnabled && !trimmedWebhook && !hasDiscordWebhookUrl) {
-      const msg =
-        "Discord webhook URL is required before enabling Discord integration.";
-      setFeedback({ type: "error", message: msg });
-      toast.error(msg);
-      return;
-    }
-    if (
-      data.discordEnabled &&
-      trimmedWebhook &&
-      !trimmedWebhook.startsWith("https://discord.com/api/webhooks/") &&
-      !trimmedWebhook.startsWith("https://discordapp.com/api/webhooks/")
-    ) {
-      const msg =
-        "Discord webhook URL must start with https://discord.com/api/webhooks/";
-      setFeedback({ type: "error", message: msg });
-      toast.error(msg);
-      return;
-    }
-
     const trimmedSiteKey = (data.turnstileSiteKey || "").trim();
     const trimmedSecretKey = (data.turnstileSecretKey || "").trim();
 
-    if (
-      data.turnstileEnabled &&
-      !trimmedSiteKey &&
-      !hasTurnstileSecretKey &&
-      !trimmedSecretKey
-    ) {
-      const msg =
-        "Both Turnstile Site Key and Secret Key must be configured before enabling protection.";
-      setFeedback({ type: "error", message: msg });
-      toast.error(msg);
-      return;
+    if (!isDemoMode) {
+      if (data.discordEnabled && !trimmedWebhook && !hasDiscordWebhookUrl) {
+        const msg =
+          "Discord webhook URL is required before enabling Discord integration.";
+        setFeedback({ type: "error", message: msg });
+        toast.error(msg);
+        return;
+      }
+      if (
+        data.discordEnabled &&
+        trimmedWebhook &&
+        !trimmedWebhook.startsWith("https://discord.com/api/webhooks/") &&
+        !trimmedWebhook.startsWith("https://discordapp.com/api/webhooks/")
+      ) {
+        const msg =
+          "Discord webhook URL must start with https://discord.com/api/webhooks/";
+        setFeedback({ type: "error", message: msg });
+        toast.error(msg);
+        return;
+      }
+
+      if (
+        data.turnstileEnabled &&
+        !trimmedSiteKey &&
+        !hasTurnstileSecretKey &&
+        !trimmedSecretKey
+      ) {
+        const msg =
+          "Both Turnstile Site Key and Secret Key must be configured before enabling protection.";
+        setFeedback({ type: "error", message: msg });
+        toast.error(msg);
+        return;
+      }
     }
 
     try {
@@ -375,38 +380,43 @@ export function AdminOperationalSettings() {
         autoAssignEnabled: data.autoAssignEnabled,
         offHoursSlaDeferralEnabled: data.offHoursSlaDeferralEnabled,
         autoEscalateOnBreachEnabled: data.autoEscalateOnBreachEnabled,
-        discordEnabled: data.discordEnabled,
-        ...(trimmedWebhook ? { discordWebhookUrl: trimmedWebhook } : {}),
-        discordChannelId: (data.discordChannelId || "").trim() || null,
-        discordRedactPii: data.discordRedactPii,
-        turnstileEnabled: data.turnstileEnabled,
-        turnstileSiteKey: trimmedSiteKey || null,
-        smtpEnabled: data.smtpEnabled,
-        emailProvider: data.emailProvider,
-        smtpHost: (data.smtpHost || "").trim() || null,
-        smtpPort: Number(data.smtpPort) || 587,
-        smtpUser: (data.smtpUser || "").trim() || null,
-        smtpFrom: (data.smtpFrom || "").trim() || null,
-        sendgridVerifyTemplateId:
-          (data.sendgridVerifyTemplateId || "").trim() || null,
-        sendgridResetTemplateId:
-          (data.sendgridResetTemplateId || "").trim() || null,
-        sendgridInviteTemplateId:
-          (data.sendgridInviteTemplateId || "").trim() || null,
         emailTemplates: data.emailTemplates || null,
       };
 
-      // Write-only preservation: only send secrets if explicitly modified
-      if (trimmedSecretKey) {
-        payload.turnstileSecretKey = trimmedSecretKey;
-      }
-      const trimmedSmtpPass = (data.smtpPass || "").trim();
-      if (trimmedSmtpPass) {
-        payload.smtpPass = trimmedSmtpPass;
-      }
-      const trimmedSendgridApiKey = (data.sendgridApiKey || "").trim();
-      if (trimmedSendgridApiKey) {
-        payload.sendgridApiKey = trimmedSendgridApiKey;
+      if (!isDemoMode) {
+        payload.discordEnabled = data.discordEnabled;
+        if (trimmedWebhook) {
+          payload.discordWebhookUrl = trimmedWebhook;
+        }
+        payload.discordChannelId = (data.discordChannelId || "").trim() || null;
+        payload.discordRedactPii = data.discordRedactPii;
+        payload.turnstileEnabled = data.turnstileEnabled;
+        payload.turnstileSiteKey = trimmedSiteKey || null;
+        payload.smtpEnabled = data.smtpEnabled;
+        payload.emailProvider = data.emailProvider;
+        payload.smtpHost = (data.smtpHost || "").trim() || null;
+        payload.smtpPort = Number(data.smtpPort) || 587;
+        payload.smtpUser = (data.smtpUser || "").trim() || null;
+        payload.smtpFrom = (data.smtpFrom || "").trim() || null;
+        payload.sendgridVerifyTemplateId =
+          (data.sendgridVerifyTemplateId || "").trim() || null;
+        payload.sendgridResetTemplateId =
+          (data.sendgridResetTemplateId || "").trim() || null;
+        payload.sendgridInviteTemplateId =
+          (data.sendgridInviteTemplateId || "").trim() || null;
+
+        // Write-only preservation: only send secrets if explicitly modified
+        if (trimmedSecretKey) {
+          payload.turnstileSecretKey = trimmedSecretKey;
+        }
+        const trimmedSmtpPass = (data.smtpPass || "").trim();
+        if (trimmedSmtpPass) {
+          payload.smtpPass = trimmedSmtpPass;
+        }
+        const trimmedSendgridApiKey = (data.sendgridApiKey || "").trim();
+        if (trimmedSendgridApiKey) {
+          payload.sendgridApiKey = trimmedSendgridApiKey;
+        }
       }
 
       await updateSettingsMutation.mutateAsync({
@@ -856,6 +866,25 @@ export function AdminOperationalSettings() {
             activeCategoryTab === "integrations" ? "space-y-6" : "hidden"
           }
         >
+          {isDemoMode && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-3 text-amber-950 dark:text-amber-200"
+            >
+              <div className="size-8 rounded-lg bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center shrink-0">
+                <Lock className="size-4 text-amber-700 dark:text-amber-300" />
+              </div>
+              <div className="space-y-0.5">
+                <h3 className="text-xs font-bold">
+                  Demo Sandbox &middot; External Integration Credentials Locked
+                </h3>
+                <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                  Turnstile, Outbound SMTP, and Discord webhook credentials are read-only and masked in Demo Mode so visitors cannot alter mail relays or lock out the showcase. Operational routing rules and email templates remain interactive.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Section 1: Cloudflare Turnstile Bot Protection */}
           <Card
             className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
@@ -870,14 +899,26 @@ export function AdminOperationalSettings() {
                   <ShieldCheck className="size-4 text-spruce-600 dark:text-spruce-300" />
                   Cloudflare Turnstile Bot Protection
                 </CardTitle>
-                {isTurnstileDirty && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                    Modified
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {isDemoMode && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                      <Lock className="size-2.5" />
+                      Read-Only
+                    </span>
+                  )}
+                  {isTurnstileDirty && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      Modified
+                    </span>
+                  )}
+                </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
+              <fieldset
+                disabled={isDemoMode}
+                className={`space-y-4 ${isDemoMode ? "opacity-75 [&_input]:cursor-not-allowed [&_label]:cursor-not-allowed" : ""}`}
+              >
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-0.5">
                   <Label
@@ -961,6 +1002,7 @@ export function AdminOperationalSettings() {
                   )}
                 </div>
               </div>
+              </fieldset>
             </CardContent>
           </Card>
 
@@ -978,6 +1020,12 @@ export function AdminOperationalSettings() {
                   <Mail className="size-4 text-spruce-600 dark:text-spruce-300" />
                   Outbound SMTP &amp; Email Delivery
                 </CardTitle>
+                {isDemoMode && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                    <Lock className="size-2.5" />
+                    Read-Only
+                  </span>
+                )}
                 {isSmtpDirty && (
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                     Modified
@@ -989,6 +1037,12 @@ export function AdminOperationalSettings() {
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isDemoMode}
+                title={
+                  isDemoMode
+                    ? "Outbound test emails are disabled in Demo Mode"
+                    : undefined
+                }
                 onClick={() => setIsTestEmailOpen(!isTestEmailOpen)}
                 className="text-xs h-7 px-2.5 flex items-center gap-1.5"
               >
@@ -997,6 +1051,10 @@ export function AdminOperationalSettings() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
+              <fieldset
+                disabled={isDemoMode}
+                className={`space-y-4 ${isDemoMode ? "opacity-75 [&_input]:cursor-not-allowed [&_button]:cursor-not-allowed [&_select]:cursor-not-allowed [&_label]:cursor-not-allowed" : ""}`}
+              >
               {/* Outbound SMTP Master Toggle */}
               <div className="flex items-start justify-between gap-4 p-3 rounded-xl bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/80 dark:border-spruce-800">
                 <div className="space-y-0.5">
@@ -1408,6 +1466,7 @@ export function AdminOperationalSettings() {
                   </div>
                 </div>
               )}
+              </fieldset>
             </CardContent>
           </Card>
 
@@ -1426,6 +1485,12 @@ export function AdminOperationalSettings() {
                   Discord Webhook Alerts &amp; Dispatch
                 </CardTitle>
                 <div className="flex items-center gap-2">
+                  {isDemoMode && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                      <Lock className="size-2.5" />
+                      Read-Only
+                    </span>
+                  )}
                   {isDiscordEnabled && (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                       Active
@@ -1440,6 +1505,10 @@ export function AdminOperationalSettings() {
               </div>
             </CardHeader>
             <CardContent className="space-y-5">
+              <fieldset
+                disabled={isDemoMode}
+                className={`space-y-5 ${isDemoMode ? "opacity-75 [&_input]:cursor-not-allowed [&_button]:cursor-not-allowed [&_label]:cursor-not-allowed" : ""}`}
+              >
               <div className="rounded-lg p-3 bg-spruce-50 dark:bg-spruce-900/50 border border-spruce-200 dark:border-spruce-800 text-spruce-700 dark:text-spruce-300 text-xs flex items-start gap-2">
                 <Info className="size-4 shrink-0 text-spruce-600 dark:text-spruce-400 mt-0.5" />
                 <p className="text-[11px] leading-relaxed">
@@ -1561,6 +1630,7 @@ export function AdminOperationalSettings() {
                   className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
                 />
               </div>
+              </fieldset>
             </CardContent>
           </Card>
         </div>
