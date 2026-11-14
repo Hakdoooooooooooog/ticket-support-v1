@@ -15,6 +15,7 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - REDIS_URL=${REDIS_URL}
       - JWT_SECRET=${JWT_SECRET}
+      - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}
       - CORS_ORIGIN=${CORS_ORIGIN:-https://ticketsupport.netlify.app}
       - FRONTEND_URL=${FRONTEND_URL:-https://ticketsupport.netlify.app}
       - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}

@@ -45,6 +45,8 @@ describe('SettingsService', () => {
 
   beforeEach(() => {
     process.env.JWT_SECRET ||= 'test-jwt-secret-key-min-32-chars-for-unit-tests';
+    process.env.SETTINGS_ENCRYPTION_KEY ||=
+      'test-settings-encryption-key-min-32-chars-for-unit-tests';
 
     prisma = {
       systemSettings: {
@@ -836,6 +838,36 @@ describe('SettingsService', () => {
       expect(pub.discordWebhookUrlPreview).toBe(
         'https://discord.com/api/webhooks/123456789012345678/••••••••••••',
       );
+    });
+
+    it('requires mandatory SETTINGS_ENCRYPTION_KEY (>=32 chars) with no fallback to JWT_SECRET or NEXT_PUBLIC_ATTACHMENT_KEY', () => {
+      const originalKey = process.env.SETTINGS_ENCRYPTION_KEY;
+      const originalJwt = process.env.JWT_SECRET;
+      const originalAttach = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+
+      try {
+        process.env.JWT_SECRET = 'fallback-jwt-secret-should-not-be-used-32chars';
+        process.env.NEXT_PUBLIC_ATTACHMENT_KEY = 'fallback-attach-key-should-not-be-used-32';
+
+        delete process.env.SETTINGS_ENCRYPTION_KEY;
+        expect(() => encryptSettingSecret('secret-value')).toThrow(
+          'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
+        );
+
+        process.env.SETTINGS_ENCRYPTION_KEY = 'too-short-key';
+        expect(() => encryptSettingSecret('secret-value')).toThrow(
+          'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
+        );
+      } finally {
+        if (originalKey === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY;
+        else process.env.SETTINGS_ENCRYPTION_KEY = originalKey;
+
+        if (originalJwt === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = originalJwt;
+
+        if (originalAttach === undefined) delete process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+        else process.env.NEXT_PUBLIC_ATTACHMENT_KEY = originalAttach;
+      }
     });
   });
 });

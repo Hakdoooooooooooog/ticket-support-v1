@@ -21,6 +21,13 @@ async function bootstrap() {
     throw new Error('JWT_SECRET environment variable is required and must be at least 32 characters');
   }
 
+  const settingsEncryptionKey = process.env.SETTINGS_ENCRYPTION_KEY?.trim();
+  if (!settingsEncryptionKey || settingsEncryptionKey.length < 32) {
+    throw new Error(
+      'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
+    );
+  }
+
   const app = await NestFactory.create(AppModule, new ExpressAdapter() as any);
   app.useWebSocketAdapter(new IoAdapter(app));
 

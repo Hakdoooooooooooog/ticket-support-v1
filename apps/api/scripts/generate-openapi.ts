@@ -8,6 +8,9 @@ import * as path from 'path';
 
 async function generate() {
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'a-very-long-dummy-jwt-secret-for-openapi-generation-32-chars';
+  process.env.SETTINGS_ENCRYPTION_KEY =
+    process.env.SETTINGS_ENCRYPTION_KEY ||
+    'a-very-long-dummy-settings-encryption-key-for-openapi-32-chars';
   const app = await NestFactory.create(AppModule, new ExpressAdapter() as any, { logger: false });
   const config = new DocumentBuilder()
     .setTitle('TicketSupport API')

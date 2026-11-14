@@ -10,18 +10,15 @@ export const SECRET_SETTING_FIELDS = [
 ] as const;
 
 /**
- * Derives a 256-bit AES key from SETTINGS_ENCRYPTION_KEY (or JWT_SECRET / NEXT_PUBLIC_ATTACHMENT_KEY).
- * Never uses a hardcoded fallback key.
+ * Derives a 256-bit AES key from the mandatory SETTINGS_ENCRYPTION_KEY environment variable.
+ * Never falls back to JWT_SECRET, NEXT_PUBLIC_ATTACHMENT_KEY, or any hardcoded key.
  */
 function deriveSettingsAes256Key(): Buffer {
-  const secret =
-    process.env.SETTINGS_ENCRYPTION_KEY?.trim() ||
-    process.env.JWT_SECRET?.trim() ||
-    process.env.NEXT_PUBLIC_ATTACHMENT_KEY?.trim();
+  const secret = process.env.SETTINGS_ENCRYPTION_KEY?.trim();
 
-  if (!secret) {
+  if (!secret || secret.length < 32) {
     throw new Error(
-      'Missing SETTINGS_ENCRYPTION_KEY or JWT_SECRET configuration for settings encryption',
+      'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
     );
   }
 
