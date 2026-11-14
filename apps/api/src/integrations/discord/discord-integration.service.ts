@@ -473,7 +473,7 @@ export class DiscordIntegrationService {
         res = await doPost(safePayload);
       }
 
-      // Fallback: if thread_name was rejected (400 on standard Text channel or mandatory tags), retry flat
+      // Fallback 1: if thread_name was rejected (400 on standard Text channel or mandatory tags), retry flat
       if (res.status === 400 && safePayload.thread_name) {
         this.logger.warn(
           'Discord rejected thread_name (likely a Text channel or Forum with mandatory tags). Falling back to flat channel message.',
@@ -483,6 +483,24 @@ export class DiscordIntegrationService {
         if (res.ok) {
           const data = await res.json();
           return { ...data, __flatFallback: true };
+        }
+      }
+
+      // Fallback 2: if a Forum channel rejected a flat message without thread_name/thread_id (code 220001), retry with thread_name
+      if (res.status === 400 && !threadId && !safePayload.thread_name) {
+        const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+        if (errText.includes('220001') || errText.toLowerCase().includes('forum channels must have a thread_name')) {
+          const fallbackTitle =
+            typeof (safePayload.embeds as any)?.[0]?.title === 'string'
+              ? (safePayload.embeds as any)[0].title
+              : 'TicketSupport Alert';
+          res = await doPost({
+            ...safePayload,
+            thread_name: this.truncate(fallbackTitle, 100),
+          });
+          if (res.ok) {
+            return await res.json();
+          }
         }
       }
 
@@ -1162,16 +1180,23 @@ export class DiscordIntegrationService {
     const flags =
       !isBreach && this.isRoutinePriority(alert.priority) ? SUPPRESS_NOTIFICATIONS_FLAG : undefined;
 
-    await this.sendWebhookPayload(
-      config.webhookUrl,
-      {
-        username: 'TicketSupport SLA Bot',
-        allowed_mentions: { parse: [] },
-        ...(flags ? { flags } : {}),
-        embeds: [embed],
-      },
-      alert.discordThreadId,
-      options,
-    );
+    const slaPayload: Record<string, unknown> = {
+      username: 'TicketSupport SLA Bot',
+      allowed_mentions: { parse: [] },
+      ...(flags ? { flags } : {}),
+      embeds: [embed],
+    };
+
+    const ticketContext: DiscordTicketContext = {
+      id: alert.ticketId,
+      title: alert.ticketTitle,
+      priority: alert.priority,
+      department: alert.department,
+      status: 'OPEN',
+      discordThreadId: alert.discordThreadId,
+      assigneeName: alert.assigneeName,
+    };
+
+    await this.postToTicketThread(ticketContext, slaPayload, options);
   }
 }
