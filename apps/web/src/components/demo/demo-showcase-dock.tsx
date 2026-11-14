@@ -350,9 +350,10 @@ export function DemoShowcaseDock() {
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={isDemoBusy}
+                disabled={isDemoBusy || user?.role !== "ADMIN"}
                 onClick={() => handleSimulate("RESET_DEMO")}
-                className="w-full h-7 text-[11px] justify-center gap-1.5 border-dashed border-spruce-300 dark:border-spruce-700"
+                className="w-full h-7 text-[11px] justify-center gap-1.5 border-dashed border-spruce-300 dark:border-spruce-700 disabled:opacity-50"
+                title={user?.role !== "ADMIN" ? "Admin only" : undefined}
               >
                 {runningSim === "RESET_DEMO" ? (
                   <Loader2 className="size-3 animate-spin" />
@@ -360,6 +361,11 @@ export function DemoShowcaseDock() {
                   <RotateCcw className="size-3" />
                 )}
                 <span>Reset Demo Data</span>
+                {user?.role !== "ADMIN" && (
+                  <span className="ml-1 text-[9px] font-semibold text-spruce-400 dark:text-spruce-500">
+                    (Admin only)
+                  </span>
+                )}
               </Button>
 
               {user?.role === "ADMIN" && (

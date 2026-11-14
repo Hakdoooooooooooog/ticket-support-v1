@@ -144,6 +144,12 @@ export class CannedResponsesService implements OnModuleInit {
       throw new NotFoundException(`Canned response template with ID ${id} not found`);
     }
 
+    if (isDemoSandboxEnforced() && !existing.createdById) {
+      throw new ForbiddenException(
+        'System baseline canned response templates cannot be modified in Demo Mode.',
+      );
+    }
+
     const updated = await this.prisma.cannedResponse.update({
       where: { id },
       data: {

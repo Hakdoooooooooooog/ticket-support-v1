@@ -47,6 +47,7 @@ import {
 } from './dto/index.js';
 import { AuthMapper } from './mappers/auth.mapper.js';
 import { getJwtSecret, verifyJwtToken as verifyJwtTokenUtil } from './strategies/jwt.strategy.js';
+import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
 
 interface SeedAccountConfig {
   email: string;
@@ -58,6 +59,16 @@ interface SeedAccountConfig {
 
 const OTP_COOLDOWN_SECONDS = 60;
 const OTP_TTL_MINUTES = 15;
+
+export const CANONICAL_DEMO_EMAILS: ReadonlySet<string> = new Set([
+  'admin@ticketsupport.local',
+  'agent@ticketsupport.local',
+  'marco@ticketsupport.local',
+  'elena@ticketsupport.local',
+  'priya@ticketsupport.local',
+  'customer@ticketsupport.local',
+  'david@ticketsupport.local',
+]);
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -209,6 +220,7 @@ export class AuthService implements OnModuleInit {
     if (user?.isDemo === true) return true;
     if (!email) return false;
     const normalized = email.toLowerCase().trim();
+    if (CANONICAL_DEMO_EMAILS.has(normalized)) return true;
     if (normalized.endsWith('@ticketsupport.local')) return true;
 
     const seedAccounts = this.loadLocalSeedAccounts();
@@ -548,6 +560,12 @@ export class AuthService implements OnModuleInit {
     dto: RegisterDto,
     clientIp?: string,
   ): Promise<AuthResponseDto> {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Self-registration is disabled in Demo Mode. Please use the pre-configured showcase personas.',
+      );
+    }
+
     await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'register');
 
     const validatedInput = AuthMapper.toRegisterInput(dto);
@@ -1998,6 +2016,12 @@ export class AuthService implements OnModuleInit {
     dto: CreateInviteDto,
     actor?: { id: string; role: string; email: string },
   ) {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Staff invitations are disabled in Demo Mode. Please use the pre-configured showcase personas.',
+      );
+    }
+
     if (!actor || actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can issue staff invitations');
     }
@@ -2236,6 +2260,12 @@ export class AuthService implements OnModuleInit {
     dto: AdminCreateUserDto,
     actor?: { id: string; role: string; email: string },
   ) {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Staff provisioning is disabled in Demo Mode. Please use the pre-configured showcase personas.',
+      );
+    }
+
     if (actor && actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can directly provision staff accounts');
     }

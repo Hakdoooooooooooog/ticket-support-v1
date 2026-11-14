@@ -52,6 +52,8 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   private readonly ticketViewers = new Map<string, Map<string, TicketViewer>>();
   // Map of userId -> Set<socketId> for fast local presence fallback
   private readonly onlineUsers = new Map<string, Set<string>>();
+  // Map of ticketId -> active synthetic collision timer
+  private readonly collisionTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
     @Optional() private readonly authService?: AuthService,
@@ -290,6 +292,12 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     ticketId: string,
     simulatedViewer?: Partial<TicketViewer>,
   ): { ticketId: string; viewerName: string; ttlSeconds: number } {
+    const existingTimer = this.collisionTimers.get(ticketId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      this.collisionTimers.delete(ticketId);
+    }
+
     const viewerName =
       simulatedViewer?.fullName || 'Marco Santos (Infra Specialist)';
     const syntheticSocketId = `sim-collision-${ticketId}`;
@@ -307,6 +315,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
     const ttlSeconds = 20;
     const timer = setTimeout(() => {
+      this.collisionTimers.delete(ticketId);
       const currentMap = this.ticketViewers.get(ticketId);
       if (currentMap && currentMap.delete(syntheticSocketId)) {
         if (currentMap.size === 0) {
@@ -319,6 +328,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     if (typeof timer.unref === 'function') {
       timer.unref();
     }
+    this.collisionTimers.set(ticketId, timer);
 
     return { ticketId, viewerName, ttlSeconds };
   }
@@ -328,6 +338,11 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    * and broadcasts updated presence to affected ticket rooms.
    */
   clearSimulatedCollisions(): void {
+    for (const timer of this.collisionTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.collisionTimers.clear();
+
     const affectedTickets: string[] = [];
 
     for (const [ticketId, viewersMap] of this.ticketViewers.entries()) {

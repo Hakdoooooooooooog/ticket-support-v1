@@ -846,6 +846,11 @@ export class SettingsService {
       case 'URGENT_TICKET':
         return this.runUrgentTicketSimulation(actor);
       case 'RESET_DEMO':
+        if (actor.role !== 'ADMIN') {
+          throw new ForbiddenException(
+            'Showcase database reset is restricted to administrators.',
+          );
+        }
         return this.runDemoResetSimulation(actor);
     }
   }
@@ -1107,10 +1112,35 @@ export class SettingsService {
       throw new BadRequestException('Showcase seed script was not found on this host');
     }
 
-    await execFileAsync('node', [scriptPath, '--reset-visitors'], {
-      env: process.env,
-      timeout: 60_000,
-    });
+    let acquiredLock = false;
+    if (typeof (this.prisma as any)?.$queryRawUnsafe === 'function') {
+      const lockRes: any = await (this.prisma as any).$queryRawUnsafe(
+        'SELECT pg_try_advisory_lock(849201)',
+      );
+      const acquired =
+        Array.isArray(lockRes) &&
+        lockRes.length > 0 &&
+        Boolean(lockRes[0]?.pg_try_advisory_lock ?? Object.values(lockRes[0] || {})[0]);
+      if (!acquired) {
+        throw new BadRequestException(
+          'A showcase baseline reset is currently running on another instance.',
+        );
+      }
+      acquiredLock = true;
+    }
+
+    try {
+      await execFileAsync('node', [scriptPath, '--reset-visitors'], {
+        env: process.env,
+        timeout: 60_000,
+      });
+    } finally {
+      if (acquiredLock && typeof (this.prisma as any)?.$queryRawUnsafe === 'function') {
+        await (this.prisma as any)
+          .$queryRawUnsafe('SELECT pg_advisory_unlock(849201)')
+          .catch(() => {});
+      }
+    }
   }
 
   private broadcastDemoResetEvents(reason: 'DEMO_RESET' | 'DEMO_SWEEP'): void {
@@ -1307,16 +1337,6 @@ export class SettingsService {
           where: { createdAt: { lt: cutoff } },
         });
         deletedCount += countResult(deletedStaged);
-      }
-
-      if (typeof this.prisma.user?.deleteMany === 'function') {
-        const deletedUsers = await this.prisma.user.deleteMany({
-          where: {
-            isDemo: false,
-            createdAt: { lt: cutoff },
-          },
-        });
-        deletedCount += countResult(deletedUsers);
       }
 
       // Heal missing baseline showcase tickets if sandbox has been idle past TTL

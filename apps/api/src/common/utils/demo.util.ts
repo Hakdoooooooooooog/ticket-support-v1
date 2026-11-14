@@ -2,7 +2,9 @@
  * Returns true when interactive demo login and simulation endpoints are permitted.
  */
 export function isDemoModeEnabled(): boolean {
-  return process.env.DEMO_MODE !== 'false';
+  if (process.env.DEMO_MODE === 'false') return false;
+  if (process.env.DEMO_MODE === 'true') return true;
+  return process.env.NODE_ENV !== 'production';
 }
 
 /**
@@ -111,7 +113,10 @@ export async function enforceDemoTicketFifoCap(
   const overflow = total - maxTickets;
   const oldest = await prisma.ticket
     .findMany({
-      where: { id: { not: keepTicketId } },
+      where: {
+        id: { not: keepTicketId },
+        title: { notIn: Array.from(DEMO_BASELINE_TICKET_TITLES) },
+      },
       orderBy: { createdAt: 'asc' },
       take: overflow,
       select: { id: true },

@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { isValidElement } from 'react';
 
 import { DemoAccountsBar } from '../src/components/auth/demo-accounts-bar';
+import { RegisterForm } from '../src/components/auth/register-form';
+import { useTicketsStore } from '../src/store/tickets.store';
 import {
   DEMO_ACTION_COOLDOWN_MS,
   DEMO_PERSONAS,
@@ -36,6 +38,43 @@ describe('Demo Accounts Showcase Security Guard', () => {
     const element = DemoAccountsBar({ onSelectAccount: () => {} });
     expect(element).not.toBeNull();
     expect(isValidElement(element)).toBe(true);
+  });
+
+  it('isDemoModeUiVisible correctly reflects NEXT_PUBLIC_HIDE_DEMO_MODE environment flag', () => {
+    delete process.env.NEXT_PUBLIC_HIDE_DEMO_MODE;
+    expect(isDemoModeUiVisible()).toBe(true);
+
+    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'false';
+    expect(isDemoModeUiVisible()).toBe(true);
+
+    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'true';
+    expect(isDemoModeUiVisible()).toBe(false);
+  });
+
+  it('resetTicketsStore flushes all cached tickets and attachment memory', () => {
+    useTicketsStore.getState().setTickets([
+      {
+        id: 'ticket-demo-sec-1',
+        ticketNumber: 404,
+        title: 'Confidential Customer Data',
+        status: 'OPEN',
+        priority: 'HIGH',
+        category: 'BILLING',
+        customerName: 'Sensitive User',
+        customerEmail: 'user@domain.com',
+        description: 'Confidential payload',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as any,
+    ]);
+
+    expect(useTicketsStore.getState().tickets.length).toBe(1);
+
+    useTicketsStore.getState().resetTicketsStore();
+
+    expect(useTicketsStore.getState().tickets.length).toBe(0);
+    expect(useTicketsStore.getState().hasLoadedTickets).toBe(false);
+    expect(Object.keys(useTicketsStore.getState().decryptedAttachments).length).toBe(0);
   });
 
   it('never embeds passwords or credential secrets in client-side persona definitions', () => {

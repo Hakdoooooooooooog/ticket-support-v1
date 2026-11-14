@@ -209,6 +209,15 @@ export class KnowledgeBaseService implements OnModuleInit {
       throw new NotFoundException(`Knowledge base article '${id}' not found.`);
     }
 
+    if (
+      isDemoSandboxEnforced() &&
+      INITIAL_KNOWLEDGE_ARTICLES.some((a) => a.slug === existing.slug)
+    ) {
+      throw new ForbiddenException(
+        'Baseline showcase knowledge base articles cannot have their titles or content modified in Demo Mode.',
+      );
+    }
+
     if (actor.role === 'AGENT' && existing.authorId !== actor.id) {
       throw new ForbiddenException('Support agents can only edit their own draft articles.');
     }

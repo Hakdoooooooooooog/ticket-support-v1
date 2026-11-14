@@ -11,6 +11,7 @@ import {
   sanitizeAuthUser,
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
+import { useTicketsStore } from "@store/tickets.store";
 import { toast } from "@store/toast.store";
 
 export interface DemoPersonaMeta {
@@ -222,6 +223,8 @@ export function useSwitchDemoPersona() {
         }
 
         await queryClient.cancelQueries();
+        queryClient.clear();
+        useTicketsStore.getState().resetTicketsStore();
         useAuthStore.getState().setSession({
           accessToken,
           user: sanitized,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { TicketForm } from "@components/forms/ticket-form";
 import { TicketList } from "@components/ticket-list";
 import { AppHeader } from "@components/navigation/app-header";
@@ -23,8 +24,17 @@ import { ArrowRight, BookOpen, Layers } from "lucide-react";
 
 export default function CustomerPortalPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isMounted = useMounted();
-  const { status: realtimeStatus } = useRealtimeEvents();
+  const { tickets, clearTickets, highlightTicket } = useTicketsStore();
+  const { status: realtimeStatus } = useRealtimeEvents({
+    onTicketUpdated: (payload) => {
+      if (payload?.reason === "DEMO_RESET" || payload?.reason === "DEMO_SWEEP") {
+        clearTickets();
+        void queryClient.invalidateQueries();
+      }
+    },
+  });
   const {
     user,
     isSessionVerified,
@@ -33,7 +43,6 @@ export default function CustomerPortalPage() {
     ensureSessionVerified,
     clearSession,
   } = useAuthStore();
-  const { tickets, clearTickets, highlightTicket } = useTicketsStore();
   const { activeTab, setActiveTab } = usePortalStore();
 
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
