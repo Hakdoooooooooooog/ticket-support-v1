@@ -19,6 +19,7 @@ import {
 import { useState, useMemo } from "react";
 import { useDebounce } from "@hooks/use-debounce";
 import { useAuthStore } from "@store/auth.store";
+import { toast } from "@store/toast.store";
 import { CannedResponseModal } from "./canned-response-modal";
 import { Plus, RefreshCw, Sparkles, Lock, ShieldAlert } from "lucide-react";
 import { isDemoModeUiVisible } from "@lib/demo-showcase";
@@ -137,9 +138,11 @@ export function AdminCannedResponses({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["canned-responses"] });
       setDeleteConfirmId(null);
+      toast.success("Canned response template deleted.");
     },
     onError: (err) => {
-      alert(extractApiErrorMessage(err, "Failed to delete template."));
+      setDeleteConfirmId(null);
+      toast.error(extractApiErrorMessage(err, "Failed to delete template."));
     },
   });
 
@@ -300,12 +303,6 @@ export function AdminCannedResponses({
                       <span className="font-bold text-xs text-spruce-900 dark:text-white truncate">
                         {template.label}
                       </span>
-                      {isDemoMode && DEMO_BASELINE_LABELS.has(template.label) && (
-                        <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                          <Lock className="size-2.5" />
-                          Demo Baseline
-                        </span>
-                      )}
                       {template.isSystem ? (
                         <Badge
                           variant="secondary"
@@ -338,49 +335,40 @@ export function AdminCannedResponses({
                       >
                         Edit
                       </Button>
-                      {isDemoMode && DEMO_BASELINE_LABELS.has(template.label) ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled
-                          title="Baseline canned responses are preserved in Demo Mode"
-                          className="h-7 px-2 text-xs opacity-40 cursor-not-allowed"
-                        >
-                          Delete
-                        </Button>
-                      ) : deleteConfirmId === template.id ? (
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            disabled={deleteMutation.isPending}
-                            onClick={() => deleteMutation.mutate(template.id)}
-                            className="h-7 px-2 text-[10px]"
-                          >
-                            Confirm
-                          </Button>
+                      {!template.isSystem && !DEMO_BASELINE_LABELS.has(template.label) && (
+                        deleteConfirmId === template.id ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => deleteMutation.mutate(template.id)}
+                              className="h-7 px-2 text-[10px]"
+                            >
+                              Confirm
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeleteConfirmId(null)}
+                              className="h-7 px-1.5 text-[10px]"
+                            >
+                              ✕
+                            </Button>
+                          </div>
+                        ) : (
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => setDeleteConfirmId(null)}
-                            className="h-7 px-1.5 text-[10px]"
+                            onClick={() => setDeleteConfirmId(template.id)}
+                            className="h-7 px-2 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-500/10"
                           >
-                            ✕
+                            Delete
                           </Button>
-                        </div>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteConfirmId(template.id)}
-                          className="h-7 px-2 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-500/10"
-                        >
-                          Delete
-                        </Button>
+                        )
                       )}
                     </div>
                   )}

@@ -152,30 +152,18 @@ export function AdminTeamManagement({
           size="sm"
           variant={subtab === "INVITE" ? "default" : "outline"}
           onClick={() => onSelectSubtab("INVITE")}
-          className="text-xs h-8 flex items-center gap-1.5"
+          className="text-xs h-8"
         >
-          <span>Staff invitations ({invites.length})</span>
-          {isDemoMode && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-              <Lock className="size-2.5" />
-              Locked
-            </span>
-          )}
+          Staff invitations ({invites.length})
         </Button>
         <Button
           type="button"
           size="sm"
           variant={subtab === "PROVISION" ? "default" : "outline"}
           onClick={() => onSelectSubtab("PROVISION")}
-          className="text-xs h-8 flex items-center gap-1.5"
+          className="text-xs h-8"
         >
-          <span>Direct account provisioning</span>
-          {isDemoMode && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-              <Lock className="size-2.5" />
-              Locked
-            </span>
-          )}
+          Direct account provisioning
         </Button>
       </div>
 
@@ -270,21 +258,13 @@ export function AdminTeamManagement({
       {subtab === "INVITE" && (
         <div className="space-y-6">
           <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <div>
-                <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
-                  Generate staff invitation link &amp; email
-                </CardTitle>
-                <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed mt-1">
-                  Generate a secure invitation code and automatically dispatch an invitation email.
-                </p>
-              </div>
-              {isDemoMode && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                  <Lock className="size-2.5" />
-                  Read-Only
-                </span>
-              )}
+            <CardHeader>
+              <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
+                Generate staff invitation link &amp; email
+              </CardTitle>
+              <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed mt-1">
+                Generate a secure invitation code and automatically dispatch an invitation email.
+              </p>
             </CardHeader>
             <CardContent className="space-y-4">
               {isDemoMode && (
@@ -527,22 +507,14 @@ export function AdminTeamManagement({
 
       {subtab === "PROVISION" && (
         <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm max-w-xl">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div>
-              <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
-                Directly provision staff account
-              </CardTitle>
-              <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed mt-1">
-                Create an IT Support Engineer or Administrator account immediately
-                with an initial password.
-              </p>
-            </div>
-            {isDemoMode && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                <Lock className="size-2.5" />
-                Read-Only
-              </span>
-            )}
+          <CardHeader>
+            <CardTitle className="text-base font-bold text-spruce-950 dark:text-white">
+              Directly provision staff account
+            </CardTitle>
+            <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed mt-1">
+              Create an IT Support Engineer or Administrator account immediately
+              with an initial password.
+            </p>
           </CardHeader>
           <CardContent className="space-y-4">
             {isDemoMode && (

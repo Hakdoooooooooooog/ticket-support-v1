@@ -12,7 +12,7 @@ import {
   TicketCardHeader,
   getTicketCardBorderClasses,
 } from "./ticket-card-header";
-import { Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
+import { useState, Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export interface TicketCardProps {
@@ -112,6 +112,7 @@ export function TicketCard({
   const isLoadingTicketImg = Boolean(loadingAttachmentKeys[ticketAttachmentKey]);
   const isTicketImgHidden = Boolean(hiddenAttachmentKeys[ticketAttachmentKey]);
   const commentCount = ticket.comments?.length || 0;
+  const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
 
   return (
     <Card
@@ -225,19 +226,41 @@ export function TicketCard({
                   <span className="text-spruce-600 dark:text-spruce-400">
                     Waiting for support engineer assignment.
                   </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (confirm("Are you sure you want to cancel this ticket?")) {
-                        onCancelTicket(ticket.id);
-                      }
-                    }}
-                    className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/60"
-                  >
-                    Cancel ticket
-                  </Button>
+                  {isConfirmingCancel ? (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => {
+                          setIsConfirmingCancel(false);
+                          onCancelTicket(ticket.id);
+                        }}
+                        className="h-7 text-xs px-2"
+                      >
+                        Confirm
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setIsConfirmingCancel(false)}
+                        className="h-7 text-xs px-1.5"
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsConfirmingCancel(true)}
+                      className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/60"
+                    >
+                      Cancel ticket
+                    </Button>
+                  )}
                 </div>
               )}
 

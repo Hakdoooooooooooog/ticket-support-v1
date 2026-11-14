@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { formatEnumLabel, formatTicketDateTime } from "@lib/helpers";
+import { toast } from "@store/toast.store";
 
 export interface AdminIncidentBanner {
   id: string;
@@ -56,6 +57,7 @@ export function AdminIncidentBanners() {
   const [severity, setSeverity] = useState<"INFO" | "WARNING" | "CRITICAL">("WARNING");
   const [affectedServicesInput, setAffectedServicesInput] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const fetchBanners = useCallback(async (signal?: AbortSignal) => {
     const activeSignal = signal instanceof AbortSignal ? signal : undefined;
@@ -136,13 +138,16 @@ export function AdminIncidentBanners() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to permanently delete this outage banner?"))
-      return;
     try {
       await incidentBannersControllerDelete(id);
       await fetchBanners();
+      setDeleteConfirmId(null);
+      toast.success("Outage banner deleted.");
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to delete banner");
+      const msg = err?.response?.data?.message || "Failed to delete banner";
+      setError(msg);
+      toast.error(msg);
+      setDeleteConfirmId(null);
     }
   };
 
@@ -408,15 +413,6 @@ export function AdminIncidentBanners() {
                         {banner.isActive ? "Broadcasting live" : "Inactive"}
                       </span>
 
-                      {isDemoMode &&
-                        banner.title ===
-                          "Elevated latency on EU-West Webhook Delivery Cluster" && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                            <Lock className="size-2.5" />
-                            Demo Baseline
-                          </span>
-                        )}
-
                       <h3 className="font-semibold text-sm sm:text-base text-spruce-950 dark:text-white">
                         {banner.title}
                       </h3>
@@ -458,27 +454,39 @@ export function AdminIncidentBanners() {
                       <Power className="size-3.5" />
                       {banner.isActive ? "Pause" : "Broadcast"}
                     </Button>
-                    {isDemoMode &&
-                    banner.title ===
-                      "Elevated latency on EU-West Webhook Delivery Cluster" ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled
-                        title="Baseline outage banner is protected in Demo Mode"
-                        className="text-xs h-8 opacity-40 cursor-not-allowed"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(banner.id)}
-                        className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
+                    {banner.title !==
+                      "Elevated latency on EU-West Webhook Delivery Cluster" && (
+                      deleteConfirmId === banner.id ? (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDelete(banner.id)}
+                            className="text-xs h-8 px-2"
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteConfirmId(null)}
+                            className="text-xs h-8 px-1.5"
+                          >
+                            ✕
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteConfirmId(banner.id)}
+                          className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      )
                     )}
                   </div>
                 </div>

@@ -21,13 +21,11 @@ import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, BookOpen, Layers } from "lucide-react";
-import { isDemoModeUiVisible } from "@lib/demo-showcase";
 
 export default function CustomerPortalPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isMounted = useMounted();
-  const isDemoMode = isDemoModeUiVisible();
   const { tickets, clearTickets, highlightTicket } = useTicketsStore();
   const { status: realtimeStatus } = useRealtimeEvents({
     onTicketUpdated: (payload) => {
@@ -157,14 +155,8 @@ export default function CustomerPortalPage() {
         <div className="max-w-7xl mx-auto space-y-5 sm:space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="space-y-1">
-              <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-spruce-950 dark:text-white flex items-center flex-wrap gap-2.5">
-                <span>Customer support portal</span>
-                {isDemoMode && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100/90 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/80">
-                    <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
-                    Demo Showcase
-                  </span>
-                )}
+              <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-spruce-950 dark:text-white">
+                Customer support portal
               </h1>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300">
                 Welcome back,{" "}

@@ -48,6 +48,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
   const [bodyMode, setBodyMode] = useState<"write" | "preview">("write");
   const [actionError, setActionError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   // Form states
   const [title, setTitle] = useState("");
@@ -151,9 +152,11 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["kb-admin-articles"] });
       queryClient.invalidateQueries({ queryKey: ["kb-stats"] });
+      setDeleteConfirmId(null);
       showSuccess("Article deleted permanently.");
     },
     onError: (err) => {
+      setDeleteConfirmId(null);
       setActionError(extractApiErrorMessage(err, "Failed to delete article."));
     },
   });
@@ -444,12 +447,6 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
                         • {art.category}
                       </span>
                     )}
-                    {isDemoMode && DEMO_BASELINE_KB_TITLES.has(art.title) && (
-                      <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                        <Lock className="size-2.5" />
-                        Demo Baseline
-                      </span>
-                    )}
                   </div>
 
                   <h3 className="text-base font-bold text-spruce-950 dark:text-white truncate">
@@ -526,36 +523,41 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
                         </Button>
                       )}
 
-                      {isDemoMode && DEMO_BASELINE_KB_TITLES.has(art.title) ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled
-                          title="Baseline guides cannot be deleted in Demo Mode"
-                          className="h-8 text-xs opacity-40 cursor-not-allowed"
-                        >
-                          Delete
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={deleteMutation.isPending}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                `Are you sure you want to delete "${art.title}" permanently?`,
-                              )
-                            ) {
-                              deleteMutation.mutate(art.id);
-                            }
-                          }}
-                          className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
-                        >
-                          Delete
-                        </Button>
+                      {!DEMO_BASELINE_KB_TITLES.has(art.title) && (
+                        deleteConfirmId === art.id ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => deleteMutation.mutate(art.id)}
+                              className="h-8 text-xs px-2"
+                            >
+                              Confirm
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeleteConfirmId(null)}
+                              className="h-8 text-xs px-1.5"
+                            >
+                              ✕
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => setDeleteConfirmId(art.id)}
+                            className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+                          >
+                            Delete
+                          </Button>
+                        )
                       )}
                     </>
                   )}
