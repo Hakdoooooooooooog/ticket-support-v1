@@ -77,6 +77,7 @@ import { GlobalIncidentBanner } from "@components/incident-banner";
 import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useEmailDeliveryLogs, useRetryAllFailedEmails } from "@lib/email-delivery-api";
+import { isDemoModeUiVisible } from "@lib/demo-showcase";
 import { Mail, RefreshCw, Loader2 } from "lucide-react";
 
 const TAB_PARAM_TO_SECTION: Record<string, AdminSection> = {
@@ -119,6 +120,7 @@ const AGENT_RESTRICTED_SECTIONS = new Set<AdminSection>([
 ]);
 
 function AdminDashboardContent() {
+  const isDemoMode = isDemoModeUiVisible();
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -1252,27 +1254,35 @@ function AdminDashboardContent() {
           {/* Main Top Header */}
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-spruce-200 dark:border-spruce-800 pb-5">
             <div className="min-w-0 flex-1">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-spruce-900 dark:text-white">
-                {activeSection === "DASHBOARD" && "IT Service Desk Queue"}
-                {activeSection === "ALL_TICKETS" && "All Customer Tickets"}
-                {activeSection === "ASSIGNED_TICKETS" &&
-                  "Assigned Incidents Queue"}
-                {activeSection === "CANNED_RESPONSES" &&
-                  "Canned Responses & Templates"}
-                {activeSection === "TEAM_MANAGEMENT" &&
-                  "IT Support Team & Staff Invitations"}
-                {activeSection === "REPORTS" &&
-                  "Reports & CSAT Analytics Studio"}
-                {activeSection === "KNOWLEDGE_BASE" &&
-                  "Knowledge Base & Troubleshooting Guides"}
-                {activeSection === "INCIDENT_BANNERS" &&
-                  "Platform Outage & Maintenance Alerts"}
-                {activeSection === "AUDIT_LOGS" &&
-                  "System & Audit Logs Hub"}
-                {activeSection === "SLA_POLICIES" &&
-                  "Service Level Agreement (SLA) Policies"}
-                {activeSection === "SETTINGS" &&
-                  "Operational System Settings"}
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-spruce-900 dark:text-white flex items-center flex-wrap gap-2.5">
+                <span>
+                  {activeSection === "DASHBOARD" && "IT Service Desk Queue"}
+                  {activeSection === "ALL_TICKETS" && "All Customer Tickets"}
+                  {activeSection === "ASSIGNED_TICKETS" &&
+                    "Assigned Incidents Queue"}
+                  {activeSection === "CANNED_RESPONSES" &&
+                    "Canned Responses & Templates"}
+                  {activeSection === "TEAM_MANAGEMENT" &&
+                    "IT Support Team & Staff Invitations"}
+                  {activeSection === "REPORTS" &&
+                    "Reports & CSAT Analytics Studio"}
+                  {activeSection === "KNOWLEDGE_BASE" &&
+                    "Knowledge Base & Troubleshooting Guides"}
+                  {activeSection === "INCIDENT_BANNERS" &&
+                    "Platform Outage & Maintenance Alerts"}
+                  {activeSection === "AUDIT_LOGS" &&
+                    "System & Audit Logs Hub"}
+                  {activeSection === "SLA_POLICIES" &&
+                    "Service Level Agreement (SLA) Policies"}
+                  {activeSection === "SETTINGS" &&
+                    "Operational System Settings"}
+                </span>
+                {isDemoMode && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100/90 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/80">
+                    <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+                    Demo Showcase
+                  </span>
+                )}
               </h1>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400 mt-1 max-w-xl leading-relaxed">
                 {activeSection === "DASHBOARD" &&

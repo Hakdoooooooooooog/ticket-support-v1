@@ -20,7 +20,15 @@ import { useState, useMemo } from "react";
 import { useDebounce } from "@hooks/use-debounce";
 import { useAuthStore } from "@store/auth.store";
 import { CannedResponseModal } from "./canned-response-modal";
-import { Plus, RefreshCw, Sparkles } from "lucide-react";
+import { Plus, RefreshCw, Sparkles, Lock, ShieldAlert } from "lucide-react";
+import { isDemoModeUiVisible } from "@lib/demo-showcase";
+
+const DEMO_BASELINE_LABELS = new Set([
+  "Standard Greeting & Triage",
+  "Password Reset Link",
+  "Escalation to Engineering",
+  "Resolution Confirmation",
+]);
 
 interface AdminCannedResponsesProps {
   currentStaffName?: string;
@@ -29,6 +37,7 @@ interface AdminCannedResponsesProps {
 export function AdminCannedResponses({
   currentStaffName = "IT Support",
 }: AdminCannedResponsesProps) {
+  const isDemoMode = isDemoModeUiVisible();
   const { user } = useAuthStore();
   const isAdmin = user?.role === "ADMIN";
   const queryClient = useQueryClient();
@@ -185,6 +194,23 @@ export function AdminCannedResponses({
 
   return (
     <div className="space-y-6">
+      {isDemoMode && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-3 text-amber-950 dark:text-amber-200"
+        >
+          <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-0.5 text-xs">
+            <strong className="font-semibold text-amber-950 dark:text-amber-100">
+              Demo Showcase Response Macros
+            </strong>
+            <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+              Create, search, and interpolate dynamic quick reply templates. Core baseline templates are locked from deletion in Demo Mode.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -274,6 +300,12 @@ export function AdminCannedResponses({
                       <span className="font-bold text-xs text-spruce-900 dark:text-white truncate">
                         {template.label}
                       </span>
+                      {isDemoMode && DEMO_BASELINE_LABELS.has(template.label) && (
+                        <span className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                          <Lock className="size-2.5" />
+                          Demo Baseline
+                        </span>
+                      )}
                       {template.isSystem ? (
                         <Badge
                           variant="secondary"
@@ -306,7 +338,18 @@ export function AdminCannedResponses({
                       >
                         Edit
                       </Button>
-                      {deleteConfirmId === template.id ? (
+                      {isDemoMode && DEMO_BASELINE_LABELS.has(template.label) ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled
+                          title="Baseline canned responses are preserved in Demo Mode"
+                          className="h-7 px-2 text-xs opacity-40 cursor-not-allowed"
+                        >
+                          Delete
+                        </Button>
+                      ) : deleteConfirmId === template.id ? (
                         <div className="flex items-center gap-1">
                           <Button
                             type="button"

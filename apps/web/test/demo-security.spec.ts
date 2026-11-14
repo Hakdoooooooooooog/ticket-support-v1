@@ -128,4 +128,52 @@ describe('Demo Accounts Showcase Security Guard', () => {
     expect(teamManagementSrc).toContain('Current Persona');
     expect(teamManagementSrc).toContain('disabled={isDemoMode}');
   });
+
+  it('verifies incident banners, canned responses, and knowledge base protect baseline records', () => {
+    const bannersSrc = readFileSync(
+      resolve(__dirname, '../src/components/admin/admin-incident-banners.tsx'),
+      'utf8',
+    );
+    expect(bannersSrc).toContain('isDemoModeUiVisible');
+    expect(bannersSrc).toContain('Demo Showcase Outage Broadcast');
+    expect(bannersSrc).toContain('Elevated latency on EU-West Webhook Delivery Cluster');
+    expect(bannersSrc).toContain('Baseline outage banner is protected in Demo Mode');
+
+    const cannedSrc = readFileSync(
+      resolve(__dirname, '../src/components/admin/admin-canned-responses.tsx'),
+      'utf8',
+    );
+    expect(cannedSrc).toContain('isDemoModeUiVisible');
+    expect(cannedSrc).toContain('DEMO_BASELINE_LABELS');
+    expect(cannedSrc).toContain('Demo Showcase Response Macros');
+    expect(cannedSrc).toContain('Baseline canned responses are preserved in Demo Mode');
+
+    const kbSrc = readFileSync(
+      resolve(__dirname, '../src/components/admin/admin-knowledge-base.tsx'),
+      'utf8',
+    );
+    expect(kbSrc).toContain('isDemoModeUiVisible');
+    expect(kbSrc).toContain('DEMO_BASELINE_KB_TITLES');
+    expect(kbSrc).toContain('Demo Showcase Knowledge Base');
+    expect(kbSrc).toContain('Baseline guides cannot be deleted in Demo Mode');
+  });
+
+  it('verifies profile security and main headers surface demo showcase indicators', () => {
+    const profileSrc = readFileSync(
+      resolve(__dirname, '../src/components/profile/profile-security-settings.tsx'),
+      'utf8',
+    );
+    expect(profileSrc).toContain('isDemoModeUiVisible');
+    expect(profileSrc).toContain('DEMO_PERSONAS');
+    expect(profileSrc).toContain('Demo Account Credentials Protected');
+
+    const adminSrc = readFileSync(resolve(__dirname, '../src/app/admin/page.tsx'), 'utf8');
+    expect(adminSrc).toContain('Demo Showcase');
+
+    const portalSrc = readFileSync(resolve(__dirname, '../src/app/portal/page.tsx'), 'utf8');
+    expect(portalSrc).toContain('Demo Showcase');
+
+    const settingsSrc = readFileSync(resolve(__dirname, '../src/app/settings/page.tsx'), 'utf8');
+    expect(settingsSrc).toContain('Demo Showcase');
+  });
 });

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { SlidersHorizontal, Command } from "lucide-react";
+import { SlidersHorizontal, Command, Lock } from "lucide-react";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import { APP_VERSION } from "@lib/constants";
 import { AuthUser, getUserDisplayName, getUserInitial } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
+import { isDemoModeUiVisible } from "@lib/demo-showcase";
 
 interface AdminSidebarProps {
   user: AuthUser | null;
@@ -35,6 +36,7 @@ export function AdminSidebar({
   onSignOut,
   onOpenQuickActions,
 }: AdminSidebarProps) {
+  const isDemoMode = isDemoModeUiVisible();
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 z-20 select-none shadow-sm">
       {/* Brand Header */}
@@ -47,9 +49,16 @@ export function AdminSidebar({
             TicketSupport
           </span>
         </div>
-        <span className="text-[11px] font-medium px-2 py-0.5 rounded ts-tag-outline whitespace-nowrap shrink-0">
-          IT console
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isDemoMode && (
+            <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+              Demo
+            </span>
+          )}
+          <span className="text-[11px] font-medium px-2 py-0.5 rounded ts-tag-outline whitespace-nowrap">
+            IT console
+          </span>
+        </div>
       </div>
 
       {/* Staff Profile Card */}
@@ -242,15 +251,23 @@ export function AdminSidebar({
             }`}
           >
             <span>Team &amp; invites</span>
-            <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
-                activeSection === "TEAM_MANAGEMENT"
-                  ? "bg-emerald-500/20 text-emerald-700 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-emerald-500/20 text-emerald-600"
-              }`}
-            >
-              Admin
-            </span>
+            <div className="flex items-center gap-1">
+              {isDemoMode && (
+                <span className="inline-flex items-center gap-0.5 text-[9px] px-1 py-0.2 rounded-full font-semibold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                  <Lock className="size-2" />
+                  Locked
+                </span>
+              )}
+              <span
+                className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
+                  activeSection === "TEAM_MANAGEMENT"
+                    ? "bg-emerald-500/20 text-emerald-700 dark:bg-spruce-950/20 dark:text-spruce-950"
+                    : "bg-emerald-500/20 text-emerald-600"
+                }`}
+              >
+                Admin
+              </span>
+            </div>
           </button>
         )}
 

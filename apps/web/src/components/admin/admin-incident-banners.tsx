@@ -12,7 +12,10 @@ import {
   RotateCcw,
   CheckCircle2,
   Radio,
+  Lock,
+  ShieldAlert,
 } from "lucide-react";
+import { isDemoModeUiVisible } from "@lib/demo-showcase";
 import {
   incidentBannersControllerFindAll,
   incidentBannersControllerCreate,
@@ -41,6 +44,7 @@ export interface AdminIncidentBanner {
 }
 
 export function AdminIncidentBanners() {
+  const isDemoMode = isDemoModeUiVisible();
   const [banners, setBanners] = useState<AdminIncidentBanner[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -144,6 +148,23 @@ export function AdminIncidentBanners() {
 
   return (
     <div className="space-y-6" data-testid="admin-incident-banners-view">
+      {isDemoMode && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-3 text-amber-950 dark:text-amber-200"
+        >
+          <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-0.5 text-xs">
+            <strong className="font-semibold text-amber-950 dark:text-amber-100">
+              Demo Showcase Outage Broadcast
+            </strong>
+            <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+              Broadcast, toggle, and create incident banners in real time across the Customer Portal. The baseline cluster notice is locked to preserve demo incident context.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-spruce-200 dark:border-spruce-800 pb-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-spruce-950 dark:text-white">
@@ -387,6 +408,15 @@ export function AdminIncidentBanners() {
                         {banner.isActive ? "Broadcasting live" : "Inactive"}
                       </span>
 
+                      {isDemoMode &&
+                        banner.title ===
+                          "Elevated latency on EU-West Webhook Delivery Cluster" && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
+                            <Lock className="size-2.5" />
+                            Demo Baseline
+                          </span>
+                        )}
+
                       <h3 className="font-semibold text-sm sm:text-base text-spruce-950 dark:text-white">
                         {banner.title}
                       </h3>
@@ -428,14 +458,28 @@ export function AdminIncidentBanners() {
                       <Power className="size-3.5" />
                       {banner.isActive ? "Pause" : "Broadcast"}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(banner.id)}
-                      className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
+                    {isDemoMode &&
+                    banner.title ===
+                      "Elevated latency on EU-West Webhook Delivery Cluster" ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled
+                        title="Baseline outage banner is protected in Demo Mode"
+                        className="text-xs h-8 opacity-40 cursor-not-allowed"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDelete(banner.id)}
+                        className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

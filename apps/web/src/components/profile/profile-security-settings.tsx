@@ -39,6 +39,7 @@ import {
 import { useAuthStore } from '@store/auth.store';
 import { toast } from '@store/toast.store';
 import { AuthUser, sanitizeAuthUser } from '@lib/helpers';
+import { isDemoModeUiVisible, DEMO_PERSONAS } from '@lib/demo-showcase';
 
 // Zod schemas for Profile Email Change
 const requestEmailChangeSchema = z.object({
@@ -81,8 +82,12 @@ interface ProfileSecuritySettingsProps {
 export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) {
   const router = useRouter();
   const isDemo =
+    isDemoModeUiVisible() ||
     user?.isDemo === true ||
-    Boolean(user?.email?.toLowerCase().endsWith('@ticketsupport.local'));
+    Boolean(user?.email?.toLowerCase().endsWith('.local')) ||
+    DEMO_PERSONAS.some(
+      (p) => p.email.toLowerCase() === user?.email?.toLowerCase(),
+    );
 
   // =========================================================================
   // EMAIL CHANGE STATE & MUTATIONS

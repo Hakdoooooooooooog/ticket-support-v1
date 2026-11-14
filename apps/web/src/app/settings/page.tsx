@@ -23,10 +23,12 @@ import {
 } from '@lib/email-delivery-api';
 import { toast } from '@store/toast.store';
 import { ProfileSecuritySettings } from '@components/profile/profile-security-settings';
+import { isDemoModeUiVisible } from '@lib/demo-showcase';
 
 type SettingsTab = 'shortcuts' | 'notifications' | 'profile';
 
 export default function SettingsPage() {
+  const isDemoMode = isDemoModeUiVisible();
   const router = useRouter();
   const { status: realtimeStatus } = useRealtimeEvents();
   const {
@@ -220,8 +222,14 @@ export default function SettingsPage() {
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Header */}
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-spruce-950 dark:text-white">
-              Settings
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-spruce-950 dark:text-white flex items-center flex-wrap gap-2.5">
+              <span>Settings</span>
+              {isDemoMode && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100/90 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/80">
+                  <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+                  Demo Showcase
+                </span>
+              )}
             </h1>
             <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400">
               Manage your notifications, keyboard shortcuts, and account profile.
