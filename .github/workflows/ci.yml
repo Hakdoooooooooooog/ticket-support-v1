@@ -158,7 +158,6 @@ jobs:
       REDIS_URL: "redis://localhost:6379"
       JWT_SECRET: "ci_test_super_secret_jwt_key_must_be_over_32_characters_long_for_security"
       SETTINGS_ENCRYPTION_KEY: "ci_test_super_secret_settings_encryption_key_must_be_over_32_chars"
-      JWT_EXPIRES_IN: "1d"
       PORT: "3001"
       NODE_ENV: "test"
       MAX_PAYLOAD_SIZE: "10mb"

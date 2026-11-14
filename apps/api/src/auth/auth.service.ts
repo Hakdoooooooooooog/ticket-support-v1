@@ -2491,4 +2491,151 @@ export class AuthService implements OnModuleInit {
   ): { sub: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER' } | null {
     return verifyJwtTokenUtil(token);
   }
+
+  /**
+   * Exports all personal data owned by the authenticated user (GDPR Art. 15/20).
+   * Excludes internal staff-only notes for customers and never includes credential hashes.
+   */
+  async exportMyData(userId: string, clientIp?: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        role: true,
+        department: true,
+        emailVerified: true,
+        emailVerifiedAt: true,
+        emailNotificationsEnabled: true,
+        emailNotificationPreferences: true,
+        isDemo: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    const isCustomer = user.role === 'CUSTOMER';
+
+    const [tickets, comments, notifications, articleFeedback] = await Promise.all([
+      this.prisma.ticket.findMany({
+        where: { creatorId: userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          status: true,
+          priority: true,
+          department: true,
+          csatRating: true,
+          csatComment: true,
+          csatRatedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          comments: {
+            where: isCustomer ? { isInternal: false } : undefined,
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              content: true,
+              isInternal: true,
+              createdAt: true,
+            },
+          },
+        },
+      }),
+      this.prisma.comment.findMany({
+        where: {
+          authorId: userId,
+          ...(isCustomer ? { isInternal: false } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          ticketId: true,
+          content: true,
+          isInternal: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          ticketId: true,
+          type: true,
+          title: true,
+          message: true,
+          read: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.articleFeedback.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          articleId: true,
+          helpful: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    await this.auditService?.recordEntry({
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      action: 'USER_DATA_EXPORTED',
+      entityType: 'USER',
+      entityId: user.id,
+      summary: `User ${user.email} exported personal data archive`,
+      ip: clientIp || null,
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        department: user.department ?? null,
+        emailVerified: user.emailVerified,
+        emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+        emailNotificationsEnabled: user.emailNotificationsEnabled,
+        emailNotificationPreferences: user.emailNotificationPreferences ?? null,
+        isDemo: user.isDemo,
+        createdAt: user.createdAt.toISOString(),
+        updatedAt: user.updatedAt.toISOString(),
+      },
+      tickets: tickets.map((t) => ({
+        ...t,
+        csatRatedAt: t.csatRatedAt ? t.csatRatedAt.toISOString() : null,
+        createdAt: t.createdAt.toISOString(),
+        updatedAt: t.updatedAt.toISOString(),
+        comments: t.comments.map((c) => ({
+          ...c,
+          createdAt: c.createdAt.toISOString(),
+        })),
+      })),
+      comments: comments.map((c) => ({
+        ...c,
+        createdAt: c.createdAt.toISOString(),
+      })),
+      notifications: notifications.map((n) => ({
+        ...n,
+        createdAt: n.createdAt.toISOString(),
+      })),
+      articleFeedback: articleFeedback.map((f) => ({
+        ...f,
+        createdAt: f.createdAt.toISOString(),
+      })),
+    };
+  }
 }

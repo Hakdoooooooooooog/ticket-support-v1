@@ -45,3 +45,22 @@ export function loadEnvCascade(baseDir: string): void {
     }
   }
 }
+
+/**
+ * Resolves allowed CORS origins from CORS_ORIGIN (comma-separated),
+ * falling back to FRONTEND_URL, and finally local development origins.
+ */
+export function resolveCorsOrigins(): string[] {
+  const raw =
+    process.env.CORS_ORIGIN?.trim() || process.env.FRONTEND_URL?.trim();
+  if (raw) {
+    const parsed = raw
+      .split(',')
+      .map((o) => o.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    if (parsed.length > 0) {
+      return parsed;
+    }
+  }
+  return ['http://localhost:3000', 'http://127.0.0.1:3000'];
+}

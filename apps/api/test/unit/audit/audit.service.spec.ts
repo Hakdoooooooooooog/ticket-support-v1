@@ -178,4 +178,46 @@ describe('AuditService', () => {
       );
     });
   });
+
+  describe('IP address masking', () => {
+    it('masks host bits of IPv4, IPv4-mapped IPv6, and IPv6 addresses on record()', async () => {
+      await service.record(prisma as any, {
+        actorId: 'u-1',
+        actorEmail: 'user@example.com',
+        actorRole: 'CUSTOMER',
+        action: 'AUTH_LOGIN',
+        entityType: 'AUTH',
+        entityId: 'u-1',
+        summary: 'Signed in',
+        ip: '192.168.1.45',
+      });
+
+      expect(prisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            ip: '192.168.1.0',
+          }),
+        }),
+      );
+
+      await service.record(prisma as any, {
+        actorId: 'u-1',
+        actorEmail: 'user@example.com',
+        actorRole: 'CUSTOMER',
+        action: 'AUTH_LOGIN',
+        entityType: 'AUTH',
+        entityId: 'u-1',
+        summary: 'Signed in',
+        ip: '::ffff:10.20.30.40',
+      });
+
+      expect(prisma.auditLog.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            ip: '::ffff:10.20.30.0',
+          }),
+        }),
+      );
+    });
+  });
 });

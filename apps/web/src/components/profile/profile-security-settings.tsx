@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Loader2,
   XCircle,
+  Download,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
@@ -25,6 +26,7 @@ import { Input } from '@ui/input';
 import { Label } from '@ui/label';
 import { OtpCodeInput } from '@components/auth/otp-code-input';
 import {
+  authControllerExportMyData,
   useAuthControllerRequestEmailChange,
   useAuthControllerVerifyEmailChange,
   useAuthControllerCancelEmailChange,
@@ -91,6 +93,7 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
   const [cachedCurrentPassword, setCachedCurrentPassword] = useState('');
   const [showEmailCurrentPassword, setShowEmailCurrentPassword] = useState(false);
   const [emailErrorMessage, setEmailErrorMessage] = useState<string | null>(null);
+  const [isExportingData, setIsExportingData] = useState(false);
 
   const requestEmailMutation = useAuthControllerRequestEmailChange();
   const verifyEmailMutation = useAuthControllerVerifyEmailChange();
@@ -293,6 +296,34 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
         'Failed to update password. Code may be invalid or expired.';
       setPasswordErrorMessage(msg);
       toast.error(msg);
+    }
+  };
+
+  const handleExportMyData = async () => {
+    setIsExportingData(true);
+    try {
+      const payload = await authControllerExportMyData();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      anchor.href = url;
+      anchor.download = `ticketsupport-data-export-${dateStr}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Your personal data export has been downloaded.');
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Failed to export your personal data.',
+      );
+    } finally {
+      setIsExportingData(false);
     }
   };
 
@@ -745,6 +776,38 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
               </div>
             </form>
           )}
+        </CardContent>
+      </Card>
+
+      {/* ================================================================= */}
+      {/* SECTION 3: PERSONAL DATA EXPORT (GDPR ART. 15/20)                 */}
+      {/* ================================================================= */}
+      <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs">
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold flex items-center gap-2 text-spruce-900 dark:text-spruce-100">
+            <Download className="size-4 text-spruce-600 dark:text-spruce-300" />
+            Data &amp; Privacy Export
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed max-w-xl">
+            Download a machine-readable JSON archive of your account profile, submitted tickets, public comments, notifications, and article feedback.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportMyData}
+            disabled={isExportingData}
+            className="gap-2 text-xs shrink-0"
+          >
+            {isExportingData ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Download className="size-3.5" />
+            )}
+            Download My Data (JSON)
+          </Button>
         </CardContent>
       </Card>
     </div>

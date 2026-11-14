@@ -33,6 +33,35 @@ export interface RecordAuditEntryInput {
 const REDACTED_KEYS =
   /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey|ciphertext|attachmentcompressed|iv|ssn|creditcard|cvv|cvc|pin|privatekey|secretkey|jwt|turnstilesecretkey|smtppass)$/i;
 
+/**
+ * Masks the host portion of an IPv4 or IPv6 address before persisting to audit logs
+ * to minimize PII retention while preserving subnet-level diagnostics.
+ */
+export function maskIpAddress(ip?: string | null): string | null {
+  if (!ip) return null;
+  const trimmed = ip.trim();
+  if (!trimmed) return null;
+
+  const isMappedV4 = trimmed.startsWith('::ffff:');
+  const candidate = isMappedV4 ? trimmed.slice(7) : trimmed;
+
+  const ipv4Parts = candidate.split('.');
+  if (ipv4Parts.length === 4 && ipv4Parts.every((p) => /^\d{1,3}$/.test(p))) {
+    const maskedV4 = `${ipv4Parts[0]}.${ipv4Parts[1]}.${ipv4Parts[2]}.0`;
+    return isMappedV4 ? `::ffff:${maskedV4}` : maskedV4;
+  }
+
+  if (trimmed.includes(':')) {
+    const hextets = trimmed.split(':').filter((h) => h.length > 0);
+    if (hextets.length >= 2) {
+      return `${hextets.slice(0, 4).join(':')}::`;
+    }
+    return '::';
+  }
+
+  return trimmed;
+}
+
 @Injectable()
 export class AuditService implements OnModuleInit {
   private readonly logger = new Logger(AuditService.name);
@@ -97,7 +126,7 @@ export class AuditService implements OnModuleInit {
         entityId: input.entityId,
         summary: input.summary,
         changes: cleanChanges as any,
-        ip: input.ip || null,
+        ip: maskIpAddress(input.ip),
       },
     });
   }

@@ -84,7 +84,8 @@ export function DemoShowcaseDock() {
   const isWorkspaceRoute =
     pathname.startsWith("/portal") ||
     pathname.startsWith("/admin") ||
-    pathname.startsWith("/settings");
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/notifications");
 
   if (!hasMounted || !isDemoModeUiVisible() || !isWorkspaceRoute) {
     return null;

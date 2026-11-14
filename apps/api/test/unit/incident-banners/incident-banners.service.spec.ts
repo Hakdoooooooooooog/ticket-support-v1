@@ -105,4 +105,24 @@ describe('IncidentBannersService', () => {
       },
     });
   });
+
+  it('should block deletion of baseline demo banner when demo sandbox is enforced', async () => {
+    const origDemoMode = process.env.DEMO_MODE;
+    process.env.DEMO_MODE = 'true';
+    try {
+      const baseline = {
+        id: 'b-base',
+        title: 'Elevated latency on EU-West Webhook Delivery Cluster',
+      };
+      prisma.incidentBanner.findUnique.mockResolvedValue(baseline);
+
+      await expect(service.delete('b-base')).rejects.toThrow(
+        'Cannot delete baseline demo incident banner in Demo Sandbox Mode.',
+      );
+      expect(prisma.incidentBanner.delete).not.toHaveBeenCalled();
+    } finally {
+      if (origDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = origDemoMode;
+    }
+  });
 });

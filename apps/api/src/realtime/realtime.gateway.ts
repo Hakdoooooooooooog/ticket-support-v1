@@ -23,6 +23,8 @@ export interface TicketViewer {
   joinedAt: string;
 }
 
+import { resolveCorsOrigins } from '../common/utils/env.util.js';
+
 @WebSocketGateway({
   namespace: '/realtime',
   cors: {
@@ -31,11 +33,7 @@ export interface TicketViewer {
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
       if (!origin) return callback(null, true);
-      const configuredCors = process.env.CORS_ORIGIN
-        ? process.env.CORS_ORIGIN.split(',')
-            .map((o) => o.trim())
-            .filter(Boolean)
-        : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+      const configuredCors = resolveCorsOrigins();
       if (configuredCors.includes(origin) || configuredCors.includes('*')) {
         return callback(null, true);
       }

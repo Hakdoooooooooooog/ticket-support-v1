@@ -39,6 +39,7 @@ import {
   SecurityConfigResponseDto,
   AuthResponseDto,
   UserResponseDto,
+  UserDataExportResponseDto,
   VerifyInviteResponseDto,
   RequestEmailChangeDto,
   requestEmailChangeSchema,
@@ -298,6 +299,21 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   getProfile(@Req() req: AuthenticatedRequest) {
     return req.user;
+  }
+
+  @Get('me/export')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 10, ttl: 60000 } })
+  @ApiOperation({ summary: 'Export current authenticated user personal data (GDPR Art. 15/20)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Structured JSON archive of the authenticated user personal data',
+    type: UserDataExportResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  exportMyData(@Req() req: AuthenticatedRequest & { ip?: string }) {
+    return this.authService.exportMyData(req.user!.id, req?.ip);
   }
 
   @Get('agents')

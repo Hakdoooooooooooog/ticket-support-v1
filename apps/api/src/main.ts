@@ -1,4 +1,4 @@
-import { loadEnvCascade } from './common/utils/env.util.js';
+import { loadEnvCascade, resolveCorsOrigins } from './common/utils/env.util.js';
 
 // Resolve and load .env cascade before anything else
 loadEnvCascade(import.meta.dirname);
@@ -58,10 +58,8 @@ async function bootstrap() {
   // Global PII-redacting request/response interceptor
   app.useGlobalInterceptors(new PiiRedactingLoggingInterceptor());
 
-  // Configured CORS with support for comma-separated origins
-  const configuredCors = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
-    : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+  // Configured CORS with support for comma-separated origins (falls back to FRONTEND_URL)
+  const configuredCors = resolveCorsOrigins();
 
   app.enableCors({
     origin: (

@@ -403,4 +403,61 @@ describe('AuthService - Profile Security & OTP Lifecycle', () => {
       );
     });
   });
+
+  describe('Personal Data Export (exportMyData)', () => {
+    it('exports user profile, tickets (excluding internal notes for customers), comments, notifications, and article feedback', async () => {
+      mockPrisma.ticket = {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 't-1',
+            title: 'VPN issue',
+            description: 'Cannot connect',
+            status: 'OPEN',
+            priority: 'MEDIUM',
+            department: 'TECHNICAL_SUPPORT',
+            csatRating: null,
+            csatComment: null,
+            csatRatedAt: null,
+            createdAt: new Date('2026-01-01T00:00:00.000Z'),
+            updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            comments: [
+              {
+                id: 'c-1',
+                content: 'Public update',
+                isInternal: false,
+                createdAt: new Date('2026-01-01T01:00:00.000Z'),
+              },
+            ],
+          },
+        ]),
+      };
+      mockPrisma.comment = { findMany: vi.fn().mockResolvedValue([]) };
+      mockPrisma.notification = { findMany: vi.fn().mockResolvedValue([]) };
+      mockPrisma.articleFeedback = { findMany: vi.fn().mockResolvedValue([]) };
+      mockAuditService.recordEntry = vi.fn().mockResolvedValue({});
+
+      const result = await service.exportMyData(testUser.id, '203.0.113.9');
+
+      expect(result.user.email).toBe(testUser.email);
+      expect((result.user as any).passwordHash).toBeUndefined();
+      expect(result.tickets).toHaveLength(1);
+      expect(mockPrisma.ticket.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { creatorId: testUser.id },
+          select: expect.objectContaining({
+            comments: expect.objectContaining({
+              where: { isInternal: false },
+            }),
+          }),
+        }),
+      );
+      expect(mockAuditService.recordEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'USER_DATA_EXPORTED',
+          entityId: testUser.id,
+          ip: '203.0.113.9',
+        }),
+      );
+    });
+  });
 });

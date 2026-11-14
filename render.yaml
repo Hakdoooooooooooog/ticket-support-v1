@@ -41,16 +41,10 @@ services:
           property: connectionString
       - key: JWT_SECRET
         generateValue: true
-      - key: JWT_REFRESH_SECRET
-        generateValue: true
-      - key: ENCRYPTION_MASTER_KEY
-        generateValue: true
       - key: SETTINGS_ENCRYPTION_KEY
         generateValue: true
       # Must match Netlify's NEXT_PUBLIC_ATTACHMENT_KEY so client AES-256-GCM attachments decrypt cleanly
       - key: NEXT_PUBLIC_ATTACHMENT_KEY
-        sync: false
-      - key: CORS_ORIGIN
         sync: false
       - key: FRONTEND_URL
         sync: false
@@ -59,8 +53,6 @@ services:
       - key: COOKIE_SECURE
         value: "true"
       - key: DEMO_MODE
-        value: "true"
-      - key: DEMO_SANDBOX_ENFORCE
         value: "true"
       - key: DEMO_MAX_CUSTOM_TICKETS
         value: "25"
