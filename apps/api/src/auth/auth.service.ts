@@ -20,6 +20,7 @@ import {
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { MailQueueService } from '../mail/mail-queue.service.js';
@@ -42,6 +43,7 @@ import {
   VerifyEmailChangeDto,
   VerifyPasswordChangeDto,
   SecurityActionResponseDto,
+  DeleteAccountDto,
 } from './dto/index.js';
 import { AuthMapper } from './mappers/auth.mapper.js';
 import { getJwtSecret, verifyJwtToken as verifyJwtTokenUtil } from './strategies/jwt.strategy.js';
@@ -2636,6 +2638,97 @@ export class AuthService implements OnModuleInit {
         ...f,
         createdAt: f.createdAt.toISOString(),
       })),
+    };
+  }
+
+  /**
+   * Right to Erasure / Account Anonymization (GDPR Art. 17).
+   * Scrubs personal identifiers while preserving referential ticket & audit integrity.
+   * Blocked for demonstration accounts.
+   */
+  async anonymizeMyAccount(
+    userId: string,
+    dto: DeleteAccountDto,
+    clientIp?: string,
+  ): Promise<SecurityActionResponseDto> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    if (this.isDemoAccount(user.email, user)) {
+      throw new ForbiddenException(
+        'Demonstration accounts are protected and cannot be deleted.',
+      );
+    }
+
+    const passwordValid = await this.verifyPassword(
+      dto.currentPassword,
+      user.passwordHash,
+    );
+    if (!passwordValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    const anonymizedEmail = `deleted-${user.id}@anonymized.local`;
+    const unguessableHash = await this.hashPassword(randomBytes(32).toString('hex'));
+    const now = new Date();
+
+    await this.runInTx(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          email: anonymizedEmail,
+          fullName: 'Deleted User',
+          pendingEmail: null,
+          passwordHash: unguessableHash,
+          emailVerified: false,
+          emailVerifiedAt: null,
+          emailNotificationsEnabled: false,
+          emailNotificationPreferences: Prisma.JsonNull,
+          specialties: [],
+        },
+      });
+
+      if (typeof (tx as any)?.refreshToken?.updateMany === 'function') {
+        await (tx as any).refreshToken.updateMany({
+          where: { userId: user.id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+      }
+
+      if (typeof (tx as any)?.verificationToken?.deleteMany === 'function') {
+        await (tx as any).verificationToken.deleteMany({
+          where: { userId: user.id },
+        });
+      }
+
+      if (typeof (tx as any)?.emailDeliveryLog?.updateMany === 'function') {
+        await (tx as any).emailDeliveryLog.updateMany({
+          where: { userId: user.id },
+          data: {
+            recipientEmail: '[REDACTED]',
+            html: null,
+            text: null,
+            variables: Prisma.JsonNull,
+          },
+        });
+      }
+
+      await this.auditService?.record(tx as any, {
+        actorId: user.id,
+        actorEmail: anonymizedEmail,
+        actorRole: user.role,
+        action: 'USER_ANONYMIZED',
+        entityType: 'USER',
+        entityId: user.id,
+        summary: `Account ${user.id} anonymized per user erasure request`,
+        ip: clientIp || null,
+      });
+    });
+
+    return {
+      message: 'Your account and personal identifiers have been anonymized.',
     };
   }
 }

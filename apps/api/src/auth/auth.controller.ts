@@ -48,6 +48,8 @@ import {
   VerifyPasswordChangeDto,
   verifyPasswordChangeSchema,
   SecurityActionResponseDto,
+  DeleteAccountDto,
+  deleteAccountSchema,
 } from './dto/index.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { getAdminActorEmail } from '../common/utils/actor.util.js';
@@ -314,6 +316,29 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   exportMyData(@Req() req: AuthenticatedRequest & { ip?: string }) {
     return this.authService.exportMyData(req.user!.id, req?.ip);
+  }
+
+  @Delete('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 5, ttl: 60000 } })
+  @UsePipes(new ZodValidationPipe(deleteAccountSchema))
+  @ApiOperation({ summary: 'Anonymize and erase current user personal data (GDPR Art. 17)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Account anonymized and active sessions revoked',
+    type: SecurityActionResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Current password incorrect or unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
+  async deleteMyAccount(
+    @Body() dto: DeleteAccountDto,
+    @Req() req: AuthenticatedRequest & { ip?: string },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.anonymizeMyAccount(req.user!.id, dto, req?.ip);
+    this.clearRefreshTokenCookie(res);
+    return result;
   }
 
   @Get('agents')

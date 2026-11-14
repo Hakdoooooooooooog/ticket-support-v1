@@ -335,7 +335,7 @@ model IncidentBanner {
 
 model AuditSettings {
   id            String   @id @default("singleton")
-  retentionDays Int?
+  retentionDays Int?     @default(7)
   updatedAt     DateTime @updatedAt
   createdAt     DateTime @default(now())
 

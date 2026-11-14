@@ -220,4 +220,23 @@ describe('AuditService', () => {
       );
     });
   });
+
+  describe('Scheduled retention sweep', () => {
+    it('purges aged audit logs and expired refresh/verification/staged tokens', async () => {
+      prisma.auditSettings.findFirst.mockResolvedValue({ retentionDays: 30 });
+      prisma.auditLog.findMany.mockResolvedValue([{ id: 'old-log-1' }]);
+      (prisma as any).refreshToken = { deleteMany: vi.fn().mockResolvedValue({ count: 3 }) };
+      (prisma as any).verificationToken = { deleteMany: vi.fn().mockResolvedValue({ count: 2 }) };
+      (prisma as any).stagedRegistration = { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) };
+
+      const summary = await service.runScheduledRetentionSweep();
+
+      expect(summary).toEqual({
+        auditLogsPurged: 1,
+        refreshTokensPurged: 3,
+        verificationTokensPurged: 2,
+        stagedRegistrationsPurged: 1,
+      });
+    });
+  });
 });

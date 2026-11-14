@@ -35,6 +35,7 @@ import type {
   AdminCreateUserDto,
   AuthResponseDto,
   CreateInviteDto,
+  DeleteAccountDto,
   DemoLoginDto,
   ForgotPasswordDto,
   LoginDto,
@@ -1052,6 +1053,73 @@ export function useAuthControllerGetProfileSuspense<TData = Awaited<ReturnType<t
 
 
 /**
+ * @summary Anonymize and erase current user personal data (GDPR Art. 17)
+ */
+export const authControllerDeleteMyAccount = (
+    deleteAccountDto: DeleteAccountDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SecurityActionResponseDto>(
+      {url: `/auth/me`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: deleteAccountDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerDeleteMyAccountMutationKey = () => ['authControllerDeleteMyAccount'] as const;
+
+export const getAuthControllerDeleteMyAccountMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, TError,AuthControllerDeleteMyAccountMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, TError,AuthControllerDeleteMyAccountMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerDeleteMyAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, AuthControllerDeleteMyAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerDeleteMyAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerDeleteMyAccountMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>>
+    export type AuthControllerDeleteMyAccountMutationBody = DeleteAccountDto
+    export type AuthControllerDeleteMyAccountMutationError = void
+    export type AuthControllerDeleteMyAccountMutationVariables = {data: DeleteAccountDto}
+
+    /**
+ * @summary Anonymize and erase current user personal data (GDPR Art. 17)
+ */
+export const useAuthControllerDeleteMyAccount = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, TError,AuthControllerDeleteMyAccountMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerDeleteMyAccount>>,
+        TError,
+        AuthControllerDeleteMyAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerDeleteMyAccountMutationOptions(options), queryClient);
+    }
+    /**
  * @summary Export current authenticated user personal data (GDPR Art. 15/20)
  */
 export const authControllerExportMyData = (

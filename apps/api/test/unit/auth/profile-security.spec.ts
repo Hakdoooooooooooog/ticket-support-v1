@@ -460,4 +460,58 @@ describe('AuthService - Profile Security & OTP Lifecycle', () => {
       );
     });
   });
+
+  describe('Right to Erasure (anonymizeMyAccount)', () => {
+    it('blocks demonstration accounts from being anonymized', async () => {
+      await expect(
+        service.anonymizeMyAccount(demoUser.id, {
+          currentPassword: 'DemoPassword123!',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('rejects an incorrect password before anonymizing', async () => {
+      await expect(
+        service.anonymizeMyAccount(testUser.id, {
+          currentPassword: 'WrongPassword!',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('anonymizes user PII, revokes refresh tokens, deletes verification tokens, scrubs email logs, and records audit', async () => {
+      mockPrisma.refreshToken = { updateMany: vi.fn().mockResolvedValue({ count: 2 }) };
+      mockPrisma.verificationToken.deleteMany = vi.fn().mockResolvedValue({ count: 1 });
+      mockPrisma.emailDeliveryLog = { updateMany: vi.fn().mockResolvedValue({ count: 4 }) };
+
+      const res = await service.anonymizeMyAccount(
+        testUser.id,
+        { currentPassword: 'CorrectPassword123!' },
+        '198.51.100.42',
+      );
+
+      expect(res.message).toContain('anonymized');
+      expect(testUser.email).toBe(`deleted-${testUser.id}@anonymized.local`);
+      expect(testUser.fullName).toBe('Deleted User');
+      expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: testUser.id, revokedAt: null } }),
+      );
+      expect(mockPrisma.verificationToken.deleteMany).toHaveBeenCalledWith({
+        where: { userId: testUser.id },
+      });
+      expect(mockPrisma.emailDeliveryLog.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: testUser.id },
+          data: expect.objectContaining({ recipientEmail: '[REDACTED]' }),
+        }),
+      );
+      expect(mockAuditService.record).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          action: 'USER_ANONYMIZED',
+          actorEmail: `deleted-${testUser.id}@anonymized.local`,
+          entityId: testUser.id,
+        }),
+      );
+    });
+  });
 });

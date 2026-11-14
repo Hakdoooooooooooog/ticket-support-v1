@@ -31,6 +31,7 @@ export * from './createTicketDtoDepartment';
 export * from './createTicketDtoEncryptedAttachment';
 export * from './createTicketDtoEncryptedAttachmentStorageType';
 export * from './createTicketDtoPriority';
+export * from './deleteAccountDto';
 export * from './demoLoginDto';
 export * from './forgotPasswordDto';
 export * from './knowledgeBaseControllerFindAllParams';

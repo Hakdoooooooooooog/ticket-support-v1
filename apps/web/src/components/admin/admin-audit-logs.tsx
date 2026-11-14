@@ -73,7 +73,7 @@ export function AdminAuditLogs() {
   const [actionFilter, setActionFilter] = useState("");
   const [emailSearch, setEmailSearch] = useState("");
   const debouncedEmailSearch = useDebounce(emailSearch, 300);
-  const [retentionDaysInput, setRetentionDaysInput] = useState("");
+  const [retentionDaysInput, setRetentionDaysInput] = useState("7");
 
   const { data: logsDataRaw, isLoading: isLoadingLogs } = useQuery({
     queryKey: ["auditLogs", page, actionFilter, debouncedEmailSearch],
@@ -137,9 +137,14 @@ export function AdminAuditLogs() {
                 <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-500 text-emerald-600 dark:text-emerald-400">
                   DB protected (append-only)
                 </Badge>
+                <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
+                  {settingsDataRaw?.retentionDays
+                    ? `Active: ${settingsDataRaw.retentionDays}d`
+                    : "Active: Unlimited"}
+                </Badge>
               </h2>
               <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
-                Audit logs are locked against manual modification or deletion via database triggers. Retention purges run strictly per configured policy.
+                Audit logs are locked against manual modification or deletion via database triggers. Retention purges run daily for audit logs, email delivery logs, and expired auth tokens (default: 7 days).
               </p>
             </div>
 
@@ -148,7 +153,7 @@ export function AdminAuditLogs() {
                 type="number"
                 min="1"
                 max="3650"
-                placeholder="Indefinite (null)"
+                placeholder="Unlimited"
                 value={retentionDaysInput}
                 onChange={(e) => setRetentionDaysInput(e.target.value)}
                 className="w-36 h-8 text-xs"
