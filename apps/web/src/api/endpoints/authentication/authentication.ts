@@ -35,6 +35,7 @@ import type {
   AdminCreateUserDto,
   AuthResponseDto,
   CreateInviteDto,
+  DemoLoginDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterDto,
@@ -394,6 +395,73 @@ export const useAuthControllerLogin = <TError = void,
         TContext
       > => {
       return useMutation(getAuthControllerLoginMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Sign in as an authorized demo persona (Demo Mode)
+ */
+export const authControllerDemoLogin = (
+    demoLoginDto: DemoLoginDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<AuthResponseDto>(
+      {url: `/auth/demo-login`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: demoLoginDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerDemoLoginMutationKey = () => ['authControllerDemoLogin'] as const;
+
+export const getAuthControllerDemoLoginMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDemoLogin>>, TError,AuthControllerDemoLoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerDemoLogin>>, TError,AuthControllerDemoLoginMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerDemoLoginMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerDemoLogin>>, AuthControllerDemoLoginMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerDemoLogin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerDemoLoginMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerDemoLogin>>>
+    export type AuthControllerDemoLoginMutationBody = DemoLoginDto
+    export type AuthControllerDemoLoginMutationError = void
+    export type AuthControllerDemoLoginMutationVariables = {data: DemoLoginDto}
+
+    /**
+ * @summary Sign in as an authorized demo persona (Demo Mode)
+ */
+export const useAuthControllerDemoLogin = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDemoLogin>>, TError,AuthControllerDemoLoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerDemoLogin>>,
+        TError,
+        AuthControllerDemoLoginMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerDemoLoginMutationOptions(options), queryClient);
     }
     /**
  * @summary Verify email address with 6-digit OTP code

@@ -35,6 +35,9 @@ import type {
   PreviewEmailDto,
   PreviewEmailResponseDto,
   SettingsControllerGetEmailLogsParams,
+  SimulateDemoEventDto,
+  SimulateDemoEventResponseDto,
+  SystemTelemetryResponseDto,
   TestDiscordDto,
   TestDiscordResponseDto,
   TestEmailDto,
@@ -839,4 +842,260 @@ export const useSettingsControllerRetrySingleEmail = <TError = void,
         TContext
       > => {
       return useMutation(getSettingsControllerRetrySingleEmailMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
+ */
+export const settingsControllerGetSystemTelemetry = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SystemTelemetryResponseDto>(
+      {url: `/settings/operational/telemetry`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerGetSystemTelemetryQueryKey = () => {
+    return [
+    `/settings/operational/telemetry`
+    ] as const;
+    }
+
+
+export const getSettingsControllerGetSystemTelemetryQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetSystemTelemetryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>> = ({ signal }) => settingsControllerGetSystemTelemetry(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SettingsControllerGetSystemTelemetryQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>>
+export type SettingsControllerGetSystemTelemetryQueryError = void
+
+
+export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
+ */
+
+export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetSystemTelemetryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
+ */
+export const prefetchSettingsControllerGetSystemTelemetryQuery = async <TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+ queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getSettingsControllerGetSystemTelemetryQueryOptions(options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useSettingsControllerGetSystemTelemetry} query
+ */
+export const invalidateSettingsControllerGetSystemTelemetry = async (
+ queryClient: QueryClient,  options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getSettingsControllerGetSystemTelemetryQueryKey() }, options);
+
+  return queryClient;
+}
+
+/**
+ * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
+ */
+export const useSetSettingsControllerGetSystemTelemetryQueryData = () => {
+  const queryClient = useQueryClient();
+  return (updater: Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>> | undefined | ((old: Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>> | undefined) => Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>>({ exact: $exactMatch, queryKey: getSettingsControllerGetSystemTelemetryQueryKey() }, updater);
+  };
+}
+
+/**
+ * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
+ */
+export const useGetSettingsControllerGetSystemTelemetryQueryData = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>>(getSettingsControllerGetSystemTelemetryQueryKey());
+}
+
+
+export const getSettingsControllerGetSystemTelemetrySuspenseQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetSystemTelemetryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>> = ({ signal }) => settingsControllerGetSystemTelemetry(requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type SettingsControllerGetSystemTelemetrySuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>>
+export type SettingsControllerGetSystemTelemetrySuspenseQueryError = void
+
+
+export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
+ */
+
+export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetSystemTelemetrySuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Trigger a live demo event simulation or baseline reset (Staff)
+ */
+export const settingsControllerSimulateDemoEvent = (
+    simulateDemoEventDto: SimulateDemoEventDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SimulateDemoEventResponseDto>(
+      {url: `/settings/operational/simulate`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: simulateDemoEventDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerSimulateDemoEventMutationKey = () => ['settingsControllerSimulateDemoEvent'] as const;
+
+export const getSettingsControllerSimulateDemoEventMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSimulateDemoEvent>>, TError,SettingsControllerSimulateDemoEventMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSimulateDemoEvent>>, TError,SettingsControllerSimulateDemoEventMutationVariables, TContext> => {
+
+const mutationKey = getSettingsControllerSimulateDemoEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settingsControllerSimulateDemoEvent>>, SettingsControllerSimulateDemoEventMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  settingsControllerSimulateDemoEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettingsControllerSimulateDemoEventMutationResult = NonNullable<Awaited<ReturnType<typeof settingsControllerSimulateDemoEvent>>>
+    export type SettingsControllerSimulateDemoEventMutationBody = SimulateDemoEventDto
+    export type SettingsControllerSimulateDemoEventMutationError = void
+    export type SettingsControllerSimulateDemoEventMutationVariables = {data: SimulateDemoEventDto}
+
+    /**
+ * @summary Trigger a live demo event simulation or baseline reset (Staff)
+ */
+export const useSettingsControllerSimulateDemoEvent = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSimulateDemoEvent>>, TError,SettingsControllerSimulateDemoEventMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof settingsControllerSimulateDemoEvent>>,
+        TError,
+        SettingsControllerSimulateDemoEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSettingsControllerSimulateDemoEventMutationOptions(options), queryClient);
     }
