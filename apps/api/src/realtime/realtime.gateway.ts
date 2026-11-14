@@ -260,6 +260,100 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     }
   }
 
+  /**
+   * Returns live Socket.IO presence and room telemetry metrics for operational inspection.
+   */
+  getRealtimeMetrics() {
+    let totalSocketConnections = 0;
+    for (const sockets of this.onlineUsers.values()) {
+      totalSocketConnections += sockets.size;
+    }
+
+    const activeRooms = Array.from(this.ticketViewers.entries()).map(
+      ([ticketId, viewersMap]) => ({
+        ticketId,
+        viewerCount: new Set(Array.from(viewersMap.values()).map((v) => v.userId)).size,
+      }),
+    );
+
+    return {
+      connectedUsersCount: this.onlineUsers.size,
+      activeTicketRoomsCount: this.ticketViewers.size,
+      totalSocketConnections,
+      activeRooms,
+    };
+  }
+
+  /**
+   * Injects a temporary synthetic peer viewer into a ticket room for live collision showcase,
+   * broadcasting presence immediately and cleaning up automatically after 20 seconds.
+   */
+  simulateAgentCollision(
+    ticketId: string,
+    simulatedViewer?: Partial<TicketViewer>,
+  ): { ticketId: string; viewerName: string; ttlSeconds: number } {
+    const viewerName =
+      simulatedViewer?.fullName || 'Marco Santos (Infra Specialist)';
+    const syntheticSocketId = `sim-collision-${ticketId}`;
+    const viewersMap = this.ticketViewers.get(ticketId) || new Map<string, TicketViewer>();
+
+    viewersMap.set(syntheticSocketId, {
+      userId: simulatedViewer?.userId || 'sim-agent-marco',
+      email: simulatedViewer?.email || 'marco@ticketsupport.local',
+      fullName: viewerName,
+      role: simulatedViewer?.role || 'AGENT',
+      joinedAt: new Date().toISOString(),
+    });
+    this.ticketViewers.set(ticketId, viewersMap);
+    this.broadcastPresence(ticketId);
+
+    const ttlSeconds = 20;
+    const timer = setTimeout(() => {
+      const currentMap = this.ticketViewers.get(ticketId);
+      if (currentMap && currentMap.delete(syntheticSocketId)) {
+        if (currentMap.size === 0) {
+          this.ticketViewers.delete(ticketId);
+        }
+        this.broadcastPresence(ticketId);
+      }
+    }, ttlSeconds * 1000);
+
+    if (typeof timer.unref === 'function') {
+      timer.unref();
+    }
+
+    return { ticketId, viewerName, ttlSeconds };
+  }
+
+  /**
+   * Clears all synthetic collision viewers injected by live demo simulations
+   * and broadcasts updated presence to affected ticket rooms.
+   */
+  clearSimulatedCollisions(): void {
+    const affectedTickets: string[] = [];
+
+    for (const [ticketId, viewersMap] of this.ticketViewers.entries()) {
+      let removed = false;
+      for (const socketId of Array.from(viewersMap.keys())) {
+        if (socketId.startsWith('sim-collision-')) {
+          viewersMap.delete(socketId);
+          removed = true;
+        }
+      }
+
+      if (removed) {
+        if (viewersMap.size === 0) {
+          this.ticketViewers.delete(ticketId);
+        }
+        affectedTickets.push(ticketId);
+      }
+    }
+
+    for (const ticketId of affectedTickets) {
+      this.broadcastPresence(ticketId);
+    }
+  }
+
   broadcastDomainEvent(envelope: RealtimeEnvelope) {
     if (!this.server) return;
 

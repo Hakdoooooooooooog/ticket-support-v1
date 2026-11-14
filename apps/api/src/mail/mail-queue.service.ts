@@ -798,6 +798,63 @@ export class MailQueueService {
     }
   }
 
+  /**
+   * Returns live BullMQ queue counts and PostgreSQL outbox summary for telemetry monitoring.
+   */
+  async getQueueHealth() {
+    let redisConnected = false;
+    let waiting = 0;
+    let active = 0;
+    let delayed = 0;
+    let completed = 0;
+    let failed = 0;
+
+    if (this.emailQueue && typeof this.emailQueue.getJobCounts === 'function') {
+      try {
+        const counts = await Promise.race([
+          this.emailQueue.getJobCounts('waiting', 'active', 'delayed', 'completed', 'failed'),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
+        if (counts) {
+          redisConnected = true;
+          waiting = counts.waiting ?? 0;
+          active = counts.active ?? 0;
+          delayed = counts.delayed ?? 0;
+          completed = counts.completed ?? 0;
+          failed = counts.failed ?? 0;
+        }
+      } catch {
+        redisConnected = false;
+      }
+    }
+
+    const [sentCount, retryingCount, failedCount, suppressedCount] = await Promise.all([
+      this.prisma.emailDeliveryLog.count({ where: { status: 'SENT' } }).catch(() => 0),
+      this.prisma.emailDeliveryLog
+        .count({ where: { status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] } } })
+        .catch(() => 0),
+      this.prisma.emailDeliveryLog.count({ where: { status: 'FAILED' } }).catch(() => 0),
+      this.prisma.emailDeliveryLog.count({ where: { status: 'SUPPRESSED' } }).catch(() => 0),
+    ]);
+
+    return {
+      name: 'email-delivery',
+      redisConnected,
+      debounceWindowSeconds: 45,
+      waiting,
+      active,
+      delayed,
+      completed,
+      failed,
+      outbox: {
+        sentCount,
+        retryingCount,
+        failedCount,
+        suppressedCount,
+      },
+    };
+  }
+
   private emitRealtimeUpdate(payload: Record<string, unknown>) {
     if (this.realtimeService) {
       const recipientRoles: Array<'ADMIN' | 'AGENT'> = payload.ticketId

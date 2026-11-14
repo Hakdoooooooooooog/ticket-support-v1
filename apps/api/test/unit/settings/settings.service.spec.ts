@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { SettingsService } from '../../../src/settings/settings.service.js';
 import { updateOperationalSettingsSchema } from '../../../src/settings/dto/settings.dto.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
@@ -474,6 +474,259 @@ describe('SettingsService', () => {
           { email: 'admin@company.com', role: 'ADMIN' },
         ),
       ).rejects.toThrow('Invalid Discord webhook URL.');
+    });
+  });
+
+  describe('demo sandbox locks, telemetry & simulations', () => {
+    const originalDemoMode = process.env.DEMO_MODE;
+
+    afterEach(() => {
+      if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = originalDemoMode;
+    });
+
+    it('blocks mutating external integration secrets/toggles when DEMO_MODE=true', async () => {
+      process.env.DEMO_MODE = 'true';
+      vi.mocked(prisma.systemSettings.upsert).mockResolvedValue({ ...mockSettings } as any);
+
+      await expect(
+        service.updateSettings(
+          { sendgridApiKey: 'SG.malicious.override' },
+          { email: 'admin@ticketsupport.local', role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.updateSettings(
+          { smtpHost: 'smtp.attacker.example' },
+          { email: 'admin@ticketsupport.local', role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('aggregates queue, realtime, SLA window, and database counts in getSystemTelemetry()', async () => {
+      process.env.DEMO_MODE = 'true';
+      const mockPrismaTelemetry = {
+        ...prisma,
+        ticket: { count: vi.fn().mockResolvedValueOnce(15).mockResolvedValueOnce(9).mockResolvedValueOnce(2) },
+        emailDeliveryLog: { count: vi.fn().mockResolvedValueOnce(8).mockResolvedValueOnce(3) },
+        auditLog: { count: vi.fn().mockResolvedValue(12) },
+        knowledgeArticle: {
+          count: vi.fn().mockResolvedValue(10),
+          aggregate: vi.fn().mockResolvedValue({ _sum: { deflectionCount: 221 } }),
+        },
+      } as unknown as PrismaService;
+
+      const mockMailQueue = {
+        getQueueHealth: vi.fn().mockResolvedValue({
+          name: 'email-delivery',
+          redisConnected: true,
+          waiting: 0,
+          active: 0,
+          completed: 8,
+          failed: 1,
+          delayed: 0,
+        }),
+      };
+      const mockGateway = {
+        getRealtimeMetrics: vi.fn().mockReturnValue({
+          connectedUsersCount: 2,
+          activeTicketRoomsCount: 1,
+          totalSocketConnections: 3,
+          activeRooms: [{ ticketId: 't-1', viewerCount: 1 }],
+        }),
+      };
+      const mockSla = {
+        getCurrentWorkingWindowStatus: vi.fn().mockResolvedValue({
+          timezone: 'Asia/Manila',
+          calendarName: 'Philippines Standard',
+          isOpen: true,
+          nextWindowStart: null,
+        }),
+      };
+
+      const telemetrySvc = new SettingsService(
+        mockPrismaTelemetry,
+        auditService,
+        mailService,
+        mockMailQueue as any,
+        undefined,
+        mockGateway as any,
+        undefined,
+        undefined,
+        mockSla as any,
+      );
+
+      const telemetry = await telemetrySvc.getSystemTelemetry();
+      expect(telemetry.demoModeEnabled).toBe(true);
+      expect(telemetry.mailQueue.enabled).toBe(true);
+      expect(telemetry.realtime.connectedUsersCount).toBe(2);
+      expect(telemetry.slaWindow.timezone).toBe('Asia/Manila');
+      expect(telemetry.database.tickets).toBe(15);
+      expect(telemetry.database.totalDeflections).toBe(221);
+    });
+
+    it('simulates AGENT_COLLISION on an open ticket when DEMO_MODE=true', async () => {
+      process.env.DEMO_MODE = 'true';
+      const mockPrismaSim = {
+        ticket: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: 'tkt-demo-1',
+            title: 'Production payment webhook returning 401',
+          }),
+        },
+      } as unknown as PrismaService;
+      const mockGatewaySim = {
+        simulateAgentCollision: vi.fn().mockReturnValue({
+          ticketId: 'tkt-demo-1',
+          viewerName: 'Marco Santos (Infra Specialist)',
+          ttlSeconds: 20,
+        }),
+      };
+
+      const simSvc = new SettingsService(
+        mockPrismaSim,
+        auditService,
+        mailService,
+        undefined,
+        undefined,
+        mockGatewaySim as any,
+      );
+
+      const res = await simSvc.simulateDemoEvent(
+        { type: 'AGENT_COLLISION' },
+        { id: 'u-1', email: 'agent@ticketsupport.local', role: 'AGENT' },
+      );
+      expect(res.simulated).toBe('AGENT_COLLISION');
+      expect(res.ticketId).toBe('tkt-demo-1');
+      expect(mockGatewaySim.simulateAgentCollision).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears simulated collisions and broadcasts reset events during RESET_DEMO', async () => {
+      process.env.DEMO_MODE = 'true';
+      const mockGatewayReset = {
+        clearSimulatedCollisions: vi.fn(),
+      };
+      const mockRealtimeReset = {
+        emit: vi.fn(),
+      };
+
+      const resetSvc = new SettingsService(
+        prisma,
+        auditService,
+        mailService,
+        undefined,
+        undefined,
+        mockGatewayReset as any,
+        mockRealtimeReset as any,
+      );
+      const execSpy = vi
+        .spyOn(resetSvc as any, 'executeSeedResetScript')
+        .mockResolvedValue(undefined);
+
+      const res = await resetSvc.simulateDemoEvent(
+        { type: 'RESET_DEMO' },
+        { id: 'u-admin', email: 'admin@ticketsupport.local', role: 'ADMIN' },
+      );
+
+      expect(execSpy).toHaveBeenCalledTimes(1);
+      expect(res.simulated).toBe('RESET_DEMO');
+      expect(mockGatewayReset.clearSimulatedCollisions).toHaveBeenCalledTimes(1);
+      expect(mockRealtimeReset.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'TICKET_UPDATED',
+          payload: expect.objectContaining({ reason: 'DEMO_RESET' }),
+        }),
+      );
+      expect(mockRealtimeReset.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'EMAIL_DELIVERY_UPDATED',
+          payload: expect.objectContaining({ reason: 'DEMO_RESET' }),
+        }),
+      );
+      expect(mockRealtimeReset.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'INCIDENT_BANNER_CHANGED',
+          payload: expect.objectContaining({ reason: 'DEMO_RESET' }),
+        }),
+      );
+      expect(auditService.record).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({ action: 'DEMO_SHOWCASE_RESET' }),
+      );
+    });
+
+    it('sweepStaleDemoData removes expired visitor records and emits sweep broadcast', async () => {
+      process.env.DEMO_MODE = 'true';
+      process.env.DEMO_SWEEP_TTL_MINUTES = '30';
+
+      const mockPrismaSweep = {
+        ticket: {
+          deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
+          count: vi.fn().mockResolvedValue(15),
+          findFirst: vi.fn(),
+        },
+        comment: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        auditLog: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ createdAt: new Date(Date.now() - 2 * 3_600_000) }),
+        },
+        emailDeliveryLog: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        knowledgeArticle: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        cannedResponse: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        incidentBanner: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        invite: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        stagedRegistration: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        user: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      } as unknown as PrismaService;
+
+      const mockGatewaySweep = {
+        clearSimulatedCollisions: vi.fn(),
+      };
+      const mockRealtimeSweep = {
+        emit: vi.fn(),
+      };
+
+      const sweepSvc = new SettingsService(
+        mockPrismaSweep,
+        auditService,
+        mailService,
+        undefined,
+        undefined,
+        mockGatewaySweep as any,
+        mockRealtimeSweep as any,
+      );
+
+      const result = await sweepSvc.sweepStaleDemoData();
+      delete process.env.DEMO_SWEEP_TTL_MINUTES;
+
+      expect(result).toEqual({
+        swept: true,
+        deletedCount: 5,
+        baselineRestored: false,
+      });
+      expect(mockPrismaSweep.ticket.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaSweep.comment.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaSweep.emailDeliveryLog.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaSweep.cannedResponse.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockGatewaySweep.clearSimulatedCollisions).toHaveBeenCalledTimes(1);
+      expect(mockRealtimeSweep.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'TICKET_UPDATED',
+          payload: expect.objectContaining({ reason: 'DEMO_SWEEP' }),
+        }),
+      );
+    });
+
+    it('sweepStaleDemoData does nothing when DEMO_MODE=false', async () => {
+      process.env.DEMO_MODE = 'false';
+      const result = await service.sweepStaleDemoData();
+      expect(result).toEqual({
+        swept: false,
+        deletedCount: 0,
+        baselineRestored: false,
+      });
     });
   });
 });

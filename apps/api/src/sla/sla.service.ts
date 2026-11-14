@@ -815,4 +815,46 @@ export class SlaService implements OnModuleInit {
     await this.prisma.holiday.delete({ where: { id: holidayId } });
     return { success: true };
   }
+
+  /**
+   * Returns current open/closed status of the default business calendar working window.
+   */
+  async getCurrentWorkingWindowStatus(now: Date = new Date()): Promise<{
+    timezone: string;
+    calendarName: string;
+    isOpen: boolean;
+    nextWindowStart: string | null;
+  }> {
+    const calendar = await this.prisma.businessCalendar
+      .findFirst({
+        where: { isDefault: true },
+        include: { workingWindows: true, holidays: true },
+      })
+      .catch(() => null);
+
+    if (!calendar) {
+      return {
+        timezone: 'Asia/Manila',
+        calendarName: 'Philippines Standard (24/7 Fallback)',
+        isOpen: true,
+        nextWindowStart: null,
+      };
+    }
+
+    const config: CalendarConfig = {
+      timezone: calendar.timezone,
+      workingWindows: calendar.workingWindows,
+      holidays: calendar.holidays,
+    };
+
+    const status = isWithinWorkingWindow(now, config, false);
+    return {
+      timezone: calendar.timezone,
+      calendarName: calendar.name,
+      isOpen: status.isOpen,
+      nextWindowStart: status.nextWindowStart
+        ? status.nextWindowStart.toISOString()
+        : null,
+    };
+  }
 }

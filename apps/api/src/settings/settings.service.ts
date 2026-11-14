@@ -1,10 +1,37 @@
-import { Injectable, BadRequestException, Logger, Optional, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  Logger,
+  Optional,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import { existsSync } from 'fs';
+import { dirname, resolve } from 'path';
+import { fileURLToPath } from 'url';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { MailQueueService, EmailLogsFilterDto } from '../mail/mail-queue.service.js';
 import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
+import type { SlaService } from '../sla/sla.service.js';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
+import {
+  isDemoModeEnabled,
+  isDemoSandboxEnforced,
+  enforceDemoTicketFifoCap,
+  DEMO_BASELINE_TICKET_TITLES,
+  DEMO_BASELINE_KB_SLUGS,
+  DEMO_BASELINE_BANNER_TITLE,
+  getDemoSweepTtlMs,
+} from '../common/utils/demo.util.js';
 import {
   UpdateOperationalSettingsDto,
   TestEmailDto,
@@ -12,6 +39,9 @@ import {
   TestDiscordResponseDto,
   PreviewEmailDto,
   PreviewEmailResponseDto,
+  SystemTelemetryResponseDto,
+  SimulateDemoEventDto,
+  SimulateDemoEventResponseDto,
 } from './dto/settings.dto.js';
 import {
   EmailTemplatesDictionary,
@@ -78,9 +108,13 @@ const DEFAULT_SETTINGS = {
   sendgridInviteTemplateId: null,
 };
 
+const execFileAsync = promisify(execFile);
+
 @Injectable()
 export class SettingsService {
   private readonly logger = new Logger(SettingsService.name);
+  private lastDemoResetAt = 0;
+  private isResettingDemo = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -90,7 +124,26 @@ export class SettingsService {
     @Optional()
     @Inject(forwardRef(() => DiscordIntegrationService))
     private readonly discordService?: DiscordIntegrationService,
+    @Optional() private readonly realtimeGateway?: RealtimeGateway,
+    @Optional() private readonly realtimeService?: RealtimeService,
+    @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() @Inject('SLA_SERVICE') private readonly slaServiceOverride?: SlaService,
   ) {}
+
+  private async resolveSlaService(): Promise<SlaService | undefined> {
+    if (this.slaServiceOverride) {
+      return this.slaServiceOverride;
+    }
+    if (!this.moduleRef) {
+      return undefined;
+    }
+    try {
+      const { SlaService: SlaServiceClass } = await import('../sla/sla.service.js');
+      return this.moduleRef.get(SlaServiceClass, { strict: false });
+    } catch {
+      return undefined;
+    }
+  }
 
   /**
    * Internal retrieval of raw settings including secrets for backend operations.
@@ -146,6 +199,15 @@ export class SettingsService {
   redactPublicSettings(
     settings: SanitizedOperationalSettings,
   ): SanitizedOperationalSettings {
+    if (isDemoSandboxEnforced()) {
+      return {
+        ...settings,
+        discordWebhookUrl: null,
+        discordWebhookUrlPreview: null,
+        hasDiscordWebhookUrl: false,
+      };
+    }
+
     const effectiveUrl =
       settings.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL || null;
     return {
@@ -157,6 +219,7 @@ export class SettingsService {
   }
 
   private sanitizeSettings(raw: any): SanitizedOperationalSettings {
+    const demoSandbox = isDemoSandboxEnforced();
     const effectiveSiteKey =
       raw.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY || null;
     const effectiveSecretKey =
@@ -172,34 +235,130 @@ export class SettingsService {
       autoAssignEnabled: raw.autoAssignEnabled,
       offHoursSlaDeferralEnabled: raw.offHoursSlaDeferralEnabled,
       autoEscalateOnBreachEnabled: raw.autoEscalateOnBreachEnabled,
-      discordEnabled: raw.discordEnabled,
-      discordWebhookUrl: raw.discordWebhookUrl,
-      discordWebhookUrlPreview: this.maskDiscordWebhookUrl(
-        raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
-      ),
-      hasDiscordWebhookUrl: Boolean(
-        raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
-      ),
-      discordChannelId: raw.discordChannelId ?? null,
+      discordEnabled: demoSandbox ? false : raw.discordEnabled,
+      discordWebhookUrl: demoSandbox ? null : raw.discordWebhookUrl,
+      discordWebhookUrlPreview: demoSandbox
+        ? null
+        : this.maskDiscordWebhookUrl(
+            raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL,
+          ),
+      hasDiscordWebhookUrl: demoSandbox
+        ? false
+        : Boolean(raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL),
+      discordChannelId: demoSandbox ? null : (raw.discordChannelId ?? null),
       discordRedactPii: raw.discordRedactPii,
       turnstileEnabled: raw.turnstileEnabled,
       turnstileSiteKey: effectiveSiteKey,
       hasTurnstileSecretKey: Boolean(effectiveSecretKey),
-      smtpEnabled: raw.smtpEnabled ?? true,
-      smtpHost: raw.smtpHost || process.env.SMTP_HOST || null,
-      smtpPort: raw.smtpPort ?? (process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 587),
-      smtpUser: raw.smtpUser || process.env.SMTP_USER || null,
-      hasSmtpPass: Boolean(effectiveSmtpPass),
-      smtpFrom: raw.smtpFrom || process.env.SMTP_FROM || 'TicketSupport <no-reply@ticketsupport.local>',
-      emailProvider: raw.emailProvider === 'sendgrid' ? 'sendgrid' : 'smtp',
-      hasSendgridApiKey: Boolean(effectiveSendgridApiKey),
-      sendgridVerifyTemplateId: raw.sendgridVerifyTemplateId || null,
-      sendgridResetTemplateId: raw.sendgridResetTemplateId || null,
-      sendgridInviteTemplateId: raw.sendgridInviteTemplateId || null,
+      smtpEnabled: demoSandbox ? false : (raw.smtpEnabled ?? true),
+      smtpHost: demoSandbox
+        ? 'smtp.demo-sandbox.local'
+        : raw.smtpHost || process.env.SMTP_HOST || null,
+      smtpPort: demoSandbox
+        ? 587
+        : (raw.smtpPort ?? (process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 587)),
+      smtpUser: demoSandbox
+        ? 'sandbox-relay@ticketsupport.local'
+        : raw.smtpUser || process.env.SMTP_USER || null,
+      hasSmtpPass: demoSandbox ? true : Boolean(effectiveSmtpPass),
+      smtpFrom: demoSandbox
+        ? 'TicketSupport Sandbox <no-reply@ticketsupport.local>'
+        : raw.smtpFrom ||
+          process.env.SMTP_FROM ||
+          'TicketSupport <no-reply@ticketsupport.local>',
+      emailProvider: demoSandbox
+        ? 'smtp'
+        : raw.emailProvider === 'sendgrid'
+          ? 'sendgrid'
+          : 'smtp',
+      hasSendgridApiKey: demoSandbox ? false : Boolean(effectiveSendgridApiKey),
+      sendgridVerifyTemplateId: demoSandbox
+        ? null
+        : raw.sendgridVerifyTemplateId || null,
+      sendgridResetTemplateId: demoSandbox
+        ? null
+        : raw.sendgridResetTemplateId || null,
+      sendgridInviteTemplateId: demoSandbox
+        ? null
+        : raw.sendgridInviteTemplateId || null,
       emailTemplates: (raw.emailTemplates as EmailTemplatesDictionary) || null,
-      updatedAt: raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : new Date().toISOString(),
-      createdAt: raw.createdAt instanceof Date ? raw.createdAt.toISOString() : new Date().toISOString(),
+      updatedAt:
+        raw.updatedAt instanceof Date
+          ? raw.updatedAt.toISOString()
+          : new Date().toISOString(),
+      createdAt:
+        raw.createdAt instanceof Date
+          ? raw.createdAt.toISOString()
+          : new Date().toISOString(),
     };
+  }
+
+  /**
+   * Prevents visitors in public Demo Mode from overwriting external SMTP, SendGrid,
+   * Turnstile, or Discord credentials/toggles (which could lock out all showcase users).
+   */
+  private assertDemoIntegrationCredentialsUnlocked(
+    dto: UpdateOperationalSettingsDto,
+    current: any,
+  ): void {
+    if (!isDemoSandboxEnforced()) {
+      return;
+    }
+
+    const norm = (val?: string | null) => val?.trim() || null;
+    const sanitized = this.sanitizeSettings(current);
+
+    const differsFromBoth = (
+      incoming: string | null | undefined,
+      rawVal: string | null | undefined,
+      sanitizedVal: string | null | undefined,
+    ) => {
+      if (incoming === undefined) return false;
+      const normalizedIncoming = norm(incoming);
+      return (
+        normalizedIncoming !== norm(rawVal) &&
+        normalizedIncoming !== norm(sanitizedVal)
+      );
+    };
+
+    const isMutatingLockedField =
+      Boolean(dto.turnstileSecretKey?.trim()) ||
+      Boolean(dto.smtpPass?.trim()) ||
+      Boolean(dto.sendgridApiKey?.trim()) ||
+      (dto.turnstileEnabled !== undefined &&
+        dto.turnstileEnabled !== current.turnstileEnabled &&
+        dto.turnstileEnabled !== sanitized.turnstileEnabled) ||
+      differsFromBoth(
+        dto.turnstileSiteKey,
+        current.turnstileSiteKey,
+        sanitized.turnstileSiteKey,
+      ) ||
+      (dto.smtpEnabled !== undefined &&
+        dto.smtpEnabled !== current.smtpEnabled &&
+        dto.smtpEnabled !== sanitized.smtpEnabled) ||
+      differsFromBoth(dto.smtpHost, current.smtpHost, sanitized.smtpHost) ||
+      (dto.smtpPort !== undefined &&
+        dto.smtpPort !== current.smtpPort &&
+        dto.smtpPort !== sanitized.smtpPort) ||
+      differsFromBoth(dto.smtpUser, current.smtpUser, sanitized.smtpUser) ||
+      differsFromBoth(dto.smtpFrom, current.smtpFrom, sanitized.smtpFrom) ||
+      (dto.discordEnabled !== undefined &&
+        dto.discordEnabled !== current.discordEnabled &&
+        dto.discordEnabled !== sanitized.discordEnabled) ||
+      (dto.discordWebhookUrl !== undefined &&
+        Boolean(dto.discordWebhookUrl?.trim()) &&
+        norm(dto.discordWebhookUrl) !== norm(current.discordWebhookUrl)) ||
+      differsFromBoth(
+        dto.discordChannelId,
+        current.discordChannelId,
+        sanitized.discordChannelId,
+      );
+
+    if (isMutatingLockedField) {
+      throw new ForbiddenException(
+        'External integration credentials are locked in public Demo Mode to prevent sandbox lockout.',
+      );
+    }
   }
 
   async updateSettings(
@@ -207,27 +366,32 @@ export class SettingsService {
     actor: { id?: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER'; ip?: string },
   ): Promise<SanitizedOperationalSettings> {
     const current = await this.getRawSettings();
+    this.assertDemoIntegrationCredentialsUnlocked(dto, current);
+
+    const demoSandbox = isDemoSandboxEnforced();
 
     // Lockout Prevention Guard: Cannot enable Turnstile without both site key and secret key configured
-    const targetTurnstileEnabled =
-      dto.turnstileEnabled !== undefined
-        ? dto.turnstileEnabled
-        : current.turnstileEnabled;
+    if (!demoSandbox) {
+      const targetTurnstileEnabled =
+        dto.turnstileEnabled !== undefined
+          ? dto.turnstileEnabled
+          : current.turnstileEnabled;
 
-    if (targetTurnstileEnabled) {
-      const candidateSiteKey =
-        dto.turnstileSiteKey !== undefined
-          ? dto.turnstileSiteKey
-          : current.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY;
-      const candidateSecretKey =
-        dto.turnstileSecretKey !== undefined
-          ? dto.turnstileSecretKey
-          : current.turnstileSecretKey || process.env.TURNSTILE_SECRET_KEY;
+      if (targetTurnstileEnabled) {
+        const candidateSiteKey =
+          dto.turnstileSiteKey !== undefined
+            ? dto.turnstileSiteKey
+            : current.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY;
+        const candidateSecretKey =
+          dto.turnstileSecretKey !== undefined
+            ? dto.turnstileSecretKey
+            : current.turnstileSecretKey || process.env.TURNSTILE_SECRET_KEY;
 
-      if (!candidateSiteKey || !candidateSiteKey.trim() || !candidateSecretKey || !candidateSecretKey.trim()) {
-        throw new BadRequestException(
-          'Both Turnstile Site Key and Secret Key must be configured before enabling Cloudflare Turnstile protection.',
-        );
+        if (!candidateSiteKey || !candidateSiteKey.trim() || !candidateSecretKey || !candidateSecretKey.trim()) {
+          throw new BadRequestException(
+            'Both Turnstile Site Key and Secret Key must be configured before enabling Cloudflare Turnstile protection.',
+          );
+        }
       }
     }
 
@@ -245,112 +409,115 @@ export class SettingsService {
     if (dto.autoEscalateOnBreachEnabled !== undefined) {
       updateData.autoEscalateOnBreachEnabled = dto.autoEscalateOnBreachEnabled;
     }
-    if (dto.discordEnabled !== undefined) {
-      updateData.discordEnabled = dto.discordEnabled;
-    }
-    if (dto.discordWebhookUrl !== undefined && dto.discordWebhookUrl !== '') {
-      updateData.discordWebhookUrl = dto.discordWebhookUrl;
-    }
-    if (dto.discordChannelId !== undefined) {
-      updateData.discordChannelId = dto.discordChannelId;
-    }
-    if (dto.discordRedactPii !== undefined) {
-      updateData.discordRedactPii = dto.discordRedactPii;
-    }
 
-    const effectiveDiscordEnabled =
-      dto.discordEnabled !== undefined ? dto.discordEnabled : current.discordEnabled;
-    const effectiveDiscordUrl = (
-      dto.discordWebhookUrl !== undefined ? dto.discordWebhookUrl : current.discordWebhookUrl
-    )?.trim();
-    const effectiveDiscordChannelId = (
-      dto.discordChannelId !== undefined ? dto.discordChannelId : current.discordChannelId
-    )?.trim() || null;
+    if (!demoSandbox) {
+      if (dto.discordEnabled !== undefined) {
+        updateData.discordEnabled = dto.discordEnabled;
+      }
+      if (dto.discordWebhookUrl !== undefined && dto.discordWebhookUrl !== '') {
+        updateData.discordWebhookUrl = dto.discordWebhookUrl;
+      }
+      if (dto.discordChannelId !== undefined) {
+        updateData.discordChannelId = dto.discordChannelId;
+      }
+      if (dto.discordRedactPii !== undefined) {
+        updateData.discordRedactPii = dto.discordRedactPii;
+      }
 
-    const discordEnablingNow =
-      dto.discordEnabled === true && !current.discordEnabled;
-    const discordUrlChanged =
-      dto.discordWebhookUrl !== undefined &&
-      (dto.discordWebhookUrl?.trim() || null) !==
-        (current.discordWebhookUrl?.trim() || null);
-    const discordChannelChanged =
-      dto.discordChannelId !== undefined &&
-      (dto.discordChannelId?.trim() || null) !==
-        (current.discordChannelId?.trim() || null);
+      const effectiveDiscordEnabled =
+        dto.discordEnabled !== undefined ? dto.discordEnabled : current.discordEnabled;
+      const effectiveDiscordUrl = (
+        dto.discordWebhookUrl !== undefined ? dto.discordWebhookUrl : current.discordWebhookUrl
+      )?.trim();
+      const effectiveDiscordChannelId = (
+        dto.discordChannelId !== undefined ? dto.discordChannelId : current.discordChannelId
+      )?.trim() || null;
 
-    if (effectiveDiscordEnabled && !effectiveDiscordUrl) {
-      throw new BadRequestException(
-        'Discord Webhook URL is required when enabling Discord integration.',
-      );
-    }
+      const discordEnablingNow =
+        dto.discordEnabled === true && !current.discordEnabled;
+      const discordUrlChanged =
+        dto.discordWebhookUrl !== undefined &&
+        (dto.discordWebhookUrl?.trim() || null) !==
+          (current.discordWebhookUrl?.trim() || null);
+      const discordChannelChanged =
+        dto.discordChannelId !== undefined &&
+        (dto.discordChannelId?.trim() || null) !==
+          (current.discordChannelId?.trim() || null);
 
-    if (
-      effectiveDiscordEnabled &&
-      (discordEnablingNow || discordUrlChanged || discordChannelChanged) &&
-      effectiveDiscordUrl &&
-      this.discordService
-    ) {
-      const validation = await this.discordService.validateWebhookUrl(
-        effectiveDiscordUrl,
-        effectiveDiscordChannelId,
-      );
-      if (!validation.valid) {
+      if (effectiveDiscordEnabled && !effectiveDiscordUrl) {
         throw new BadRequestException(
-          validation.reason || 'Invalid Discord webhook URL.',
+          'Discord Webhook URL is required when enabling Discord integration.',
         );
       }
+
       if (
-        !effectiveDiscordChannelId &&
-        validation.channelId &&
-        /^\d{17,20}$/.test(validation.channelId)
+        effectiveDiscordEnabled &&
+        (discordEnablingNow || discordUrlChanged || discordChannelChanged) &&
+        effectiveDiscordUrl &&
+        this.discordService
       ) {
-        updateData.discordChannelId = validation.channelId;
+        const validation = await this.discordService.validateWebhookUrl(
+          effectiveDiscordUrl,
+          effectiveDiscordChannelId,
+        );
+        if (!validation.valid) {
+          throw new BadRequestException(
+            validation.reason || 'Invalid Discord webhook URL.',
+          );
+        }
+        if (
+          !effectiveDiscordChannelId &&
+          validation.channelId &&
+          /^\d{17,20}$/.test(validation.channelId)
+        ) {
+          updateData.discordChannelId = validation.channelId;
+        }
       }
-    }
-    if (dto.turnstileEnabled !== undefined) {
-      updateData.turnstileEnabled = dto.turnstileEnabled;
-    }
-    if (dto.turnstileSiteKey !== undefined) {
-      updateData.turnstileSiteKey = dto.turnstileSiteKey;
-    }
-    // Write-only preservation: only update secret if explicitly supplied
-    if (dto.turnstileSecretKey !== undefined && dto.turnstileSecretKey !== '') {
-      updateData.turnstileSecretKey = dto.turnstileSecretKey;
-    }
-    if (dto.smtpEnabled !== undefined) {
-      updateData.smtpEnabled = dto.smtpEnabled;
-    }
-    if (dto.smtpHost !== undefined) {
-      updateData.smtpHost = dto.smtpHost;
-    }
-    if (dto.smtpPort !== undefined) {
-      updateData.smtpPort = dto.smtpPort;
-    }
-    if (dto.smtpUser !== undefined) {
-      updateData.smtpUser = dto.smtpUser;
-    }
-    // Write-only preservation: only update password if explicitly supplied
-    if (dto.smtpPass !== undefined && dto.smtpPass !== '') {
-      updateData.smtpPass = dto.smtpPass;
-    }
-    if (dto.smtpFrom !== undefined) {
-      updateData.smtpFrom = dto.smtpFrom;
-    }
-    if (dto.emailProvider !== undefined) {
-      updateData.emailProvider = 'smtp'; // SendGrid Web API selector is coming soon
-    }
-    // Write-only preservation: only update SendGrid API key if explicitly supplied
-    if (dto.sendgridApiKey !== undefined && dto.sendgridApiKey !== '') {
-      updateData.sendgridApiKey = dto.sendgridApiKey;
-    }
-    if (dto.sendgridVerifyTemplateId !== undefined) {
-      updateData.sendgridVerifyTemplateId = dto.sendgridVerifyTemplateId;
-    }
-    if (dto.sendgridResetTemplateId !== undefined) {
-      updateData.sendgridResetTemplateId = dto.sendgridResetTemplateId;
-    }
-    if (dto.sendgridInviteTemplateId !== undefined) {
-      updateData.sendgridInviteTemplateId = dto.sendgridInviteTemplateId;
+      if (dto.turnstileEnabled !== undefined) {
+        updateData.turnstileEnabled = dto.turnstileEnabled;
+      }
+      if (dto.turnstileSiteKey !== undefined) {
+        updateData.turnstileSiteKey = dto.turnstileSiteKey;
+      }
+      // Write-only preservation: only update secret if explicitly supplied
+      if (dto.turnstileSecretKey !== undefined && dto.turnstileSecretKey !== '') {
+        updateData.turnstileSecretKey = dto.turnstileSecretKey;
+      }
+      if (dto.smtpEnabled !== undefined) {
+        updateData.smtpEnabled = dto.smtpEnabled;
+      }
+      if (dto.smtpHost !== undefined) {
+        updateData.smtpHost = dto.smtpHost;
+      }
+      if (dto.smtpPort !== undefined) {
+        updateData.smtpPort = dto.smtpPort;
+      }
+      if (dto.smtpUser !== undefined) {
+        updateData.smtpUser = dto.smtpUser;
+      }
+      // Write-only preservation: only update password if explicitly supplied
+      if (dto.smtpPass !== undefined && dto.smtpPass !== '') {
+        updateData.smtpPass = dto.smtpPass;
+      }
+      if (dto.smtpFrom !== undefined) {
+        updateData.smtpFrom = dto.smtpFrom;
+      }
+      if (dto.emailProvider !== undefined) {
+        updateData.emailProvider = 'smtp'; // SendGrid Web API selector is coming soon
+      }
+      // Write-only preservation: only update SendGrid API key if explicitly supplied
+      if (dto.sendgridApiKey !== undefined && dto.sendgridApiKey !== '') {
+        updateData.sendgridApiKey = dto.sendgridApiKey;
+      }
+      if (dto.sendgridVerifyTemplateId !== undefined) {
+        updateData.sendgridVerifyTemplateId = dto.sendgridVerifyTemplateId;
+      }
+      if (dto.sendgridResetTemplateId !== undefined) {
+        updateData.sendgridResetTemplateId = dto.sendgridResetTemplateId;
+      }
+      if (dto.sendgridInviteTemplateId !== undefined) {
+        updateData.sendgridInviteTemplateId = dto.sendgridInviteTemplateId;
+      }
     }
     if (dto.emailTemplates !== undefined) {
       updateData.emailTemplates = dto.emailTemplates ?? Prisma.JsonNull;
@@ -428,6 +595,12 @@ export class SettingsService {
     dto: TestEmailDto,
     actor: { email: string },
   ): Promise<{ message: string; transport: string; recipient: string; templateType: string }> {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'External test dispatches are disabled in public Demo Mode.',
+      );
+    }
+
     const targetEmail = dto.toEmail || actor.email;
     const templateType = dto.templateType || 'TEST_DELIVERY';
     const result = await this.mailService.sendTestEmail(targetEmail, actor.email, templateType);
@@ -451,6 +624,12 @@ export class SettingsService {
     dto: TestDiscordDto,
     _actor: { email: string },
   ): Promise<TestDiscordResponseDto> {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'External test dispatches are disabled in public Demo Mode.',
+      );
+    }
+
     if (!this.discordService) {
       throw new BadRequestException('Discord integration service is not available');
     }
@@ -533,5 +712,641 @@ export class SettingsService {
       html: rendered.html,
       text: rendered.text,
     };
+  }
+
+  /**
+   * Returns live operational telemetry (BullMQ queue counts, Socket.IO presence,
+   * SLA business-hours window, and core database counts).
+   */
+  async getSystemTelemetry(): Promise<SystemTelemetryResponseDto> {
+    const slaService = await this.resolveSlaService();
+    const [
+      queueHealth,
+      slaWindow,
+      tickets,
+      openTickets,
+      breachedTickets,
+      emailLogs,
+      suppressedEmails,
+      auditLogs,
+      kbArticles,
+      kbAgg,
+    ] = await Promise.all([
+      this.mailQueueService
+        ? this.mailQueueService.getQueueHealth()
+        : Promise.resolve({
+            name: 'email-delivery',
+            redisConnected: false,
+            waiting: 0,
+            active: 0,
+            completed: 0,
+            failed: 0,
+            delayed: 0,
+          }),
+      slaService
+        ? slaService.getCurrentWorkingWindowStatus()
+        : Promise.resolve({
+            timezone: 'Asia/Manila',
+            calendarName: 'Philippines Standard',
+            isOpen: true,
+            nextWindowStart: null,
+          }),
+      this.prisma.ticket.count().catch(() => 0),
+      this.prisma.ticket
+        .count({ where: { status: { in: ['OPEN', 'IN_PROGRESS', 'NEEDS_INFO'] } } })
+        .catch(() => 0),
+      this.prisma.ticket
+        .count({
+          where: {
+            OR: [
+              { firstResponseBreachedAt: { not: null } },
+              { resolutionBreachedAt: { not: null } },
+            ],
+          },
+        })
+        .catch(() => 0),
+      this.prisma.emailDeliveryLog.count().catch(() => 0),
+      this.prisma.emailDeliveryLog.count({ where: { status: 'SUPPRESSED' } }).catch(() => 0),
+      this.prisma.auditLog.count().catch(() => 0),
+      this.prisma.knowledgeArticle.count({ where: { status: 'PUBLISHED' } }).catch(() => 0),
+      this.prisma.knowledgeArticle
+        .aggregate({ _sum: { deflectionCount: true } })
+        .catch(() => ({ _sum: { deflectionCount: 0 } })),
+    ]);
+
+    const realtime = this.realtimeGateway
+      ? this.realtimeGateway.getRealtimeMetrics()
+      : {
+          connectedUsersCount: 0,
+          activeTicketRoomsCount: 0,
+          totalSocketConnections: 0,
+          activeRooms: [],
+        };
+
+    return {
+      demoModeEnabled: isDemoModeEnabled(),
+      generatedAt: new Date().toISOString(),
+      mailQueue: {
+        enabled: queueHealth.redisConnected,
+        queueName: queueHealth.name,
+        waiting: queueHealth.waiting,
+        active: queueHealth.active,
+        completed: queueHealth.completed,
+        failed: queueHealth.failed,
+        delayed: queueHealth.delayed,
+      },
+      realtime,
+      slaWindow,
+      database: {
+        tickets,
+        openTickets,
+        breachedTickets,
+        emailLogs,
+        suppressedEmails,
+        auditLogs,
+        kbArticles,
+        totalDeflections: kbAgg?._sum?.deflectionCount || 0,
+      },
+    };
+  }
+
+  /**
+   * Executes live interactive demo events (agent collision, SLA sweep, bounce suppression,
+   * urgent ticket spike, or idempotent showcase baseline reset).
+   */
+  async simulateDemoEvent(
+    dto: SimulateDemoEventDto,
+    actor: { id?: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER'; fullName?: string; ip?: string },
+  ): Promise<SimulateDemoEventResponseDto> {
+    if (!isDemoModeEnabled()) {
+      throw new ForbiddenException('Interactive demo simulations are disabled');
+    }
+
+    switch (dto.type) {
+      case 'AGENT_COLLISION':
+        return this.runAgentCollisionSimulation(dto.ticketId, actor);
+      case 'SLA_SWEEP':
+        return this.runSlaSweepSimulation(actor);
+      case 'EMAIL_SUPPRESSED':
+        return this.runEmailSuppressedSimulation(actor);
+      case 'URGENT_TICKET':
+        return this.runUrgentTicketSimulation(actor);
+      case 'RESET_DEMO':
+        return this.runDemoResetSimulation(actor);
+    }
+  }
+
+  private async runAgentCollisionSimulation(
+    requestedTicketId: string | undefined,
+    actor: { id?: string; email: string; role: string },
+  ): Promise<SimulateDemoEventResponseDto> {
+    let targetTicket = requestedTicketId
+      ? await this.prisma.ticket.findUnique({ where: { id: requestedTicketId } })
+      : null;
+
+    if (!targetTicket) {
+      if (actor.role === 'AGENT' && actor.id) {
+        targetTicket = await this.prisma.ticket.findFirst({
+          where: {
+            status: { in: ['OPEN', 'IN_PROGRESS', 'NEEDS_INFO'] },
+            OR: [{ assigneeId: actor.id }, { assigneeId: null }],
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+      }
+
+      if (!targetTicket) {
+        targetTicket = await this.prisma.ticket.findFirst({
+          where: { status: { in: ['OPEN', 'IN_PROGRESS', 'NEEDS_INFO'] } },
+          orderBy: { createdAt: 'desc' },
+        });
+      }
+    }
+
+    if (!targetTicket) {
+      throw new BadRequestException('No active ticket available to simulate collision');
+    }
+
+    const simulatedPeer =
+      actor.email.toLowerCase() === 'marco@ticketsupport.local'
+        ? {
+            userId: 'sim-agent-sam',
+            email: 'agent@ticketsupport.local',
+            fullName: 'Sam Chen (Senior Support Engineer)',
+            role: 'AGENT' as const,
+          }
+        : {
+            userId: 'sim-agent-marco',
+            email: 'marco@ticketsupport.local',
+            fullName: 'Marco Santos (Infra Specialist)',
+            role: 'AGENT' as const,
+          };
+
+    const result = this.realtimeGateway
+      ? this.realtimeGateway.simulateAgentCollision(targetTicket.id, simulatedPeer)
+      : { ticketId: targetTicket.id, viewerName: simulatedPeer.fullName, ttlSeconds: 20 };
+
+    return {
+      simulated: 'AGENT_COLLISION',
+      message: `Live presence active: ${result.viewerName} is viewing "${targetTicket.title.slice(0, 44)}" for ${result.ttlSeconds}s.`,
+      ticketId: result.ticketId,
+      emailLogId: null,
+    };
+  }
+
+  private async runSlaSweepSimulation(actor: {
+    id?: string;
+    email: string;
+    role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
+    ip?: string;
+  }): Promise<SimulateDemoEventResponseDto> {
+    const slaService = await this.resolveSlaService();
+    if (slaService) {
+      await slaService.sweepSlaDeadlines();
+    }
+
+    const sampleTicket = await this.prisma.ticket
+      .findFirst({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } }, orderBy: { createdAt: 'desc' } })
+      .catch(() => null);
+
+    if (this.realtimeService) {
+      this.realtimeService.emit({
+        type: 'TICKET_UPDATED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        payload: {
+          ticketId: sampleTicket?.id || 'sla-sweep',
+          simulated: true,
+          reason: 'SLA_SWEEP',
+        },
+      });
+    }
+
+    await this.auditService
+      .record(this.prisma, {
+        actorId: actor.id || null,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: 'SLA_SWEEP_SIMULATED',
+        entityType: 'SYSTEM',
+        entityId: 'sla-monitor',
+        summary: 'Triggered manual SLA warning/breach evaluation sweep from Demo Showcase',
+        ip: actor.ip || null,
+      })
+      .catch(() => {});
+
+    return {
+      simulated: 'SLA_SWEEP',
+      message: 'Executed live SLA deadline sweep and broadcast ticket sync updates.',
+      ticketId: sampleTicket?.id || null,
+      emailLogId: null,
+    };
+  }
+
+  private async runEmailSuppressedSimulation(actor: {
+    id?: string;
+    email: string;
+    role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
+    ip?: string;
+  }): Promise<SimulateDemoEventResponseDto> {
+    const sampleTicket = await this.prisma.ticket
+      .findFirst({ orderBy: { createdAt: 'desc' } })
+      .catch(() => null);
+
+    const log = await this.prisma.emailDeliveryLog.create({
+      data: {
+        jobId: `sim-suppressed-${Date.now()}`,
+        ticketId: sampleTicket?.id || null,
+        recipientEmail: `bounced-${Date.now().toString().slice(-4)}@invalid-corp.test`,
+        templateKey: 'TICKET_CREATED',
+        subject: '[Demo Suppression] Automated Bounce Guard Protection',
+        text: 'Outbound delivery halted prior to relay dispatch due to prior hard bounce.',
+        status: 'SUPPRESSED',
+        isRetryable: false,
+        transport: 'suppression-guard',
+        attemptsMade: 1,
+        maxAttempts: 5,
+        lastError: 'SMTP 550 5.1.1 Permanent hard bounce suppression active (simulated)',
+      },
+    });
+
+    await this.auditService
+      .record(this.prisma, {
+        actorId: actor.id || null,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: 'email.delivery.suppressed_bounce',
+        entityType: 'EMAIL_DELIVERY',
+        entityId: log.id,
+        summary: `Suppressed outbound email to ${log.recipientEmail} (simulated bounce guard)`,
+        ip: actor.ip || null,
+      })
+      .catch(() => {});
+
+    if (this.realtimeService) {
+      this.realtimeService.emit({
+        type: 'EMAIL_DELIVERY_UPDATED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        payload: { logId: log.id, status: 'SUPPRESSED' },
+      });
+    }
+
+    return {
+      simulated: 'EMAIL_SUPPRESSED',
+      message: `Recorded SUPPRESSED bounce log for ${log.recipientEmail} and logged immutable audit event.`,
+      ticketId: sampleTicket?.id || null,
+      emailLogId: log.id,
+    };
+  }
+
+  private async runUrgentTicketSimulation(actor: {
+    id?: string;
+    email: string;
+    role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
+    ip?: string;
+  }): Promise<SimulateDemoEventResponseDto> {
+    const requester =
+      (await this.prisma.user.findUnique({ where: { email: 'david@ticketsupport.local' } })) ||
+      (await this.prisma.user.findUnique({ where: { email: 'customer@ticketsupport.local' } }));
+    const sam = await this.prisma.user.findUnique({
+      where: { email: 'agent@ticketsupport.local' },
+    });
+
+    const creatorId = requester?.id || actor.id;
+    if (!creatorId) {
+      throw new BadRequestException('No showcase requester account available');
+    }
+
+    const assigneeId = actor.role === 'AGENT' && actor.id ? actor.id : sam?.id || null;
+    const now = new Date();
+    const firstResponseDueAt = new Date(now.getTime() + 30 * 60_000);
+    const resolutionDueAt = new Date(now.getTime() + 240 * 60_000);
+
+    const created = await this.prisma.ticket.create({
+      data: {
+        title: `URGENT Production Webhook HMAC Failures (${now.toISOString().slice(11, 16)} UTC)`,
+        description:
+          'Simulated urgent incident: Multiple payment webhook retries failing signature validation on eu-west edge.',
+        status: 'OPEN',
+        priority: 'URGENT',
+        department: 'TECHNICAL_SUPPORT',
+        creatorId,
+        assigneeId,
+        firstResponseDueAt,
+        resolutionDueAt,
+        autoEscalated: true,
+        escalationReason: '24/7 Urgent priority routing engaged during live demo simulation',
+      },
+    });
+
+    await enforceDemoTicketFifoCap(this.prisma, created.id);
+
+    if (this.realtimeService) {
+      this.realtimeService.emit({
+        type: 'TICKET_CREATED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        recipientUserIds: [creatorId],
+        payload: {
+          id: created.id,
+          title: created.title,
+          status: created.status,
+          priority: created.priority,
+          department: created.department,
+          assigneeId: created.assigneeId,
+        },
+      });
+    }
+
+    await this.auditService
+      .record(this.prisma, {
+        actorId: actor.id || null,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: 'TICKET_SIMULATED',
+        entityType: 'TICKET',
+        entityId: created.id,
+        summary: `Simulated URGENT ticket spike "${created.title}" with 30m 24/7 SLA`,
+        ip: actor.ip || null,
+      })
+      .catch(() => {});
+
+    return {
+      simulated: 'URGENT_TICKET',
+      message: `Dispatched live URGENT ticket "${created.title.slice(0, 46)}" with 30m first-response SLA.`,
+      ticketId: created.id,
+      emailLogId: null,
+    };
+  }
+
+  private resolveSeedScriptPath(): string | null {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      resolve(process.cwd(), 'scripts/seed-local-users.mjs'),
+      resolve(process.cwd(), 'apps/api/scripts/seed-local-users.mjs'),
+      resolve(currentDir, '../../../scripts/seed-local-users.mjs'),
+    ];
+    return candidates.find((p) => existsSync(p)) || null;
+  }
+
+  private async executeSeedResetScript(): Promise<void> {
+    const scriptPath = this.resolveSeedScriptPath();
+    if (!scriptPath) {
+      throw new BadRequestException('Showcase seed script was not found on this host');
+    }
+
+    await execFileAsync('node', [scriptPath, '--reset-visitors'], {
+      env: process.env,
+      timeout: 60_000,
+    });
+  }
+
+  private broadcastDemoResetEvents(reason: 'DEMO_RESET' | 'DEMO_SWEEP'): void {
+    this.realtimeGateway?.clearSimulatedCollisions?.();
+    if (!this.realtimeService) return;
+
+    const resetAt = new Date().toISOString();
+    this.realtimeService.emit({
+      type: 'TICKET_UPDATED',
+      recipientRoles: ['ADMIN', 'AGENT', 'CUSTOMER'],
+      payload: { reason, resetAt },
+    });
+    this.realtimeService.emit({
+      type: 'EMAIL_DELIVERY_UPDATED',
+      recipientRoles: ['ADMIN', 'AGENT'],
+      payload: { reason, resetAt },
+    });
+    this.realtimeService.emit({
+      type: 'INCIDENT_BANNER_CHANGED',
+      recipientRoles: ['ADMIN', 'AGENT', 'CUSTOMER'],
+      payload: { reason, resetAt },
+    });
+  }
+
+  private async runDemoResetSimulation(actor: {
+    id?: string;
+    email: string;
+    role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
+    ip?: string;
+  }): Promise<SimulateDemoEventResponseDto> {
+    if (this.isResettingDemo) {
+      throw new BadRequestException(
+        'A showcase baseline reset is already in progress. Please wait a moment.',
+      );
+    }
+
+    const now = Date.now();
+    if (process.env.NODE_ENV !== 'test' && now - this.lastDemoResetAt < 5_000) {
+      const remaining = Math.ceil((5_000 - (now - this.lastDemoResetAt)) / 1000);
+      throw new BadRequestException(
+        `Showcase reset cooldown active. Please wait ${remaining}s before resetting again.`,
+      );
+    }
+
+    this.isResettingDemo = true;
+    try {
+      await this.executeSeedResetScript();
+      this.lastDemoResetAt = Date.now();
+
+      this.broadcastDemoResetEvents('DEMO_RESET');
+
+      await this.auditService
+        .record(this.prisma, {
+          actorId: actor.id || null,
+          actorEmail: actor.email,
+          actorRole: actor.role,
+          action: 'DEMO_SHOWCASE_RESET',
+          entityType: 'SYSTEM',
+          entityId: 'showcase-baseline',
+          summary: 'Restored showcase database to clean 15-ticket live baseline',
+          ip: actor.ip || null,
+        })
+        .catch(() => {});
+
+      return {
+        simulated: 'RESET_DEMO',
+        message: 'Restored showcase database to pristine 15-ticket live baseline.',
+        ticketId: null,
+        emailLogId: null,
+      };
+    } finally {
+      this.isResettingDemo = false;
+    }
+  }
+
+  /**
+   * Background sweeper that removes aged visitor/simulated demo records after the
+   * configured TTL (default 30 minutes) and heals missing baseline showcase tickets.
+   */
+  @Cron('*/15 * * * *')
+  async sweepStaleDemoData(): Promise<{
+    swept: boolean;
+    deletedCount: number;
+    baselineRestored: boolean;
+  }> {
+    if (
+      !isDemoSandboxEnforced() ||
+      this.isResettingDemo ||
+      typeof this.prisma?.ticket?.deleteMany !== 'function'
+    ) {
+      return { swept: false, deletedCount: 0, baselineRestored: false };
+    }
+
+    const ttlMs = getDemoSweepTtlMs();
+    const cutoff = new Date(Date.now() - ttlMs);
+    const baselineTitles = Array.from(DEMO_BASELINE_TICKET_TITLES);
+    const baselineSlugs = Array.from(DEMO_BASELINE_KB_SLUGS);
+    let deletedCount = 0;
+    let baselineRestored = false;
+
+    const countResult = (res: unknown): number =>
+      res && typeof res === 'object' && 'count' in res && typeof (res as any).count === 'number'
+        ? (res as any).count
+        : 0;
+
+    try {
+      const deletedTickets = await this.prisma.ticket.deleteMany({
+        where: {
+          title: { notIn: baselineTitles },
+          createdAt: { lt: cutoff },
+        },
+      });
+      deletedCount += countResult(deletedTickets);
+
+      // Remove visitor comments posted on baseline tickets after the latest baseline seed/reset
+      if (
+        typeof this.prisma.comment?.deleteMany === 'function' &&
+        typeof this.prisma.auditLog?.findFirst === 'function'
+      ) {
+        const lastBaselineSeed = await this.prisma.auditLog
+          .findFirst({
+            where: { action: { in: ['USER_DEMO_SEEDED', 'DEMO_SHOWCASE_RESET'] } },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+          })
+          .catch(() => null);
+
+        if (lastBaselineSeed?.createdAt && lastBaselineSeed.createdAt < cutoff) {
+          const deletedComments = await this.prisma.comment.deleteMany({
+            where: {
+              createdAt: {
+                gt: lastBaselineSeed.createdAt,
+                lt: cutoff,
+              },
+              ticket: { title: { in: baselineTitles } },
+            },
+          });
+          deletedCount += countResult(deletedComments);
+        }
+      }
+
+      if (typeof this.prisma.emailDeliveryLog?.deleteMany === 'function') {
+        const deletedLogs = await this.prisma.emailDeliveryLog.deleteMany({
+          where: {
+            OR: [
+              { jobId: null },
+              { NOT: { jobId: { startsWith: 'demo-mail-' } } },
+            ],
+            createdAt: { lt: cutoff },
+          },
+        });
+        deletedCount += countResult(deletedLogs);
+      }
+
+      if (typeof this.prisma.knowledgeArticle?.deleteMany === 'function') {
+        const deletedArticles = await this.prisma.knowledgeArticle.deleteMany({
+          where: {
+            slug: { notIn: baselineSlugs },
+            createdAt: { lt: cutoff },
+          },
+        });
+        deletedCount += countResult(deletedArticles);
+      }
+
+      if (typeof this.prisma.cannedResponse?.deleteMany === 'function') {
+        const deletedMacros = await this.prisma.cannedResponse.deleteMany({
+          where: {
+            createdById: { not: null },
+            createdAt: { lt: cutoff },
+          },
+        });
+        deletedCount += countResult(deletedMacros);
+      }
+
+      if (typeof this.prisma.incidentBanner?.deleteMany === 'function') {
+        const deletedBanners = await this.prisma.incidentBanner.deleteMany({
+          where: {
+            title: { not: DEMO_BASELINE_BANNER_TITLE },
+            createdAt: { lt: cutoff },
+          },
+        });
+        deletedCount += countResult(deletedBanners);
+      }
+
+      if (typeof this.prisma.invite?.deleteMany === 'function') {
+        const deletedInvites = await this.prisma.invite.deleteMany({
+          where: { createdAt: { lt: cutoff } },
+        });
+        deletedCount += countResult(deletedInvites);
+      }
+
+      if (typeof this.prisma.stagedRegistration?.deleteMany === 'function') {
+        const deletedStaged = await this.prisma.stagedRegistration.deleteMany({
+          where: { createdAt: { lt: cutoff } },
+        });
+        deletedCount += countResult(deletedStaged);
+      }
+
+      if (typeof this.prisma.user?.deleteMany === 'function') {
+        const deletedUsers = await this.prisma.user.deleteMany({
+          where: {
+            isDemo: false,
+            createdAt: { lt: cutoff },
+          },
+        });
+        deletedCount += countResult(deletedUsers);
+      }
+
+      // Heal missing baseline showcase tickets if sandbox has been idle past TTL
+      if (
+        typeof this.prisma.ticket?.count === 'function' &&
+        typeof this.prisma.ticket?.findFirst === 'function'
+      ) {
+        const baselineCount = await this.prisma.ticket.count({
+          where: { title: { in: baselineTitles } },
+        });
+        if (baselineCount < baselineTitles.length && this.resolveSeedScriptPath()) {
+          const recentActivity = await this.prisma.ticket.findFirst({
+            where: { updatedAt: { gte: cutoff } },
+            select: { id: true },
+          });
+          if (!recentActivity) {
+            this.isResettingDemo = true;
+            try {
+              await this.executeSeedResetScript();
+              baselineRestored = true;
+            } finally {
+              this.isResettingDemo = false;
+            }
+          }
+        }
+      }
+
+      if (deletedCount > 0 || baselineRestored) {
+        this.broadcastDemoResetEvents('DEMO_SWEEP');
+        this.logger.log(
+          `Demo sweeper removed ${deletedCount} stale record(s)${baselineRestored ? ' and restored missing baseline showcase data' : ''}.`,
+        );
+      }
+
+      return {
+        swept: deletedCount > 0 || baselineRestored,
+        deletedCount,
+        baselineRestored,
+      };
+    } catch (err) {
+      this.logger.warn(
+        `Demo sweeper encountered an error: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return { swept: false, deletedCount, baselineRestored };
+    }
   }
 }
