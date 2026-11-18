@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import { StatusCodes, ReasonPhrases } from 'http-status-codes';
+import { parseClientError, STATUS_DICTIONARY } from '../status-dictionary';
+
+describe('status-dictionary', () => {
+  it('maps standard HTTP statuses using http-status-codes ReasonPhrases', () => {
+    const err401 = parseClientError({ status: StatusCodes.UNAUTHORIZED });
+    expect(err401.status).toBe(StatusCodes.UNAUTHORIZED);
+    expect(err401.statusPhrase).toBe(ReasonPhrases.UNAUTHORIZED);
+    expect(err401.userMessage).toBe(STATUS_DICTIONARY[StatusCodes.UNAUTHORIZED]);
+    expect(err401.retryable).toBe(false);
+
+    const err429 = parseClientError({
+      status: StatusCodes.TOO_MANY_REQUESTS,
+      backoffMs: 5000,
+    });
+    expect(err429.status).toBe(StatusCodes.TOO_MANY_REQUESTS);
+    expect(err429.retryable).toBe(true);
+    expect(err429.backoffMs).toBe(5000);
+  });
+
+  it('scrubs leaked SQL, Prisma, Redis, or HTML fragments from backend responses', () => {
+    const leakedSqlErr = parseClientError({
+      response: {
+        status: StatusCodes.INTERNAL_SERVER_ERROR,
+        headers: { 'x-trace-id': 'tr_abc123' },
+        data: {
+          code: 'INTERNAL_SERVER_ERROR',
+          traceId: 'tr_abc123',
+          message: 'PrismaClientKnownRequestError: SELECT * FROM users WHERE password=123',
+        },
+      },
+    });
+
+    expect(leakedSqlErr.userMessage).toBe(`${ReasonPhrases.INTERNAL_SERVER_ERROR}.`);
+    expect(leakedSqlErr.userMessage).not.toContain('SELECT');
+    expect(leakedSqlErr.userMessage).not.toContain('Prisma');
+    expect(leakedSqlErr.traceId).toBe('tr_abc123');
+    expect(leakedSqlErr.diagnosticTag).toContain('trace=tr_abc123');
+
+    const leakedHtmlErr = parseClientError({
+      response: {
+        status: StatusCodes.BAD_GATEWAY,
+        data: { message: '<!DOCTYPE html><html><body>502 Bad Gateway nginx</body></html>' },
+      },
+    });
+    expect(leakedHtmlErr.userMessage).toBe(STATUS_DICTIONARY[StatusCodes.BAD_GATEWAY]);
+  });
+
+  it('formats validation field errors cleanly for 400 Bad Request', () => {
+    const validationErr = parseClientError({
+      response: {
+        status: StatusCodes.BAD_REQUEST,
+        data: {
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed',
+          errors: [
+            { field: 'title', message: 'Title is required' },
+            { field: 'email', message: 'Invalid email address' },
+          ],
+        },
+      },
+    });
+
+    expect(validationErr.code).toBe('VALIDATION_ERROR');
+    expect(validationErr.userMessage).toBe(
+      `${ReasonPhrases.BAD_REQUEST}: Title is required; Invalid email address`,
+    );
+    expect(validationErr.fieldErrors).toHaveLength(2);
+  });
+});

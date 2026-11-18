@@ -15,11 +15,14 @@ import { useMounted } from "@hooks/use-mounted";
 import { PortalQuickStats } from "@components/portal/portal-quick-stats";
 import { PortalKnowledgeBase } from "@components/portal/portal-knowledge-base";
 import { GlobalIncidentBanner } from "@components/incident-banner";
+import { ConnectivityBar } from "@components/navigation/connectivity-bar";
+import { useWorkspaceSync } from "@hooks/use-workspace-sync";
 import { QuickReportDrawer } from "@components/tickets/quick-report-drawer";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, BookOpen, Layers } from "lucide-react";
+import { ArrowRight, BookOpen, Layers, AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "@ui/button";
 
 export default function CustomerPortalPage() {
   const router = useRouter();
@@ -43,6 +46,18 @@ export default function CustomerPortalPage() {
     clearSession,
   } = useAuthStore();
   const { activeTab, setActiveTab } = usePortalStore();
+
+  const {
+    syncPhase,
+    coreError,
+    degradedModules,
+    isResyncing,
+    resyncWorkspace,
+    retryModule,
+  } = useWorkspaceSync({
+    scope: "portal",
+    enabled: isSessionVerified && Boolean(user),
+  });
 
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);
   const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<
@@ -185,6 +200,43 @@ export default function CustomerPortalPage() {
               </button>
             </div>
           </div>
+
+          <ConnectivityBar
+            degradedModules={degradedModules}
+            isResyncing={isResyncing}
+            realtimeStatus={realtimeStatus}
+            onResync={() => void resyncWorkspace()}
+            onRetryModule={(key) => void retryModule(key)}
+          />
+
+          {syncPhase === "core-error" && tickets.length === 0 && coreError && (
+            <div
+              data-testid="portal-critical-error"
+              className="rounded-xl border border-rose-300 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/30 p-4 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3">
+                <AlertCircle className="size-5 text-rose-600 dark:text-rose-400 shrink-0" />
+                <div>
+                  <p className="text-xs sm:text-sm font-bold text-rose-950 dark:text-rose-100">
+                    {coreError.userMessage}
+                  </p>
+                  <p className="text-[11px] font-mono text-rose-700 dark:text-rose-300">
+                    {coreError.diagnosticTag}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={isResyncing}
+                onClick={() => void resyncWorkspace()}
+                className="gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`size-3.5 ${isResyncing ? "animate-spin" : ""}`} />
+                <span>{isResyncing ? "Reloading..." : "Reload Workspace"}</span>
+              </Button>
+            </div>
+          )}
 
           <GlobalIncidentBanner />
           <PortalQuickStats />
