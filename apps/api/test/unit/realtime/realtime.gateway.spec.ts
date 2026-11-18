@@ -246,4 +246,49 @@ describe('RealtimeGateway', () => {
     gateway.handleDisconnect(mockSocket as any);
     await expect(gateway.isUserOnline('user-1')).resolves.toBe(false);
   });
+
+  it('merges cluster-wide ticket viewers from fetchSockets() across Redis adapter replicas', async () => {
+    mockServer.in = vi.fn().mockReturnValue({
+      fetchSockets: vi.fn().mockResolvedValue([
+        {
+          id: 'remote-socket-99',
+          data: {
+            user: {
+              id: 'agent-remote',
+              email: 'remote@example.com',
+              fullName: 'Remote Agent',
+              role: 'AGENT',
+            },
+          },
+        },
+      ]),
+    });
+
+    const localSocket = {
+      id: 'local-socket-1',
+      data: {
+        user: {
+          id: 'agent-local',
+          email: 'local@example.com',
+          fullName: 'Local Agent',
+          role: 'ADMIN',
+        },
+      },
+      join: vi.fn(),
+    };
+
+    await gateway.handleTicketView(localSocket as any, { ticketId: 'ticket-cluster-1' });
+
+    expect(mockServer.in).toHaveBeenCalledWith('ticket:ticket-cluster-1');
+    expect(mockServer.emit).toHaveBeenCalledWith(
+      'ticket:presence',
+      expect.objectContaining({
+        ticketId: 'ticket-cluster-1',
+        viewers: expect.arrayContaining([
+          expect.objectContaining({ userId: 'agent-remote', fullName: 'Remote Agent' }),
+          expect.objectContaining({ userId: 'agent-local', fullName: 'Local Agent' }),
+        ]),
+      }),
+    );
+  });
 });

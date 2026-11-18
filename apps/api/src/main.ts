@@ -5,7 +5,6 @@ loadEnvCascade(import.meta.dirname);
 
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
-import { IoAdapter } from '@nestjs/platform-socket.io';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { json, urlencoded } from 'express';
 import helmet from 'helmet';
@@ -15,6 +14,7 @@ import { AppModule } from './app.module.js';
 import { ZodValidationPipe } from './common/pipes/zod-validation.pipe.js';
 import { PiiRedactingLoggingInterceptor } from './common/interceptors/pii-logging.interceptor.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
+import { RedisIoAdapter } from './realtime/redis-io.adapter.js';
 
 async function bootstrap() {
   const env = validateBackendEnv();
@@ -27,7 +27,11 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create(AppModule, new ExpressAdapter() as any);
-  app.useWebSocketAdapter(new IoAdapter(app));
+  app.enableShutdownHooks();
+
+  const redisIoAdapter = new RedisIoAdapter(app);
+  await redisIoAdapter.connectToRedis(process.env.REDIS_URL);
+  app.useWebSocketAdapter(redisIoAdapter);
 
   // Trust proxy headers behind load balancers / reverse proxies
   const expressApp = app.getHttpAdapter().getInstance();

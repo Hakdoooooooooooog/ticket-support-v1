@@ -84,6 +84,21 @@ export class RedisCacheService implements OnModuleDestroy {
     await Promise.allSettled([this.redis.del(...keys)]);
   }
 
+  /**
+   * Checks Redis responsiveness for readiness probes.
+   */
+  async ping(): Promise<boolean> {
+    if (!this.redis || !this.isReady) {
+      return false;
+    }
+    try {
+      const pong = await this.redis.ping();
+      return pong === 'PONG';
+    } catch {
+      return false;
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
     if (this.redis) {
       await this.redis.quit().catch(() => undefined);

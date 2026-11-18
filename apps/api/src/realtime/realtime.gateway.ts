@@ -165,7 +165,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       joinedAt: new Date().toISOString(),
     });
 
-    this.broadcastPresence(ticketId);
+    await this.broadcastPresence(ticketId);
   }
 
   @SubscribeMessage('ticket:leave')
@@ -184,7 +184,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       if (viewersMap.size === 0) {
         this.ticketViewers.delete(ticketId);
       }
-      this.broadcastPresence(ticketId);
+      await this.broadcastPresence(ticketId);
     }
   }
 
@@ -242,13 +242,40 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     return (this.onlineUsers.get(userId)?.size ?? 0) > 0;
   }
 
-  private broadcastPresence(ticketId: string) {
+  private async broadcastPresence(ticketId: string) {
     const viewersMap = this.ticketViewers.get(ticketId);
-    const viewers = viewersMap ? Array.from(viewersMap.values()) : [];
+    const localViewers = viewersMap ? Array.from(viewersMap.values()) : [];
 
-    // Deduplicate by userId so multiple tabs from the same agent don't duplicate names
+    // Also inspect cluster-wide room sockets when RedisIoAdapter is active
+    const clusterViewers: TicketViewer[] = [];
+    if (typeof (this.server as any)?.in === 'function') {
+      try {
+        const roomOp = (this.server as any).in(`ticket:${ticketId}`);
+        if (typeof roomOp?.fetchSockets === 'function') {
+          const remoteSockets = await roomOp.fetchSockets();
+          for (const rs of remoteSockets || []) {
+            const u = rs?.data?.user;
+            if (u && (u.role === 'ADMIN' || u.role === 'AGENT')) {
+              clusterViewers.push({
+                userId: u.id,
+                email: u.email,
+                fullName: u.fullName,
+                role: u.role,
+                joinedAt: new Date().toISOString(),
+              });
+            }
+          }
+        }
+      } catch {
+        // Fall back to local presence map
+      }
+    }
+
+    const merged = [...clusterViewers, ...localViewers];
+
+    // Deduplicate by userId so multiple tabs/replicas from the same agent don't duplicate names
     const uniqueViewers = Array.from(
-      new Map(viewers.map((v) => [v.userId, v])).values(),
+      new Map(merged.map((v) => [v.userId, v])).values(),
     );
 
     if (this.server) {
