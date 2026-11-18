@@ -66,8 +66,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         (client.handshake.auth?.token as string | undefined) ||
         (client.handshake.headers?.authorization?.replace(/^Bearer\s+/i, '') as
           | string
-          | undefined) ||
-        (client.handshake.query?.token as string | undefined);
+          | undefined);
 
       if (!rawToken) {
         this.logger.warn(`WS connection rejected: Missing authorization token (${client.id})`);

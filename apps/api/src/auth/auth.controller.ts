@@ -12,6 +12,7 @@ import {
   UsePipes,
   UseGuards,
   UseInterceptors,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -53,6 +54,7 @@ import {
 } from './dto/index.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { getAdminActorEmail } from '../common/utils/actor.util.js';
+import { resolveCorsOrigins } from '../common/utils/env.util.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
@@ -84,7 +86,7 @@ export class AuthController {
   }
 
   @Post('register')
-  @Throttle({ auth_register: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_register: { limit: 15, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(registerSchema))
   @ApiOperation({ summary: 'Register a new customer account or staff member with an invite code' })
   @ApiResponse({ status: 201, description: 'User successfully registered', type: AuthResponseDto })
@@ -110,7 +112,7 @@ export class AuthController {
   }
 
   @Post('login')
-  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 20, ttl: 60000 } })
+  @Throttle({ auth_login: { limit: 20, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(loginSchema))
   @ApiOperation({ summary: 'Authenticate user via Passport JWT and return token' })
@@ -135,7 +137,7 @@ export class AuthController {
   }
 
   @Post('demo-login')
-  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 20, ttl: 60000 } })
+  @Throttle({ auth_login: { limit: 20, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(demoLoginSchema))
   @ApiOperation({ summary: 'Sign in as an authorized demo persona (Demo Mode)' })
@@ -159,7 +161,7 @@ export class AuthController {
   }
 
   @Post('verify-email')
-  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 20, ttl: 60000 } })
+  @Throttle({ auth_login: { limit: 20, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(verifyEmailSchema))
   @ApiOperation({ summary: 'Verify email address with 6-digit OTP code' })
@@ -182,7 +184,7 @@ export class AuthController {
   }
 
   @Post('resend-verification')
-  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_login: { limit: 15, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(resendVerificationSchema))
   @ApiOperation({ summary: 'Request a new 6-digit email verification code' })
@@ -193,7 +195,7 @@ export class AuthController {
   }
 
   @Post('forgot-password')
-  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_login: { limit: 15, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(forgotPasswordSchema))
   @ApiOperation({ summary: 'Request a 6-digit password reset code via email' })
@@ -203,7 +205,7 @@ export class AuthController {
   }
 
   @Post('reset-password')
-  @Throttle({ auth_login: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_login: { limit: 15, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(resetPasswordSchema))
   @ApiOperation({ summary: 'Reset account password using 6-digit OTP code' })
@@ -214,7 +216,7 @@ export class AuthController {
   }
 
   @Post('refresh')
-  @Throttle({ auth_refresh: { limit: process.env.NODE_ENV === 'test' ? 100 : 30, ttl: 60000 } })
+  @Throttle({ auth_refresh: { limit: 30, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotate refresh token and issue a fresh 15-minute access token' })
   @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
@@ -224,6 +226,7 @@ export class AuthController {
     @Body('refreshToken') bodyRefreshToken?: string,
     @Res({ passthrough: true }) res?: Response,
   ) {
+    this.validateCsrfOrigin(req);
     const rawToken = this.extractRefreshToken(req, bodyRefreshToken);
     const result = await this.authService.refreshSession(rawToken || '');
     this.setRefreshTokenCookie(res, result.refreshToken);
@@ -242,9 +245,42 @@ export class AuthController {
     @Body('refreshToken') bodyRefreshToken?: string,
     @Res({ passthrough: true }) res?: Response,
   ) {
+    this.validateCsrfOrigin(req);
     const rawToken = this.extractRefreshToken(req, bodyRefreshToken);
     this.clearRefreshTokenCookie(res);
     return this.authService.logout(rawToken || '');
+  }
+
+  /**
+   * Verifies Origin/Referer header against allowed CORS origins when present
+   * to mitigate cross-site request forgery on cookie-authenticated endpoints.
+   */
+  private validateCsrfOrigin(req: Request): void {
+    const origin = (req?.headers?.origin as string | undefined)?.trim();
+    const referer = (req?.headers?.referer as string | undefined)?.trim();
+
+    if (!origin && !referer) {
+      return;
+    }
+
+    const allowed = resolveCorsOrigins();
+    let requestOrigin: string | undefined;
+
+    if (origin) {
+      requestOrigin = origin.replace(/\/+$/, '');
+    } else if (referer) {
+      try {
+        requestOrigin = new URL(referer).origin.replace(/\/+$/, '');
+      } catch {
+        // invalid referer URL
+      }
+    }
+
+    if (!requestOrigin || !allowed.includes(requestOrigin)) {
+      throw new ForbiddenException(
+        'Cross-site request forgery validation failed: untrusted origin',
+      );
+    }
   }
 
   /**
@@ -306,7 +342,7 @@ export class AuthController {
   @Get('me/export')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 10, ttl: 60000 } })
+  @Throttle({ auth_profile: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Export current authenticated user personal data (GDPR Art. 15/20)' })
   @ApiResponse({
     status: 200,
@@ -321,7 +357,7 @@ export class AuthController {
   @Delete('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 5, ttl: 60000 } })
+  @Throttle({ auth_profile: { limit: 5, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(deleteAccountSchema))
   @ApiOperation({ summary: 'Anonymize and erase current user personal data (GDPR Art. 17)' })
   @ApiResponse({
@@ -354,7 +390,7 @@ export class AuthController {
   }
 
   @Get('invites/verify/:code')
-  @Throttle({ auth_invite: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_invite: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Verify validity of a staff invitation code' })
   @ApiResponse({ status: 200, description: 'Invitation verification response', type: VerifyInviteResponseDto })
   verifyInvite(@Param('code') code: string) {
@@ -453,7 +489,7 @@ export class AuthController {
   @Post('email/change-request')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 10, ttl: 60000 } })
+  @Throttle({ auth_profile: { limit: 10, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(requestEmailChangeSchema))
   @ApiOperation({ summary: 'Request profile email change with 6-digit OTP verification' })
   @ApiResponse({
@@ -475,7 +511,7 @@ export class AuthController {
   @Post('email/change-verify')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_profile: { limit: 15, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(verifyEmailChangeSchema))
   @ApiOperation({ summary: 'Verify OTP code and update account email address' })
   @ApiResponse({
@@ -495,7 +531,7 @@ export class AuthController {
   @Delete('email/change-request')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_profile: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Cancel pending profile email change' })
   @ApiResponse({
     status: 200,
@@ -510,7 +546,7 @@ export class AuthController {
   @Post('password/change-request')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 10, ttl: 60000 } })
+  @Throttle({ auth_profile: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Request profile password change with 6-digit OTP verification' })
   @ApiResponse({
     status: 200,
@@ -526,7 +562,7 @@ export class AuthController {
   @Post('password/change-verify')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @Throttle({ auth_profile: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ auth_profile: { limit: 15, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(verifyPasswordChangeSchema))
   @ApiOperation({ summary: 'Verify OTP code and update account password' })
   @ApiResponse({
