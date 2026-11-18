@@ -72,6 +72,8 @@ import {
 import { TicketCard } from "@components/tickets/ticket-card";
 import { TicketDetailDrawer } from "@components/tickets/ticket-detail-drawer";
 import { TicketLightbox } from "@components/tickets/ticket-lightbox";
+import { TicketPaginationBar } from "@components/tickets/ticket-pagination-bar";
+import { usePaginatedTickets } from "@hooks/use-paginated-tickets";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { ConnectivityBar } from "@components/navigation/connectivity-bar";
 import { useWorkspaceSync } from "@hooks/use-workspace-sync";
@@ -360,6 +362,8 @@ function AdminDashboardContent() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
+  const [queuePage, setQueuePage] = useState<number>(1);
+  const [queueLimit, setQueueLimit] = useState<number>(10);
 
   const [quickSearchInput, setQuickSearchInput] = useState(searchQuery);
   const debouncedQuickSearch = useDebounce(quickSearchInput, 300);
@@ -572,6 +576,30 @@ function AdminDashboardContent() {
     },
     staleTime: 60 * 1000,
     placeholderData: (previousData) => previousData,
+  });
+
+  // Reset pagination to page 1 when switching section or changing queue filters
+  useEffect(() => {
+    setQueuePage(1);
+  }, [
+    activeSection,
+    assignedScope,
+    assignmentFilter,
+    statusFilter,
+    priorityFilter,
+    departmentFilter,
+    searchQuery,
+  ]);
+
+  const paginatedAllTickets = usePaginatedTickets({
+    enabled: isStaffVerified && activeSection === "ALL_TICKETS",
+    status: statusFilter,
+    priority: priorityFilter,
+    department: departmentFilter,
+    assignment: assignmentFilter,
+    search: searchQuery,
+    page: queuePage,
+    limit: queueLimit,
   });
 
   const tickets = queriedTickets ?? storedTickets;
@@ -1077,6 +1105,27 @@ function AdminDashboardContent() {
     setAllTicketsExpanded(displayedTickets, !allExpanded);
   };
 
+  const isServerPaginatedView =
+    activeSection === "ALL_TICKETS" &&
+    !paginatedAllTickets.isError &&
+    (paginatedAllTickets.total > 0 || paginatedAllTickets.isLoading || !hasLoadedTickets);
+
+  const visibleQueueTickets = useMemo(() => {
+    if (isServerPaginatedView) {
+      return paginatedAllTickets.items;
+    }
+    const start = (queuePage - 1) * queueLimit;
+    return displayedTickets.slice(start, start + queueLimit);
+  }, [isServerPaginatedView, paginatedAllTickets.items, displayedTickets, queuePage, queueLimit]);
+
+  const activeQueueTotal = isServerPaginatedView
+    ? paginatedAllTickets.total
+    : displayedTickets.length;
+
+  const activeQueueTotalPages = isServerPaginatedView
+    ? paginatedAllTickets.totalPages
+    : Math.max(1, Math.ceil(displayedTickets.length / queueLimit));
+
   if (
     !user?.fullName ||
     isVerifyingSession ||
@@ -1125,11 +1174,11 @@ function AdminDashboardContent() {
       );
     }
 
-    if (showInitialSkeleton) {
+    if (showInitialSkeleton || (isServerPaginatedView && paginatedAllTickets.isLoading && !hasLoadedTickets)) {
       return <ContextualLoader context="admin-queue" count={3} />;
     }
 
-    if (displayedTickets.length === 0) {
+    if (visibleQueueTickets.length === 0) {
       return (
         <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/40">
           <CardContent className="p-8 text-center text-sm text-spruce-500">
@@ -1140,55 +1189,70 @@ function AdminDashboardContent() {
     }
 
     return (
-      <div className="space-y-2.5">
-        {displayedTickets.map((ticket) => (
-          <TicketCard
-            key={ticket.id}
-            ticket={ticket}
-            isExpanded={false}
-            isViewed={Boolean(viewedTicketIds[ticket.id])}
-            isHighlighted={
-              highlightedTicketId === ticket.id ||
-              selectedDrawerTicketId === ticket.id
-            }
-            onToggleExpand={(id) => {
-              markTicketViewed(id);
-              setSelectedDrawerTicketId(id);
-              highlightTicket(id);
-              void ensureTicketAttachmentsLoaded(ticket);
-            }}
-            onToggleViewed={(id) => {
-              if (viewedTicketIds[id]) {
-                markTicketUnviewed(id);
-              } else {
-                markTicketViewed(id);
+      <div className="space-y-3">
+        <div className="space-y-2.5">
+          {visibleQueueTickets.map((ticket) => (
+            <TicketCard
+              key={ticket.id}
+              ticket={ticket}
+              isExpanded={false}
+              isViewed={Boolean(viewedTicketIds[ticket.id])}
+              isHighlighted={
+                highlightedTicketId === ticket.id ||
+                selectedDrawerTicketId === ticket.id
               }
-            }}
-            currentUserId={user?.id}
-            currentUserRole={user?.role === "AGENT" ? "AGENT" : "ADMIN"}
-            showAssignee={true}
-            onAssignToMe={
-              !resolveTicketAssigneeId(ticket)
-                ? () => {
-                    if (user?.id) {
-                      updateTicketMutation.mutate({
-                        id: ticket.id,
-                        payload: {
-                          assigneeId: user.id,
-                          status:
-                            ticket.status === "OPEN"
-                              ? "IN_PROGRESS"
-                              : ticket.status,
-                        },
-                      });
+              onToggleExpand={(id) => {
+                markTicketViewed(id);
+                setSelectedDrawerTicketId(id);
+                highlightTicket(id);
+                void ensureTicketAttachmentsLoaded(ticket);
+              }}
+              onToggleViewed={(id) => {
+                if (viewedTicketIds[id]) {
+                  markTicketUnviewed(id);
+                } else {
+                  markTicketViewed(id);
+                }
+              }}
+              currentUserId={user?.id}
+              currentUserRole={user?.role === "AGENT" ? "AGENT" : "ADMIN"}
+              showAssignee={true}
+              onAssignToMe={
+                !resolveTicketAssigneeId(ticket)
+                  ? () => {
+                      if (user?.id) {
+                        updateTicketMutation.mutate({
+                          id: ticket.id,
+                          payload: {
+                            assigneeId: user.id,
+                            status:
+                              ticket.status === "OPEN"
+                                ? "IN_PROGRESS"
+                                : ticket.status,
+                          },
+                        });
+                      }
                     }
-                  }
-                : undefined
-            }
-            decryptedAttachments={decryptedAttachments}
-            onInspectImage={setLightboxImage}
-          />
-        ))}
+                  : undefined
+              }
+              decryptedAttachments={decryptedAttachments}
+              onInspectImage={setLightboxImage}
+            />
+          ))}
+        </div>
+
+        <TicketPaginationBar
+          page={queuePage}
+          limit={queueLimit}
+          total={activeQueueTotal}
+          totalPages={activeQueueTotalPages}
+          isFetching={isServerPaginatedView && paginatedAllTickets.isFetching && paginatedAllTickets.isPlaceholderData}
+          onPageChange={(nextPage) => setQueuePage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setQueueLimit(nextLimit);
+            setQueuePage(1);
+          }}
+        />
       </div>
     );
   };
