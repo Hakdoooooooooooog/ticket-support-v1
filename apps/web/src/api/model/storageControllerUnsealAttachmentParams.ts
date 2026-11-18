@@ -7,5 +7,5 @@
  */
 
 export type StorageControllerUnsealAttachmentParams = {
-key: string;
+  key: string;
 };

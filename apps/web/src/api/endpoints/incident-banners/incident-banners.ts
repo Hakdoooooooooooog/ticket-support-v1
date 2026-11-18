@@ -8,6 +8,7 @@
 import {
   matchQuery,
   queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -16,7 +17,9 @@ import {
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   InvalidateOptions,
   MutationFunction,
   MutationFunctionContext,
@@ -24,6 +27,8 @@ import type {
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -34,6 +39,7 @@ import type {
 
 import type {
   CreateIncidentBannerDto,
+  IncidentBannersControllerFindPaginatedParams,
   UpdateIncidentBannerDto
 } from '../../model';
 
@@ -106,6 +112,7 @@ export type IncidentBannersControllerFindActiveQueryResult = NonNullable<Awaited
 export type IncidentBannersControllerFindActiveQueryError = unknown
 
 
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActive<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -116,6 +123,7 @@ export function useIncidentBannersControllerFindActive<TData = Awaited<ReturnTyp
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActive<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -126,14 +134,12 @@ export function useIncidentBannersControllerFindActive<TData = Awaited<ReturnTyp
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActive<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all currently active global incident and maintenance banners
- */
-
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActive<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -146,9 +152,7 @@ export function useIncidentBannersControllerFindActive<TData = Awaited<ReturnTyp
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List all currently active global incident and maintenance banners
- */
+/** @summary List all currently active global incident and maintenance banners */
 export const prefetchIncidentBannersControllerFindActiveQuery = async <TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -173,9 +177,7 @@ export const invalidateIncidentBannersControllerFindActive = async (
   return queryClient;
 }
 
-/**
- * @summary List all currently active global incident and maintenance banners
- */
+/** @summary List all currently active global incident and maintenance banners */
 export const useSetIncidentBannersControllerFindActiveQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof incidentBannersControllerFindActive>> | undefined | ((old: Awaited<ReturnType<typeof incidentBannersControllerFindActive>> | undefined) => Awaited<ReturnType<typeof incidentBannersControllerFindActive>> | undefined), $exactMatch: boolean = true) => {
@@ -183,9 +185,7 @@ export const useSetIncidentBannersControllerFindActiveQueryData = () => {
   };
 }
 
-/**
- * @summary List all currently active global incident and maintenance banners
- */
+/** @summary List all currently active global incident and maintenance banners */
 export const useGetIncidentBannersControllerFindActiveQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -215,22 +215,22 @@ export type IncidentBannersControllerFindActiveSuspenseQueryResult = NonNullable
 export type IncidentBannersControllerFindActiveSuspenseQueryError = unknown
 
 
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActiveSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActiveSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActiveSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all currently active global incident and maintenance banners
- */
-
+/** @summary List all currently active global incident and maintenance banners */
 export function useIncidentBannersControllerFindActiveSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindActive>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -295,6 +295,7 @@ export type IncidentBannersControllerFindAllQueryResult = NonNullable<Awaited<Re
 export type IncidentBannersControllerFindAllQueryError = unknown
 
 
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAll<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -305,6 +306,7 @@ export function useIncidentBannersControllerFindAll<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAll<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -315,14 +317,12 @@ export function useIncidentBannersControllerFindAll<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAll<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all incident banners (active and historical) for staff review
- */
-
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAll<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -335,9 +335,7 @@ export function useIncidentBannersControllerFindAll<TData = Awaited<ReturnType<t
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List all incident banners (active and historical) for staff review
- */
+/** @summary List all incident banners (active and historical) for staff review */
 export const prefetchIncidentBannersControllerFindAllQuery = async <TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -362,9 +360,7 @@ export const invalidateIncidentBannersControllerFindAll = async (
   return queryClient;
 }
 
-/**
- * @summary List all incident banners (active and historical) for staff review
- */
+/** @summary List all incident banners (active and historical) for staff review */
 export const useSetIncidentBannersControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof incidentBannersControllerFindAll>> | undefined | ((old: Awaited<ReturnType<typeof incidentBannersControllerFindAll>> | undefined) => Awaited<ReturnType<typeof incidentBannersControllerFindAll>> | undefined), $exactMatch: boolean = true) => {
@@ -372,9 +368,7 @@ export const useSetIncidentBannersControllerFindAllQueryData = () => {
   };
 }
 
-/**
- * @summary List all incident banners (active and historical) for staff review
- */
+/** @summary List all incident banners (active and historical) for staff review */
 export const useGetIncidentBannersControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -404,22 +398,22 @@ export type IncidentBannersControllerFindAllSuspenseQueryResult = NonNullable<Aw
 export type IncidentBannersControllerFindAllSuspenseQueryError = unknown
 
 
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAllSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAllSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAllSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all incident banners (active and historical) for staff review
- */
-
+/** @summary List all incident banners (active and historical) for staff review */
 export function useIncidentBannersControllerFindAllSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -496,9 +490,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type IncidentBannersControllerCreateMutationError = unknown
     export type IncidentBannersControllerCreateMutationVariables = {data: CreateIncidentBannerDto}
 
-    /**
- * @summary Publish a new global incident outage banner (Admin only)
- */
+    /** @summary Publish a new global incident outage banner (Admin only) */
 export const useIncidentBannersControllerCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof incidentBannersControllerCreate>>, TError,IncidentBannersControllerCreateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -511,6 +503,299 @@ export const useIncidentBannersControllerCreate = <TError = unknown,
       return useMutation(getIncidentBannersControllerCreateMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
     /**
+ * @summary List paginated incident banners for staff review
+ */
+export const incidentBannersControllerFindPaginated = (
+    params?: IncidentBannersControllerFindPaginatedParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/incident-banners/paginated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getIncidentBannersControllerFindPaginatedInfiniteQueryKey = (params?: IncidentBannersControllerFindPaginatedParams,) => {
+    return [
+    'infinite', `/incident-banners/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getIncidentBannersControllerFindPaginatedQueryKey = (params?: IncidentBannersControllerFindPaginatedParams,) => {
+    return [
+    `/incident-banners/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getIncidentBannersControllerFindPaginatedInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']>, TError = unknown>(params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData, QueryKey, IncidentBannersControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getIncidentBannersControllerFindPaginatedInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, QueryKey, IncidentBannersControllerFindPaginatedParams['page']> = ({ signal, pageParam }) => incidentBannersControllerFindPaginated({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData, QueryKey, IncidentBannersControllerFindPaginatedParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type IncidentBannersControllerFindPaginatedInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>>
+export type IncidentBannersControllerFindPaginatedInfiniteQueryError = unknown
+
+
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']>, TError = unknown>(
+ params: undefined |  IncidentBannersControllerFindPaginatedParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData, QueryKey, IncidentBannersControllerFindPaginatedParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData, QueryKey, IncidentBannersControllerFindPaginatedParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData, QueryKey, IncidentBannersControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData, QueryKey, IncidentBannersControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getIncidentBannersControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated incident banners for staff review */
+export const prefetchIncidentBannersControllerFindPaginatedInfiniteQuery = async <TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData, QueryKey, IncidentBannersControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getIncidentBannersControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useIncidentBannersControllerFindPaginatedInfinite} query
+ */
+export const invalidateIncidentBannersControllerFindPaginatedInfinite = async (
+ queryClient: QueryClient, params?: IncidentBannersControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getIncidentBannersControllerFindPaginatedInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated incident banners for staff review */
+export const useSetIncidentBannersControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: IncidentBannersControllerFindPaginatedParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']>>({ exact: $exactMatch, queryKey: getIncidentBannersControllerFindPaginatedInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated incident banners for staff review */
+export const useGetIncidentBannersControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: IncidentBannersControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, IncidentBannersControllerFindPaginatedParams['page']>>(getIncidentBannersControllerFindPaginatedInfiniteQueryKey(params));
+}
+
+
+export const getIncidentBannersControllerFindPaginatedQueryOptions = <TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getIncidentBannersControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>> = ({ signal }) => incidentBannersControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type IncidentBannersControllerFindPaginatedQueryResult = NonNullable<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>>
+export type IncidentBannersControllerFindPaginatedQueryError = unknown
+
+
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginated<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  IncidentBannersControllerFindPaginatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginated<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginated<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginated<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getIncidentBannersControllerFindPaginatedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated incident banners for staff review */
+export const prefetchIncidentBannersControllerFindPaginatedQuery = async <TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getIncidentBannersControllerFindPaginatedQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useIncidentBannersControllerFindPaginated} query
+ */
+export const invalidateIncidentBannersControllerFindPaginated = async (
+ queryClient: QueryClient, params?: IncidentBannersControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getIncidentBannersControllerFindPaginatedQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated incident banners for staff review */
+export const useSetIncidentBannersControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: IncidentBannersControllerFindPaginatedParams | undefined,updater: Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>> | undefined | ((old: Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>> | undefined) => Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>>({ exact: $exactMatch, queryKey: getIncidentBannersControllerFindPaginatedQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated incident banners for staff review */
+export const useGetIncidentBannersControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: IncidentBannersControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>>(getIncidentBannersControllerFindPaginatedQueryKey(params));
+}
+
+
+export const getIncidentBannersControllerFindPaginatedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getIncidentBannersControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>> = ({ signal }) => incidentBannersControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type IncidentBannersControllerFindPaginatedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>>
+export type IncidentBannersControllerFindPaginatedSuspenseQueryError = unknown
+
+
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  IncidentBannersControllerFindPaginatedParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated incident banners for staff review */
+export function useIncidentBannersControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError = unknown>(
+ params?: IncidentBannersControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getIncidentBannersControllerFindPaginatedSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Get a specific incident banner by ID
  */
 export const incidentBannersControllerFindOne = (
@@ -557,6 +842,7 @@ export type IncidentBannersControllerFindOneQueryResult = NonNullable<Awaited<Re
 export type IncidentBannersControllerFindOneQueryError = unknown
 
 
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOne<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -567,6 +853,7 @@ export function useIncidentBannersControllerFindOne<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOne<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -577,14 +864,12 @@ export function useIncidentBannersControllerFindOne<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOne<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get a specific incident banner by ID
- */
-
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOne<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -597,9 +882,7 @@ export function useIncidentBannersControllerFindOne<TData = Awaited<ReturnType<t
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get a specific incident banner by ID
- */
+/** @summary Get a specific incident banner by ID */
 export const prefetchIncidentBannersControllerFindOneQuery = async <TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  queryClient: QueryClient, id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -624,9 +907,7 @@ export const invalidateIncidentBannersControllerFindOne = async (
   return queryClient;
 }
 
-/**
- * @summary Get a specific incident banner by ID
- */
+/** @summary Get a specific incident banner by ID */
 export const useSetIncidentBannersControllerFindOneQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,updater: Awaited<ReturnType<typeof incidentBannersControllerFindOne>> | undefined | ((old: Awaited<ReturnType<typeof incidentBannersControllerFindOne>> | undefined) => Awaited<ReturnType<typeof incidentBannersControllerFindOne>> | undefined), $exactMatch: boolean = true) => {
@@ -634,9 +915,7 @@ export const useSetIncidentBannersControllerFindOneQueryData = () => {
   };
 }
 
-/**
- * @summary Get a specific incident banner by ID
- */
+/** @summary Get a specific incident banner by ID */
 export const useGetIncidentBannersControllerFindOneQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,) =>
@@ -666,22 +945,22 @@ export type IncidentBannersControllerFindOneSuspenseQueryResult = NonNullable<Aw
 export type IncidentBannersControllerFindOneSuspenseQueryError = unknown
 
 
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOneSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOneSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOneSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get a specific incident banner by ID
- */
-
+/** @summary Get a specific incident banner by ID */
 export function useIncidentBannersControllerFindOneSuspense<TData = Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof incidentBannersControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -759,9 +1038,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type IncidentBannersControllerUpdateMutationError = unknown
     export type IncidentBannersControllerUpdateMutationVariables = {id: string;data: UpdateIncidentBannerDto}
 
-    /**
- * @summary Update or toggle an incident outage banner (Admin only)
- */
+    /** @summary Update or toggle an incident outage banner (Admin only) */
 export const useIncidentBannersControllerUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof incidentBannersControllerUpdate>>, TError,IncidentBannersControllerUpdateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -830,9 +1107,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type IncidentBannersControllerDeleteMutationError = unknown
     export type IncidentBannersControllerDeleteMutationVariables = {id: string}
 
-    /**
- * @summary Delete an incident outage banner (Admin only)
- */
+    /** @summary Delete an incident outage banner (Admin only) */
 export const useIncidentBannersControllerDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof incidentBannersControllerDelete>>, TError,IncidentBannersControllerDeleteMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

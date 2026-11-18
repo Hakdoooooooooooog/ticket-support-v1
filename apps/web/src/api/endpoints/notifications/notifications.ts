@@ -7,6 +7,7 @@
  */
 import {
   queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -15,13 +16,17 @@ import {
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   InvalidateOptions,
   MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -32,6 +37,7 @@ import type {
 
 import type {
   NotificationPreferencesResponseDto,
+  NotificationsControllerGetMyNotificationsPaginatedParams,
   UpdateNotificationPreferencesDto
 } from '../../model';
 
@@ -104,6 +110,7 @@ export type NotificationsControllerGetMyNotificationsQueryResult = NonNullable<A
 export type NotificationsControllerGetMyNotificationsQueryError = unknown
 
 
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotifications<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -114,6 +121,7 @@ export function useNotificationsControllerGetMyNotifications<TData = Awaited<Ret
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotifications<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -124,14 +132,12 @@ export function useNotificationsControllerGetMyNotifications<TData = Awaited<Ret
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotifications<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get current user notifications and unread count
- */
-
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotifications<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -144,9 +150,7 @@ export function useNotificationsControllerGetMyNotifications<TData = Awaited<Ret
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get current user notifications and unread count
- */
+/** @summary Get current user notifications and unread count */
 export const prefetchNotificationsControllerGetMyNotificationsQuery = async <TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -171,9 +175,7 @@ export const invalidateNotificationsControllerGetMyNotifications = async (
   return queryClient;
 }
 
-/**
- * @summary Get current user notifications and unread count
- */
+/** @summary Get current user notifications and unread count */
 export const useSetNotificationsControllerGetMyNotificationsQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>> | undefined | ((old: Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>> | undefined) => Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>> | undefined), $exactMatch: boolean = true) => {
@@ -181,9 +183,7 @@ export const useSetNotificationsControllerGetMyNotificationsQueryData = () => {
   };
 }
 
-/**
- * @summary Get current user notifications and unread count
- */
+/** @summary Get current user notifications and unread count */
 export const useGetNotificationsControllerGetMyNotificationsQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -213,28 +213,321 @@ export type NotificationsControllerGetMyNotificationsSuspenseQueryResult = NonNu
 export type NotificationsControllerGetMyNotificationsSuspenseQueryError = unknown
 
 
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotificationsSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotificationsSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotificationsSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get current user notifications and unread count
- */
-
+/** @summary Get current user notifications and unread count */
 export function useNotificationsControllerGetMyNotificationsSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotifications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getNotificationsControllerGetMyNotificationsSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Get paginated notifications with filter and search support
+ */
+export const notificationsControllerGetMyNotificationsPaginated = (
+    params?: NotificationsControllerGetMyNotificationsPaginatedParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/notifications/paginated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryKey = (params?: NotificationsControllerGetMyNotificationsPaginatedParams,) => {
+    return [
+    'infinite', `/notifications/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getNotificationsControllerGetMyNotificationsPaginatedQueryKey = (params?: NotificationsControllerGetMyNotificationsPaginatedParams,) => {
+    return [
+    `/notifications/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']>, TError = unknown>(params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']> = ({ signal, pageParam }) => notificationsControllerGetMyNotificationsPaginated({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsControllerGetMyNotificationsPaginatedInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>>
+export type NotificationsControllerGetMyNotificationsPaginatedInfiniteQueryError = unknown
+
+
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']>, TError = unknown>(
+ params: undefined |  NotificationsControllerGetMyNotificationsPaginatedParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary Get paginated notifications with filter and search support */
+export const prefetchNotificationsControllerGetMyNotificationsPaginatedInfiniteQuery = async <TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData, QueryKey, NotificationsControllerGetMyNotificationsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useNotificationsControllerGetMyNotificationsPaginatedInfinite} query
+ */
+export const invalidateNotificationsControllerGetMyNotificationsPaginatedInfinite = async (
+ queryClient: QueryClient, params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary Get paginated notifications with filter and search support */
+export const useSetNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: NotificationsControllerGetMyNotificationsPaginatedParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']>>({ exact: $exactMatch, queryKey: getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary Get paginated notifications with filter and search support */
+export const useGetNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: NotificationsControllerGetMyNotificationsPaginatedParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, NotificationsControllerGetMyNotificationsPaginatedParams['page']>>(getNotificationsControllerGetMyNotificationsPaginatedInfiniteQueryKey(params));
+}
+
+
+export const getNotificationsControllerGetMyNotificationsPaginatedQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerGetMyNotificationsPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>> = ({ signal }) => notificationsControllerGetMyNotificationsPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsControllerGetMyNotificationsPaginatedQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>>
+export type NotificationsControllerGetMyNotificationsPaginatedQueryError = unknown
+
+
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginated<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params: undefined |  NotificationsControllerGetMyNotificationsPaginatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginated<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginated<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginated<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerGetMyNotificationsPaginatedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary Get paginated notifications with filter and search support */
+export const prefetchNotificationsControllerGetMyNotificationsPaginatedQuery = async <TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getNotificationsControllerGetMyNotificationsPaginatedQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useNotificationsControllerGetMyNotificationsPaginated} query
+ */
+export const invalidateNotificationsControllerGetMyNotificationsPaginated = async (
+ queryClient: QueryClient, params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getNotificationsControllerGetMyNotificationsPaginatedQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary Get paginated notifications with filter and search support */
+export const useSetNotificationsControllerGetMyNotificationsPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: NotificationsControllerGetMyNotificationsPaginatedParams | undefined,updater: Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>> | undefined | ((old: Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>> | undefined) => Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>>({ exact: $exactMatch, queryKey: getNotificationsControllerGetMyNotificationsPaginatedQueryKey(params) }, updater);
+  };
+}
+
+/** @summary Get paginated notifications with filter and search support */
+export const useGetNotificationsControllerGetMyNotificationsPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: NotificationsControllerGetMyNotificationsPaginatedParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>>(getNotificationsControllerGetMyNotificationsPaginatedQueryKey(params));
+}
+
+
+export const getNotificationsControllerGetMyNotificationsPaginatedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsControllerGetMyNotificationsPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>> = ({ signal }) => notificationsControllerGetMyNotificationsPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NotificationsControllerGetMyNotificationsPaginatedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>>
+export type NotificationsControllerGetMyNotificationsPaginatedSuspenseQueryError = unknown
+
+
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params: undefined |  NotificationsControllerGetMyNotificationsPaginatedParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get paginated notifications with filter and search support */
+export function useNotificationsControllerGetMyNotificationsPaginatedSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError = unknown>(
+ params?: NotificationsControllerGetMyNotificationsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetMyNotificationsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsControllerGetMyNotificationsPaginatedSuspenseQueryOptions(params,options)
 
   const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -298,9 +591,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NotificationsControllerMarkReadMutationError = unknown
     export type NotificationsControllerMarkReadMutationVariables = {id: string}
 
-    /**
- * @summary Mark a single notification as read
- */
+    /** @summary Mark a single notification as read */
 export const useNotificationsControllerMarkRead = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerMarkRead>>, TError,NotificationsControllerMarkReadMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -363,9 +654,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NotificationsControllerMarkAllReadMutationError = unknown
 
 
-    /**
- * @summary Mark all notifications for current user as read
- */
+    /** @summary Mark all notifications for current user as read */
 export const useNotificationsControllerMarkAllRead = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerMarkAllRead>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -423,6 +712,7 @@ export type NotificationsControllerGetPreferencesQueryResult = NonNullable<Await
 export type NotificationsControllerGetPreferencesQueryError = unknown
 
 
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -433,6 +723,7 @@ export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnT
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -443,14 +734,12 @@ export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnT
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get current user email notification preferences
- */
-
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -463,9 +752,7 @@ export function useNotificationsControllerGetPreferences<TData = Awaited<ReturnT
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get current user email notification preferences
- */
+/** @summary Get current user email notification preferences */
 export const prefetchNotificationsControllerGetPreferencesQuery = async <TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -490,9 +777,7 @@ export const invalidateNotificationsControllerGetPreferences = async (
   return queryClient;
 }
 
-/**
- * @summary Get current user email notification preferences
- */
+/** @summary Get current user email notification preferences */
 export const useSetNotificationsControllerGetPreferencesQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof notificationsControllerGetPreferences>> | undefined | ((old: Awaited<ReturnType<typeof notificationsControllerGetPreferences>> | undefined) => Awaited<ReturnType<typeof notificationsControllerGetPreferences>> | undefined), $exactMatch: boolean = true) => {
@@ -500,9 +785,7 @@ export const useSetNotificationsControllerGetPreferencesQueryData = () => {
   };
 }
 
-/**
- * @summary Get current user email notification preferences
- */
+/** @summary Get current user email notification preferences */
 export const useGetNotificationsControllerGetPreferencesQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -532,22 +815,22 @@ export type NotificationsControllerGetPreferencesSuspenseQueryResult = NonNullab
 export type NotificationsControllerGetPreferencesSuspenseQueryError = unknown
 
 
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get current user email notification preferences
- */
-
+/** @summary Get current user email notification preferences */
 export function useNotificationsControllerGetPreferencesSuspense<TData = Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof notificationsControllerGetPreferences>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -619,9 +902,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NotificationsControllerUpdatePreferencesMutationError = unknown
     export type NotificationsControllerUpdatePreferencesMutationVariables = {data: UpdateNotificationPreferencesDto}
 
-    /**
- * @summary Update current user email notification preferences
- */
+    /** @summary Update current user email notification preferences */
 export const useNotificationsControllerUpdatePreferences = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notificationsControllerUpdatePreferences>>, TError,NotificationsControllerUpdatePreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

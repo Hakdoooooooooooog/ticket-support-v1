@@ -8,9 +8,14 @@ import { PrismaService } from '../database/prisma.service.js';
 import {
   KnowledgeArticle,
   KnowledgeBaseStats,
+  PaginatedKnowledgeArticlesResponse,
   CreateArticleDto,
   UpdateArticleDto,
 } from './knowledge-base.types.js';
+import {
+  buildPaginatedResult,
+  normalizePaginationParams,
+} from '../common/pagination/pagination.util.js';
 import { INITIAL_KNOWLEDGE_ARTICLES } from './knowledge-base.data.js';
 import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
 
@@ -136,6 +141,103 @@ export class KnowledgeBaseService implements OnModuleInit {
     }
 
     return mapped;
+  }
+
+  async findPaginated(params: {
+    search?: string;
+    department?: string;
+    status?: string;
+    page?: unknown;
+    limit?: unknown;
+    actor?: { id: string; role: string };
+  }): Promise<PaginatedKnowledgeArticlesResponse> {
+    const { page, limit, skip } = normalizePaginationParams(
+      params.page,
+      params.limit,
+    );
+    const isStaff =
+      params.actor &&
+      (params.actor.role === 'ADMIN' || params.actor.role === 'AGENT');
+
+    const roleScopedWhere: any = {};
+    if (isStaff && params.status && params.status !== 'ALL') {
+      roleScopedWhere.status = params.status;
+    } else if (!isStaff) {
+      roleScopedWhere.status = 'PUBLISHED';
+    }
+
+    const where: any = { ...roleScopedWhere };
+    if (params.department && params.department !== 'ALL') {
+      where.department = params.department;
+    }
+
+    const trimmedSearch = params.search?.trim();
+    if (trimmedSearch) {
+      const tokens = trimmedSearch
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length > 1);
+      where.OR = [
+        { title: { contains: trimmedSearch, mode: 'insensitive' } },
+        { summary: { contains: trimmedSearch, mode: 'insensitive' } },
+        { slug: { contains: trimmedSearch, mode: 'insensitive' } },
+        ...(tokens.length > 0
+          ? [{ tags: { hasSome: tokens } }, { keywords: { hasSome: tokens } }]
+          : []),
+      ];
+    }
+
+    if (typeof this.prisma?.knowledgeArticle?.findMany !== 'function') {
+      return {
+        ...buildPaginatedResult<KnowledgeArticle>([], 0, page, limit),
+        departmentCounts: { total: 0, technicalSupport: 0, general: 0 },
+      };
+    }
+
+    const [records, total, deptGroups] = await Promise.all([
+      this.prisma.knowledgeArticle.findMany({
+        where,
+        include: {
+          author: { select: { id: true, fullName: true, role: true } },
+          publishedBy: { select: { id: true, fullName: true } },
+        },
+        orderBy: [{ updatedAt: 'desc' }],
+        skip,
+        take: limit,
+      }),
+      this.prisma.knowledgeArticle.count({ where }),
+      typeof this.prisma.knowledgeArticle.groupBy === 'function'
+        ? this.prisma.knowledgeArticle.groupBy({
+            by: ['department'],
+            where: roleScopedWhere,
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    let technicalSupport = 0;
+    let general = 0;
+    for (const row of deptGroups as Array<{
+      department: string;
+      _count: { _all: number };
+    }>) {
+      if (row.department === 'TECHNICAL_SUPPORT') {
+        technicalSupport = row._count._all;
+      } else if (row.department === 'GENERAL') {
+        general = row._count._all;
+      }
+    }
+
+    const mapped = records.map((r) => this.mapRecord(r));
+    return {
+      ...buildPaginatedResult(mapped, total, page, limit),
+      departmentCounts: {
+        total: technicalSupport + general,
+        technicalSupport,
+        general,
+      },
+    };
   }
 
   async findByIdOrSlug(

@@ -114,9 +114,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StorageControllerPresignUploadMutationError = unknown
     export type StorageControllerPresignUploadMutationVariables = {data: PresignUploadDto}
 
-    /**
- * @summary Generate a presigned S3/MinIO direct upload URL for encrypted attachments
- */
+    /** @summary Generate a presigned S3/MinIO direct upload URL for encrypted attachments */
 export const useStorageControllerPresignUpload = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof storageControllerPresignUpload>>, TError,StorageControllerPresignUploadMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -181,9 +179,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StorageControllerUploadFallbackMutationError = unknown
     export type StorageControllerUploadFallbackMutationVariables = {data: UploadFallbackDto}
 
-    /**
- * @summary Fallback streaming API upload when direct browser-to-S3 upload is blocked
- */
+    /** @summary Fallback streaming API upload when direct browser-to-S3 upload is blocked */
 export const useStorageControllerUploadFallback = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof storageControllerUploadFallback>>, TError,StorageControllerUploadFallbackMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -248,9 +244,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StorageControllerUploadSealedMutationError = unknown
     export type StorageControllerUploadSealedMutationVariables = {data: UploadFallbackDto}
 
-    /**
- * @summary Upload and server-seal attachment bytes using per-object HKDF AES-256-GCM encryption
- */
+    /** @summary Upload and server-seal attachment bytes using per-object HKDF AES-256-GCM encryption */
 export const useStorageControllerUploadSealed = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof storageControllerUploadSealed>>, TError,StorageControllerUploadSealedMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -309,6 +303,7 @@ export type StorageControllerUnsealAttachmentQueryResult = NonNullable<Awaited<R
 export type StorageControllerUnsealAttachmentQueryError = unknown
 
 
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -319,6 +314,7 @@ export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -329,14 +325,12 @@ export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Decrypt and stream a server-sealed attachment over TLS
- */
-
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -349,9 +343,7 @@ export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Decrypt and stream a server-sealed attachment over TLS
- */
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export const prefetchStorageControllerUnsealAttachmentQuery = async <TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  queryClient: QueryClient, params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -376,9 +368,7 @@ export const invalidateStorageControllerUnsealAttachment = async (
   return queryClient;
 }
 
-/**
- * @summary Decrypt and stream a server-sealed attachment over TLS
- */
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export const useSetStorageControllerUnsealAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (params: StorageControllerUnsealAttachmentParams | undefined,updater: Awaited<ReturnType<typeof storageControllerUnsealAttachment>> | undefined | ((old: Awaited<ReturnType<typeof storageControllerUnsealAttachment>> | undefined) => Awaited<ReturnType<typeof storageControllerUnsealAttachment>> | undefined), $exactMatch: boolean = true) => {
@@ -386,9 +376,7 @@ export const useSetStorageControllerUnsealAttachmentQueryData = () => {
   };
 }
 
-/**
- * @summary Decrypt and stream a server-sealed attachment over TLS
- */
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export const useGetStorageControllerUnsealAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (params: StorageControllerUnsealAttachmentParams,) =>
@@ -418,22 +406,22 @@ export type StorageControllerUnsealAttachmentSuspenseQueryResult = NonNullable<A
 export type StorageControllerUnsealAttachmentSuspenseQueryError = unknown
 
 
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Decrypt and stream a server-sealed attachment over TLS
- */
-
+/** @summary Decrypt and stream a server-sealed attachment over TLS */
 export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
  params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -499,6 +487,7 @@ export type StorageControllerPresignDownloadQueryResult = NonNullable<Awaited<Re
 export type StorageControllerPresignDownloadQueryError = unknown
 
 
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownload<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -509,6 +498,7 @@ export function useStorageControllerPresignDownload<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownload<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -519,14 +509,12 @@ export function useStorageControllerPresignDownload<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownload<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Generate a presigned S3/MinIO direct download URL for a storage key
- */
-
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownload<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -539,9 +527,7 @@ export function useStorageControllerPresignDownload<TData = Awaited<ReturnType<t
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Generate a presigned S3/MinIO direct download URL for a storage key
- */
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export const prefetchStorageControllerPresignDownloadQuery = async <TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  queryClient: QueryClient, params: StorageControllerPresignDownloadParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -566,9 +552,7 @@ export const invalidateStorageControllerPresignDownload = async (
   return queryClient;
 }
 
-/**
- * @summary Generate a presigned S3/MinIO direct download URL for a storage key
- */
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export const useSetStorageControllerPresignDownloadQueryData = () => {
   const queryClient = useQueryClient();
   return (params: StorageControllerPresignDownloadParams | undefined,updater: Awaited<ReturnType<typeof storageControllerPresignDownload>> | undefined | ((old: Awaited<ReturnType<typeof storageControllerPresignDownload>> | undefined) => Awaited<ReturnType<typeof storageControllerPresignDownload>> | undefined), $exactMatch: boolean = true) => {
@@ -576,9 +560,7 @@ export const useSetStorageControllerPresignDownloadQueryData = () => {
   };
 }
 
-/**
- * @summary Generate a presigned S3/MinIO direct download URL for a storage key
- */
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export const useGetStorageControllerPresignDownloadQueryData = () => {
   const queryClient = useQueryClient();
   return (params: StorageControllerPresignDownloadParams,) =>
@@ -608,22 +590,22 @@ export type StorageControllerPresignDownloadSuspenseQueryResult = NonNullable<Aw
 export type StorageControllerPresignDownloadSuspenseQueryError = unknown
 
 
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownloadSuspense<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownloadSuspense<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownloadSuspense<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Generate a presigned S3/MinIO direct download URL for a storage key
- */
-
+/** @summary Generate a presigned S3/MinIO direct download URL for a storage key */
 export function useStorageControllerPresignDownloadSuspense<TData = Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError = unknown>(
  params: StorageControllerPresignDownloadParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerPresignDownload>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -689,6 +671,7 @@ export type StorageControllerStreamAttachmentQueryResult = NonNullable<Awaited<R
 export type StorageControllerStreamAttachmentQueryError = unknown
 
 
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachment<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -699,6 +682,7 @@ export function useStorageControllerStreamAttachment<TData = Awaited<ReturnType<
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachment<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -709,14 +693,12 @@ export function useStorageControllerStreamAttachment<TData = Awaited<ReturnType<
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachment<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Stream an encrypted attachment from S3 through the API proxy
- */
-
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachment<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -729,9 +711,7 @@ export function useStorageControllerStreamAttachment<TData = Awaited<ReturnType<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Stream an encrypted attachment from S3 through the API proxy
- */
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export const prefetchStorageControllerStreamAttachmentQuery = async <TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  queryClient: QueryClient, params: StorageControllerStreamAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -756,9 +736,7 @@ export const invalidateStorageControllerStreamAttachment = async (
   return queryClient;
 }
 
-/**
- * @summary Stream an encrypted attachment from S3 through the API proxy
- */
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export const useSetStorageControllerStreamAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (params: StorageControllerStreamAttachmentParams | undefined,updater: Awaited<ReturnType<typeof storageControllerStreamAttachment>> | undefined | ((old: Awaited<ReturnType<typeof storageControllerStreamAttachment>> | undefined) => Awaited<ReturnType<typeof storageControllerStreamAttachment>> | undefined), $exactMatch: boolean = true) => {
@@ -766,9 +744,7 @@ export const useSetStorageControllerStreamAttachmentQueryData = () => {
   };
 }
 
-/**
- * @summary Stream an encrypted attachment from S3 through the API proxy
- */
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export const useGetStorageControllerStreamAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (params: StorageControllerStreamAttachmentParams,) =>
@@ -798,22 +774,22 @@ export type StorageControllerStreamAttachmentSuspenseQueryResult = NonNullable<A
 export type StorageControllerStreamAttachmentSuspenseQueryError = unknown
 
 
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Stream an encrypted attachment from S3 through the API proxy
- */
-
+/** @summary Stream an encrypted attachment from S3 through the API proxy */
 export function useStorageControllerStreamAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError = unknown>(
  params: StorageControllerStreamAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerStreamAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient

@@ -7,24 +7,14 @@
  */
 
 export type ReportsControllerExportTicketsCsvParams = {
-/**
- * Filter by ticket status
- */
-status?: string;
-/**
- * Filter by ticket priority
- */
-priority?: string;
-/**
- * Filter by ticket department
- */
-department?: string;
-/**
- * Filter starting from creation date (ISO string)
- */
-dateFrom?: string;
-/**
- * Filter ending at creation date (ISO string)
- */
-dateTo?: string;
+  /** Filter by ticket status */
+  status?: string;
+  /** Filter by ticket priority */
+  priority?: string;
+  /** Filter by ticket department */
+  department?: string;
+  /** Filter starting from creation date (ISO string) */
+  dateFrom?: string;
+  /** Filter ending at creation date (ISO string) */
+  dateTo?: string;
 };

@@ -106,6 +106,7 @@ export type SlaControllerGetAllPoliciesQueryResult = NonNullable<Awaited<ReturnT
 export type SlaControllerGetAllPoliciesQueryError = unknown
 
 
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPolicies<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -116,6 +117,7 @@ export function useSlaControllerGetAllPolicies<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPolicies<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -126,14 +128,12 @@ export function useSlaControllerGetAllPolicies<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPolicies<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all SLA policies
- */
-
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPolicies<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -146,9 +146,7 @@ export function useSlaControllerGetAllPolicies<TData = Awaited<ReturnType<typeof
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List all SLA policies
- */
+/** @summary List all SLA policies */
 export const prefetchSlaControllerGetAllPoliciesQuery = async <TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -173,9 +171,7 @@ export const invalidateSlaControllerGetAllPolicies = async (
   return queryClient;
 }
 
-/**
- * @summary List all SLA policies
- */
+/** @summary List all SLA policies */
 export const useSetSlaControllerGetAllPoliciesQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof slaControllerGetAllPolicies>> | undefined | ((old: Awaited<ReturnType<typeof slaControllerGetAllPolicies>> | undefined) => Awaited<ReturnType<typeof slaControllerGetAllPolicies>> | undefined), $exactMatch: boolean = true) => {
@@ -183,9 +179,7 @@ export const useSetSlaControllerGetAllPoliciesQueryData = () => {
   };
 }
 
-/**
- * @summary List all SLA policies
- */
+/** @summary List all SLA policies */
 export const useGetSlaControllerGetAllPoliciesQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -215,22 +209,22 @@ export type SlaControllerGetAllPoliciesSuspenseQueryResult = NonNullable<Awaited
 export type SlaControllerGetAllPoliciesSuspenseQueryError = unknown
 
 
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPoliciesSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPoliciesSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPoliciesSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all SLA policies
- */
-
+/** @summary List all SLA policies */
 export function useSlaControllerGetAllPoliciesSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllPolicies>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -303,9 +297,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SlaControllerUpdatePolicyMutationError = unknown
     export type SlaControllerUpdatePolicyMutationVariables = {id: string;data: UpdateSlaPolicyDto}
 
-    /**
- * @summary Update an SLA policy (Admin only)
- */
+    /** @summary Update an SLA policy (Admin only) */
 export const useSlaControllerUpdatePolicy = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof slaControllerUpdatePolicy>>, TError,SlaControllerUpdatePolicyMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -363,6 +355,7 @@ export type SlaControllerGetAllCalendarsQueryResult = NonNullable<Awaited<Return
 export type SlaControllerGetAllCalendarsQueryError = unknown
 
 
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendars<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -373,6 +366,7 @@ export function useSlaControllerGetAllCalendars<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendars<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -383,14 +377,12 @@ export function useSlaControllerGetAllCalendars<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendars<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all business calendars
- */
-
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendars<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -403,9 +395,7 @@ export function useSlaControllerGetAllCalendars<TData = Awaited<ReturnType<typeo
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List all business calendars
- */
+/** @summary List all business calendars */
 export const prefetchSlaControllerGetAllCalendarsQuery = async <TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -430,9 +420,7 @@ export const invalidateSlaControllerGetAllCalendars = async (
   return queryClient;
 }
 
-/**
- * @summary List all business calendars
- */
+/** @summary List all business calendars */
 export const useSetSlaControllerGetAllCalendarsQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof slaControllerGetAllCalendars>> | undefined | ((old: Awaited<ReturnType<typeof slaControllerGetAllCalendars>> | undefined) => Awaited<ReturnType<typeof slaControllerGetAllCalendars>> | undefined), $exactMatch: boolean = true) => {
@@ -440,9 +428,7 @@ export const useSetSlaControllerGetAllCalendarsQueryData = () => {
   };
 }
 
-/**
- * @summary List all business calendars
- */
+/** @summary List all business calendars */
 export const useGetSlaControllerGetAllCalendarsQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -472,22 +458,22 @@ export type SlaControllerGetAllCalendarsSuspenseQueryResult = NonNullable<Awaite
 export type SlaControllerGetAllCalendarsSuspenseQueryError = unknown
 
 
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendarsSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendarsSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendarsSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all business calendars
- */
-
+/** @summary List all business calendars */
 export function useSlaControllerGetAllCalendarsSuspense<TData = Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof slaControllerGetAllCalendars>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -559,9 +545,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SlaControllerCreateCalendarMutationError = unknown
     export type SlaControllerCreateCalendarMutationVariables = {data: CreateBusinessCalendarDto}
 
-    /**
- * @summary Create a new business calendar (Admin only)
- */
+    /** @summary Create a new business calendar (Admin only) */
 export const useSlaControllerCreateCalendar = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof slaControllerCreateCalendar>>, TError,SlaControllerCreateCalendarMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -627,9 +611,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SlaControllerUpdateCalendarMutationError = unknown
     export type SlaControllerUpdateCalendarMutationVariables = {id: string;data: UpdateBusinessCalendarDto}
 
-    /**
- * @summary Update a business calendar (Admin only)
- */
+    /** @summary Update a business calendar (Admin only) */
 export const useSlaControllerUpdateCalendar = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof slaControllerUpdateCalendar>>, TError,SlaControllerUpdateCalendarMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -695,9 +677,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SlaControllerAddHolidayMutationError = unknown
     export type SlaControllerAddHolidayMutationVariables = {id: string;data: AddHolidayDto}
 
-    /**
- * @summary Add a holiday to a business calendar (Admin only)
- */
+    /** @summary Add a holiday to a business calendar (Admin only) */
 export const useSlaControllerAddHoliday = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof slaControllerAddHoliday>>, TError,SlaControllerAddHolidayMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -761,9 +741,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SlaControllerRemoveHolidayMutationError = unknown
     export type SlaControllerRemoveHolidayMutationVariables = {id: string;holidayId: string}
 
-    /**
- * @summary Remove a holiday from a business calendar (Admin only)
- */
+    /** @summary Remove a holiday from a business calendar (Admin only) */
 export const useSlaControllerRemoveHoliday = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof slaControllerRemoveHoliday>>, TError,SlaControllerRemoveHolidayMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

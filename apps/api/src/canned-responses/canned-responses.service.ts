@@ -11,6 +11,11 @@ import {
   UpdateCannedResponseInput,
   CannedResponseResponse,
 } from './dto/canned-response.dto.js';
+import {
+  PaginatedResult,
+  buildPaginatedResult,
+  normalizePaginationParams,
+} from '../common/pagination/pagination.util.js';
 
 export const INITIAL_DEFAULT_TEMPLATES: Array<{
   category: string;
@@ -104,7 +109,62 @@ export class CannedResponsesService implements OnModuleInit {
       orderBy: [{ category: 'asc' }, { label: 'asc' }],
     });
 
-    return list.map((item) => ({
+    return list.map((item) => this.mapRecord(item));
+  }
+
+  async findPaginated(params: {
+    category?: string;
+    search?: string;
+    page?: unknown;
+    limit?: unknown;
+  }): Promise<PaginatedResult<CannedResponseResponse> & { categories: string[] }> {
+    const { page, limit, skip } = normalizePaginationParams(
+      params.page,
+      params.limit,
+    );
+
+    const where: any = {};
+    if (params.category && params.category !== 'ALL') {
+      where.category = params.category;
+    }
+
+    const trimmedSearch = params.search?.trim();
+    if (trimmedSearch) {
+      where.OR = [
+        { label: { contains: trimmedSearch, mode: 'insensitive' } },
+        { content: { contains: trimmedSearch, mode: 'insensitive' } },
+        { category: { contains: trimmedSearch, mode: 'insensitive' } },
+      ];
+    }
+
+    const [list, total, distinctCategories] = await Promise.all([
+      this.prisma.cannedResponse.findMany({
+        where,
+        orderBy: [{ category: 'asc' }, { label: 'asc' }],
+        skip,
+        take: limit,
+      }),
+      this.prisma.cannedResponse.count({ where }),
+      this.prisma.cannedResponse.findMany({
+        distinct: ['category'],
+        select: { category: true },
+        orderBy: { category: 'asc' },
+      }),
+    ]);
+
+    return {
+      ...buildPaginatedResult(
+        list.map((item) => this.mapRecord(item)),
+        total,
+        page,
+        limit,
+      ),
+      categories: distinctCategories.map((c) => c.category),
+    };
+  }
+
+  private mapRecord(item: any): CannedResponseResponse {
+    return {
       id: item.id,
       category: item.category,
       label: item.label,
@@ -113,7 +173,7 @@ export class CannedResponsesService implements OnModuleInit {
       createdById: item.createdById,
       createdAt: item.createdAt.toISOString(),
       updatedAt: item.updatedAt.toISOString(),
-    }));
+    };
   }
 
   async create(input: CreateCannedResponseInput, userId?: string): Promise<CannedResponseResponse> {

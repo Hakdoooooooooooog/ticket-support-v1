@@ -4,6 +4,10 @@ import { RealtimeService } from '../realtime/realtime.service.js';
 import { RedisCacheService } from '../common/cache/redis-cache.service.js';
 import { CreateIncidentBannerDto, UpdateIncidentBannerDto } from './dto/create-incident-banner.dto.js';
 import {
+  buildPaginatedResult,
+  normalizePaginationParams,
+} from '../common/pagination/pagination.util.js';
+import {
   DEMO_BASELINE_BANNER_TITLE,
   isDemoSandboxEnforced,
 } from '../common/utils/demo.util.js';
@@ -44,6 +48,29 @@ export class IncidentBannersService {
         },
       },
     });
+  }
+
+  async findPaginated(params: { page?: unknown; limit?: unknown }) {
+    const { page, limit, skip } = normalizePaginationParams(
+      params.page,
+      params.limit,
+    );
+
+    const [items, total] = await Promise.all([
+      this.prisma.incidentBanner.findMany({
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          createdBy: {
+            select: { id: true, fullName: true, email: true },
+          },
+        },
+      }),
+      this.prisma.incidentBanner.count(),
+    ]);
+
+    return buildPaginatedResult(items, total, page, limit);
   }
 
   async findOne(id: string) {

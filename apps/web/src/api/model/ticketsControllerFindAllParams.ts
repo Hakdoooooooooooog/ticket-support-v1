@@ -7,28 +7,16 @@
  */
 
 export type TicketsControllerFindAllParams = {
-/**
- * Filter by ticket status
- */
-status?: string;
-/**
- * Filter by ticket priority
- */
-priority?: string;
-/**
- * Search by ID, title, description, or customer
- */
-search?: string;
-/**
- * 1-based page number when paginating
- */
-page?: string;
-/**
- * Page size (max 100)
- */
-limit?: string;
-/**
- * Filter by ticket department
- */
-department?: unknown;
+  /** Filter by ticket status */
+  status?: string;
+  /** Filter by ticket priority */
+  priority?: string;
+  /** Search by ID, title, description, or customer */
+  search?: string;
+  /** 1-based page number when paginating */
+  page?: string;
+  /** Page size (max 100) */
+  limit?: string;
+  /** Filter by ticket department */
+  department?: unknown;
 };

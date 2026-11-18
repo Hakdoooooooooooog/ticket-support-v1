@@ -7,32 +7,18 @@
  */
 
 export type TicketsControllerFindPaginatedParams = {
-/**
- * Filter by ticket status
- */
-status?: string;
-/**
- * Filter by ticket priority
- */
-priority?: string;
-/**
- * Filter by ticket department
- */
-department?: string;
-/**
- * Filter by assignment (ALL, UNASSIGNED, ASSIGNED)
- */
-assignment?: string;
-/**
- * Search by ID, title, description, or customer
- */
-search?: string;
-/**
- * 1-based page index (default 1)
- */
-page?: string;
-/**
- * Page size (default 25, max 100)
- */
-limit?: string;
+  /** Filter by ticket status */
+  status?: string;
+  /** Filter by ticket priority */
+  priority?: string;
+  /** Filter by ticket department */
+  department?: string;
+  /** Filter by assignment (ALL, UNASSIGNED, ASSIGNED) */
+  assignment?: string;
+  /** Search by ID, title, description, or customer */
+  search?: string;
+  /** 1-based page index (default 1) */
+  page?: string;
+  /** Page size (default 25, max 100) */
+  limit?: string;
 };

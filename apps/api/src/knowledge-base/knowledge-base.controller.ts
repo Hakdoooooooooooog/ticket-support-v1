@@ -38,6 +38,31 @@ export class KnowledgeBaseController {
     return this.kbService.findAll(search, department, req?.user, status);
   }
 
+  @Get('paginated')
+  @ApiOperation({ summary: 'List paginated knowledge base troubleshooting articles' })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'department', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async findPaginated(
+    @Query('search') search?: string,
+    @Query('department') department?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Req() req?: any,
+  ) {
+    return this.kbService.findPaginated({
+      search,
+      department,
+      status,
+      page,
+      limit,
+      actor: req?.user,
+    });
+  }
+
   @Get('stats')
   @Roles('ADMIN', 'AGENT')
   @ApiOperation({ summary: 'Get global knowledge base deflection & resolution metrics' })

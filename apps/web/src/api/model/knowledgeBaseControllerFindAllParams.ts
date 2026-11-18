@@ -7,7 +7,7 @@
  */
 
 export type KnowledgeBaseControllerFindAllParams = {
-search?: string;
-department?: string;
-status?: string;
+  search?: string;
+  department?: string;
+  status?: string;
 };

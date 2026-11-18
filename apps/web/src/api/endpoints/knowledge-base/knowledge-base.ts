@@ -7,6 +7,7 @@
  */
 import {
   queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -15,13 +16,17 @@ import {
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   InvalidateOptions,
   MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -34,6 +39,7 @@ import type {
   ArticleFeedbackDto,
   CreateArticleDto,
   KnowledgeBaseControllerFindAllParams,
+  KnowledgeBaseControllerFindPaginatedParams,
   UpdateArticleDto
 } from '../../model';
 
@@ -107,6 +113,7 @@ export type KnowledgeBaseControllerFindAllQueryResult = NonNullable<Awaited<Retu
 export type KnowledgeBaseControllerFindAllQueryError = unknown
 
 
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAll<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params: undefined |  KnowledgeBaseControllerFindAllParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -117,6 +124,7 @@ export function useKnowledgeBaseControllerFindAll<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAll<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params?: KnowledgeBaseControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -127,14 +135,12 @@ export function useKnowledgeBaseControllerFindAll<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAll<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params?: KnowledgeBaseControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Search and list self-service knowledge base troubleshooting articles
- */
-
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAll<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params?: KnowledgeBaseControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -147,9 +153,7 @@ export function useKnowledgeBaseControllerFindAll<TData = Awaited<ReturnType<typ
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Search and list self-service knowledge base troubleshooting articles
- */
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export const prefetchKnowledgeBaseControllerFindAllQuery = async <TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  queryClient: QueryClient, params?: KnowledgeBaseControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -174,9 +178,7 @@ export const invalidateKnowledgeBaseControllerFindAll = async (
   return queryClient;
 }
 
-/**
- * @summary Search and list self-service knowledge base troubleshooting articles
- */
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export const useSetKnowledgeBaseControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (params: KnowledgeBaseControllerFindAllParams | undefined,updater: Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>> | undefined | ((old: Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>> | undefined) => Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>> | undefined), $exactMatch: boolean = true) => {
@@ -184,9 +186,7 @@ export const useSetKnowledgeBaseControllerFindAllQueryData = () => {
   };
 }
 
-/**
- * @summary Search and list self-service knowledge base troubleshooting articles
- */
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export const useGetKnowledgeBaseControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (params?: KnowledgeBaseControllerFindAllParams,) =>
@@ -216,22 +216,22 @@ export type KnowledgeBaseControllerFindAllSuspenseQueryResult = NonNullable<Awai
 export type KnowledgeBaseControllerFindAllSuspenseQueryError = unknown
 
 
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAllSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params: undefined |  KnowledgeBaseControllerFindAllParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAllSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params?: KnowledgeBaseControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAllSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params?: KnowledgeBaseControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Search and list self-service knowledge base troubleshooting articles
- */
-
+/** @summary Search and list self-service knowledge base troubleshooting articles */
 export function useKnowledgeBaseControllerFindAllSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError = unknown>(
  params?: KnowledgeBaseControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -303,9 +303,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type KnowledgeBaseControllerCreateMutationError = unknown
     export type KnowledgeBaseControllerCreateMutationVariables = {data: CreateArticleDto}
 
-    /**
- * @summary Draft a new knowledge base troubleshooting article (Staff only)
- */
+    /** @summary Draft a new knowledge base troubleshooting article (Staff only) */
 export const useKnowledgeBaseControllerCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof knowledgeBaseControllerCreate>>, TError,KnowledgeBaseControllerCreateMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -317,6 +315,299 @@ export const useKnowledgeBaseControllerCreate = <TError = unknown,
       return useMutation(getKnowledgeBaseControllerCreateMutationOptions(options), queryClient);
     }
     /**
+ * @summary List paginated knowledge base troubleshooting articles
+ */
+export const knowledgeBaseControllerFindPaginated = (
+    params?: KnowledgeBaseControllerFindPaginatedParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/knowledge-base/paginated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getKnowledgeBaseControllerFindPaginatedInfiniteQueryKey = (params?: KnowledgeBaseControllerFindPaginatedParams,) => {
+    return [
+    'infinite', `/knowledge-base/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getKnowledgeBaseControllerFindPaginatedQueryKey = (params?: KnowledgeBaseControllerFindPaginatedParams,) => {
+    return [
+    `/knowledge-base/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getKnowledgeBaseControllerFindPaginatedInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']>, TError = unknown>(params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getKnowledgeBaseControllerFindPaginatedInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']> = ({ signal, pageParam }) => knowledgeBaseControllerFindPaginated({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type KnowledgeBaseControllerFindPaginatedInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>>
+export type KnowledgeBaseControllerFindPaginatedInfiniteQueryError = unknown
+
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']>, TError = unknown>(
+ params: undefined |  KnowledgeBaseControllerFindPaginatedParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getKnowledgeBaseControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export const prefetchKnowledgeBaseControllerFindPaginatedInfiniteQuery = async <TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData, QueryKey, KnowledgeBaseControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getKnowledgeBaseControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useKnowledgeBaseControllerFindPaginatedInfinite} query
+ */
+export const invalidateKnowledgeBaseControllerFindPaginatedInfinite = async (
+ queryClient: QueryClient, params?: KnowledgeBaseControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getKnowledgeBaseControllerFindPaginatedInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export const useSetKnowledgeBaseControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: KnowledgeBaseControllerFindPaginatedParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']>>({ exact: $exactMatch, queryKey: getKnowledgeBaseControllerFindPaginatedInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export const useGetKnowledgeBaseControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: KnowledgeBaseControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, KnowledgeBaseControllerFindPaginatedParams['page']>>(getKnowledgeBaseControllerFindPaginatedInfiniteQueryKey(params));
+}
+
+
+export const getKnowledgeBaseControllerFindPaginatedQueryOptions = <TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getKnowledgeBaseControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>> = ({ signal }) => knowledgeBaseControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type KnowledgeBaseControllerFindPaginatedQueryResult = NonNullable<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>>
+export type KnowledgeBaseControllerFindPaginatedQueryError = unknown
+
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginated<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  KnowledgeBaseControllerFindPaginatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginated<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginated<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginated<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getKnowledgeBaseControllerFindPaginatedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export const prefetchKnowledgeBaseControllerFindPaginatedQuery = async <TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getKnowledgeBaseControllerFindPaginatedQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useKnowledgeBaseControllerFindPaginated} query
+ */
+export const invalidateKnowledgeBaseControllerFindPaginated = async (
+ queryClient: QueryClient, params?: KnowledgeBaseControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getKnowledgeBaseControllerFindPaginatedQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export const useSetKnowledgeBaseControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: KnowledgeBaseControllerFindPaginatedParams | undefined,updater: Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>> | undefined | ((old: Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>> | undefined) => Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>>({ exact: $exactMatch, queryKey: getKnowledgeBaseControllerFindPaginatedQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export const useGetKnowledgeBaseControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: KnowledgeBaseControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>>(getKnowledgeBaseControllerFindPaginatedQueryKey(params));
+}
+
+
+export const getKnowledgeBaseControllerFindPaginatedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getKnowledgeBaseControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>> = ({ signal }) => knowledgeBaseControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type KnowledgeBaseControllerFindPaginatedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>>
+export type KnowledgeBaseControllerFindPaginatedSuspenseQueryError = unknown
+
+
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  KnowledgeBaseControllerFindPaginatedParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated knowledge base troubleshooting articles */
+export function useKnowledgeBaseControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError = unknown>(
+ params?: KnowledgeBaseControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getKnowledgeBaseControllerFindPaginatedSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Get global knowledge base deflection & resolution metrics
  */
 export const knowledgeBaseControllerGetStats = (
@@ -363,6 +654,7 @@ export type KnowledgeBaseControllerGetStatsQueryResult = NonNullable<Awaited<Ret
 export type KnowledgeBaseControllerGetStatsQueryError = unknown
 
 
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStats<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -373,6 +665,7 @@ export function useKnowledgeBaseControllerGetStats<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStats<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -383,14 +676,12 @@ export function useKnowledgeBaseControllerGetStats<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStats<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get global knowledge base deflection & resolution metrics
- */
-
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStats<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -403,9 +694,7 @@ export function useKnowledgeBaseControllerGetStats<TData = Awaited<ReturnType<ty
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get global knowledge base deflection & resolution metrics
- */
+/** @summary Get global knowledge base deflection & resolution metrics */
 export const prefetchKnowledgeBaseControllerGetStatsQuery = async <TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -430,9 +719,7 @@ export const invalidateKnowledgeBaseControllerGetStats = async (
   return queryClient;
 }
 
-/**
- * @summary Get global knowledge base deflection & resolution metrics
- */
+/** @summary Get global knowledge base deflection & resolution metrics */
 export const useSetKnowledgeBaseControllerGetStatsQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>> | undefined | ((old: Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>> | undefined) => Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>> | undefined), $exactMatch: boolean = true) => {
@@ -440,9 +727,7 @@ export const useSetKnowledgeBaseControllerGetStatsQueryData = () => {
   };
 }
 
-/**
- * @summary Get global knowledge base deflection & resolution metrics
- */
+/** @summary Get global knowledge base deflection & resolution metrics */
 export const useGetKnowledgeBaseControllerGetStatsQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -472,22 +757,22 @@ export type KnowledgeBaseControllerGetStatsSuspenseQueryResult = NonNullable<Awa
 export type KnowledgeBaseControllerGetStatsSuspenseQueryError = unknown
 
 
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStatsSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStatsSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStatsSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get global knowledge base deflection & resolution metrics
- */
-
+/** @summary Get global knowledge base deflection & resolution metrics */
 export function useKnowledgeBaseControllerGetStatsSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerGetStats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -552,6 +837,7 @@ export type KnowledgeBaseControllerFindOneQueryResult = NonNullable<Awaited<Retu
 export type KnowledgeBaseControllerFindOneQueryError = unknown
 
 
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOne<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -562,6 +848,7 @@ export function useKnowledgeBaseControllerFindOne<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOne<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -572,14 +859,12 @@ export function useKnowledgeBaseControllerFindOne<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOne<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get a specific knowledge base article by ID or slug
- */
-
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOne<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -592,9 +877,7 @@ export function useKnowledgeBaseControllerFindOne<TData = Awaited<ReturnType<typ
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get a specific knowledge base article by ID or slug
- */
+/** @summary Get a specific knowledge base article by ID or slug */
 export const prefetchKnowledgeBaseControllerFindOneQuery = async <TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  queryClient: QueryClient, id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -619,9 +902,7 @@ export const invalidateKnowledgeBaseControllerFindOne = async (
   return queryClient;
 }
 
-/**
- * @summary Get a specific knowledge base article by ID or slug
- */
+/** @summary Get a specific knowledge base article by ID or slug */
 export const useSetKnowledgeBaseControllerFindOneQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,updater: Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>> | undefined | ((old: Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>> | undefined) => Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>> | undefined), $exactMatch: boolean = true) => {
@@ -629,9 +910,7 @@ export const useSetKnowledgeBaseControllerFindOneQueryData = () => {
   };
 }
 
-/**
- * @summary Get a specific knowledge base article by ID or slug
- */
+/** @summary Get a specific knowledge base article by ID or slug */
 export const useGetKnowledgeBaseControllerFindOneQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,) =>
@@ -661,22 +940,22 @@ export type KnowledgeBaseControllerFindOneSuspenseQueryResult = NonNullable<Awai
 export type KnowledgeBaseControllerFindOneSuspenseQueryError = unknown
 
 
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOneSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOneSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOneSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get a specific knowledge base article by ID or slug
- */
-
+/** @summary Get a specific knowledge base article by ID or slug */
 export function useKnowledgeBaseControllerFindOneSuspense<TData = Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof knowledgeBaseControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -749,9 +1028,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type KnowledgeBaseControllerUpdateMutationError = unknown
     export type KnowledgeBaseControllerUpdateMutationVariables = {id: string;data: UpdateArticleDto}
 
-    /**
- * @summary Update an existing knowledge base troubleshooting article (Author or Admin)
- */
+    /** @summary Update an existing knowledge base troubleshooting article (Author or Admin) */
 export const useKnowledgeBaseControllerUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof knowledgeBaseControllerUpdate>>, TError,KnowledgeBaseControllerUpdateMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -814,9 +1091,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type KnowledgeBaseControllerDeleteMutationError = unknown
     export type KnowledgeBaseControllerDeleteMutationVariables = {id: string}
 
-    /**
- * @summary Delete a knowledge base guide permanently (Admin only)
- */
+    /** @summary Delete a knowledge base guide permanently (Admin only) */
 export const useKnowledgeBaseControllerDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof knowledgeBaseControllerDelete>>, TError,KnowledgeBaseControllerDeleteMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -879,9 +1154,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type KnowledgeBaseControllerPublishMutationError = unknown
     export type KnowledgeBaseControllerPublishMutationVariables = {id: string}
 
-    /**
- * @summary Publish a knowledge base guide to customer self-service (Admin only)
- */
+    /** @summary Publish a knowledge base guide to customer self-service (Admin only) */
 export const useKnowledgeBaseControllerPublish = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof knowledgeBaseControllerPublish>>, TError,KnowledgeBaseControllerPublishMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -944,9 +1217,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type KnowledgeBaseControllerArchiveMutationError = unknown
     export type KnowledgeBaseControllerArchiveMutationVariables = {id: string}
 
-    /**
- * @summary Archive a knowledge base guide (Admin only)
- */
+    /** @summary Archive a knowledge base guide (Admin only) */
 export const useKnowledgeBaseControllerArchive = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof knowledgeBaseControllerArchive>>, TError,KnowledgeBaseControllerArchiveMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1012,9 +1283,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type KnowledgeBaseControllerRecordFeedbackMutationError = unknown
     export type KnowledgeBaseControllerRecordFeedbackMutationVariables = {id: string;data: ArticleFeedbackDto}
 
-    /**
- * @summary Record helpful/unhelpful rating on a knowledge base guide
- */
+    /** @summary Record helpful/unhelpful rating on a knowledge base guide */
 export const useKnowledgeBaseControllerRecordFeedback = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof knowledgeBaseControllerRecordFeedback>>, TError,KnowledgeBaseControllerRecordFeedbackMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1077,9 +1346,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type KnowledgeBaseControllerRecordDeflectionMutationError = unknown
     export type KnowledgeBaseControllerRecordDeflectionMutationVariables = {id: string}
 
-    /**
- * @summary Record ticket deflection event when customer solves issue via self-help
- */
+    /** @summary Record ticket deflection event when customer solves issue via self-help */
 export const useKnowledgeBaseControllerRecordDeflection = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof knowledgeBaseControllerRecordDeflection>>, TError,KnowledgeBaseControllerRecordDeflectionMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
