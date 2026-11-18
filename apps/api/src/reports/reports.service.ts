@@ -1,6 +1,7 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
+import { Injectable, ForbiddenException, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { TicketActorContext } from '../tickets/tickets.service.js';
+import { RedisCacheService } from '../common/cache/redis-cache.service.js';
 
 export interface ReportFilterOptions {
   status?: string;
@@ -20,7 +21,10 @@ export function escapeCsvField(val: unknown): string {
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly redisCache?: RedisCacheService,
+  ) {}
 
   protected assertStaffAccess(actor?: TicketActorContext): void {
     if (actor && actor.role === 'CUSTOMER') {
@@ -35,106 +39,111 @@ export class ReportsService {
   async getSummary(actor?: TicketActorContext) {
     this.assertStaffAccess(actor);
 
-    const [
-      tickets,
-      agents,
-    ] = await Promise.all([
-      this.prisma.ticket.findMany({
-        select: {
-          id: true,
-          status: true,
-          priority: true,
-          department: true,
-          createdAt: true,
-          assigneeId: true,
-          csatRating: true,
-          csatRatedAt: true,
-        },
-      }),
-      this.prisma.user.findMany({
-        where: {
-          role: { in: ['AGENT', 'ADMIN'] },
-        },
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          role: true,
-          department: true,
-          lastAssignedAt: true,
-        },
-        orderBy: [{ fullName: 'asc' }],
-      }),
-    ]);
+    const computeSummary = async () => {
+      const [tickets, agents] = await Promise.all([
+        this.prisma.ticket.findMany({
+          select: {
+            id: true,
+            status: true,
+            priority: true,
+            department: true,
+            createdAt: true,
+            assigneeId: true,
+            csatRating: true,
+            csatRatedAt: true,
+          },
+        }),
+        this.prisma.user.findMany({
+          where: {
+            role: { in: ['AGENT', 'ADMIN'] },
+          },
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+            department: true,
+            lastAssignedAt: true,
+          },
+          orderBy: [{ fullName: 'asc' }],
+        }),
+      ]);
 
-    const totalTickets = tickets.length;
-    const openTickets = tickets.filter((t) => t.status === 'OPEN').length;
-    const inProgressTickets = tickets.filter((t) => t.status === 'IN_PROGRESS').length;
-    const needsInfoTickets = tickets.filter((t) => t.status === 'NEEDS_INFO').length;
-    const resolvedTickets = tickets.filter((t) => t.status === 'RESOLVED').length;
-    const closedTickets = tickets.filter((t) => t.status === 'CLOSED').length;
+      const totalTickets = tickets.length;
+      const openTickets = tickets.filter((t) => t.status === 'OPEN').length;
+      const inProgressTickets = tickets.filter((t) => t.status === 'IN_PROGRESS').length;
+      const needsInfoTickets = tickets.filter((t) => t.status === 'NEEDS_INFO').length;
+      const resolvedTickets = tickets.filter((t) => t.status === 'RESOLVED').length;
+      const closedTickets = tickets.filter((t) => t.status === 'CLOSED').length;
 
-    const techSupportTickets = tickets.filter((t) => (t.department as string) === 'TECHNICAL_SUPPORT').length;
-    const generalTickets = tickets.filter((t) => (t.department as string) === 'GENERAL').length;
+      const techSupportTickets = tickets.filter((t) => (t.department as string) === 'TECHNICAL_SUPPORT').length;
+      const generalTickets = tickets.filter((t) => (t.department as string) === 'GENERAL').length;
 
-    // CSAT calculations
-    const ratedTickets = tickets.filter((t) => typeof t.csatRating === 'number' && t.csatRating > 0);
-    const csatTotalRatings = ratedTickets.length;
-    const csatSum = ratedTickets.reduce((acc, t) => acc + (t.csatRating || 0), 0);
-    const csatAverage = csatTotalRatings > 0 ? Number((csatSum / csatTotalRatings).toFixed(1)) : null;
+      // CSAT calculations
+      const ratedTickets = tickets.filter((t) => typeof t.csatRating === 'number' && t.csatRating > 0);
+      const csatTotalRatings = ratedTickets.length;
+      const csatSum = ratedTickets.reduce((acc, t) => acc + (t.csatRating || 0), 0);
+      const csatAverage = csatTotalRatings > 0 ? Number((csatSum / csatTotalRatings).toFixed(1)) : null;
 
-    const csatDistribution = {
-      fiveStar: ratedTickets.filter((t) => t.csatRating === 5).length,
-      fourStar: ratedTickets.filter((t) => t.csatRating === 4).length,
-      threeStar: ratedTickets.filter((t) => t.csatRating === 3).length,
-      twoStar: ratedTickets.filter((t) => t.csatRating === 2).length,
-      oneStar: ratedTickets.filter((t) => t.csatRating === 1).length,
-    };
+      const csatDistribution = {
+        fiveStar: ratedTickets.filter((t) => t.csatRating === 5).length,
+        fourStar: ratedTickets.filter((t) => t.csatRating === 4).length,
+        threeStar: ratedTickets.filter((t) => t.csatRating === 3).length,
+        twoStar: ratedTickets.filter((t) => t.csatRating === 2).length,
+        oneStar: ratedTickets.filter((t) => t.csatRating === 1).length,
+      };
 
-    // Agent performance breakdown
-    const agentStats = agents.map((agent) => {
-      const assigned = tickets.filter((t) => t.assigneeId === agent.id);
-      const resolved = assigned.filter((t) => t.status === 'RESOLVED' || t.status === 'CLOSED');
-      const agentRated = assigned.filter((t) => typeof t.csatRating === 'number' && t.csatRating > 0);
-      const agentCsatSum = agentRated.reduce((acc, t) => acc + (t.csatRating || 0), 0);
-      const agentCsatAvg = agentRated.length > 0 ? Number((agentCsatSum / agentRated.length).toFixed(1)) : null;
+      // Agent performance breakdown
+      const agentStats = agents.map((agent) => {
+        const assigned = tickets.filter((t) => t.assigneeId === agent.id);
+        const resolved = assigned.filter((t) => t.status === 'RESOLVED' || t.status === 'CLOSED');
+        const agentRated = assigned.filter((t) => typeof t.csatRating === 'number' && t.csatRating > 0);
+        const agentCsatSum = agentRated.reduce((acc, t) => acc + (t.csatRating || 0), 0);
+        const agentCsatAvg = agentRated.length > 0 ? Number((agentCsatSum / agentRated.length).toFixed(1)) : null;
+
+        return {
+          id: agent.id,
+          fullName: agent.fullName,
+          email: agent.email,
+          role: agent.role,
+          department: agent.department || 'TECHNICAL_SUPPORT',
+          lastAssignedAt: agent.lastAssignedAt ? agent.lastAssignedAt.toISOString() : null,
+          assignedCount: assigned.length,
+          resolvedCount: resolved.length,
+          csatAverage: agentCsatAvg,
+          csatRatingsCount: agentRated.length,
+        };
+      });
 
       return {
-        id: agent.id,
-        fullName: agent.fullName,
-        email: agent.email,
-        role: agent.role,
-        department: agent.department || 'TECHNICAL_SUPPORT',
-        lastAssignedAt: agent.lastAssignedAt ? agent.lastAssignedAt.toISOString() : null,
-        assignedCount: assigned.length,
-        resolvedCount: resolved.length,
-        csatAverage: agentCsatAvg,
-        csatRatingsCount: agentRated.length,
+        kpis: {
+          totalTickets,
+          openTickets,
+          inProgressTickets,
+          needsInfoTickets,
+          resolvedTickets,
+          closedTickets,
+          unassignedTickets: tickets.filter((t) => !t.assigneeId).length,
+          resolutionRate: totalTickets > 0 ? Number(((resolvedTickets + closedTickets) / totalTickets * 100).toFixed(1)) : 0,
+        },
+        departments: {
+          technicalSupport: techSupportTickets,
+          general: generalTickets,
+        },
+        csat: {
+          totalRatings: csatTotalRatings,
+          average: csatAverage,
+          distribution: csatDistribution,
+        },
+        agents: agentStats,
       };
-    });
-
-    return {
-      kpis: {
-        totalTickets,
-        openTickets,
-        inProgressTickets,
-        needsInfoTickets,
-        resolvedTickets,
-        closedTickets,
-        unassignedTickets: tickets.filter((t) => !t.assigneeId).length,
-        resolutionRate: totalTickets > 0 ? Number(((resolvedTickets + closedTickets) / totalTickets * 100).toFixed(1)) : 0,
-      },
-      departments: {
-        technicalSupport: techSupportTickets,
-        general: generalTickets,
-      },
-      csat: {
-        totalRatings: csatTotalRatings,
-        average: csatAverage,
-        distribution: csatDistribution,
-      },
-      agents: agentStats,
     };
+
+    if (this.redisCache) {
+      return this.redisCache.remember('reports:summary', 30, computeSummary);
+    }
+
+    return computeSummary();
   }
 
   /**

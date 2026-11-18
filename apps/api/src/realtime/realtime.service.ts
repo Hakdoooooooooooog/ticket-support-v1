@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional, Inject, forwardRef } from '@nestjs/common
 import { Subject, Observable, merge, interval } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { RealtimeGateway } from './realtime.gateway.js';
+import { RedisCacheService } from '../common/cache/redis-cache.service.js';
 
 export type RealtimeEventType =
   | 'TICKET_CREATED'
@@ -38,10 +39,13 @@ export class RealtimeService {
     @Optional()
     @Inject(forwardRef(() => RealtimeGateway))
     private readonly realtimeGateway?: RealtimeGateway,
+    @Optional()
+    private readonly redisCache?: RedisCacheService,
   ) {}
 
   /**
-   * Broadcast a domain event across active WebSocket client rooms.
+   * Broadcast a domain event across active WebSocket client rooms
+   * while concurrently evicting affected Redis cache keys via Promise.allSettled.
    */
   emit(event: Omit<RealtimeEnvelope, 'timestamp'>): void {
     const envelope: RealtimeEnvelope = {
@@ -51,12 +55,32 @@ export class RealtimeService {
 
     this.eventBus$.next(envelope);
 
+    const cacheKeysToEvict: string[] = [];
+    if (
+      event.type === 'TICKET_CREATED' ||
+      event.type === 'TICKET_UPDATED' ||
+      event.type === 'TICKET_DELETED' ||
+      event.type === 'CSAT_SUBMITTED'
+    ) {
+      cacheKeysToEvict.push('reports:summary');
+    }
+    if (event.type === 'INCIDENT_BANNER_CHANGED') {
+      cacheKeysToEvict.push('incident-banners:active');
+    }
+
+    const tasks: Array<Promise<unknown>> = [];
+    if (this.redisCache && cacheKeysToEvict.length > 0) {
+      tasks.push(this.redisCache.evict(cacheKeysToEvict));
+    }
     if (this.realtimeGateway) {
       try {
-        this.realtimeGateway.broadcastDomainEvent(envelope);
+        tasks.push(Promise.resolve(this.realtimeGateway.broadcastDomainEvent(envelope)));
       } catch (err) {
         this.logger.error(`Failed to broadcast event via WebSocket gateway: ${err}`);
       }
+    }
+    if (tasks.length > 0) {
+      void Promise.allSettled(tasks);
     }
   }
 

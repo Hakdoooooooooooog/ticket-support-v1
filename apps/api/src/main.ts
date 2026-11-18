@@ -14,6 +14,7 @@ import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { AppModule } from './app.module.js';
 import { ZodValidationPipe } from './common/pipes/zod-validation.pipe.js';
 import { PiiRedactingLoggingInterceptor } from './common/interceptors/pii-logging.interceptor.js';
+import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 
 async function bootstrap() {
   const env = validateBackendEnv();
@@ -54,6 +55,9 @@ async function bootstrap() {
 
   // Global PII-redacting request/response interceptor
   app.useGlobalInterceptors(new PiiRedactingLoggingInterceptor());
+
+  // Standardized HTTP exception filter with traceId logging and secret/SQL scrubbing
+  app.useGlobalFilters(new ApiExceptionFilter());
 
   // Configured CORS with support for comma-separated origins (falls back to FRONTEND_URL)
   const configuredCors = resolveCorsOrigins();

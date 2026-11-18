@@ -8,6 +8,7 @@ import { resolveEnvFilePaths } from './common/utils/env.util.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './database/prisma.module.js';
+import { RedisCacheModule } from './common/cache/redis-cache.module.js';
 import { TicketsModule } from './tickets/tickets.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -69,6 +70,7 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storag
       },
     }),
     PrismaModule,
+    RedisCacheModule,
     AuditModule,
     SlaModule,
     RealtimeModule,
