@@ -111,6 +111,30 @@ describe('TicketsService', () => {
         orderBy: { createdAt: 'desc' },
       });
     });
+
+    it('supports database-level pagination via findPaginated and caps limit at 100', async () => {
+      (prisma.ticket as any).count = vi.fn().mockResolvedValue(120);
+      prisma.ticket.findMany.mockResolvedValue([mockDbTicket]);
+
+      const pageResult = await service.findPaginated('OPEN', {
+        page: 2,
+        limit: 500,
+      });
+
+      expect(prisma.ticket.findMany).toHaveBeenCalledWith({
+        where: { status: 'OPEN' },
+        include: expect.any(Object),
+        orderBy: { createdAt: 'desc' },
+        skip: 100,
+        take: 100,
+      });
+      expect(pageResult.items).toHaveLength(1);
+      expect(pageResult.total).toBe(120);
+      expect(pageResult.page).toBe(2);
+      expect(pageResult.limit).toBe(100);
+      expect(pageResult.totalPages).toBe(2);
+      expect(pageResult.hasMore).toBe(false);
+    });
   });
 
   describe('findOne', () => {

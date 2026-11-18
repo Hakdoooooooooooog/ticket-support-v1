@@ -48,11 +48,13 @@ export class TicketsController {
 
   @Get()
   @Serialize(ticketResponseSchema)
-  @ApiOperation({ summary: 'List tickets with role-scoped visibility and optional filters' })
+  @ApiOperation({ summary: 'List tickets with role-scoped visibility, optional filters, and optional DB pagination' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by ticket status' })
   @ApiQuery({ name: 'priority', required: false, description: 'Filter by ticket priority' })
   @ApiQuery({ name: 'department', required: false, description: 'Filter by ticket department' })
   @ApiQuery({ name: 'search', required: false, description: 'Search by ID, title, description, or customer' })
+  @ApiQuery({ name: 'page', required: false, description: '1-based page number when paginating' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Page size (max 100)' })
   @ApiResponse({ status: 200, description: 'Tickets retrieved successfully' })
   findAll(
     @Query('status') status?: string,
@@ -60,9 +62,13 @@ export class TicketsController {
     @Query('search') search?: string,
     @Query('department') departmentOrReq?: string | AuthenticatedRequest,
     @Req() maybeReq?: AuthenticatedRequest,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     const { department, actor } = this.extractQueryContext(departmentOrReq, maybeReq);
-    if (!priority && !department && !search && !actor) {
+    const parsedPage = page ? Number(page) : undefined;
+    const parsedLimit = limit ? Number(limit) : undefined;
+    if (!priority && !department && !search && !actor && !parsedPage && !parsedLimit) {
       return this.ticketsService.findAll(status);
     }
     return this.ticketsService.findAll(status, {
@@ -70,6 +76,36 @@ export class TicketsController {
       department,
       search,
       actor,
+      ...(parsedPage !== undefined && !Number.isNaN(parsedPage) ? { page: parsedPage } : {}),
+      ...(parsedLimit !== undefined && !Number.isNaN(parsedLimit) ? { limit: parsedLimit } : {}),
+    });
+  }
+
+  @Get('paginated')
+  @ApiOperation({ summary: 'List paginated tickets with total count and metadata' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by ticket status' })
+  @ApiQuery({ name: 'priority', required: false, description: 'Filter by ticket priority' })
+  @ApiQuery({ name: 'department', required: false, description: 'Filter by ticket department' })
+  @ApiQuery({ name: 'search', required: false, description: 'Search by ID, title, description, or customer' })
+  @ApiQuery({ name: 'page', required: false, description: '1-based page index (default 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Page size (default 25, max 100)' })
+  @ApiResponse({ status: 200, description: 'Paginated ticket page retrieved' })
+  findPaginated(
+    @Req() req: AuthenticatedRequest,
+    @Query('status') status?: string,
+    @Query('priority') priority?: string,
+    @Query('department') department?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ticketsService.findPaginated(status, {
+      priority,
+      department,
+      search,
+      actor: req?.user,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 25,
     });
   }
 

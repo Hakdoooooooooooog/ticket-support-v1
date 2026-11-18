@@ -14,6 +14,10 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { StorageService } from './storage.service.js';
 import { PresignUploadDto, PresignUploadResponseDto, UploadFallbackDto } from './dto/presign-upload.dto.js';
+import {
+  sealAttachmentBuffer,
+  unsealAttachmentBuffer,
+} from '../tickets/attachment-crypto.util.js';
 import { randomUUID } from 'node:crypto';
 
 @ApiTags('Storage')
@@ -60,6 +64,59 @@ export class StorageController {
       bucket: this.storageService.getBucketName(),
       fileSize: buffer.byteLength,
     };
+  }
+
+  @Post('upload-sealed')
+  @ApiOperation({ summary: 'Upload and server-seal attachment bytes using per-object HKDF AES-256-GCM encryption' })
+  async uploadSealed(@Body() payload: UploadFallbackDto) {
+    if (!this.storageService.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are currently disabled.',
+      );
+    }
+    if (!payload?.data || !payload?.fileName) {
+      throw new BadRequestException('Missing fileName or data payload');
+    }
+
+    const mimeType = payload.mimeType || 'application/octet-stream';
+    const rawBuffer = Buffer.from(payload.data, 'base64');
+    const sanitizedName = payload.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const storageKey = `attachments/${Date.now()}-${randomUUID()}-${sanitizedName}`;
+    const sealedBuffer = sealAttachmentBuffer(rawBuffer, storageKey);
+
+    await this.storageService.uploadBuffer(storageKey, sealedBuffer, 'application/octet-stream');
+
+    return {
+      storageKey,
+      bucket: this.storageService.getBucketName(),
+      fileSize: rawBuffer.byteLength,
+      mimeType,
+      encryption: 'HKDF_AES_256_GCM_V2',
+    };
+  }
+
+  @Get('unseal')
+  @ApiOperation({ summary: 'Decrypt and stream a server-sealed attachment over TLS' })
+  async unsealAttachment(@Query('key') key: string, @Res() res: Response) {
+    if (!key) {
+      throw new BadRequestException('Storage key is required');
+    }
+
+    try {
+      const { stream } = await this.storageService.getObjectStream(key);
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const raw = Buffer.concat(chunks);
+      const unsealed = unsealAttachmentBuffer(raw, key);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Length', unsealed.byteLength.toString());
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.send(unsealed);
+    } catch {
+      throw new BadRequestException('Failed to retrieve or unseal file from storage');
+    }
   }
 
   @Get('presign-download')
