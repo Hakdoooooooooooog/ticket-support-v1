@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -18,6 +19,8 @@ import {
   RotateCcw,
   Loader2,
   XCircle,
+  Download,
+  Trash2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
@@ -25,15 +28,18 @@ import { Input } from '@ui/input';
 import { Label } from '@ui/label';
 import { OtpCodeInput } from '@components/auth/otp-code-input';
 import {
+  authControllerExportMyData,
   useAuthControllerRequestEmailChange,
   useAuthControllerVerifyEmailChange,
   useAuthControllerCancelEmailChange,
   useAuthControllerRequestPasswordChange,
   useAuthControllerVerifyPasswordChange,
+  useAuthControllerDeleteMyAccount,
 } from '@api/endpoints/authentication/authentication';
 import { useAuthStore } from '@store/auth.store';
 import { toast } from '@store/toast.store';
 import { AuthUser, sanitizeAuthUser } from '@lib/helpers';
+import { isDemoModeUiVisible, DEMO_PERSONAS } from '@lib/demo-showcase';
 
 // Zod schemas for Profile Email Change
 const requestEmailChangeSchema = z.object({
@@ -74,9 +80,14 @@ interface ProfileSecuritySettingsProps {
 }
 
 export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) {
+  const router = useRouter();
   const isDemo =
+    isDemoModeUiVisible() ||
     user?.isDemo === true ||
-    Boolean(user?.email?.toLowerCase().endsWith('@ticketsupport.local'));
+    Boolean(user?.email?.toLowerCase().endsWith('.local')) ||
+    DEMO_PERSONAS.some(
+      (p) => p.email.toLowerCase() === user?.email?.toLowerCase(),
+    );
 
   // =========================================================================
   // EMAIL CHANGE STATE & MUTATIONS
@@ -91,6 +102,12 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
   const [cachedCurrentPassword, setCachedCurrentPassword] = useState('');
   const [showEmailCurrentPassword, setShowEmailCurrentPassword] = useState(false);
   const [emailErrorMessage, setEmailErrorMessage] = useState<string | null>(null);
+  const [isExportingData, setIsExportingData] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteErrorMessage, setDeleteErrorMessage] = useState<string | null>(null);
+
+  const deleteAccountMutation = useAuthControllerDeleteMyAccount();
 
   const requestEmailMutation = useAuthControllerRequestEmailChange();
   const verifyEmailMutation = useAuthControllerVerifyEmailChange();
@@ -292,6 +309,58 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
         err?.message ||
         'Failed to update password. Code may be invalid or expired.';
       setPasswordErrorMessage(msg);
+      toast.error(msg);
+    }
+  };
+
+  const handleExportMyData = async () => {
+    setIsExportingData(true);
+    try {
+      const payload = await authControllerExportMyData();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      anchor.href = url;
+      anchor.download = `ticketsupport-data-export-${dateStr}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Your personal data export has been downloaded.');
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Failed to export your personal data.',
+      );
+    } finally {
+      setIsExportingData(false);
+    }
+  };
+
+  const handleDeleteMyAccount = async (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setDeleteErrorMessage(null);
+    if (!deletePassword.trim()) {
+      setDeleteErrorMessage('Current password is required to confirm account erasure.');
+      return;
+    }
+    try {
+      const res = await deleteAccountMutation.mutateAsync({
+        data: { currentPassword: deletePassword },
+      });
+      toast.success(res.message || 'Your account has been anonymized.');
+      useAuthStore.getState().clearSession();
+      router.replace('/');
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to anonymize account. Please verify your password.';
+      setDeleteErrorMessage(msg);
       toast.error(msg);
     }
   };
@@ -742,6 +811,127 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
                     Update Password
                   </Button>
                 </div>
+              </div>
+            </form>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ================================================================= */}
+      {/* SECTION 3: PERSONAL DATA EXPORT (GDPR ART. 15/20)                 */}
+      {/* ================================================================= */}
+      <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs">
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold flex items-center gap-2 text-spruce-900 dark:text-spruce-100">
+            <Download className="size-4 text-spruce-600 dark:text-spruce-300" />
+            Data &amp; Privacy Export
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed max-w-xl">
+            Download a machine-readable JSON archive of your account profile, submitted tickets, public comments, notifications, and article feedback.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportMyData}
+            disabled={isExportingData}
+            className="gap-2 text-xs shrink-0"
+          >
+            {isExportingData ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Download className="size-3.5" />
+            )}
+            Download My Data (JSON)
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* ================================================================= */}
+      {/* SECTION 4: RIGHT TO ERASURE / ACCOUNT ANONYMIZATION (GDPR ART 17) */}
+      {/* ================================================================= */}
+      <Card className="border-rose-200 dark:border-rose-900/60 bg-white dark:bg-spruce-900 shadow-xs">
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold flex items-center gap-2 text-rose-700 dark:text-rose-400">
+            <Trash2 className="size-4" />
+            Delete &amp; Anonymize Account
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed">
+            Permanently scrub your name, email address, credentials, and outbound email logs, and revoke all active sessions. Historical ticket threads are retained in anonymized form for operational integrity.
+          </p>
+
+          {isDemo ? (
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+              Account deletion is disabled for shared demonstration personas.
+            </p>
+          ) : !showDeleteConfirm ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                setDeleteErrorMessage(null);
+                setDeletePassword('');
+                setShowDeleteConfirm(true);
+              }}
+              className="gap-2 text-xs"
+            >
+              <Trash2 className="size-3.5" />
+              Request Account Erasure
+            </Button>
+          ) : (
+            <form onSubmit={handleDeleteMyAccount} className="space-y-3 max-w-md">
+              <div className="space-y-1.5">
+                <Label htmlFor="delete-account-password" className="text-xs font-medium">
+                  Confirm Current Password
+                </Label>
+                <Input
+                  id="delete-account-password"
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Enter your current password"
+                  disabled={deleteAccountMutation.isPending}
+                  autoComplete="current-password"
+                />
+              </div>
+
+              {deleteErrorMessage && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                  <AlertCircle className="size-3.5 shrink-0" />
+                  <span>{deleteErrorMessage}</span>
+                </p>
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteConfirm(false)}
+                  disabled={deleteAccountMutation.isPending}
+                  className="text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  size="sm"
+                  disabled={deleteAccountMutation.isPending}
+                  className="gap-2 text-xs"
+                >
+                  {deleteAccountMutation.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="size-3.5" />
+                  )}
+                  Permanently Anonymize Account
+                </Button>
               </div>
             </form>
           )}

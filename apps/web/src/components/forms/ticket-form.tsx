@@ -48,7 +48,41 @@ import {
   Check,
   X,
   UploadCloud,
+  Sparkles,
 } from "lucide-react";
+
+const SAMPLE_SCENARIOS: ReadonlyArray<{
+  label: string;
+  title: string;
+  description: string;
+  department: "TECHNICAL_SUPPORT" | "GENERAL";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+}> = [
+  {
+    label: "Locked out after 2FA reset",
+    title: "Locked out after 2FA reset",
+    description:
+      "Switched phones this morning and my authenticator codes are rejected when signing into SSO. Need help resetting MFA.",
+    department: "TECHNICAL_SUPPORT",
+    priority: "HIGH",
+  },
+  {
+    label: "Production webhook 401 timeout",
+    title: "Production webhook 401 timeout",
+    description:
+      "Inbound billing webhooks from our gateway began returning HTTP 401 after timing out at 5000ms. API keys verified unchanged.",
+    department: "TECHNICAL_SUPPORT",
+    priority: "URGENT",
+  },
+  {
+    label: "Duplicate invoice charge",
+    title: "Duplicate invoice charge",
+    description:
+      "We see two identical monthly card charges on our latest October statement and need an updated receipt or refund credit.",
+    department: "GENERAL",
+    priority: "MEDIUM",
+  },
+];
 
 const ticketSchema = z.object({
   title: z
@@ -164,6 +198,15 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
 
   const handleDismissSuggestion = (articleId: string) => {
     setDismissedSuggestionId(articleId);
+    setShowSuggestionSteps(false);
+  };
+
+  const applySampleScenario = (scenario: (typeof SAMPLE_SCENARIOS)[number]) => {
+    setValue("department", scenario.department, { shouldValidate: true });
+    setValue("priority", scenario.priority, { shouldValidate: true });
+    setValue("title", scenario.title, { shouldValidate: true });
+    setValue("description", scenario.description, { shouldValidate: true });
+    setDismissedSuggestionId(null);
     setShowSuggestionSteps(false);
   };
 
@@ -329,6 +372,31 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         )}
       </AnimatePresence>
 
+      {/* Sample Scenarios (Quick Demo Fill) */}
+      <div className="rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/60 dark:bg-spruce-900/40 p-2.5 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-spruce-700 dark:text-spruce-300">
+            <Sparkles className="size-3.5 text-amber-500" />
+            Try a sample scenario
+          </span>
+          <span className="text-[10px] text-spruce-500 dark:text-spruce-400">
+            Auto-fills form &amp; triggers instant answers
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {SAMPLE_SCENARIOS.map((scenario) => (
+            <button
+              key={scenario.label}
+              type="button"
+              onClick={() => applySampleScenario(scenario)}
+              className="inline-flex items-center gap-1 rounded-full border border-spruce-200 dark:border-spruce-700 bg-white dark:bg-spruce-950 px-2.5 py-1 text-[11px] font-medium text-spruce-800 dark:text-spruce-200 hover:border-emerald-400 hover:bg-emerald-50/70 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50 transition-colors"
+            >
+              {scenario.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Title */}
       <div className="space-y-1.5">
         <Label htmlFor="title" className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
@@ -336,7 +404,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         </Label>
         <Input
           id="title"
-          placeholder="e.g. Inability to generate billing invoice report"
+          placeholder={
+            watchedDepartment === "GENERAL"
+              ? "e.g. Question about my monthly bill or need software access"
+              : "e.g. VPN timeout or 401 webhook error after deployment"
+          }
           {...register("title")}
           className="ts-input"
         />
@@ -472,6 +544,15 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
             {errors.priority.message}
           </p>
         )}
+        <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+          {watchedPriority === "URGENT"
+            ? "Urgent issues are checked 24/7 with an immediate 30-minute response target."
+            : watchedPriority === "HIGH"
+              ? "High priority tickets target a 2-hour response during support hours (Mon-Fri 09:00-18:00)."
+              : watchedDepartment === "GENERAL"
+                ? "General and billing questions target a 4-hour first reply during business hours."
+                : "Technical tickets route automatically by topic and escalate if left unassigned."}
+        </p>
       </div>
 
       {/* Description with Clipboard Image Paste Support */}
@@ -487,7 +568,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         <Textarea
           id="description"
           rows={isDrawer ? 4 : 5}
-          placeholder="Provide step-by-step reproduction details, expected results, and actual behavior..."
+          placeholder={
+            watchedDepartment === "GENERAL"
+              ? "Tell us what happened in plain words (for example: invoice number, charge date, or tool name)..."
+              : "Share what happened, steps to reproduce, error codes, and what you expected..."
+          }
           onPaste={handlePaste}
           {...register("description")}
           className="ts-input min-h-[96px] py-2"

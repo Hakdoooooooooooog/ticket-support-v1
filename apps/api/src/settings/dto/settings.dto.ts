@@ -201,3 +201,74 @@ export const operationalSettingsResponseSchema = z.object({
 export class OperationalSettingsResponseDto extends createZodDto(
   operationalSettingsResponseSchema,
 ) {}
+
+export const systemTelemetryResponseSchema = z.object({
+  demoModeEnabled: z.boolean(),
+  generatedAt: z.string(),
+  mailQueue: z.object({
+    enabled: z.boolean(),
+    queueName: z.string(),
+    waiting: z.number(),
+    active: z.number(),
+    completed: z.number(),
+    failed: z.number(),
+    delayed: z.number(),
+  }),
+  realtime: z.object({
+    connectedUsersCount: z.number(),
+    activeTicketRoomsCount: z.number(),
+    totalSocketConnections: z.number(),
+    activeRooms: z.array(
+      z.object({
+        ticketId: z.string(),
+        viewerCount: z.number(),
+      }),
+    ),
+  }),
+  slaWindow: z.object({
+    timezone: z.string(),
+    calendarName: z.string(),
+    isOpen: z.boolean(),
+    nextWindowStart: z.string().nullable(),
+  }),
+  database: z.object({
+    tickets: z.number(),
+    openTickets: z.number(),
+    breachedTickets: z.number(),
+    emailLogs: z.number(),
+    suppressedEmails: z.number(),
+    auditLogs: z.number(),
+    kbArticles: z.number(),
+    totalDeflections: z.number(),
+  }),
+});
+
+export class SystemTelemetryResponseDto extends createZodDto(
+  systemTelemetryResponseSchema,
+) {}
+
+export const demoEventTypeSchema = z.enum([
+  'AGENT_COLLISION',
+  'SLA_SWEEP',
+  'EMAIL_SUPPRESSED',
+  'URGENT_TICKET',
+  'RESET_DEMO',
+]);
+
+export const simulateDemoEventSchema = z.object({
+  type: demoEventTypeSchema,
+  ticketId: z.string().trim().min(1).optional(),
+});
+
+export class SimulateDemoEventDto extends createZodDto(simulateDemoEventSchema) {}
+
+export const simulateDemoEventResponseSchema = z.object({
+  simulated: demoEventTypeSchema,
+  message: z.string(),
+  ticketId: z.string().nullable().optional(),
+  emailLogId: z.string().nullable().optional(),
+});
+
+export class SimulateDemoEventResponseDto extends createZodDto(
+  simulateDemoEventResponseSchema,
+) {}

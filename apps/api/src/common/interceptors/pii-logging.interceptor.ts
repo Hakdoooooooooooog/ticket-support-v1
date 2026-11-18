@@ -10,7 +10,7 @@ import { tap, catchError } from 'rxjs/operators';
 
 // Sensitive Personally Identifiable Information (SPII) & Authentication Secrets
 const SPII_AND_SECRET_KEYS =
-  /^(password|passwordhash|token|refreshtoken|accesstoken|authorization|cookie|secret|clientsecret|apikey|ssn|socialsecurity|nationalid|passport|driverslicense|taxid|tin|creditcard|cardnumber|pan|cvv|cvc|securitycode|pin|bankaccount|iban|routingnumber|privatekey|secretkey|sessionid|authtoken|jwt|csrftoken)$/i;
+  /^(password|passwordhash|smtppass|token|refreshtoken|accesstoken|authorization|cookie|secret|clientsecret|apikey|sendgridapikey|ssn|socialsecurity|nationalid|passport|driverslicense|taxid|tin|creditcard|cardnumber|pan|cvv|cvc|securitycode|pin|bankaccount|iban|routingnumber|privatekey|secretkey|turnstilesecretkey|discordwebhookurl|webhookurl|sessionid|authtoken|jwt|csrftoken)$/i;
 
 // Encrypted attachment data & large binary payloads
 const BINARY_PAYLOAD_KEYS =
@@ -53,6 +53,9 @@ const INLINE_FORMATTED_CARD_REGEX = /\b(?:\d{4}[-\s]){3}\d{1,4}\b/g;
 // Raw continuous 13-19 digit card candidates (validated via Luhn and excluding millisecond timestamps)
 const INLINE_RAW_CARD_REGEX = /\b\d{13,19}\b/g;
 const INLINE_DATA_URL_REGEX = /data:image\/[a-zA-Z+.-]+;base64,[A-Za-z0-9+/=]{40,}/g;
+const INLINE_DISCORD_WEBHOOK_REGEX =
+  /https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/(\d+)\/[A-Za-z0-9_-]+/gi;
+const INLINE_SENDGRID_KEY_REGEX = /\bSG\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
 
 export function maskEmail(email: string): string {
   const trimmed = email.trim();
@@ -124,6 +127,8 @@ export function scrubInlinePii(text: string): string {
   return text
     .replace(INLINE_BEARER_REGEX, 'Bearer [REDACTED]')
     .replace(INLINE_JWT_REGEX, '[REDACTED_TOKEN]')
+    .replace(INLINE_DISCORD_WEBHOOK_REGEX, 'https://discord.com/api/webhooks/$1/[REDACTED]')
+    .replace(INLINE_SENDGRID_KEY_REGEX, '[REDACTED_TOKEN]')
     .replace(INLINE_DATA_URL_REGEX, '[DATA_URL: image]')
     .replace(INLINE_EMAIL_REGEX, (_match, local: string, domain: string) => {
       return `${local[0]}***@${domain}`;

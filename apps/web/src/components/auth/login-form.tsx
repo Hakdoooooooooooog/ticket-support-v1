@@ -24,6 +24,7 @@ export interface LoginFormProps {
   initialPassword?: string;
   error: string | null;
   isSubmitting: boolean;
+  isDemoMode?: boolean;
   onSubmit: (values: LoginFormValues) => void;
   onForgotPassword?: () => void;
   turnstileSiteKey?: string | null;
@@ -38,6 +39,7 @@ export function LoginForm({
   initialPassword = "",
   error,
   isSubmitting,
+  isDemoMode = false,
   onSubmit,
   onForgotPassword,
   turnstileSiteKey,
@@ -74,11 +76,19 @@ export function LoginForm({
     watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
     watchedEmail.toLowerCase().includes("demo");
 
-  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey);
+  const isFormLocked = isDemoMode || isSubmitting;
+  const requiresTurnstile = Boolean(!isDemoMode && turnstileEnabled && turnstileSiteKey);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form
+      onSubmit={handleSubmit((values) => {
+        if (!isDemoMode) {
+          onSubmit(values);
+        }
+      })}
+    >
       <CardContent className="space-y-4">
+        <fieldset disabled={isFormLocked} className="space-y-4 disabled:opacity-65">
         <AnimatePresence mode="wait">
           {error ? (
             <motion.div
@@ -113,9 +123,10 @@ export function LoginForm({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="login-password">Password</Label>
-            {onForgotPassword && (
+            {onForgotPassword && !isDemoMode && (
               <button
                 type="button"
+                disabled={isFormLocked}
                 onClick={onForgotPassword}
                 className="text-xs text-spruce-600 dark:text-spruce-400 hover:underline font-medium"
               >
@@ -135,8 +146,9 @@ export function LoginForm({
             />
             <button
               type="button"
+              disabled={isFormLocked}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer disabled:cursor-not-allowed"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -163,19 +175,22 @@ export function LoginForm({
             />
           </div>
         ) : null}
+        </fieldset>
       </CardContent>
 
       <CardFooter className="flex flex-col gap-4">
-        <Button type="submit" className="w-full h-11" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <div className="flex items-center justify-center gap-2">
-              <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-orbit" />
-              <span>Authenticating...</span>
-            </div>
-          ) : (
-            "Sign In"
-          )}
-        </Button>
+        <fieldset disabled={isFormLocked} className="w-full disabled:opacity-65">
+          <Button type="submit" className="w-full h-11" disabled={isFormLocked}>
+            {isSubmitting ? (
+              <div className="flex items-center justify-center gap-2">
+                <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-orbit" />
+                <span>Authenticating...</span>
+              </div>
+            ) : (
+              "Sign In"
+            )}
+          </Button>
+        </fieldset>
         {children}
       </CardFooter>
     </form>

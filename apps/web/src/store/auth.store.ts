@@ -24,9 +24,11 @@ export interface AuthState {
   accessToken: string | null;
   isSessionVerified: boolean;
   isVerifyingSession: boolean;
+  isSwitchingPersona: boolean;
 
   setSession: (session: AuthSession) => void;
   clearSession: () => void;
+  setSwitchingPersona: (switching: boolean) => void;
   ensureSessionVerified: () => Promise<AuthUser | null>;
 }
 
@@ -39,6 +41,11 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       isSessionVerified: false,
       isVerifyingSession: false,
+      isSwitchingPersona: false,
+
+      setSwitchingPersona: (switching: boolean) => {
+        set({ isSwitchingPersona: switching });
+      },
 
       setSession: (session: AuthSession) => {
         const sanitizedUser = sanitizeAuthUser(session.user);
@@ -71,6 +78,7 @@ export const useAuthStore = create<AuthState>()(
           accessToken: null,
           isSessionVerified: false,
           isVerifyingSession: false,
+          isSwitchingPersona: false,
         });
       },
 

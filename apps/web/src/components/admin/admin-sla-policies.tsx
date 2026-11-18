@@ -7,7 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
 import { Badge, PriorityTag } from '@ui/badge';
 import { Input } from '@ui/input';
+import { ShieldAlert } from 'lucide-react';
 import { formatEnumLabel } from '@lib/helpers';
+import { isDemoModeUiVisible } from '@lib/demo-showcase';
 import {
   useSlaControllerGetAllPolicies,
   useSlaControllerGetAllCalendars,
@@ -80,6 +82,7 @@ function formatMinuteTime(minute: number): string {
 }
 
 export function AdminSlaPolicies() {
+  const isDemoMode = isDemoModeUiVisible();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'POLICIES' | 'CALENDAR'>('POLICIES');
 
@@ -228,6 +231,23 @@ export function AdminSlaPolicies() {
 
   return (
     <div className="space-y-6">
+      {isDemoMode && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-3 text-amber-950 dark:text-amber-200"
+        >
+          <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-0.5 text-xs">
+            <strong className="font-semibold text-amber-950 dark:text-amber-100">
+              Demo SLA Escalation Sandbox
+            </strong>
+            <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+              SLA response targets and business hours operate in real-time simulation. Feel free to adjust targets or working windows to test automated breach escalations and off-hours deferrals.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between border-b border-spruce-200 dark:border-spruce-800 pb-3">
         <div className="flex items-center gap-2">
           <Button

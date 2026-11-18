@@ -24,6 +24,7 @@ import { RolesGuard } from '../common/guards/roles.guard.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { ZodSerializerInterceptor } from '../common/interceptors/zod-serializer.interceptor.js';
+import { Serialize } from '../common/decorators/zod-serializer.decorator.js';
 import { SettingsService } from './settings.service.js';
 import { getAdminActorEmail } from '../common/utils/actor.util.js';
 import {
@@ -38,12 +39,19 @@ import {
   PreviewEmailDto,
   previewEmailSchema,
   PreviewEmailResponseDto,
+  SystemTelemetryResponseDto,
+  systemTelemetryResponseSchema,
+  SimulateDemoEventDto,
+  simulateDemoEventSchema,
+  SimulateDemoEventResponseDto,
+  simulateDemoEventResponseSchema,
 } from './dto/settings.dto.js';
 
 interface AuthenticatedRequest {
   user?: {
     id: string;
     email: string;
+    fullName?: string;
     role: 'ADMIN' | 'AGENT' | 'CUSTOMER';
   };
   ip?: string;
@@ -189,5 +197,48 @@ export class SettingsController {
   @ApiResponse({ status: 403, description: 'Forbidden' })
   retrySingleEmail(@Param('id') id: string) {
     return this.settingsService.retrySingleEmail(id);
+  }
+
+  @Get('operational/telemetry')
+  @Roles('ADMIN', 'AGENT')
+  @Serialize(systemTelemetryResponseSchema)
+  @ApiOperation({
+    summary: 'Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'System telemetry snapshot returned',
+    type: SystemTelemetryResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  getSystemTelemetry() {
+    return this.settingsService.getSystemTelemetry();
+  }
+
+  @Post('operational/simulate')
+  @Roles('ADMIN', 'AGENT')
+  @Throttle({ default: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @UsePipes(new ZodValidationPipe(simulateDemoEventSchema))
+  @Serialize(simulateDemoEventResponseSchema)
+  @ApiOperation({
+    summary: 'Trigger a live demo event simulation or baseline reset (Staff)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Demo event simulated',
+    type: SimulateDemoEventResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden when DEMO_MODE=false' })
+  simulateDemoEvent(
+    @Body() dto: SimulateDemoEventDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.settingsService.simulateDemoEvent(dto, {
+      id: req.user?.id,
+      email: req.user?.email || getAdminActorEmail(),
+      fullName: req.user?.fullName,
+      role: req.user?.role || 'ADMIN',
+      ip: req.ip,
+    });
   }
 }

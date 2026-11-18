@@ -9,12 +9,9 @@ describe('DiscordIntegrationService', () => {
   let settingsService: SettingsService;
   let mockPrisma: any;
   let originalFetch: typeof global.fetch;
-  let originalMockMode: string | undefined;
 
   beforeEach(() => {
     originalFetch = global.fetch;
-    originalMockMode = process.env.DISCORD_MOCK_MODE;
-    delete process.env.DISCORD_MOCK_MODE;
 
     configService = {
       get: vi.fn((key: string) => {
@@ -43,11 +40,6 @@ describe('DiscordIntegrationService', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
-    if (originalMockMode === undefined) {
-      delete process.env.DISCORD_MOCK_MODE;
-    } else {
-      process.env.DISCORD_MOCK_MODE = originalMockMode;
-    }
   });
 
   it('no-ops when discord integration is disabled', async () => {
@@ -259,12 +251,11 @@ describe('DiscordIntegrationService', () => {
     });
   });
 
-  it('skips network fetch in DISCORD_MOCK_MODE=true', async () => {
-    process.env.DISCORD_MOCK_MODE = 'true';
+  it('skips network fetch for dummy zeroed webhook URLs (mock mode)', async () => {
     const mockFetch = vi.fn();
     global.fetch = mockFetch;
 
-    const res = await service.sendTestWebhook('https://discord.com/api/webhooks/123/xyz');
+    const res = await service.sendTestWebhook('https://discord.com/api/webhooks/000000000000000000/xyz');
     expect(mockFetch).not.toHaveBeenCalled();
     expect(res.mocked).toBe(true);
     expect(res.success).toBe(true);
@@ -375,5 +366,98 @@ describe('DiscordIntegrationService', () => {
     expect(body.embeds[0].title).toBe('💬 [Ticket #-burst] 7 Customer Replies');
     expect(body.embeds[0].description).toContain('_+2 earlier message(s)_');
     expect(body.embeds[0].description).toContain('• **Jane Doe**: Msg 7');
+  });
+
+  it('posts sla-alert inside existing thread when ticket has discordThreadId in DB', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ id: 'msg-sla-thread' }),
+    });
+    global.fetch = mockFetch;
+
+    (mockPrisma.ticket.findUnique as any).mockResolvedValueOnce({
+      discordThreadId: 'thread-existing-999',
+    });
+
+    await service.processJob({
+      kind: 'sla-alert',
+      alert: {
+        ticketId: 'ticket-999999',
+        ticketTitle: 'Payment gateway timeout',
+        priority: 'URGENT',
+        department: 'TECHNICAL_SUPPORT',
+        type: 'SLA_WARNING',
+        targetType: 'Resolution',
+        dueAt: '2026-11-14T12:00:00.000Z',
+      },
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, requestInit] = mockFetch.mock.calls[0];
+    expect(url).toContain('thread_id=thread-existing-999');
+    const body = JSON.parse(requestInit.body);
+    expect(body.thread_name).toBeUndefined();
+    expect(body.embeds[0].title).toContain('SLA WARNING');
+  });
+
+  it('includes thread_name on sla-alert when discordThreadId is missing', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ id: 'msg-sla' }),
+    });
+    global.fetch = mockFetch;
+
+    await service.processJob({
+      kind: 'sla-alert',
+      alert: {
+        ticketId: 'ticket-123456',
+        ticketTitle: 'Checkout outage',
+        priority: 'HIGH',
+        department: 'TECHNICAL_SUPPORT',
+        type: 'SLA_BREACHED',
+        targetType: 'First Response',
+        dueAt: '2026-11-14T12:00:00.000Z',
+        discordThreadId: null,
+      },
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body.thread_name).toBe('[Ticket #123456] Checkout outage');
+  });
+
+  it('retries with thread_name when Discord returns 400 code 220001 for forum webhooks', async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        headers: { get: () => null },
+        text: vi
+          .fn()
+          .mockResolvedValue(
+            '{"message": "Webhooks posted to forum channels must have a thread_name or thread_id", "code": 220001}',
+          ),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue({ id: 'msg-forum-retry' }),
+      });
+    global.fetch = mockFetch;
+
+    await (service as any).sendWebhookPayload(
+      'https://discord.com/api/webhooks/123/abc',
+      { embeds: [{ title: 'Forum Fallback Test' }] },
+      null,
+    );
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const firstBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+    const retryBody = JSON.parse(mockFetch.mock.calls[1][1].body);
+    expect(firstBody.thread_name).toBeUndefined();
+    expect(retryBody.thread_name).toBe('Forum Fallback Test');
   });
 });

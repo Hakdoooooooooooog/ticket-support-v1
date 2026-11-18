@@ -117,6 +117,13 @@ describe('ReportsService', () => {
       expect(escapeCsvField('Hello "World"')).toBe('"Hello ""World"""');
       expect(escapeCsvField(null)).toBe('""');
     });
+
+    it('should neutralize CSV formula injection characters (=, +, -, @, tab, CR)', () => {
+      expect(escapeCsvField('=CMD()')).toBe('"\'=CMD()"');
+      expect(escapeCsvField('+1234')).toBe('"\'+1234"');
+      expect(escapeCsvField('-1+1')).toBe('"\'-1+1"');
+      expect(escapeCsvField('@SUM(A1:A2)')).toBe('"\'@SUM(A1:A2)"');
+    });
   });
 
   describe('exportCsatCsv', () => {

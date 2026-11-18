@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NotFoundException } from '@nestjs/common';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { CannedResponsesService, INITIAL_DEFAULT_TEMPLATES } from '../../../src/canned-responses/canned-responses.service.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
 
@@ -141,6 +141,25 @@ describe('CannedResponsesService', () => {
       mockPrisma.cannedResponse.findUnique.mockResolvedValue(null);
 
       await expect(service.delete('missing-id')).rejects.toThrow(NotFoundException);
+    });
+
+    describe('demo sandbox system template protection', () => {
+      const originalDemoMode = process.env.DEMO_MODE;
+
+      afterEach(() => {
+        if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+        else process.env.DEMO_MODE = originalDemoMode;
+      });
+
+      it('blocks deleting system canned response templates when DEMO_MODE=true', async () => {
+        process.env.DEMO_MODE = 'true';
+        mockPrisma.cannedResponse.findUnique.mockResolvedValue({
+          id: 'cr-sys',
+          createdById: null,
+        });
+
+        await expect(service.delete('cr-sys')).rejects.toThrow(ForbiddenException);
+      });
     });
   });
 });

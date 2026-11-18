@@ -1,14 +1,16 @@
 "use client";
 
 import {
+  Suspense,
   useState,
   useEffect,
   useMemo,
   useCallback,
+  useRef,
   type SubmitEvent,
   ChangeEvent,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@ui/card";
@@ -50,7 +52,7 @@ import { useDebounce } from "@hooks/use-debounce";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
 import { toast } from "@store/toast.store";
-import { useAdminStore } from "@store/admin.store";
+import { useAdminStore, type AdminSection } from "@store/admin.store";
 import {
   AdminSidebar,
   AdminMobileNav,
@@ -77,14 +79,56 @@ import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useEmailDeliveryLogs, useRetryAllFailedEmails } from "@lib/email-delivery-api";
 import { Mail, RefreshCw, Loader2 } from "lucide-react";
 
-export default function AdminDashboardPage() {
+const TAB_PARAM_TO_SECTION: Record<string, AdminSection> = {
+  dashboard: "DASHBOARD",
+  tickets: "ALL_TICKETS",
+  assigned: "ASSIGNED_TICKETS",
+  reports: "REPORTS",
+  kb: "KNOWLEDGE_BASE",
+  canned: "CANNED_RESPONSES",
+  routing: "SLA_POLICIES",
+  sla: "SLA_POLICIES",
+  operational: "SETTINGS",
+  settings: "SETTINGS",
+  incidents: "INCIDENT_BANNERS",
+  team: "TEAM_MANAGEMENT",
+  logs: "AUDIT_LOGS",
+  audit: "AUDIT_LOGS",
+};
+
+const SECTION_TO_TAB_PARAM: Record<AdminSection, string> = {
+  DASHBOARD: "dashboard",
+  ALL_TICKETS: "tickets",
+  ASSIGNED_TICKETS: "assigned",
+  REPORTS: "reports",
+  KNOWLEDGE_BASE: "kb",
+  CANNED_RESPONSES: "canned",
+  SLA_POLICIES: "routing",
+  SETTINGS: "operational",
+  INCIDENT_BANNERS: "incidents",
+  TEAM_MANAGEMENT: "team",
+  AUDIT_LOGS: "logs",
+};
+
+const AGENT_RESTRICTED_SECTIONS = new Set<AdminSection>([
+  "TEAM_MANAGEMENT",
+  "INCIDENT_BANNERS",
+  "AUDIT_LOGS",
+  "SLA_POLICIES",
+  "SETTINGS",
+]);
+
+function AdminDashboardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const hasHydratedUrlParamsRef = useRef(false);
 
   const {
     user,
     isSessionVerified,
     isVerifyingSession,
+    isSwitchingPersona,
     ensureSessionVerified,
     clearSession,
   } = useAuthStore();
@@ -165,6 +209,11 @@ export default function AdminDashboardPage() {
   const failedRetryableCount = emailLogsData?.summary?.failedRetryableCount || 0;
 
   useEffect(() => {
+    if (isSessionVerified && user?.role === "CUSTOMER") {
+      router.replace("/portal");
+      return;
+    }
+
     if (
       isSessionVerified &&
       user?.role === "AGENT" &&
@@ -176,7 +225,7 @@ export default function AdminDashboardPage() {
     ) {
       setActiveSection("DASHBOARD");
     }
-  }, [isSessionVerified, user?.role, activeSection, setActiveSection]);
+  }, [isSessionVerified, user?.role, activeSection, setActiveSection, router]);
 
   const handleRetryAllFailedEmails = async () => {
     try {
@@ -330,6 +379,21 @@ export default function AdminDashboardPage() {
   >(null);
   const [provisionError, setProvisionError] = useState<string | null>(null);
 
+  const handleDemoResetUi = useCallback(() => {
+    setSelectedDrawerTicketId(null);
+    highlightTicket("");
+    closeFollowUpComposer();
+    setRealtimeAlert(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("ticketId") || url.searchParams.has("ticket")) {
+        url.searchParams.delete("ticketId");
+        url.searchParams.delete("ticket");
+        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      }
+    }
+  }, [closeFollowUpComposer, highlightTicket]);
+
   // Real-time events subscription
   const { status: realtimeStatus } = useRealtimeEvents({
     onTicketCreated: (payload) => {
@@ -345,6 +409,12 @@ export default function AdminDashboardPage() {
       );
     },
     onTicketUpdated: (payload) => {
+      if (payload?.reason === "DEMO_RESET" || payload?.reason === "DEMO_SWEEP") {
+        handleDemoResetUi();
+        void queryClient.invalidateQueries();
+        return;
+      }
+
       const ticketId = payload?.id || payload?.ticketId;
       if (!ticketId) return;
 
@@ -374,17 +444,90 @@ export default function AdminDashboardPage() {
     return () => clearTimeout(timer);
   }, [realtimeAlert]);
 
+  const searchParamsKey = searchParams.toString();
+
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const targetTicketId = params.get("ticketId") || params.get("ticket");
+    if (
+      isSwitchingPersona ||
+      (user?.role !== "ADMIN" && user?.role !== "AGENT")
+    ) {
+      return;
+    }
+
+    const tabParam = searchParams.get("tab")?.toLowerCase();
+    const logTabParam = searchParams.get("logTab")?.toLowerCase();
+    const targetTicketId =
+      searchParams.get("ticketId") || searchParams.get("ticket");
+
+    if (tabParam && TAB_PARAM_TO_SECTION[tabParam]) {
+      const targetSection = TAB_PARAM_TO_SECTION[tabParam];
+      if (!(user?.role === "AGENT" && AGENT_RESTRICTED_SECTIONS.has(targetSection))) {
+        setActiveSection(targetSection);
+      }
+    }
+
+    if (logTabParam) {
+      if (logTabParam === "audit") setSystemLogsTab("audit");
+      else if (logTabParam === "email") setSystemLogsTab("email");
+      else if (logTabParam === "worker" || logTabParam === "system") {
+        setSystemLogsTab("system");
+      }
+    }
+
     if (targetTicketId) {
       setActiveSection("ALL_TICKETS");
       highlightTicket(targetTicketId);
       setSelectedDrawerTicketId(targetTicketId);
       toggleTicketExpanded(targetTicketId);
+    } else {
+      setSelectedDrawerTicketId(null);
     }
-  }, [highlightTicket, setActiveSection, toggleTicketExpanded]);
+
+    hasHydratedUrlParamsRef.current = true;
+  }, [
+    searchParams,
+    searchParamsKey,
+    user?.role,
+    isSwitchingPersona,
+    highlightTicket,
+    setActiveSection,
+    toggleTicketExpanded,
+  ]);
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      !hasHydratedUrlParamsRef.current ||
+      isSwitchingPersona ||
+      (user?.role !== "ADMIN" && user?.role !== "AGENT")
+    ) {
+      return;
+    }
+    const url = new URL(window.location.href);
+    const nextTab = SECTION_TO_TAB_PARAM[activeSection] || "dashboard";
+    url.searchParams.set("tab", nextTab);
+
+    if (activeSection === "AUDIT_LOGS") {
+      url.searchParams.set(
+        "logTab",
+        systemLogsTab === "system" ? "worker" : systemLogsTab,
+      );
+    } else {
+      url.searchParams.delete("logTab");
+    }
+
+    if (selectedDrawerTicketId) {
+      url.searchParams.set("ticketId", selectedDrawerTicketId);
+    } else {
+      url.searchParams.delete("ticketId");
+    }
+
+    const nextHref = `${url.pathname}${url.search}${url.hash}`;
+    const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextHref !== currentHref) {
+      window.history.replaceState(null, "", nextHref);
+    }
+  }, [activeSection, systemLogsTab, selectedDrawerTicketId, isSwitchingPersona, user?.role]);
 
   // Session guard
   useEffect(() => {
@@ -434,6 +577,25 @@ export default function AdminDashboardPage() {
       initializeDefaultExpansion(queriedTickets);
     }
   }, [queriedTickets, setTickets, initializeDefaultExpansion]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.addEventListener("ticketsupport:demo-reset", handleDemoResetUi);
+    return () => {
+      window.removeEventListener("ticketsupport:demo-reset", handleDemoResetUi);
+    };
+  }, [handleDemoResetUi]);
+
+  useEffect(() => {
+    if (
+      hasLoadedTickets &&
+      !isFetching &&
+      selectedDrawerTicketId &&
+      !tickets.some((t) => t.id === selectedDrawerTicketId)
+    ) {
+      setSelectedDrawerTicketId(null);
+    }
+  }, [hasLoadedTickets, isFetching, selectedDrawerTicketId, tickets]);
 
   // Agents query
   const { data: queriedAgents, refetch: refetchAgents } = useQuery<AuthUser[]>({
@@ -905,8 +1067,19 @@ export default function AdminDashboardPage() {
     setAllTicketsExpanded(displayedTickets, !allExpanded);
   };
 
-  if (!user?.fullName || isVerifyingSession || !isSessionVerified) {
-    return <ContextualLoader context="admin-auth" />;
+  if (
+    !user?.fullName ||
+    isVerifyingSession ||
+    !isSessionVerified ||
+    isSwitchingPersona ||
+    (user.role !== "ADMIN" && user.role !== "AGENT") ||
+    (user.role === "AGENT" && AGENT_RESTRICTED_SECTIONS.has(activeSection))
+  ) {
+    return (
+      <ContextualLoader
+        context={user?.role === "CUSTOMER" ? "portal-auth" : "admin-auth"}
+      />
+    );
   }
 
   const renderTicketList = (emptyMessage: string) => {
@@ -1054,6 +1227,19 @@ export default function AdminDashboardPage() {
                   onClick={() => {
                     setSystemLogsTab("email");
                     setActiveSection("AUDIT_LOGS");
+                    window.setTimeout(() => {
+                      window.dispatchEvent(
+                        new CustomEvent("ticketsupport:focus-email-outbox"),
+                      );
+                      const outboxCard = document.getElementById(
+                        "email-delivery-outbox-card",
+                      );
+                      outboxCard?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                      });
+                      outboxCard?.focus({ preventScroll: true });
+                    }, 100);
                   }}
                   className="h-7 text-xs px-2.5 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 cursor-pointer"
                 >
@@ -1583,5 +1769,21 @@ export default function AdminDashboardPage() {
         onClose={() => setIsQuickActionsOpen(false)}
       />
     </div>
+  );
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <ContextualLoader
+          context="admin-auth"
+          label="Loading Workspace"
+          sublabel="Preparing service desk..."
+        />
+      }
+    >
+      <AdminDashboardContent />
+    </Suspense>
   );
 }

@@ -4,6 +4,7 @@ import {
   Logger,
   OnModuleInit,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../database/prisma.service.js';
 import {
   AuditLogFilterDto,
@@ -33,6 +34,35 @@ export interface RecordAuditEntryInput {
 const REDACTED_KEYS =
   /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey|ciphertext|attachmentcompressed|iv|ssn|creditcard|cvv|cvc|pin|privatekey|secretkey|jwt|turnstilesecretkey|smtppass)$/i;
 
+/**
+ * Masks the host portion of an IPv4 or IPv6 address before persisting to audit logs
+ * to minimize PII retention while preserving subnet-level diagnostics.
+ */
+export function maskIpAddress(ip?: string | null): string | null {
+  if (!ip) return null;
+  const trimmed = ip.trim();
+  if (!trimmed) return null;
+
+  const isMappedV4 = trimmed.startsWith('::ffff:');
+  const candidate = isMappedV4 ? trimmed.slice(7) : trimmed;
+
+  const ipv4Parts = candidate.split('.');
+  if (ipv4Parts.length === 4 && ipv4Parts.every((p) => /^\d{1,3}$/.test(p))) {
+    const maskedV4 = `${ipv4Parts[0]}.${ipv4Parts[1]}.${ipv4Parts[2]}.0`;
+    return isMappedV4 ? `::ffff:${maskedV4}` : maskedV4;
+  }
+
+  if (trimmed.includes(':')) {
+    const hextets = trimmed.split(':').filter((h) => h.length > 0);
+    if (hextets.length >= 2) {
+      return `${hextets.slice(0, 4).join(':')}::`;
+    }
+    return '::';
+  }
+
+  return trimmed;
+}
+
 @Injectable()
 export class AuditService implements OnModuleInit {
   private readonly logger = new Logger(AuditService.name);
@@ -45,7 +75,7 @@ export class AuditService implements OnModuleInit {
       await this.prisma.auditSettings.upsert({
         where: { id: 'singleton' },
         update: {},
-        create: { id: 'singleton', retentionDays: null },
+        create: { id: 'singleton', retentionDays: 7 },
       });
     } catch {
       // Ignore during initial migrations or test setup
@@ -97,7 +127,7 @@ export class AuditService implements OnModuleInit {
         entityId: input.entityId,
         summary: input.summary,
         changes: cleanChanges as any,
-        ip: input.ip || null,
+        ip: maskIpAddress(input.ip),
       },
     });
   }
@@ -160,7 +190,7 @@ export class AuditService implements OnModuleInit {
     const settings = await this.prisma.auditSettings.findFirst({
       where: { id: 'singleton' },
     });
-    return settings || { id: 'singleton', retentionDays: null };
+    return settings || { id: 'singleton', retentionDays: 7 };
   }
 
   async updateSettings(dto: UpdateAuditSettingsDto, actor: { id: string; email: string; role: string }) {
@@ -243,5 +273,93 @@ export class AuditService implements OnModuleInit {
 
       return ids.length;
     });
+  }
+
+  /**
+   * Daily midnight retention sweep:
+   * 1. Purges aged AuditLog records when retentionDays is configured.
+   * 2. Purges expired/revoked RefreshToken, expired/used VerificationToken,
+   *    and expired StagedRegistration records older than 7 days.
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  async runScheduledRetentionSweep(): Promise<{
+    auditLogsPurged: number;
+    refreshTokensPurged: number;
+    verificationTokensPurged: number;
+    stagedRegistrationsPurged: number;
+  }> {
+    let auditLogsPurged = 0;
+    try {
+      auditLogsPurged = await this.purgeOldLogs();
+    } catch (err: any) {
+      this.logger.error(`Scheduled audit log purge failed: ${err?.message}`);
+    }
+
+    const settings = await this.prisma.auditSettings
+      ?.findFirst?.({ where: { id: 'singleton' } })
+      .catch(() => null);
+    const tokenRetentionDays =
+      settings?.retentionDays && settings.retentionDays > 0
+        ? settings.retentionDays
+        : 7;
+    const tokenCutoff = new Date(
+      Date.now() - tokenRetentionDays * 24 * 60 * 60 * 1000,
+    );
+    let refreshTokensPurged = 0;
+    let verificationTokensPurged = 0;
+    let stagedRegistrationsPurged = 0;
+
+    try {
+      if (typeof this.prisma?.refreshToken?.deleteMany === 'function') {
+        const res = await this.prisma.refreshToken.deleteMany({
+          where: {
+            OR: [
+              { expiresAt: { lt: tokenCutoff } },
+              { revokedAt: { lt: tokenCutoff } },
+            ],
+          },
+        });
+        refreshTokensPurged = res.count;
+      }
+
+      if (typeof this.prisma?.verificationToken?.deleteMany === 'function') {
+        const res = await this.prisma.verificationToken.deleteMany({
+          where: {
+            OR: [
+              { expiresAt: { lt: tokenCutoff } },
+              { usedAt: { lt: tokenCutoff } },
+            ],
+          },
+        });
+        verificationTokensPurged = res.count;
+      }
+
+      if (typeof (this.prisma as any)?.stagedRegistration?.deleteMany === 'function') {
+        const res = await (this.prisma as any).stagedRegistration.deleteMany({
+          where: { expiresAt: { lt: tokenCutoff } },
+        });
+        stagedRegistrationsPurged = res.count;
+      }
+
+      if (
+        auditLogsPurged > 0 ||
+        refreshTokensPurged > 0 ||
+        verificationTokensPurged > 0 ||
+        stagedRegistrationsPurged > 0
+      ) {
+        this.logger.log(
+          `Retention sweep completed: audit=${auditLogsPurged}, refreshTokens=${refreshTokensPurged}, verificationTokens=${verificationTokensPurged}, stagedRegistrations=${stagedRegistrationsPurged}.`,
+        );
+      }
+    } catch (err: any) {
+      this.logger.error(`Scheduled token retention sweep failed: ${err?.message}`);
+    }
+
+    return {
+      auditLogsPurged,
+      refreshTokensPurged,
+      verificationTokensPurged,
+      stagedRegistrationsPurged,
+    };
   }
 }

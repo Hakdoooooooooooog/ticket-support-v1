@@ -31,12 +31,33 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [isHighlighted, setIsHighlighted] = useState<boolean>(false);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    const handleFocusOutbox = () => {
+      setIsHighlighted(true);
+      if (highlightTimeoutRef.current) {
+        clearTimeout(highlightTimeoutRef.current);
+      }
+      highlightTimeoutRef.current = setTimeout(() => {
+        setIsHighlighted(false);
+      }, 2200);
+
+      cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      cardRef.current?.focus({ preventScroll: true });
+    };
+
+    window.addEventListener('ticketsupport:focus-email-outbox', handleFocusOutbox);
     return () => {
+      window.removeEventListener('ticketsupport:focus-email-outbox', handleFocusOutbox);
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
+      }
+      if (highlightTimeoutRef.current) {
+        clearTimeout(highlightTimeoutRef.current);
       }
     };
   }, []);
@@ -96,7 +117,16 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
   const items = data?.items || [];
 
   return (
-    <Card className="border-spruce-200 dark:border-spruce-800">
+    <Card
+      ref={cardRef}
+      id="email-delivery-outbox-card"
+      tabIndex={-1}
+      className={`border-spruce-200 dark:border-spruce-800 scroll-mt-24 outline-none transition-all duration-300 ${
+        isHighlighted
+          ? 'ring-2 ring-rose-500 dark:ring-rose-400 shadow-lg'
+          : 'focus-visible:ring-2 focus-visible:ring-spruce-500'
+      }`}
+    >
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

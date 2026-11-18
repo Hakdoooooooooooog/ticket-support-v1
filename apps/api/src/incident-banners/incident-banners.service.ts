@@ -1,7 +1,11 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { CreateIncidentBannerDto, UpdateIncidentBannerDto } from './dto/create-incident-banner.dto.js';
+import {
+  DEMO_BASELINE_BANNER_TITLE,
+  isDemoSandboxEnforced,
+} from '../common/utils/demo.util.js';
 
 @Injectable()
 export class IncidentBannersService {
@@ -70,7 +74,18 @@ export class IncidentBannersService {
   }
 
   async update(id: string, dto: UpdateIncidentBannerDto) {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
+
+    if (
+      isDemoSandboxEnforced() &&
+      existing.title === DEMO_BASELINE_BANNER_TITLE &&
+      dto.title &&
+      dto.title !== DEMO_BASELINE_BANNER_TITLE
+    ) {
+      throw new ForbiddenException(
+        'Cannot rename baseline demo incident banner in Demo Sandbox Mode.',
+      );
+    }
 
     const banner = await this.prisma.incidentBanner.update({
       where: { id },
@@ -93,7 +108,13 @@ export class IncidentBannersService {
   }
 
   async delete(id: string) {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
+    if (isDemoSandboxEnforced() && existing.title === DEMO_BASELINE_BANNER_TITLE) {
+      throw new ForbiddenException(
+        'Cannot delete baseline demo incident banner in Demo Sandbox Mode.',
+      );
+    }
+
     const deleted = await this.prisma.incidentBanner.delete({
       where: { id },
     });

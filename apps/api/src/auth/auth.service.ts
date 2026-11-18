@@ -20,6 +20,7 @@ import {
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { MailQueueService } from '../mail/mail-queue.service.js';
@@ -42,9 +43,11 @@ import {
   VerifyEmailChangeDto,
   VerifyPasswordChangeDto,
   SecurityActionResponseDto,
+  DeleteAccountDto,
 } from './dto/index.js';
 import { AuthMapper } from './mappers/auth.mapper.js';
 import { getJwtSecret, verifyJwtToken as verifyJwtTokenUtil } from './strategies/jwt.strategy.js';
+import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
 
 interface SeedAccountConfig {
   email: string;
@@ -56,6 +59,16 @@ interface SeedAccountConfig {
 
 const OTP_COOLDOWN_SECONDS = 60;
 const OTP_TTL_MINUTES = 15;
+
+export const CANONICAL_DEMO_EMAILS: ReadonlySet<string> = new Set([
+  'admin@ticketsupport.local',
+  'agent@ticketsupport.local',
+  'marco@ticketsupport.local',
+  'elena@ticketsupport.local',
+  'priya@ticketsupport.local',
+  'customer@ticketsupport.local',
+  'david@ticketsupport.local',
+]);
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -133,6 +146,10 @@ export class AuthService implements OnModuleInit {
             : account.role === 'ADMIN'
               ? ['NETWORK', 'IDENTITY', 'BILLING', 'HARDWARE', 'SOFTWARE']
               : []);
+        const defaultDepartment =
+          account.role === 'AGENT' || account.role === 'ADMIN'
+            ? 'TECHNICAL_SUPPORT'
+            : undefined;
 
         if (typeof tx.user.upsert === 'function') {
           await tx.user.upsert({
@@ -142,6 +159,7 @@ export class AuthService implements OnModuleInit {
               role: account.role,
               passwordHash,
               specialties: defaultSpecialties,
+              ...(defaultDepartment ? { department: defaultDepartment } : {}),
               emailVerified: true,
               emailVerifiedAt: new Date(),
               isDemo: true,
@@ -152,6 +170,7 @@ export class AuthService implements OnModuleInit {
               passwordHash,
               role: account.role,
               specialties: defaultSpecialties,
+              ...(defaultDepartment ? { department: defaultDepartment } : {}),
               emailVerified: true,
               emailVerifiedAt: new Date(),
               isDemo: true,
@@ -169,6 +188,7 @@ export class AuthService implements OnModuleInit {
                 passwordHash,
                 role: account.role,
                 specialties: defaultSpecialties,
+                ...(defaultDepartment ? { department: defaultDepartment } : {}),
                 emailVerified: true,
                 emailVerifiedAt: new Date(),
                 isDemo: true,
@@ -200,6 +220,7 @@ export class AuthService implements OnModuleInit {
     if (user?.isDemo === true) return true;
     if (!email) return false;
     const normalized = email.toLowerCase().trim();
+    if (CANONICAL_DEMO_EMAILS.has(normalized)) return true;
     if (normalized.endsWith('@ticketsupport.local')) return true;
 
     const seedAccounts = this.loadLocalSeedAccounts();
@@ -539,6 +560,12 @@ export class AuthService implements OnModuleInit {
     dto: RegisterDto,
     clientIp?: string,
   ): Promise<AuthResponseDto> {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Self-registration is disabled in Demo Mode. Please use the pre-configured showcase personas.',
+      );
+    }
+
     await this.verifyTurnstileToken(dto.cfTurnstileToken, dto.email, clientIp, 'register');
 
     const validatedInput = AuthMapper.toRegisterInput(dto);
@@ -957,6 +984,56 @@ export class AuthService implements OnModuleInit {
       accessToken,
       user: sanitizedUser,
       message: 'Authenticated successfully',
+      refreshToken: rawToken,
+      requiresVerification: false,
+    };
+  }
+
+  /**
+   * Passwordless demo persona login for showcase evaluators.
+   * Disabled when DEMO_MODE=false and restricted strictly to authorized demo accounts.
+   */
+  async demoLogin(email: string, clientIp?: string): Promise<AuthResponseDto> {
+    if (process.env.DEMO_MODE === 'false') {
+      throw new ForbiddenException('Interactive demo mode is disabled');
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user || user.isDemo !== true) {
+      throw new ForbiddenException('Account is not an authorized demo persona');
+    }
+
+    const sanitizedUser = AuthMapper.toUserResponseDto(user);
+    const accessToken = this.generateAuthToken(
+      sanitizedUser.id,
+      sanitizedUser.email,
+      sanitizedUser.role,
+    );
+    const { rawToken } = await this.generateRefreshToken(sanitizedUser.id);
+
+    if (this.auditService) {
+      await this.auditService
+        .recordEntry({
+          actorId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role as 'ADMIN' | 'AGENT' | 'CUSTOMER',
+          action: 'USER_DEMO_SWITCH',
+          entityType: 'USER',
+          entityId: user.id,
+          summary: `Switched active showcase persona to ${user.fullName}`,
+          ip: clientIp || null,
+        })
+        .catch(() => {});
+    }
+
+    return {
+      accessToken,
+      user: sanitizedUser,
+      message: 'Switched demo persona successfully',
       refreshToken: rawToken,
       requiresVerification: false,
     };
@@ -1939,6 +2016,12 @@ export class AuthService implements OnModuleInit {
     dto: CreateInviteDto,
     actor?: { id: string; role: string; email: string },
   ) {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Staff invitations are disabled in Demo Mode. Please use the pre-configured showcase personas.',
+      );
+    }
+
     if (!actor || actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can issue staff invitations');
     }
@@ -2177,6 +2260,12 @@ export class AuthService implements OnModuleInit {
     dto: AdminCreateUserDto,
     actor?: { id: string; role: string; email: string },
   ) {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Staff provisioning is disabled in Demo Mode. Please use the pre-configured showcase personas.',
+      );
+    }
+
     if (actor && actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can directly provision staff accounts');
     }
@@ -2433,5 +2522,243 @@ export class AuthService implements OnModuleInit {
     token: string,
   ): { sub: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER' } | null {
     return verifyJwtTokenUtil(token);
+  }
+
+  /**
+   * Exports all personal data owned by the authenticated user (GDPR Art. 15/20).
+   * Excludes internal staff-only notes for customers and never includes credential hashes.
+   */
+  async exportMyData(userId: string, clientIp?: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        role: true,
+        department: true,
+        emailVerified: true,
+        emailVerifiedAt: true,
+        emailNotificationsEnabled: true,
+        emailNotificationPreferences: true,
+        isDemo: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    const isCustomer = user.role === 'CUSTOMER';
+
+    const [tickets, comments, notifications, articleFeedback] = await Promise.all([
+      this.prisma.ticket.findMany({
+        where: { creatorId: userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          status: true,
+          priority: true,
+          department: true,
+          csatRating: true,
+          csatComment: true,
+          csatRatedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          comments: {
+            where: isCustomer ? { isInternal: false } : undefined,
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              content: true,
+              isInternal: true,
+              createdAt: true,
+            },
+          },
+        },
+      }),
+      this.prisma.comment.findMany({
+        where: {
+          authorId: userId,
+          ...(isCustomer ? { isInternal: false } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          ticketId: true,
+          content: true,
+          isInternal: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          ticketId: true,
+          type: true,
+          title: true,
+          message: true,
+          read: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.articleFeedback.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          articleId: true,
+          helpful: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    await this.auditService?.recordEntry({
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      action: 'USER_DATA_EXPORTED',
+      entityType: 'USER',
+      entityId: user.id,
+      summary: `User ${user.email} exported personal data archive`,
+      ip: clientIp || null,
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        department: user.department ?? null,
+        emailVerified: user.emailVerified,
+        emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+        emailNotificationsEnabled: user.emailNotificationsEnabled,
+        emailNotificationPreferences: user.emailNotificationPreferences ?? null,
+        isDemo: user.isDemo,
+        createdAt: user.createdAt.toISOString(),
+        updatedAt: user.updatedAt.toISOString(),
+      },
+      tickets: tickets.map((t) => ({
+        ...t,
+        csatRatedAt: t.csatRatedAt ? t.csatRatedAt.toISOString() : null,
+        createdAt: t.createdAt.toISOString(),
+        updatedAt: t.updatedAt.toISOString(),
+        comments: t.comments.map((c) => ({
+          ...c,
+          createdAt: c.createdAt.toISOString(),
+        })),
+      })),
+      comments: comments.map((c) => ({
+        ...c,
+        createdAt: c.createdAt.toISOString(),
+      })),
+      notifications: notifications.map((n) => ({
+        ...n,
+        createdAt: n.createdAt.toISOString(),
+      })),
+      articleFeedback: articleFeedback.map((f) => ({
+        ...f,
+        createdAt: f.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /**
+   * Right to Erasure / Account Anonymization (GDPR Art. 17).
+   * Scrubs personal identifiers while preserving referential ticket & audit integrity.
+   * Blocked for demonstration accounts.
+   */
+  async anonymizeMyAccount(
+    userId: string,
+    dto: DeleteAccountDto,
+    clientIp?: string,
+  ): Promise<SecurityActionResponseDto> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    if (this.isDemoAccount(user.email, user)) {
+      throw new ForbiddenException(
+        'Demonstration accounts are protected and cannot be deleted.',
+      );
+    }
+
+    const passwordValid = await this.verifyPassword(
+      dto.currentPassword,
+      user.passwordHash,
+    );
+    if (!passwordValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    const anonymizedEmail = `deleted-${user.id}@anonymized.local`;
+    const unguessableHash = await this.hashPassword(randomBytes(32).toString('hex'));
+    const now = new Date();
+
+    await this.runInTx(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          email: anonymizedEmail,
+          fullName: 'Deleted User',
+          pendingEmail: null,
+          passwordHash: unguessableHash,
+          emailVerified: false,
+          emailVerifiedAt: null,
+          emailNotificationsEnabled: false,
+          emailNotificationPreferences: Prisma.JsonNull,
+          specialties: [],
+        },
+      });
+
+      if (typeof (tx as any)?.refreshToken?.updateMany === 'function') {
+        await (tx as any).refreshToken.updateMany({
+          where: { userId: user.id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+      }
+
+      if (typeof (tx as any)?.verificationToken?.deleteMany === 'function') {
+        await (tx as any).verificationToken.deleteMany({
+          where: { userId: user.id },
+        });
+      }
+
+      if (typeof (tx as any)?.emailDeliveryLog?.updateMany === 'function') {
+        await (tx as any).emailDeliveryLog.updateMany({
+          where: { userId: user.id },
+          data: {
+            recipientEmail: '[REDACTED]',
+            html: null,
+            text: null,
+            variables: Prisma.JsonNull,
+          },
+        });
+      }
+
+      await this.auditService?.record(tx as any, {
+        actorId: user.id,
+        actorEmail: anonymizedEmail,
+        actorRole: user.role,
+        action: 'USER_ANONYMIZED',
+        entityType: 'USER',
+        entityId: user.id,
+        summary: `Account ${user.id} anonymized per user erasure request`,
+        ip: clientIp || null,
+      });
+    });
+
+    return {
+      message: 'Your account and personal identifiers have been anonymized.',
+    };
   }
 }

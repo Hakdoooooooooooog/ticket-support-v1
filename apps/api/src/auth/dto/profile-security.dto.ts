@@ -47,3 +47,13 @@ export const securityActionResponseSchema = z.object({
 export type SecurityActionResponse = z.infer<typeof securityActionResponseSchema>;
 export class SecurityActionResponseDto extends createZodDto(securityActionResponseSchema) {}
 
+export const deleteAccountSchema = z.object({
+  currentPassword: z
+    .string()
+    .min(1, 'Current password is required to delete your account')
+    .describe('Current password to confirm account erasure'),
+});
+
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+export class DeleteAccountDto extends createZodDto(deleteAccountSchema) {}
+

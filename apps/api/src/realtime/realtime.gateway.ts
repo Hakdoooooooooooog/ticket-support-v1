@@ -23,6 +23,8 @@ export interface TicketViewer {
   joinedAt: string;
 }
 
+import { resolveCorsOrigins } from '../common/utils/env.util.js';
+
 @WebSocketGateway({
   namespace: '/realtime',
   cors: {
@@ -31,11 +33,7 @@ export interface TicketViewer {
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
       if (!origin) return callback(null, true);
-      const configuredCors = process.env.CORS_ORIGIN
-        ? process.env.CORS_ORIGIN.split(',')
-            .map((o) => o.trim())
-            .filter(Boolean)
-        : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+      const configuredCors = resolveCorsOrigins();
       if (configuredCors.includes(origin) || configuredCors.includes('*')) {
         return callback(null, true);
       }
@@ -54,6 +52,8 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   private readonly ticketViewers = new Map<string, Map<string, TicketViewer>>();
   // Map of userId -> Set<socketId> for fast local presence fallback
   private readonly onlineUsers = new Map<string, Set<string>>();
+  // Map of ticketId -> active synthetic collision timer
+  private readonly collisionTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
     @Optional() private readonly authService?: AuthService,
@@ -257,6 +257,113 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         ticketId,
         viewers: uniqueViewers,
       });
+    }
+  }
+
+  /**
+   * Returns live Socket.IO presence and room telemetry metrics for operational inspection.
+   */
+  getRealtimeMetrics() {
+    let totalSocketConnections = 0;
+    for (const sockets of this.onlineUsers.values()) {
+      totalSocketConnections += sockets.size;
+    }
+
+    const activeRooms = Array.from(this.ticketViewers.entries()).map(
+      ([ticketId, viewersMap]) => ({
+        ticketId,
+        viewerCount: new Set(Array.from(viewersMap.values()).map((v) => v.userId)).size,
+      }),
+    );
+
+    return {
+      connectedUsersCount: this.onlineUsers.size,
+      activeTicketRoomsCount: this.ticketViewers.size,
+      totalSocketConnections,
+      activeRooms,
+    };
+  }
+
+  /**
+   * Injects a temporary synthetic peer viewer into a ticket room for live collision showcase,
+   * broadcasting presence immediately and cleaning up automatically after 20 seconds.
+   */
+  simulateAgentCollision(
+    ticketId: string,
+    simulatedViewer?: Partial<TicketViewer>,
+  ): { ticketId: string; viewerName: string; ttlSeconds: number } {
+    const existingTimer = this.collisionTimers.get(ticketId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      this.collisionTimers.delete(ticketId);
+    }
+
+    const viewerName =
+      simulatedViewer?.fullName || 'Marco Santos (Infra Specialist)';
+    const syntheticSocketId = `sim-collision-${ticketId}`;
+    const viewersMap = this.ticketViewers.get(ticketId) || new Map<string, TicketViewer>();
+
+    viewersMap.set(syntheticSocketId, {
+      userId: simulatedViewer?.userId || 'sim-agent-marco',
+      email: simulatedViewer?.email || 'marco@ticketsupport.local',
+      fullName: viewerName,
+      role: simulatedViewer?.role || 'AGENT',
+      joinedAt: new Date().toISOString(),
+    });
+    this.ticketViewers.set(ticketId, viewersMap);
+    this.broadcastPresence(ticketId);
+
+    const ttlSeconds = 20;
+    const timer = setTimeout(() => {
+      this.collisionTimers.delete(ticketId);
+      const currentMap = this.ticketViewers.get(ticketId);
+      if (currentMap && currentMap.delete(syntheticSocketId)) {
+        if (currentMap.size === 0) {
+          this.ticketViewers.delete(ticketId);
+        }
+        this.broadcastPresence(ticketId);
+      }
+    }, ttlSeconds * 1000);
+
+    if (typeof timer.unref === 'function') {
+      timer.unref();
+    }
+    this.collisionTimers.set(ticketId, timer);
+
+    return { ticketId, viewerName, ttlSeconds };
+  }
+
+  /**
+   * Clears all synthetic collision viewers injected by live demo simulations
+   * and broadcasts updated presence to affected ticket rooms.
+   */
+  clearSimulatedCollisions(): void {
+    for (const timer of this.collisionTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.collisionTimers.clear();
+
+    const affectedTickets: string[] = [];
+
+    for (const [ticketId, viewersMap] of this.ticketViewers.entries()) {
+      let removed = false;
+      for (const socketId of Array.from(viewersMap.keys())) {
+        if (socketId.startsWith('sim-collision-')) {
+          viewersMap.delete(socketId);
+          removed = true;
+        }
+      }
+
+      if (removed) {
+        if (viewersMap.size === 0) {
+          this.ticketViewers.delete(ticketId);
+        }
+        affectedTickets.push(ticketId);
+      }
+    }
+
+    for (const ticketId of affectedTickets) {
+      this.broadcastPresence(ticketId);
     }
   }
 

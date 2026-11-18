@@ -63,7 +63,7 @@ function loadMonorepoRootEnv(): Record<string, string> {
 const rootPublicEnv = loadMonorepoRootEnv();
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: process.env.NETLIFY === "true" ? undefined : "standalone",
   /* config options here */
   typescript: {
     ignoreBuildErrors: process.env.NEXT_SKIP_TYPECHECK === "true",

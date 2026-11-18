@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   ConflictException,
@@ -958,6 +958,61 @@ describe('AuthService', () => {
       const res = await service.revokeInvite('inv-1', { id: 'admin-1', role: 'ADMIN', email: 'admin@example.com' });
       expect(res.message).toBe('Invitation revoked successfully');
       expect(prisma.invite.delete).toHaveBeenCalledWith({ where: { id: 'inv-1' } });
+    });
+  });
+
+  describe('demoLogin', () => {
+    const originalDemoMode = process.env.DEMO_MODE;
+
+    afterEach(() => {
+      if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = originalDemoMode;
+    });
+
+    it('authenticates an authorized demo account with isDemo: true when DEMO_MODE=true', async () => {
+      process.env.DEMO_MODE = 'true';
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'demo-user-1',
+        email: 'customer@ticketsupport.local',
+        fullName: 'Jane Doe',
+        role: 'CUSTOMER',
+        isDemo: true,
+        emailVerified: true,
+        createdAt: mockDate,
+      });
+      prisma.refreshToken.create.mockResolvedValue({ id: 'rt-demo-1' });
+      (auditService as any).recordEntry = vi.fn().mockResolvedValue({ id: 'audit-demo-1' });
+
+      const res = await service.demoLogin('CUSTOMER@ticketsupport.local', '127.0.0.1');
+      expect(res.accessToken).toBeTruthy();
+      expect(res.user.email).toBe('customer@ticketsupport.local');
+      expect(res.user.isDemo).toBe(true);
+    });
+
+    it('rejects non-demo accounts with ForbiddenException even if credentials exist', async () => {
+      process.env.DEMO_MODE = 'true';
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'real-admin-1',
+        email: 'founder@company.com',
+        fullName: 'Real Founder',
+        role: 'ADMIN',
+        isDemo: false,
+        emailVerified: true,
+        createdAt: mockDate,
+      });
+
+      await expect(service.demoLogin('founder@company.com')).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('rejects demoLogin when DEMO_MODE is false', async () => {
+      process.env.DEMO_MODE = 'false';
+
+      await expect(service.demoLogin('customer@ticketsupport.local')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
     });
   });
 });

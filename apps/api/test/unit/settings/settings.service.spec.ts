@@ -1,6 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { SettingsService } from '../../../src/settings/settings.service.js';
+import {
+  encryptSettingSecret,
+  decryptSettingSecret,
+  isEncryptedSettingSecret,
+} from '../../../src/settings/settings-crypto.util.js';
 import { updateOperationalSettingsSchema } from '../../../src/settings/dto/settings.dto.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
 import { AuditService } from '../../../src/audit/audit.service.js';
@@ -39,6 +44,10 @@ describe('SettingsService', () => {
   };
 
   beforeEach(() => {
+    process.env.JWT_SECRET ||= 'test-jwt-secret-key-min-32-chars-for-unit-tests';
+    process.env.SETTINGS_ENCRYPTION_KEY ||=
+      'test-settings-encryption-key-min-32-chars-for-unit-tests';
+
     prisma = {
       systemSettings: {
         upsert: vi.fn().mockResolvedValue({ ...mockSettings }),
@@ -127,9 +136,12 @@ describe('SettingsService', () => {
         maxActiveTicketsPerAgent: 8,
         turnstileEnabled: true,
         turnstileSiteKey: 'site-key-123',
-        turnstileSecretKey: 'secret-key-123',
+        turnstileSecretKey: expect.stringMatching(/^enc:v1:/),
       }),
     });
+    const updateCallArg = vi.mocked(prisma.systemSettings.update).mock.calls[0]?.[0] as any;
+    expect(updateCallArg.data.turnstileSecretKey).not.toBe('secret-key-123');
+    expect(decryptSettingSecret(updateCallArg.data.turnstileSecretKey)).toBe('secret-key-123');
 
     expect(auditService.record).toHaveBeenCalledWith(
       prisma,
@@ -474,6 +486,388 @@ describe('SettingsService', () => {
           { email: 'admin@company.com', role: 'ADMIN' },
         ),
       ).rejects.toThrow('Invalid Discord webhook URL.');
+    });
+  });
+
+  describe('demo sandbox locks, telemetry & simulations', () => {
+    const originalDemoMode = process.env.DEMO_MODE;
+
+    afterEach(() => {
+      if (originalDemoMode === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = originalDemoMode;
+    });
+
+    it('blocks mutating external integration secrets/toggles when DEMO_MODE=true', async () => {
+      process.env.DEMO_MODE = 'true';
+      vi.mocked(prisma.systemSettings.upsert).mockResolvedValue({ ...mockSettings } as any);
+
+      await expect(
+        service.updateSettings(
+          { sendgridApiKey: 'SG.malicious.override' },
+          { email: 'admin@ticketsupport.local', role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.updateSettings(
+          { smtpHost: 'smtp.attacker.example' },
+          { email: 'admin@ticketsupport.local', role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('aggregates queue, realtime, SLA window, and database counts in getSystemTelemetry()', async () => {
+      process.env.DEMO_MODE = 'true';
+      const mockPrismaTelemetry = {
+        ...prisma,
+        ticket: { count: vi.fn().mockResolvedValueOnce(15).mockResolvedValueOnce(9).mockResolvedValueOnce(2) },
+        emailDeliveryLog: { count: vi.fn().mockResolvedValueOnce(8).mockResolvedValueOnce(3) },
+        auditLog: { count: vi.fn().mockResolvedValue(12) },
+        knowledgeArticle: {
+          count: vi.fn().mockResolvedValue(10),
+          aggregate: vi.fn().mockResolvedValue({ _sum: { deflectionCount: 221 } }),
+        },
+      } as unknown as PrismaService;
+
+      const mockMailQueue = {
+        getQueueHealth: vi.fn().mockResolvedValue({
+          name: 'email-delivery',
+          redisConnected: true,
+          waiting: 0,
+          active: 0,
+          completed: 8,
+          failed: 1,
+          delayed: 0,
+        }),
+      };
+      const mockGateway = {
+        getRealtimeMetrics: vi.fn().mockReturnValue({
+          connectedUsersCount: 2,
+          activeTicketRoomsCount: 1,
+          totalSocketConnections: 3,
+          activeRooms: [{ ticketId: 't-1', viewerCount: 1 }],
+        }),
+      };
+      const mockSla = {
+        getCurrentWorkingWindowStatus: vi.fn().mockResolvedValue({
+          timezone: 'Asia/Manila',
+          calendarName: 'Philippines Standard',
+          isOpen: true,
+          nextWindowStart: null,
+        }),
+      };
+
+      const telemetrySvc = new SettingsService(
+        mockPrismaTelemetry,
+        auditService,
+        mailService,
+        mockMailQueue as any,
+        undefined,
+        mockGateway as any,
+        undefined,
+        undefined,
+        mockSla as any,
+      );
+
+      const telemetry = await telemetrySvc.getSystemTelemetry();
+      expect(telemetry.demoModeEnabled).toBe(true);
+      expect(telemetry.mailQueue.enabled).toBe(true);
+      expect(telemetry.realtime.connectedUsersCount).toBe(2);
+      expect(telemetry.slaWindow.timezone).toBe('Asia/Manila');
+      expect(telemetry.database.tickets).toBe(15);
+      expect(telemetry.database.totalDeflections).toBe(221);
+    });
+
+    it('simulates AGENT_COLLISION on an open ticket when DEMO_MODE=true', async () => {
+      process.env.DEMO_MODE = 'true';
+      const mockPrismaSim = {
+        ticket: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: 'tkt-demo-1',
+            title: 'Production payment webhook returning 401',
+          }),
+        },
+      } as unknown as PrismaService;
+      const mockGatewaySim = {
+        simulateAgentCollision: vi.fn().mockReturnValue({
+          ticketId: 'tkt-demo-1',
+          viewerName: 'Marco Santos (Infra Specialist)',
+          ttlSeconds: 20,
+        }),
+      };
+
+      const simSvc = new SettingsService(
+        mockPrismaSim,
+        auditService,
+        mailService,
+        undefined,
+        undefined,
+        mockGatewaySim as any,
+      );
+
+      const res = await simSvc.simulateDemoEvent(
+        { type: 'AGENT_COLLISION' },
+        { id: 'u-1', email: 'agent@ticketsupport.local', role: 'AGENT' },
+      );
+      expect(res.simulated).toBe('AGENT_COLLISION');
+      expect(res.ticketId).toBe('tkt-demo-1');
+      expect(mockGatewaySim.simulateAgentCollision).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears simulated collisions and broadcasts reset events during RESET_DEMO', async () => {
+      process.env.DEMO_MODE = 'true';
+      const mockGatewayReset = {
+        clearSimulatedCollisions: vi.fn(),
+      };
+      const mockRealtimeReset = {
+        emit: vi.fn(),
+      };
+
+      const resetSvc = new SettingsService(
+        prisma,
+        auditService,
+        mailService,
+        undefined,
+        undefined,
+        mockGatewayReset as any,
+        mockRealtimeReset as any,
+      );
+      const execSpy = vi
+        .spyOn(resetSvc as any, 'executeSeedResetScript')
+        .mockResolvedValue(undefined);
+
+      const res = await resetSvc.simulateDemoEvent(
+        { type: 'RESET_DEMO' },
+        { id: 'u-admin', email: 'admin@ticketsupport.local', role: 'ADMIN' },
+      );
+
+      expect(execSpy).toHaveBeenCalledTimes(1);
+      expect(res.simulated).toBe('RESET_DEMO');
+      expect(mockGatewayReset.clearSimulatedCollisions).toHaveBeenCalledTimes(1);
+      expect(mockRealtimeReset.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'TICKET_UPDATED',
+          payload: expect.objectContaining({ reason: 'DEMO_RESET' }),
+        }),
+      );
+      expect(mockRealtimeReset.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'EMAIL_DELIVERY_UPDATED',
+          payload: expect.objectContaining({ reason: 'DEMO_RESET' }),
+        }),
+      );
+      expect(mockRealtimeReset.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'INCIDENT_BANNER_CHANGED',
+          payload: expect.objectContaining({ reason: 'DEMO_RESET' }),
+        }),
+      );
+      expect(auditService.record).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({ action: 'DEMO_SHOWCASE_RESET' }),
+      );
+    });
+
+    it('sweepStaleDemoData removes expired visitor records and emits sweep broadcast', async () => {
+      process.env.DEMO_MODE = 'true';
+      process.env.DEMO_SWEEP_TTL_MINUTES = '30';
+
+      const mockPrismaSweep = {
+        ticket: {
+          deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
+          count: vi.fn().mockResolvedValue(15),
+          findFirst: vi.fn(),
+        },
+        comment: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        auditLog: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ createdAt: new Date(Date.now() - 2 * 3_600_000) }),
+        },
+        emailDeliveryLog: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        knowledgeArticle: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        cannedResponse: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        incidentBanner: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        invite: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        stagedRegistration: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        user: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      } as unknown as PrismaService;
+
+      const mockGatewaySweep = {
+        clearSimulatedCollisions: vi.fn(),
+      };
+      const mockRealtimeSweep = {
+        emit: vi.fn(),
+      };
+
+      const sweepSvc = new SettingsService(
+        mockPrismaSweep,
+        auditService,
+        mailService,
+        undefined,
+        undefined,
+        mockGatewaySweep as any,
+        mockRealtimeSweep as any,
+      );
+
+      const result = await sweepSvc.sweepStaleDemoData();
+      delete process.env.DEMO_SWEEP_TTL_MINUTES;
+
+      expect(result).toEqual({
+        swept: true,
+        deletedCount: 5,
+        baselineRestored: false,
+      });
+      expect(mockPrismaSweep.ticket.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaSweep.comment.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaSweep.emailDeliveryLog.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaSweep.cannedResponse.deleteMany).toHaveBeenCalledTimes(1);
+      expect(mockGatewaySweep.clearSimulatedCollisions).toHaveBeenCalledTimes(1);
+      expect(mockRealtimeSweep.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'TICKET_UPDATED',
+          payload: expect.objectContaining({ reason: 'DEMO_SWEEP' }),
+        }),
+      );
+    });
+
+    it('sweepStaleDemoData does nothing when DEMO_MODE=false', async () => {
+      process.env.DEMO_MODE = 'false';
+      const result = await service.sweepStaleDemoData();
+      expect(result).toEqual({
+        swept: false,
+        deletedCount: 0,
+        baselineRestored: false,
+      });
+    });
+  });
+
+  describe('AES-256-GCM at-rest encryption for integration secrets', () => {
+    it('encrypts and decrypts secrets with unique random IVs per invocation', () => {
+      const firstCipher = encryptSettingSecret('SG.my_super_secret_key_123');
+      const secondCipher = encryptSettingSecret('SG.my_super_secret_key_123');
+
+      expect(isEncryptedSettingSecret(firstCipher)).toBe(true);
+      expect(isEncryptedSettingSecret(secondCipher)).toBe(true);
+      expect(firstCipher).not.toBe(secondCipher);
+      expect(firstCipher).not.toContain('SG.my_super_secret_key_123');
+      expect(decryptSettingSecret(firstCipher)).toBe('SG.my_super_secret_key_123');
+      expect(decryptSettingSecret(secondCipher)).toBe('SG.my_super_secret_key_123');
+    });
+
+    it('encrypts all integration secrets before persisting via prisma.systemSettings.update', async () => {
+      const mockDiscord = {
+        validateWebhookUrl: vi.fn().mockResolvedValue({ valid: true, channelId: '987654321098765432' }),
+        sendTestWebhook: vi.fn(),
+      };
+      const encSvc = new SettingsService(prisma, auditService, mailService, undefined, mockDiscord as any);
+
+      vi.mocked(prisma.systemSettings.update).mockImplementation((async ({ data }: any) => ({
+        ...mockSettings,
+        ...data,
+        updatedAt: new Date(),
+        createdAt: new Date(),
+      })) as any);
+
+      const res = await encSvc.updateSettings(
+        {
+          turnstileSecretKey: '0x4AAAAAA_turnstile_secret',
+          smtpPass: 'smtp-app-password-xyz',
+          sendgridApiKey: 'SG.sendgrid_secret_key.abc',
+          discordEnabled: true,
+          discordWebhookUrl: 'https://discord.com/api/webhooks/123456789012345678/webhook-secret-token',
+        },
+        { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' },
+      );
+
+      const persistedData = vi.mocked(prisma.systemSettings.update).mock.calls[0]?.[0]?.data as Record<string, any>;
+      expect(persistedData.turnstileSecretKey).toMatch(/^enc:v1:/);
+      expect(persistedData.smtpPass).toMatch(/^enc:v1:/);
+      expect(persistedData.sendgridApiKey).toMatch(/^enc:v1:/);
+      expect(persistedData.discordWebhookUrl).toMatch(/^enc:v1:/);
+
+      expect(persistedData.turnstileSecretKey).not.toContain('0x4AAAAAA_turnstile_secret');
+      expect(persistedData.smtpPass).not.toContain('smtp-app-password-xyz');
+      expect(persistedData.sendgridApiKey).not.toContain('SG.sendgrid_secret_key.abc');
+      expect(persistedData.discordWebhookUrl).not.toContain('webhook-secret-token');
+
+      expect(decryptSettingSecret(persistedData.turnstileSecretKey)).toBe('0x4AAAAAA_turnstile_secret');
+      expect(decryptSettingSecret(persistedData.smtpPass)).toBe('smtp-app-password-xyz');
+      expect(decryptSettingSecret(persistedData.sendgridApiKey)).toBe('SG.sendgrid_secret_key.abc');
+      expect(decryptSettingSecret(persistedData.discordWebhookUrl)).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/webhook-secret-token',
+      );
+
+      expect((res as any).turnstileSecretKey).toBeUndefined();
+      expect((res as any).smtpPass).toBeUndefined();
+      expect((res as any).sendgridApiKey).toBeUndefined();
+      expect(res.hasTurnstileSecretKey).toBe(true);
+      expect(res.hasSmtpPass).toBe(true);
+      expect(res.hasSendgridApiKey).toBe(true);
+      expect(res.hasDiscordWebhookUrl).toBe(true);
+      expect(res.discordWebhookUrlPreview).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/••••••••••••',
+      );
+    });
+
+    it('transparently decrypts stored ciphertexts in getRawSettings without leaking in getPublicSettings', async () => {
+      const encryptedRow = {
+        ...mockSettings,
+        turnstileSecretKey: encryptSettingSecret('0x4AAAAAA_stored_secret'),
+        smtpPass: encryptSettingSecret('stored-smtp-pass'),
+        sendgridApiKey: encryptSettingSecret('SG.stored_key.xyz'),
+        discordWebhookUrl: encryptSettingSecret(
+          'https://discord.com/api/webhooks/123456789012345678/stored-token',
+        ),
+      };
+      vi.mocked(prisma.systemSettings.upsert).mockResolvedValue(encryptedRow as any);
+
+      const raw = await service.getRawSettings();
+      expect(raw.turnstileSecretKey).toBe('0x4AAAAAA_stored_secret');
+      expect(raw.smtpPass).toBe('stored-smtp-pass');
+      expect(raw.sendgridApiKey).toBe('SG.stored_key.xyz');
+      expect(raw.discordWebhookUrl).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/stored-token',
+      );
+
+      const pub = await service.getPublicSettings();
+      expect((pub as any).turnstileSecretKey).toBeUndefined();
+      expect((pub as any).smtpPass).toBeUndefined();
+      expect((pub as any).sendgridApiKey).toBeUndefined();
+      expect(pub.discordWebhookUrl).toBeNull();
+      expect(pub.discordWebhookUrlPreview).toBe(
+        'https://discord.com/api/webhooks/123456789012345678/••••••••••••',
+      );
+    });
+
+    it('requires mandatory SETTINGS_ENCRYPTION_KEY (>=32 chars) with no fallback to JWT_SECRET or NEXT_PUBLIC_ATTACHMENT_KEY', () => {
+      const originalKey = process.env.SETTINGS_ENCRYPTION_KEY;
+      const originalJwt = process.env.JWT_SECRET;
+      const originalAttach = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+
+      try {
+        process.env.JWT_SECRET = 'fallback-jwt-secret-should-not-be-used-32chars';
+        process.env.NEXT_PUBLIC_ATTACHMENT_KEY = 'fallback-attach-key-should-not-be-used-32';
+
+        delete process.env.SETTINGS_ENCRYPTION_KEY;
+        expect(() => encryptSettingSecret('secret-value')).toThrow(
+          'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
+        );
+
+        process.env.SETTINGS_ENCRYPTION_KEY = 'too-short-key';
+        expect(() => encryptSettingSecret('secret-value')).toThrow(
+          'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
+        );
+      } finally {
+        if (originalKey === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY;
+        else process.env.SETTINGS_ENCRYPTION_KEY = originalKey;
+
+        if (originalJwt === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = originalJwt;
+
+        if (originalAttach === undefined) delete process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
+        else process.env.NEXT_PUBLIC_ATTACHMENT_KEY = originalAttach;
+      }
     });
   });
 });

@@ -203,6 +203,8 @@ export function TicketDetailDrawer({
   const isVisible = Boolean(isOpen && ticket);
 
   const [isTypingStaff, setIsTypingStaff] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
   const typingTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const { otherViewers, typingAgents, hasCollision } = useTicketPresence({
@@ -599,26 +601,45 @@ export function TicketDetailDrawer({
                 )}
 
                 {isAdmin && onDeleteTicket && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isDeleting}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `Permanently delete ticket #${formatShortTicketId(ticket.id)}?`,
-                        )
-                      ) {
-                        onDeleteTicket(ticket.id);
-                        onClose();
-                      }
-                    }}
-                    className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1"
-                    title="Delete ticket"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
+                  isConfirmingDelete ? (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={isDeleting}
+                        onClick={() => {
+                          setIsConfirmingDelete(false);
+                          onDeleteTicket(ticket.id);
+                          onClose();
+                        }}
+                        className="h-7 text-xs px-2"
+                      >
+                        Confirm
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setIsConfirmingDelete(false)}
+                        className="h-7 text-xs px-1.5"
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isDeleting}
+                      onClick={() => setIsConfirmingDelete(true)}
+                      className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1"
+                      title="Delete ticket"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  )
                 )}
 
                 <SlaTag ticket={ticket} size="sm" />
@@ -783,19 +804,41 @@ export function TicketDetailDrawer({
                 <span className="text-spruce-600 dark:text-spruce-400">
                   Ticket submitted and queued for specialist triage.
                 </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (confirm("Are you sure you want to cancel this ticket?")) {
-                      onCancelTicket(ticket.id);
-                    }
-                  }}
-                  className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/60"
-                >
-                  Cancel ticket
-                </Button>
+                {isConfirmingCancel ? (
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        setIsConfirmingCancel(false);
+                        onCancelTicket(ticket.id);
+                      }}
+                      className="h-7 text-xs px-2"
+                    >
+                      Confirm
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsConfirmingCancel(false)}
+                      className="h-7 text-xs px-1.5"
+                    >
+                      ✕
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsConfirmingCancel(true)}
+                    className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/60"
+                  >
+                    Cancel ticket
+                  </Button>
+                )}
               </div>
             )}
 

@@ -157,7 +157,7 @@ jobs:
       DATABASE_URL: "postgresql://postgres:testpassword123@localhost:5432/ticketsupport_test?schema=public"
       REDIS_URL: "redis://localhost:6379"
       JWT_SECRET: "ci_test_super_secret_jwt_key_must_be_over_32_characters_long_for_security"
-      JWT_EXPIRES_IN: "1d"
+      SETTINGS_ENCRYPTION_KEY: "ci_test_super_secret_settings_encryption_key_must_be_over_32_chars"
       PORT: "3001"
       NODE_ENV: "test"
       MAX_PAYLOAD_SIZE: "10mb"
@@ -165,7 +165,6 @@ jobs:
       S3_BUCKET_NAME: "test-bucket"
       S3_REGION: "ap-southeast-1"
       FRONTEND_URL: "http://localhost:3000"
-      DISCORD_MOCK_MODE: "true"
 
     steps:
       - name: Checkout Code Repository

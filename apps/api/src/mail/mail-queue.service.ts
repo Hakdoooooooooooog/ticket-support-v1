@@ -772,30 +772,103 @@ export class MailQueueService {
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async pruneOldDeliveryLogs() {
     try {
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const auditSettings = await (this.prisma as any).auditSettings
+        ?.findFirst?.({ where: { id: 'singleton' } })
+        .catch(() => null);
+
+      // If an admin explicitly configured Indefinite (null), respect it and skip pruning
+      if (auditSettings && auditSettings.retentionDays === null) {
+        return;
+      }
+
+      const retentionDays =
+        auditSettings?.retentionDays && auditSettings.retentionDays > 0
+          ? auditSettings.retentionDays
+          : 7;
+
+      const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+      const staleThreshold = new Date(
+        Date.now() - Math.max(retentionDays, 30) * 24 * 60 * 60 * 1000,
+      );
 
       const [prunedSent, prunedFailed] = await Promise.all([
         this.prisma.emailDeliveryLog.deleteMany({
           where: {
             status: { in: ['SENT', 'SUPPRESSED'] },
-            createdAt: { lt: sevenDaysAgo },
+            createdAt: { lt: cutoff },
           },
         }),
         this.prisma.emailDeliveryLog.deleteMany({
           where: {
-            status: 'FAILED',
-            createdAt: { lt: thirtyDaysAgo },
+            status: { in: ['FAILED', 'QUEUED', 'PROCESSING', 'RETRYING'] },
+            createdAt: { lt: staleThreshold },
           },
         }),
       ]);
 
       this.logger.log(
-        `Pruned email outbox logs: ${prunedSent.count} sent (>7d), ${prunedFailed.count} failed (>30d).`,
+        `Pruned email outbox logs: ${prunedSent.count} sent (>${retentionDays}d), ${prunedFailed.count} failed/stale (>${Math.max(retentionDays, 30)}d).`,
       );
     } catch (err: any) {
       this.logger.error(`Failed to prune old delivery logs: ${err?.message}`);
     }
+  }
+
+  /**
+   * Returns live BullMQ queue counts and PostgreSQL outbox summary for telemetry monitoring.
+   */
+  async getQueueHealth() {
+    let redisConnected = false;
+    let waiting = 0;
+    let active = 0;
+    let delayed = 0;
+    let completed = 0;
+    let failed = 0;
+
+    if (this.emailQueue && typeof this.emailQueue.getJobCounts === 'function') {
+      try {
+        const counts = await Promise.race([
+          this.emailQueue.getJobCounts('waiting', 'active', 'delayed', 'completed', 'failed'),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
+        if (counts) {
+          redisConnected = true;
+          waiting = counts.waiting ?? 0;
+          active = counts.active ?? 0;
+          delayed = counts.delayed ?? 0;
+          completed = counts.completed ?? 0;
+          failed = counts.failed ?? 0;
+        }
+      } catch {
+        redisConnected = false;
+      }
+    }
+
+    const [sentCount, retryingCount, failedCount, suppressedCount] = await Promise.all([
+      this.prisma.emailDeliveryLog.count({ where: { status: 'SENT' } }).catch(() => 0),
+      this.prisma.emailDeliveryLog
+        .count({ where: { status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] } } })
+        .catch(() => 0),
+      this.prisma.emailDeliveryLog.count({ where: { status: 'FAILED' } }).catch(() => 0),
+      this.prisma.emailDeliveryLog.count({ where: { status: 'SUPPRESSED' } }).catch(() => 0),
+    ]);
+
+    return {
+      name: 'email-delivery',
+      redisConnected,
+      debounceWindowSeconds: 45,
+      waiting,
+      active,
+      delayed,
+      completed,
+      failed,
+      outbox: {
+        sentCount,
+        retryingCount,
+        failedCount,
+        suppressedCount,
+      },
+    };
   }
 
   private emitRealtimeUpdate(payload: Record<string, unknown>) {

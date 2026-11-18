@@ -20,12 +20,20 @@ import { AuthUser, extractApiErrorMessage, formatEnumLabel } from "@lib/helpers"
 import { ChangeEvent, type SubmitEvent, useState } from "react";
 import { useDebounce } from "@hooks/use-debounce";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
+import { Lock, ShieldAlert } from "lucide-react";
+import { isDemoModeUiVisible } from "@lib/demo-showcase";
+
+const DEMO_BASELINE_KB_TITLES = new Set([
+  "Resolving VPN Disconnects and DNS Gateway Errors",
+  "How to Request Elevated Database Access for Staging",
+]);
 
 interface AdminKnowledgeBaseProps {
   user: AuthUser | null;
 }
 
 export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
+  const isDemoMode = isDemoModeUiVisible();
   const queryClient = useQueryClient();
 
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -40,6 +48,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
   const [bodyMode, setBodyMode] = useState<"write" | "preview">("write");
   const [actionError, setActionError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   // Form states
   const [title, setTitle] = useState("");
@@ -143,9 +152,11 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["kb-admin-articles"] });
       queryClient.invalidateQueries({ queryKey: ["kb-stats"] });
+      setDeleteConfirmId(null);
       showSuccess("Article deleted permanently.");
     },
     onError: (err) => {
+      setDeleteConfirmId(null);
       setActionError(extractApiErrorMessage(err, "Failed to delete article."));
     },
   });
@@ -245,6 +256,23 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
   return (
     <div className="space-y-6">
+      {isDemoMode && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-3 text-amber-950 dark:text-amber-200"
+        >
+          <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-0.5 text-xs">
+            <strong className="font-semibold text-amber-950 dark:text-amber-100">
+              Demo Showcase Knowledge Base
+            </strong>
+            <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+              Author self-service deflection guides with live Markdown preview. Baseline troubleshooting articles are locked from deletion in Demo Mode.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <Card className="p-3 bg-white dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800">
           <p className="text-[11px] font-semibold text-spruce-500">
@@ -495,24 +523,42 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
                         </Button>
                       )}
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => {
-                          if (
-                            confirm(
-                              `Are you sure you want to delete "${art.title}" permanently?`,
-                            )
-                          ) {
-                            deleteMutation.mutate(art.id);
-                          }
-                        }}
-                        className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
-                      >
-                        Delete
-                      </Button>
+                      {!DEMO_BASELINE_KB_TITLES.has(art.title) && (
+                        deleteConfirmId === art.id ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => deleteMutation.mutate(art.id)}
+                              className="h-8 text-xs px-2"
+                            >
+                              Confirm
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeleteConfirmId(null)}
+                              className="h-8 text-xs px-1.5"
+                            >
+                              ✕
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => setDeleteConfirmId(art.id)}
+                            className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+                          >
+                            Delete
+                          </Button>
+                        )
+                      )}
                     </>
                   )}
                 </div>

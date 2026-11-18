@@ -12,7 +12,10 @@ import {
   RotateCcw,
   CheckCircle2,
   Radio,
+  Lock,
+  ShieldAlert,
 } from "lucide-react";
+import { isDemoModeUiVisible } from "@lib/demo-showcase";
 import {
   incidentBannersControllerFindAll,
   incidentBannersControllerCreate,
@@ -25,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { formatEnumLabel, formatTicketDateTime } from "@lib/helpers";
+import { toast } from "@store/toast.store";
 
 export interface AdminIncidentBanner {
   id: string;
@@ -41,6 +45,7 @@ export interface AdminIncidentBanner {
 }
 
 export function AdminIncidentBanners() {
+  const isDemoMode = isDemoModeUiVisible();
   const [banners, setBanners] = useState<AdminIncidentBanner[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -52,6 +57,7 @@ export function AdminIncidentBanners() {
   const [severity, setSeverity] = useState<"INFO" | "WARNING" | "CRITICAL">("WARNING");
   const [affectedServicesInput, setAffectedServicesInput] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const fetchBanners = useCallback(async (signal?: AbortSignal) => {
     const activeSignal = signal instanceof AbortSignal ? signal : undefined;
@@ -77,7 +83,14 @@ export function AdminIncidentBanners() {
   useEffect(() => {
     const controller = new AbortController();
     fetchBanners(controller.signal);
-    return () => controller.abort();
+    const handleDemoReset = () => {
+      void fetchBanners();
+    };
+    window.addEventListener("ticketsupport:demo-reset", handleDemoReset);
+    return () => {
+      controller.abort();
+      window.removeEventListener("ticketsupport:demo-reset", handleDemoReset);
+    };
   }, [fetchBanners]);
 
   const handleCreate = async (e: SubmitEvent<HTMLFormElement>) => {
@@ -125,18 +138,38 @@ export function AdminIncidentBanners() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to permanently delete this outage banner?"))
-      return;
     try {
       await incidentBannersControllerDelete(id);
       await fetchBanners();
+      setDeleteConfirmId(null);
+      toast.success("Outage banner deleted.");
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to delete banner");
+      const msg = err?.response?.data?.message || "Failed to delete banner";
+      setError(msg);
+      toast.error(msg);
+      setDeleteConfirmId(null);
     }
   };
 
   return (
     <div className="space-y-6" data-testid="admin-incident-banners-view">
+      {isDemoMode && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-3 text-amber-950 dark:text-amber-200"
+        >
+          <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-0.5 text-xs">
+            <strong className="font-semibold text-amber-950 dark:text-amber-100">
+              Demo Showcase Outage Broadcast
+            </strong>
+            <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
+              Broadcast, toggle, and create incident banners in real time across the Customer Portal. The baseline cluster notice is locked to preserve demo incident context.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-spruce-200 dark:border-spruce-800 pb-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-spruce-950 dark:text-white">
@@ -421,14 +454,40 @@ export function AdminIncidentBanners() {
                       <Power className="size-3.5" />
                       {banner.isActive ? "Pause" : "Broadcast"}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(banner.id)}
-                      className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
+                    {banner.title !==
+                      "Elevated latency on EU-West Webhook Delivery Cluster" && (
+                      deleteConfirmId === banner.id ? (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDelete(banner.id)}
+                            className="text-xs h-8 px-2"
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteConfirmId(null)}
+                            className="text-xs h-8 px-1.5"
+                          >
+                            ✕
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteConfirmId(banner.id)}
+                          className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      )
+                    )}
                   </div>
                 </div>
               </div>

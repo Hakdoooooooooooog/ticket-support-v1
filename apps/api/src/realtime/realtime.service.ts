@@ -11,6 +11,7 @@ export type RealtimeEventType =
   | 'CSAT_SUBMITTED'
   | 'NOTIFICATION'
   | 'EMAIL_DELIVERY_UPDATED'
+  | 'INCIDENT_BANNER_CHANGED'
   | 'HEARTBEAT';
 
 export interface RealtimeEnvelope {

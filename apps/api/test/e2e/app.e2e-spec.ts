@@ -33,11 +33,7 @@ describe('TicketSupport API (e2e)', () => {
     return [];
   }
 
-  let originalDiscordMockMode: string | undefined;
-
   beforeAll(async () => {
-    originalDiscordMockMode = process.env.DISCORD_MOCK_MODE;
-    process.env.DISCORD_MOCK_MODE = 'true';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -141,11 +137,6 @@ describe('TicketSupport API (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (originalDiscordMockMode === undefined) {
-      delete process.env.DISCORD_MOCK_MODE;
-    } else {
-      process.env.DISCORD_MOCK_MODE = originalDiscordMockMode;
-    }
     if (createdTicketId) {
       await prisma.ticket.deleteMany({ where: { id: createdTicketId } });
     }

@@ -13,7 +13,9 @@ export interface ReportFilterOptions {
 export function escapeCsvField(val: unknown): string {
   if (val === null || val === undefined) return '""';
   const str = String(val);
-  return `"${str.replace(/"/g, '""')}"`;
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+  const safeStr = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safeStr.replace(/"/g, '""')}"`;
 }
 
 @Injectable()

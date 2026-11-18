@@ -13,14 +13,11 @@ describe('DiscordIntegrationService & Processor Edge Cases', () => {
   };
   let mockPrisma: any;
   let originalFetch: typeof global.fetch;
-  let originalMockMode: string | undefined;
   let originalEnvWebhook: string | undefined;
 
   beforeEach(() => {
     originalFetch = global.fetch;
-    originalMockMode = process.env.DISCORD_MOCK_MODE;
     originalEnvWebhook = process.env.DISCORD_WEBHOOK_URL;
-    delete process.env.DISCORD_MOCK_MODE;
     delete process.env.DISCORD_WEBHOOK_URL;
 
     configService = {
@@ -49,8 +46,6 @@ describe('DiscordIntegrationService & Processor Edge Cases', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
-    if (originalMockMode === undefined) delete process.env.DISCORD_MOCK_MODE;
-    else process.env.DISCORD_MOCK_MODE = originalMockMode;
     if (originalEnvWebhook === undefined) delete process.env.DISCORD_WEBHOOK_URL;
     else process.env.DISCORD_WEBHOOK_URL = originalEnvWebhook;
   });

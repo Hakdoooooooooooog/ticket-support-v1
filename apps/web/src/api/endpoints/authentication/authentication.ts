@@ -35,6 +35,8 @@ import type {
   AdminCreateUserDto,
   AuthResponseDto,
   CreateInviteDto,
+  DeleteAccountDto,
+  DemoLoginDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterDto,
@@ -43,6 +45,7 @@ import type {
   ResetPasswordDto,
   SecurityActionResponseDto,
   SecurityConfigResponseDto,
+  UserDataExportResponseDto,
   UserResponseDto,
   VerifyEmailChangeDto,
   VerifyEmailDto,
@@ -394,6 +397,73 @@ export const useAuthControllerLogin = <TError = void,
         TContext
       > => {
       return useMutation(getAuthControllerLoginMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Sign in as an authorized demo persona (Demo Mode)
+ */
+export const authControllerDemoLogin = (
+    demoLoginDto: DemoLoginDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<AuthResponseDto>(
+      {url: `/auth/demo-login`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: demoLoginDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerDemoLoginMutationKey = () => ['authControllerDemoLogin'] as const;
+
+export const getAuthControllerDemoLoginMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDemoLogin>>, TError,AuthControllerDemoLoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerDemoLogin>>, TError,AuthControllerDemoLoginMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerDemoLoginMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerDemoLogin>>, AuthControllerDemoLoginMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerDemoLogin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerDemoLoginMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerDemoLogin>>>
+    export type AuthControllerDemoLoginMutationBody = DemoLoginDto
+    export type AuthControllerDemoLoginMutationError = void
+    export type AuthControllerDemoLoginMutationVariables = {data: DemoLoginDto}
+
+    /**
+ * @summary Sign in as an authorized demo persona (Demo Mode)
+ */
+export const useAuthControllerDemoLogin = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDemoLogin>>, TError,AuthControllerDemoLoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerDemoLogin>>,
+        TError,
+        AuthControllerDemoLoginMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerDemoLoginMutationOptions(options), queryClient);
     }
     /**
  * @summary Verify email address with 6-digit OTP code
@@ -971,6 +1041,262 @@ export function useAuthControllerGetProfileSuspense<TData = Awaited<ReturnType<t
  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getAuthControllerGetProfileSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Anonymize and erase current user personal data (GDPR Art. 17)
+ */
+export const authControllerDeleteMyAccount = (
+    deleteAccountDto: DeleteAccountDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SecurityActionResponseDto>(
+      {url: `/auth/me`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: deleteAccountDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerDeleteMyAccountMutationKey = () => ['authControllerDeleteMyAccount'] as const;
+
+export const getAuthControllerDeleteMyAccountMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, TError,AuthControllerDeleteMyAccountMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, TError,AuthControllerDeleteMyAccountMutationVariables, TContext> => {
+
+const mutationKey = getAuthControllerDeleteMyAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, AuthControllerDeleteMyAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authControllerDeleteMyAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthControllerDeleteMyAccountMutationResult = NonNullable<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>>
+    export type AuthControllerDeleteMyAccountMutationBody = DeleteAccountDto
+    export type AuthControllerDeleteMyAccountMutationError = void
+    export type AuthControllerDeleteMyAccountMutationVariables = {data: DeleteAccountDto}
+
+    /**
+ * @summary Anonymize and erase current user personal data (GDPR Art. 17)
+ */
+export const useAuthControllerDeleteMyAccount = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, TError,AuthControllerDeleteMyAccountMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authControllerDeleteMyAccount>>,
+        TError,
+        AuthControllerDeleteMyAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthControllerDeleteMyAccountMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Export current authenticated user personal data (GDPR Art. 15/20)
+ */
+export const authControllerExportMyData = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<UserDataExportResponseDto>(
+      {url: `/auth/me/export`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerExportMyDataQueryKey = () => {
+    return [
+    `/auth/me/export`
+    ] as const;
+    }
+
+
+export const getAuthControllerExportMyDataQueryOptions = <TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerExportMyDataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerExportMyData>>> = ({ signal }) => authControllerExportMyData(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuthControllerExportMyDataQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerExportMyData>>>
+export type AuthControllerExportMyDataQueryError = void
+
+
+export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerExportMyData>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerExportMyData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerExportMyData>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerExportMyData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Export current authenticated user personal data (GDPR Art. 15/20)
+ */
+
+export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerExportMyDataQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Export current authenticated user personal data (GDPR Art. 15/20)
+ */
+export const prefetchAuthControllerExportMyDataQuery = async <TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+ queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getAuthControllerExportMyDataQueryOptions(options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useAuthControllerExportMyData} query
+ */
+export const invalidateAuthControllerExportMyData = async (
+ queryClient: QueryClient,  options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getAuthControllerExportMyDataQueryKey() }, options);
+
+  return queryClient;
+}
+
+/**
+ * @summary Export current authenticated user personal data (GDPR Art. 15/20)
+ */
+export const useSetAuthControllerExportMyDataQueryData = () => {
+  const queryClient = useQueryClient();
+  return (updater: Awaited<ReturnType<typeof authControllerExportMyData>> | undefined | ((old: Awaited<ReturnType<typeof authControllerExportMyData>> | undefined) => Awaited<ReturnType<typeof authControllerExportMyData>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof authControllerExportMyData>>>({ exact: $exactMatch, queryKey: getAuthControllerExportMyDataQueryKey() }, updater);
+  };
+}
+
+/**
+ * @summary Export current authenticated user personal data (GDPR Art. 15/20)
+ */
+export const useGetAuthControllerExportMyDataQueryData = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof authControllerExportMyData>>>(getAuthControllerExportMyDataQueryKey());
+}
+
+
+export const getAuthControllerExportMyDataSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerExportMyDataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerExportMyData>>> = ({ signal }) => authControllerExportMyData(requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type AuthControllerExportMyDataSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerExportMyData>>>
+export type AuthControllerExportMyDataSuspenseQueryError = void
+
+
+export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Export current authenticated user personal data (GDPR Art. 15/20)
+ */
+
+export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerExportMyDataSuspenseQueryOptions(options)
 
   const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

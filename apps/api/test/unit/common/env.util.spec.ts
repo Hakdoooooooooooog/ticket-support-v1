@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadEnvCascade, resolveEnvFilePaths } from '../../../src/common/utils/env.util.js';
+import { loadEnvCascade, resolveEnvFilePaths, resolveCorsOrigins } from '../../../src/common/utils/env.util.js';
 
 describe('env.util', () => {
   let tempDir: string;
@@ -72,6 +72,27 @@ describe('env.util', () => {
       expect(process.env.TEST_OS_KEY).toBe('from-os');
     } finally {
       process.chdir(originalCwd);
+    }
+  });
+
+  it('resolves CORS origins from CORS_ORIGIN, falling back to FRONTEND_URL, then localhost', () => {
+    const origCors = process.env.CORS_ORIGIN;
+    const origFrontend = process.env.FRONTEND_URL;
+    try {
+      process.env.CORS_ORIGIN = 'https://a.example.com/, https://b.example.com';
+      process.env.FRONTEND_URL = 'https://frontend.example.com';
+      expect(resolveCorsOrigins()).toEqual(['https://a.example.com', 'https://b.example.com']);
+
+      delete process.env.CORS_ORIGIN;
+      expect(resolveCorsOrigins()).toEqual(['https://frontend.example.com']);
+
+      delete process.env.FRONTEND_URL;
+      expect(resolveCorsOrigins()).toEqual(['http://localhost:3000', 'http://127.0.0.1:3000']);
+    } finally {
+      if (origCors === undefined) delete process.env.CORS_ORIGIN;
+      else process.env.CORS_ORIGIN = origCors;
+      if (origFrontend === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = origFrontend;
     }
   });
 });

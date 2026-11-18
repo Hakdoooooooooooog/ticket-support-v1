@@ -1,4 +1,4 @@
-import { loadEnvCascade } from './common/utils/env.util.js';
+import { loadEnvCascade, resolveCorsOrigins } from './common/utils/env.util.js';
 
 // Resolve and load .env cascade before anything else
 loadEnvCascade(import.meta.dirname);
@@ -19,6 +19,13 @@ async function bootstrap() {
   const jwtSecret = process.env.JWT_SECRET?.trim();
   if (!jwtSecret || jwtSecret.length < 32) {
     throw new Error('JWT_SECRET environment variable is required and must be at least 32 characters');
+  }
+
+  const settingsEncryptionKey = process.env.SETTINGS_ENCRYPTION_KEY?.trim();
+  if (!settingsEncryptionKey || settingsEncryptionKey.length < 32) {
+    throw new Error(
+      'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
+    );
   }
 
   const app = await NestFactory.create(AppModule, new ExpressAdapter() as any);
@@ -51,10 +58,8 @@ async function bootstrap() {
   // Global PII-redacting request/response interceptor
   app.useGlobalInterceptors(new PiiRedactingLoggingInterceptor());
 
-  // Configured CORS with support for comma-separated origins
-  const configuredCors = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
-    : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+  // Configured CORS with support for comma-separated origins (falls back to FRONTEND_URL)
+  const configuredCors = resolveCorsOrigins();
 
   app.enableCors({
     origin: (

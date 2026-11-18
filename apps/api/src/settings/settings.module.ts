@@ -4,6 +4,7 @@ import { SettingsService } from './settings.service.js';
 import { PrismaModule } from '../database/prisma.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { MailModule } from '../mail/mail.module.js';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 import { DiscordIntegrationModule } from '../integrations/discord/discord-integration.module.js';
 
 @Module({
@@ -11,6 +12,8 @@ import { DiscordIntegrationModule } from '../integrations/discord/discord-integr
     PrismaModule,
     AuditModule,
     MailModule,
+    RealtimeModule,
+    RealtimeModule,
     forwardRef(() => DiscordIntegrationModule),
   ],
   controllers: [SettingsController],

@@ -22,13 +22,15 @@ import { AuditModule } from '../audit/audit.module.js';
           'redis://localhost:6379';
         try {
           const parsed = new URL(redisUrl);
+          const isTls = parsed.protocol === 'rediss:';
           return {
             connection: {
               host: parsed.hostname || 'localhost',
               port: Number(parsed.port) || 6379,
-              password: parsed.password || undefined,
-              username: parsed.username || undefined,
+              password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+              username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
               maxRetriesPerRequest: null,
+              ...(isTls ? { tls: {} } : {}),
             },
           };
         } catch {

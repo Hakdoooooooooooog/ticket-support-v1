@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, ShieldAlert, Sparkles, ArrowRight, UserCheck } from "lucide-react";
 import { CardContent, CardFooter } from "@ui/card";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
@@ -12,6 +13,7 @@ import { Button } from "@ui/button";
 import { Badge } from "@ui/badge";
 import { AnimatePresence, motion } from "framer-motion";
 import { TurnstileWidget } from "./turnstile-widget";
+import { isDemoModeUiVisible, DEMO_PERSONAS, useSwitchDemoPersona } from "@lib/demo-showcase";
 
 export const DISPOSABLE_EMAIL_DOMAINS = new Set([
   "mailinator.com",
@@ -99,6 +101,7 @@ export interface RegisterFormProps {
   onVerifyInvite: (code: string) => void;
   error: string | null;
   isSubmitting: boolean;
+  isDemoMode?: boolean;
   onSubmit: (values: RegisterFormValues) => void;
   turnstileSiteKey?: string | null;
   turnstileEnabled?: boolean;
@@ -119,6 +122,7 @@ export function RegisterForm({
   onVerifyInvite,
   error,
   isSubmitting,
+  isDemoMode = false,
   onSubmit,
   turnstileSiteKey,
   turnstileEnabled = false,
@@ -165,14 +169,97 @@ export function RegisterForm({
   const watchedInviteCode = watch("inviteCode") || "";
   const emailTypoSuggestion = getEmailTypoSuggestion(watchedEmail);
 
+  const isDemoVisible = isDemoMode || isDemoModeUiVisible();
+  const { switchPersona, isSwitching, switchingEmail } = useSwitchDemoPersona();
+
+  if (isDemoVisible) {
+    return (
+      <div
+        role="region"
+        aria-label="Demo Mode Registration Notice"
+        className="space-y-4"
+      >
+        <CardContent className="space-y-4 pt-2">
+          <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 p-4 space-y-3">
+            <div className="flex items-center gap-2.5 text-amber-900 dark:text-amber-200">
+              <div className="p-1.5 rounded-lg bg-amber-200/60 dark:bg-amber-900/60">
+                <ShieldAlert className="size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+              </div>
+              <h3 className="text-sm font-bold tracking-tight">
+                Self-Registration Locked in Demo Mode
+              </h3>
+            </div>
+            <p className="text-xs text-amber-800/90 dark:text-amber-300/80 leading-relaxed">
+              Public self-registration is disabled in this showcase sandbox to maintain data integrity and deterministic test scenarios.
+            </p>
+            <p className="text-xs text-amber-800/90 dark:text-amber-300/80 leading-relaxed">
+              You can instantly explore customer, agent, and administrator workspaces using pre-configured 1-click demo personas.
+            </p>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-spruce-500 dark:text-spruce-400">
+              Instant 1-Click Personas
+            </p>
+            <div className="grid grid-cols-1 gap-2">
+              {DEMO_PERSONAS.slice(0, 2).map((persona) => (
+                <button
+                  key={persona.email}
+                  type="button"
+                  disabled={isSwitching}
+                  onClick={() => switchPersona(persona.email)}
+                  className="flex items-center justify-between p-2.5 rounded-xl border border-spruce-200/80 dark:border-spruce-800 bg-white/60 dark:bg-spruce-900/50 hover:bg-spruce-100/70 dark:hover:bg-spruce-800/60 transition-all text-left cursor-pointer disabled:opacity-50"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-spruce-900 dark:text-white flex items-center gap-1.5">
+                      <UserCheck className="size-3.5 text-spruce-600 dark:text-spruce-400" />
+                      {persona.name}
+                    </p>
+                    <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                      {persona.roleLabel}
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold text-spruce-600 dark:text-spruce-300">
+                    {switchingEmail === persona.email ? "Switching..." : "Launch →"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+
+        <CardFooter className="flex flex-col gap-2.5">
+          <Button asChild className="w-full h-11 font-semibold gap-2 shadow-sm">
+            <Link href="/demo">
+              <Sparkles className="size-4 text-amber-300" />
+              <span>Explore Demo Showcase</span>
+              <ArrowRight className="size-4 ml-auto" />
+            </Link>
+          </Button>
+          <p className="text-center text-[11px] text-spruce-500 dark:text-spruce-400">
+            Switch back to <Link href="/" className="font-semibold underline hover:text-spruce-700 dark:hover:text-spruce-200">Sign In</Link> anytime.
+          </p>
+        </CardFooter>
+      </div>
+    );
+  }
+
   const isDemoAccount =
     watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
     watchedEmail.toLowerCase().includes("demo");
 
-  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey);
+  const isFormLocked = isDemoMode || isSubmitting;
+  const requiresTurnstile = Boolean(!isDemoMode && turnstileEnabled && turnstileSiteKey);
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form
+      onSubmit={handleSubmit((values) => {
+        if (!isDemoMode) {
+          onSubmit(values);
+        }
+      })}
+    >
+      <fieldset disabled={isFormLocked} className="disabled:opacity-65">
       <CardContent className="space-y-4">
         <AnimatePresence mode="wait">
           {error ? (
@@ -286,8 +373,9 @@ export function RegisterForm({
             />
             <button
               type="button"
+              disabled={isFormLocked}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer disabled:cursor-not-allowed"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -314,8 +402,9 @@ export function RegisterForm({
             />
             <button
               type="button"
+              disabled={isFormLocked}
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer disabled:cursor-not-allowed"
               aria-label={showConfirmPassword ? "Hide password" : "Show password"}
             >
               {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -333,8 +422,9 @@ export function RegisterForm({
           {!showInviteInput ? (
             <button
               type="button"
+              disabled={isFormLocked}
               onClick={() => setShowInviteInput(true)}
-              className="text-xs text-spruce-600 hover:text-spruce-800 dark:text-spruce-300 dark:hover:text-spruce-100 hover:underline font-medium transition-colors cursor-pointer"
+              className="text-xs text-spruce-600 hover:text-spruce-800 dark:text-spruce-300 dark:hover:text-spruce-100 hover:underline font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:no-underline"
             >
               Have an IT staff invitation code?
             </button>
@@ -349,12 +439,13 @@ export function RegisterForm({
                 </Label>
                 <button
                   type="button"
+                  disabled={isFormLocked}
                   onClick={() => {
                     setShowInviteInput(false);
                     setValue("inviteCode", "");
                     setInviteInfo(null);
                   }}
-                  className="text-[11px] text-spruce-400 hover:text-spruce-600 dark:text-spruce-400 dark:hover:text-spruce-200 cursor-pointer"
+                  className="text-[11px] text-spruce-400 hover:text-spruce-600 dark:text-spruce-400 dark:hover:text-spruce-200 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
@@ -371,7 +462,7 @@ export function RegisterForm({
                   variant="secondary"
                   size="sm"
                   onClick={() => onVerifyInvite(watchedInviteCode)}
-                  disabled={isVerifyingInvite || !watchedInviteCode.trim()}
+                  disabled={isFormLocked || isVerifyingInvite || !watchedInviteCode.trim()}
                   className="text-xs h-8 shrink-0"
                 >
                   {isVerifyingInvite ? "Checking..." : "Apply"}
@@ -402,7 +493,7 @@ export function RegisterForm({
       </CardContent>
 
       <CardFooter className="flex flex-col gap-4">
-        <Button type="submit" className="w-full h-11" disabled={isSubmitting}>
+        <Button type="submit" className="w-full h-11" disabled={isFormLocked}>
           {isSubmitting ? (
             <div className="flex items-center justify-center gap-2">
               <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-orbit" />
@@ -415,6 +506,7 @@ export function RegisterForm({
           )}
         </Button>
       </CardFooter>
+      </fieldset>
     </form>
   );
 }
