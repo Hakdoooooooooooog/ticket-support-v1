@@ -86,6 +86,7 @@ export class TicketsController {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by ticket status' })
   @ApiQuery({ name: 'priority', required: false, description: 'Filter by ticket priority' })
   @ApiQuery({ name: 'department', required: false, description: 'Filter by ticket department' })
+  @ApiQuery({ name: 'assignment', required: false, description: 'Filter by assignment (ALL, UNASSIGNED, ASSIGNED)' })
   @ApiQuery({ name: 'search', required: false, description: 'Search by ID, title, description, or customer' })
   @ApiQuery({ name: 'page', required: false, description: '1-based page index (default 1)' })
   @ApiQuery({ name: 'limit', required: false, description: 'Page size (default 25, max 100)' })
@@ -95,6 +96,7 @@ export class TicketsController {
     @Query('status') status?: string,
     @Query('priority') priority?: string,
     @Query('department') department?: string,
+    @Query('assignment') assignment?: string,
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -102,6 +104,7 @@ export class TicketsController {
     return this.ticketsService.findPaginated(status, {
       priority,
       department,
+      assignment,
       search,
       actor: req?.user,
       page: page ? Number(page) : 1,

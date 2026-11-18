@@ -42,6 +42,7 @@ export interface TicketActorContext {
 export interface TicketQueryFilters {
   priority?: string;
   department?: string;
+  assignment?: string;
   search?: string;
   actor?: TicketActorContext;
   page?: number;
@@ -177,6 +178,12 @@ export class TicketsService implements OnModuleInit {
 
     if (filters?.department && filters.department !== 'ALL') {
       where.department = filters.department;
+    }
+
+    if (filters?.assignment === 'UNASSIGNED') {
+      where.assigneeId = null;
+    } else if (filters?.assignment === 'ASSIGNED') {
+      where.assigneeId = { not: null };
     }
 
     if (filters?.actor?.role === 'CUSTOMER') {

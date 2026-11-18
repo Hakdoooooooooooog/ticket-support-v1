@@ -20,6 +20,10 @@ priority?: string;
  */
 department?: string;
 /**
+ * Filter by assignment (ALL, UNASSIGNED, ASSIGNED)
+ */
+assignment?: string;
+/**
  * Search by ID, title, description, or customer
  */
 search?: string;
