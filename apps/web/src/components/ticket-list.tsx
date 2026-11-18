@@ -14,6 +14,7 @@ import {
   extractApiErrorMessage,
   EncryptedAttachmentPayload,
 } from "@lib/helpers";
+import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
 import { useTicketReadState } from "@hooks/use-ticket-read-state";
@@ -204,7 +205,11 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
       setAmendAttachment(encrypted);
     } catch (err) {
       console.error("Failed to process amend attachment:", err);
-      setAmendError("Could not attach the selected image.");
+      setAmendError(
+        err instanceof Error && err.message === UPLOADS_DISABLED_MESSAGE
+          ? UPLOADS_DISABLED_MESSAGE
+          : "Could not attach the selected image.",
+      );
     } finally {
       setIsPreparingAmendImage(false);
     }

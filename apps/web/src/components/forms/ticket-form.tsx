@@ -233,7 +233,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     } catch (err) {
       if (seq === attachmentSeqRef.current) {
         console.error("Failed to process attachment:", err);
-        setAttachmentError("Could not attach the selected image.");
+        setAttachmentError(
+          err instanceof Error && err.message === UPLOADS_DISABLED_MESSAGE
+            ? UPLOADS_DISABLED_MESSAGE
+            : "Could not attach the selected image.",
+        );
         setEncryptedAttachment(null);
       }
     } finally {
