@@ -8,6 +8,7 @@ import {
   fetchAndDecryptCommentAttachment,
   type DecryptedAttachmentResult,
 } from '@lib/helpers';
+import { batchSettledPool } from '@lib/http-transport';
 
 export interface TicketsState {
   tickets: Ticket[];
@@ -383,19 +384,19 @@ export const useTicketsStore = create<TicketsState>()(
 
       ensureTicketAttachmentsLoaded: async (ticket: Ticket) => {
         if (!ticket || !ticket.id) return;
-        const tasks: Promise<void>[] = [];
+        const jobs: Array<() => Promise<void>> = [];
         if (ticket.hasAttachment) {
-          tasks.push(get().loadTicketAttachment(ticket.id));
+          jobs.push(() => get().loadTicketAttachment(ticket.id));
         }
         if (Array.isArray(ticket.comments)) {
           for (const comment of ticket.comments) {
             if (comment.hasAttachment) {
-              tasks.push(get().loadCommentAttachment(ticket.id, comment.id));
+              jobs.push(() => get().loadCommentAttachment(ticket.id, comment.id));
             }
           }
         }
-        if (tasks.length > 0) {
-          await Promise.all(tasks);
+        if (jobs.length > 0) {
+          await batchSettledPool(jobs, 4);
         }
       },
 

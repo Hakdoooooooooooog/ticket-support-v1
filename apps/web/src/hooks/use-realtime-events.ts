@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@store/auth.store';
 import { getRealtimeSocket } from '@lib/socket';
+import { useConnectivityStore } from '@lib/http-transport';
 import { useState, useRef, useEffect } from 'react';
 import type { Socket } from 'socket.io-client';
 
@@ -53,6 +54,7 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
   useEffect(() => {
     if (!accessToken || typeof window === 'undefined') {
       setStatus('disconnected');
+      useConnectivityStore.getState().setRealtimeActive(false);
       return;
     }
 
@@ -61,16 +63,19 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
 
     const onConnect = () => {
       setStatus('connected');
+      useConnectivityStore.getState().setRealtimeActive(true);
       queryClient.invalidateQueries({ queryKey: ['tickets'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     };
 
     const onDisconnect = () => {
       setStatus('disconnected');
+      useConnectivityStore.getState().setRealtimeActive(false);
     };
 
     const onConnectError = () => {
       setStatus('disconnected');
+      useConnectivityStore.getState().setRealtimeActive(false);
     };
 
     const onEvent = (envelope: RealtimeMessage) => {
@@ -157,6 +162,7 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
 
         case 'INCIDENT_BANNER_CHANGED': {
           queryClient.invalidateQueries({ queryKey: ['incident-banners'] });
+          queryClient.invalidateQueries({ queryKey: ['/incident-banners/active'] });
           optionsRef.current.onIncidentBannerChanged?.(envelope.payload);
           break;
         }
@@ -165,6 +171,7 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
 
     if (socket.connected) {
       setStatus('connected');
+      useConnectivityStore.getState().setRealtimeActive(true);
     }
 
     socket.on('connect', onConnect);
@@ -177,6 +184,7 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
       socket.off('event', onEvent);
+      useConnectivityStore.getState().setRealtimeActive(false);
     };
   }, [accessToken, queryClient]);
 

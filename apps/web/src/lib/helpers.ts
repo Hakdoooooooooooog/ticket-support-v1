@@ -12,6 +12,8 @@ import {
   authControllerLogout,
 } from '../api/endpoints/authentication/authentication';
 import { refreshSessionSingleFlight } from './api-client';
+import { parseClientError } from './status-dictionary';
+import { requestResource } from './http-transport';
 import {
   ticketsControllerGetAttachment,
   ticketsControllerGetCommentAttachment,
@@ -225,19 +227,9 @@ export function getWorkspacePathForRole(
 
 export function extractApiErrorMessage(
   err: unknown,
-  fallbackMessage = 'An unexpected error occurred',
+  fallbackMessage = 'Request failed.',
 ): string {
-  const apiErr = (
-    err as {
-      response?: {
-        data?: { message?: string; errors?: Array<{ message: string }> };
-      };
-    }
-  )?.response?.data;
-  if (apiErr?.errors && Array.isArray(apiErr.errors)) {
-    return apiErr.errors.map((e) => e.message).join('. ');
-  }
-  return apiErr?.message || fallbackMessage;
+  return parseClientError(err, fallbackMessage).userMessage;
 }
 
 // ============================================================================
@@ -820,23 +812,23 @@ export async function compressAndEncryptImageFile(
 
     const { uploadUrl, storageKey, bucket } = presignRes;
 
-    const s3PutRes = await fetch(uploadUrl, {
+    await requestResource<string>(uploadUrl, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: payloadString,
+      responseFormat: 'text',
+      ttlMs: 25_000,
     });
 
-    if (s3PutRes.ok) {
-      return {
-        storageType: 'S3',
-        storageKey,
-        bucket,
-        fileName: file.name,
-        mimeType,
-        originalSize: file.size,
-        compressedSize: payloadString.length,
-      };
-    }
+    return {
+      storageType: 'S3',
+      storageKey,
+      bucket,
+      fileName: file.name,
+      mimeType,
+      originalSize: file.size,
+      compressedSize: payloadString.length,
+    };
   } catch {
     // S3 direct connection blocked by network or CORS, attempt API fallback
   }
@@ -867,27 +859,27 @@ export async function compressAndEncryptImageFile(
   }
 }
 
-/**
- * Requests on-demand attachment data from `GET /tickets/:id/attachment`
- * (resolving presigned S3 download or API stream) and decrypts the AES-256-GCM payload in the browser.
- */
-export async function fetchAndDecryptTicketAttachment(
+async function resolveAndDecryptAttachment(
+  res: any,
   ticketId: string,
+  errorContext: string,
   signal?: AbortSignal,
 ): Promise<DecryptedAttachmentResult> {
-  const res = (await ticketsControllerGetAttachment(ticketId, { signal }, signal)) as any;
-
   let encrypted = res.encrypted;
 
   if (res.storageType === 'S3') {
     let payloadText: string | null = null;
     if (res.downloadUrl) {
       try {
-        const s3Get = await fetch(res.downloadUrl, { signal });
-        if (s3Get.ok) {
-          payloadText = await s3Get.text();
-        }
+        payloadText = await requestResource<string>(res.downloadUrl, {
+          signal,
+          responseFormat: 'text',
+          ttlMs: 15_000,
+        });
       } catch {
+        if (signal?.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
         payloadText = null;
       }
     }
@@ -900,6 +892,9 @@ export async function fetchAndDecryptTicketAttachment(
         )) as any;
         payloadText = typeof streamRes === 'string' ? streamRes : JSON.stringify(streamRes);
       } catch {
+        if (signal?.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
         payloadText = null;
       }
     }
@@ -914,7 +909,7 @@ export async function fetchAndDecryptTicketAttachment(
   }
 
   if (!encrypted?.ciphertext || !encrypted?.iv) {
-    throw new Error('Unable to decrypt attachment payload');
+    throw new Error(`Unable to decrypt ${errorContext}`);
   }
 
   const { fileName, mimeType, originalSize } = res;
@@ -930,7 +925,7 @@ export async function fetchAndDecryptTicketAttachment(
 
   const dataUrl = new TextDecoder().decode(decryptedBuffer);
   if (!isSafeImageDataUrl(dataUrl)) {
-    throw new Error('Decrypted attachment payload contains an invalid or unsafe media format');
+    throw new Error(`Decrypted ${errorContext} contains an invalid or unsafe media format`);
   }
 
   return {
@@ -942,76 +937,25 @@ export async function fetchAndDecryptTicketAttachment(
   };
 }
 
+/**
+ * Requests on-demand attachment data from `GET /tickets/:id/attachment`
+ * (resolving presigned S3 download or API stream) and decrypts the AES-256-GCM payload in the browser.
+ */
+export async function fetchAndDecryptTicketAttachment(
+  ticketId: string,
+  signal?: AbortSignal,
+): Promise<DecryptedAttachmentResult> {
+  const res = (await ticketsControllerGetAttachment(ticketId, { signal }, signal)) as any;
+  return resolveAndDecryptAttachment(res, ticketId, 'attachment payload', signal);
+}
+
 export async function fetchAndDecryptCommentAttachment(
   ticketId: string,
   commentId: string,
   signal?: AbortSignal,
 ): Promise<DecryptedAttachmentResult> {
   const res = (await ticketsControllerGetCommentAttachment(ticketId, commentId, { signal }, signal)) as any;
-
-  let encrypted = res.encrypted;
-
-  if (res.storageType === 'S3') {
-    let payloadText: string | null = null;
-    if (res.downloadUrl) {
-      try {
-        const s3Get = await fetch(res.downloadUrl, { signal });
-        if (s3Get.ok) {
-          payloadText = await s3Get.text();
-        }
-      } catch {
-        payloadText = null;
-      }
-    }
-
-    if (!payloadText && res.storageKey) {
-      try {
-        const streamRes = (await storageControllerStreamAttachment(
-          { key: res.storageKey },
-          { responseType: 'text' as any, signal },
-        )) as any;
-        payloadText = typeof streamRes === 'string' ? streamRes : JSON.stringify(streamRes);
-      } catch {
-        payloadText = null;
-      }
-    }
-
-    if (payloadText) {
-      try {
-        encrypted = JSON.parse(payloadText);
-      } catch {
-        // payloadText might already be JSON
-      }
-    }
-  }
-
-  if (!encrypted?.ciphertext || !encrypted?.iv) {
-    throw new Error('Unable to decrypt comment attachment payload');
-  }
-
-  const { fileName, mimeType, originalSize } = res;
-  const key = await deriveBrowserAesKey();
-  const iv = base64ToBytes(encrypted.iv);
-  const cipherBytes = base64ToBytes(encrypted.ciphertext);
-
-  const decryptedBuffer = await window.crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv as BufferSource },
-    key,
-    cipherBytes as BufferSource,
-  );
-
-  const dataUrl = new TextDecoder().decode(decryptedBuffer);
-  if (!isSafeImageDataUrl(dataUrl)) {
-    throw new Error('Decrypted comment attachment payload contains an invalid or unsafe media format');
-  }
-
-  return {
-    ticketId,
-    fileName,
-    mimeType,
-    originalSize,
-    dataUrl,
-  };
+  return resolveAndDecryptAttachment(res, ticketId, 'comment attachment payload', signal);
 }
 
 // ============================================================================
