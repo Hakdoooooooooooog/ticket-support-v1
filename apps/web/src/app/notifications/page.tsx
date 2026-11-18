@@ -161,7 +161,7 @@ export default function NotificationsPage() {
         backLink={{ href: backUrl, label: backLabel }}
       />
 
-      <main className="flex-1 py-8 px-4 sm:px-6 lg:px-8">
+      <main className="flex-1 py-8 pb-24 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto space-y-6">
           <NotificationHeader
             unreadCount={unreadCount}

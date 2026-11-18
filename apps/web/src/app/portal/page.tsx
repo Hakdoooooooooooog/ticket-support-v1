@@ -159,7 +159,7 @@ export default function CustomerPortalPage() {
         showAdminSwitch={user?.role === "ADMIN" || user?.role === "AGENT"}
       />
 
-      <main className="flex-1 py-5 sm:py-8 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
+      <main className="flex-1 py-5 sm:py-8 pb-24 sm:pb-24 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
         <div className="max-w-7xl mx-auto space-y-5 sm:space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="space-y-1">

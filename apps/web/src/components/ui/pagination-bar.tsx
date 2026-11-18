@@ -73,73 +73,8 @@ export function PaginationBar({
       data-testid={testId}
       className={`flex flex-col md:flex-row md:items-center justify-between gap-2.5 rounded-xl border border-spruce-200/90 dark:border-spruce-800 bg-white/85 dark:bg-spruce-900/50 px-3.5 py-2.5 shadow-2xs text-xs text-spruce-600 dark:text-spruce-300 ${className}`.trim()}
     >
-      <div className="flex items-center flex-wrap gap-2.5">
-        <span className="tabular-nums">
-          Showing{' '}
-          <strong className="font-semibold text-spruce-950 dark:text-white">
-            {startIndex}
-          </strong>
-          –
-          <strong className="font-semibold text-spruce-950 dark:text-white">
-            {endIndex}
-          </strong>{' '}
-          of{' '}
-          <strong className="font-semibold text-spruce-950 dark:text-white">
-            {total}
-          </strong>{' '}
-          {itemLabel}
-        </span>
-
-        {safeTotalPages > 1 && (
-          <span className="inline-flex items-center rounded-md bg-spruce-100/90 dark:bg-spruce-800/80 px-2 py-0.5 text-[11px] font-medium text-spruce-700 dark:text-spruce-300 tabular-nums">
-            Page {safePage} / {safeTotalPages}
-          </span>
-        )}
-
-        {isFetching && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-spruce-500 dark:text-spruce-400">
-            <Loader2 className="size-3 animate-spin" />
-            <span>Syncing...</span>
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
-        {onLimitChange && pageSizeOptions.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-medium text-spruce-500 dark:text-spruce-400">
-              Rows
-            </span>
-            <div
-              role="group"
-              aria-label={`Rows per page for ${itemLabel}`}
-              className="inline-flex items-center rounded-lg border border-spruce-200 dark:border-spruce-700/80 bg-spruce-50/90 dark:bg-spruce-950/70 p-0.5 gap-0.5"
-            >
-              {pageSizeOptions.map((opt) => {
-                const active = limit === opt;
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    aria-pressed={active}
-                    data-testid={`${testId}-size-${opt}`}
-                    onClick={() => {
-                      if (!active) onLimitChange(opt);
-                    }}
-                    className={`h-6 min-w-7 px-2 rounded-md text-[11px] tabular-nums transition-all cursor-pointer ${
-                      active
-                        ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white font-bold shadow-2xs ring-1 ring-spruce-200/90 dark:ring-spruce-700'
-                        : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-spruce-800/40'
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
+      {/* Interactive Controls Anchored Left/Center (away from bottom-right floating dock) */}
+      <div className="flex flex-wrap items-center gap-2.5">
         <div
           role="group"
           aria-label="Page navigation"
@@ -223,6 +158,73 @@ export function PaginationBar({
             </button>
           )}
         </div>
+
+        {onLimitChange && pageSizeOptions.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-medium text-spruce-500 dark:text-spruce-400">
+              Rows
+            </span>
+            <div
+              role="group"
+              aria-label={`Rows per page for ${itemLabel}`}
+              className="inline-flex items-center rounded-lg border border-spruce-200 dark:border-spruce-700/80 bg-spruce-50/90 dark:bg-spruce-950/70 p-0.5 gap-0.5"
+            >
+              {pageSizeOptions.map((opt) => {
+                const active = limit === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`${testId}-size-${opt}`}
+                    onClick={() => {
+                      if (!active) onLimitChange(opt);
+                    }}
+                    className={`h-6 min-w-7 px-2 rounded-md text-[11px] tabular-nums transition-all cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white font-bold shadow-2xs ring-1 ring-spruce-200/90 dark:ring-spruce-700'
+                        : 'text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-spruce-800/40'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Informational Status Summary */}
+      <div className="flex items-center flex-wrap gap-2">
+        {isFetching && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-spruce-500 dark:text-spruce-400">
+            <Loader2 className="size-3 animate-spin" />
+            <span>Syncing...</span>
+          </span>
+        )}
+
+        <span className="tabular-nums">
+          Showing{' '}
+          <strong className="font-semibold text-spruce-950 dark:text-white">
+            {startIndex}
+          </strong>
+          –
+          <strong className="font-semibold text-spruce-950 dark:text-white">
+            {endIndex}
+          </strong>{' '}
+          of{' '}
+          <strong className="font-semibold text-spruce-950 dark:text-white">
+            {total}
+          </strong>{' '}
+          {itemLabel}
+        </span>
+
+        {safeTotalPages > 1 && (
+          <span className="inline-flex items-center rounded-md bg-spruce-100/90 dark:bg-spruce-800/80 px-2 py-0.5 text-[11px] font-medium text-spruce-700 dark:text-spruce-300 tabular-nums">
+            Page {safePage} / {safeTotalPages}
+          </span>
+        )}
       </div>
     </nav>
   );

@@ -1291,7 +1291,7 @@ function AdminDashboardContent() {
 
       {/* 3. Main Content Workspace */}
       <div className="lg:pl-64 flex-1 flex flex-col min-w-0">
-        <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8 space-y-6 max-w-7xl w-full mx-auto pb-28 lg:pb-8">
+        <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8 space-y-6 max-w-7xl w-full mx-auto pb-28 lg:pb-24">
           {/* Network, Latency & Partial Degradation Status Bar */}
           <ConnectivityBar
             degradedModules={degradedModules}
