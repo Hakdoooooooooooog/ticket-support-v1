@@ -20,7 +20,6 @@ import { Label } from "@ui/label";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ticketsControllerCreate } from "../../api/endpoints/tickets/tickets";
 import {
-  getStoredSession,
   formatShortTicketId,
   extractApiErrorMessage,
   compressAndEncryptImageFile,
@@ -28,6 +27,8 @@ import {
   EncryptedAttachmentPayload,
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
+import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
+import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useTicketsStore } from "@store/tickets.store";
 import { usePortalStore } from "@store/portal.store";
 import {
@@ -117,6 +118,7 @@ const PRIORITIES = [
 ] as const;
 
 export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFormProps) {
+  const { uploadsEnabled } = useUploadsEnabled();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [encryptedAttachment, setEncryptedAttachment] =
     useState<EncryptedAttachmentPayload | null>(null);
@@ -211,6 +213,10 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
   };
 
   const processImageFile = async (file: File) => {
+    if (!uploadsEnabled) {
+      setAttachmentError(UPLOADS_DISABLED_MESSAGE);
+      return;
+    }
     const seq = ++attachmentSeqRef.current;
     setAttachmentError(null);
     if (!file.type.startsWith("image/")) {
@@ -227,7 +233,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     } catch (err) {
       if (seq === attachmentSeqRef.current) {
         console.error("Failed to process attachment:", err);
-        setAttachmentError("Could not attach the selected image.");
+        setAttachmentError(
+          err instanceof Error && err.message === UPLOADS_DISABLED_MESSAGE
+            ? UPLOADS_DISABLED_MESSAGE
+            : "Could not attach the selected image.",
+        );
         setEncryptedAttachment(null);
       }
     } finally {
@@ -247,6 +257,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
   };
 
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!uploadsEnabled) return;
     const items = e.clipboardData?.items;
     if (!items) return;
 
@@ -283,8 +294,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
 
   const createTicketMutation = useMutation({
     mutationFn: async (values: TicketFormValues) => {
-      const session = getStoredSession();
-      const activeCreatorId = creatorId || user?.id || session?.user?.id;
+      const activeCreatorId = creatorId || user?.id;
       const response = (await ticketsControllerCreate({
         ...values,
         ...(activeCreatorId ? { creatorId: activeCreatorId } : {}),
@@ -561,9 +571,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
           <Label htmlFor="description" className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
             Issue description
           </Label>
-          <span className="text-[11px] text-spruce-400">
-            Supports pasting images (Ctrl+V)
-          </span>
+          {uploadsEnabled && (
+            <span className="text-[11px] text-spruce-400">
+              Supports pasting images (Ctrl+V)
+            </span>
+          )}
         </div>
         <Textarea
           id="description"
@@ -598,7 +610,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
           id="ticket-image-input"
         />
 
-        {encryptedAttachment ? (
+        {!uploadsEnabled ? (
+          <div className="border border-dashed rounded-xl p-3 text-center border-spruce-200 dark:border-spruce-800 bg-spruce-50/40 dark:bg-spruce-950/30 text-xs text-spruce-500 dark:text-spruce-400">
+            {UPLOADS_DISABLED_MESSAGE}
+          </div>
+        ) : encryptedAttachment ? (
           <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-spruce-50 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 text-xs">
             <div className="flex items-center gap-2 truncate">
               <Paperclip className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />

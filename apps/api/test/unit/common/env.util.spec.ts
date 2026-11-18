@@ -1,8 +1,13 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadEnvCascade, resolveEnvFilePaths, resolveCorsOrigins } from '../../../src/common/utils/env.util.js';
+import {
+  loadEnvCascade,
+  resolveEnvFilePaths,
+  resolveCorsOrigins,
+  validateBackendEnv,
+} from '../../../src/common/utils/env.util.js';
 
 describe('env.util', () => {
   let tempDir: string;
@@ -94,5 +99,83 @@ describe('env.util', () => {
       if (origFrontend === undefined) delete process.env.FRONTEND_URL;
       else process.env.FRONTEND_URL = origFrontend;
     }
+  });
+
+  describe('validateBackendEnv', () => {
+    const validEnv = {
+      NODE_ENV: 'production',
+      PORT: '10000',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/ticketsupport',
+      REDIS_URL: 'rediss://:pass@redis.internal:6379',
+      JWT_SECRET: 'a'.repeat(32),
+      SETTINGS_ENCRYPTION_KEY: 'b'.repeat(32),
+      NEXT_PUBLIC_ATTACHMENT_KEY: 'c'.repeat(32),
+      FRONTEND_URL: 'https://ticketsupport.netlify.app',
+      S3_ENDPOINT: 'https://s3.us-east-1.amazonaws.com',
+      S3_ACCESS_KEY: 'AKIAIOSFODNN7EXAMPLE',
+      S3_SECRET_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      S3_BUCKET_NAME: 'ticketsupport-prod',
+      S3_REGION: 'us-east-1',
+      DEMO_MODE: 'true',
+    };
+
+    it('accepts a valid production environment configuration', () => {
+      const parsed = validateBackendEnv(validEnv);
+      expect(parsed.NODE_ENV).toBe('production');
+      expect(parsed.PORT).toBe(10000);
+      expect(parsed.DEMO_MODE).toBe('true');
+      expect(parsed.COOKIE_SAME_SITE).toBe('lax');
+    });
+
+    it('rejects missing mandatory variables and logs a terminal error banner', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(() => validateBackendEnv({})).toThrow(
+          /Backend environment validation failed/,
+        );
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        const loggedText = errorSpy.mock.calls[0][0] as string;
+        expect(loggedText).toContain('DATABASE_URL');
+        expect(loggedText).toContain('REDIS_URL');
+        expect(loggedText).toContain('JWT_SECRET');
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('allows omitting all S3_* variables (uploads disabled) while rejecting partial S3 config', () => {
+      const {
+        S3_ENDPOINT: _1,
+        S3_ACCESS_KEY: _2,
+        S3_SECRET_KEY: _3,
+        S3_BUCKET_NAME: _4,
+        S3_REGION: _5,
+        ...noS3Env
+      } = validEnv;
+      expect(() => validateBackendEnv(noS3Env)).not.toThrow();
+
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(() =>
+          validateBackendEnv({ ...noS3Env, S3_BUCKET_NAME: 'only-bucket' }),
+        ).toThrow(/Backend environment validation failed/);
+        const loggedText = errorSpy.mock.calls[0][0] as string;
+        expect(loggedText).toContain('S3_ENDPOINT');
+        expect(loggedText).toContain('S3_ACCESS_KEY');
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('rejects unsupported NODE_ENV values like "test" or "staging"', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(() =>
+          validateBackendEnv({ ...validEnv, NODE_ENV: 'test' }),
+        ).toThrow(/Backend environment validation failed/);
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
   });
 });

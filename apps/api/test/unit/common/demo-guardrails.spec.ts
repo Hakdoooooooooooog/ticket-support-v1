@@ -45,10 +45,11 @@ describe('Demo Mode Guardrails Utility & Hardening', () => {
       expect(isDemoModeEnabled()).toBe(false);
     });
 
-    it('defaults isDemoModeEnabled to true in development/test if DEMO_MODE is unset', () => {
+    it('defaults isDemoModeEnabled to false in development if DEMO_MODE is unset', () => {
       delete process.env.DEMO_MODE;
-      process.env.NODE_ENV = 'test';
-      expect(isDemoModeEnabled()).toBe(true);
+      process.env.NODE_ENV = 'development';
+      expect(isDemoModeEnabled()).toBe(false);
+      expect(isDemoSandboxEnforced()).toBe(false);
     });
   });
 
@@ -131,8 +132,8 @@ describe('Demo Mode Guardrails Utility & Hardening', () => {
   describe('Baseline Incident Banner Guardrail', () => {
     it('prevents renaming baseline incident banner in demo sandbox mode', () => {
       process.env.DEMO_MODE = 'true';
-      const existingTitle = DEMO_BASELINE_BANNER_TITLE;
-      const requestedNewTitle = 'Custom Renamed Incident';
+      const existingTitle: string = DEMO_BASELINE_BANNER_TITLE;
+      const requestedNewTitle: string = 'Custom Renamed Incident';
       const shouldBlock =
         isDemoSandboxEnforced() &&
         existingTitle === DEMO_BASELINE_BANNER_TITLE &&

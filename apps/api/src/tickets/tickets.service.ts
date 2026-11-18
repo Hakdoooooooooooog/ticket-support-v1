@@ -4,6 +4,7 @@ import {
   ConflictException,
   BadRequestException,
   ForbiddenException,
+  ServiceUnavailableException,
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
@@ -29,6 +30,7 @@ import { DiscordIntegrationService } from '../integrations/discord/discord-integ
 import { MailQueueService } from '../mail/mail-queue.service.js';
 import { getAdminActorEmail, getDefaultUserActorEmail } from '../common/utils/actor.util.js';
 import { enforceDemoTicketFifoCap } from '../common/utils/demo.util.js';
+import { isS3Configured } from '../common/utils/env.util.js';
 
 export interface TicketActorContext {
   id: string;
@@ -434,11 +436,24 @@ export class TicketsService implements OnModuleInit {
     }
   }
 
+  private assertUploadsEnabled(attachment: unknown): void {
+    if (!attachment) return;
+    const enabled = this.storageService
+      ? this.storageService.isEnabled()
+      : isS3Configured();
+    if (!enabled) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are currently disabled.',
+      );
+    }
+  }
+
   async create(
     dto: CreateTicketDto,
     creatorId?: string,
     actor?: TicketActorContext,
   ): Promise<TicketResponseDto> {
+    this.assertUploadsEnabled(dto.encryptedAttachment);
     const { record, user, assignedAgent } = await this.runTransaction(async (tx) => {
       const effectiveCreatorId = actor?.id || creatorId || dto.creatorId;
       const user = await this.resolveCreatorUser(effectiveCreatorId, tx);
@@ -736,6 +751,7 @@ export class TicketsService implements OnModuleInit {
     if (isInternal && !this.isStaff(actor)) {
       throw new ForbiddenException('Only support staff can post internal notes');
     }
+    this.assertUploadsEnabled(encryptedAttachment);
 
     const trimmedContent = content.trim();
     const commentAttachment = encryptedAttachment
@@ -978,6 +994,7 @@ export class TicketsService implements OnModuleInit {
     dto: UpdateTicketDto,
     actor?: TicketActorContext,
   ): Promise<TicketResponseDto> {
+    this.assertUploadsEnabled(dto.encryptedAttachment);
     const txResult = await this.runTransaction(async (tx) => {
       const existingTicket = await tx.ticket.findUnique({
         where: { id },

@@ -34,34 +34,39 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler-storag
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        throttlers: [
-          { name: 'default', ttl: 60000, limit: 120 },
-          {
-            name: 'auth_login',
-            ttl: 60000,
-            limit: Number(config.get('THROTTLE_AUTH_LOGIN_LIMIT')) || 60,
-          },
-          {
-            name: 'auth_register',
-            ttl: 60000,
-            limit: Number(config.get('THROTTLE_AUTH_REGISTER_LIMIT')) || 30,
-          },
-          {
-            name: 'auth_invite',
-            ttl: 60000,
-            limit: Number(config.get('THROTTLE_AUTH_INVITE_LIMIT')) || 60,
-          },
-          {
-            name: 'auth_refresh',
-            ttl: 60000,
-            limit: Number(config.get('THROTTLE_AUTH_REFRESH_LIMIT')) || 60,
-          },
-        ],
-        storage: new RedisThrottlerStorage(
-          config.get<string>('REDIS_URL') || process.env.REDIS_URL,
-        ),
-      }),
+      useFactory: (config: ConfigService) => {
+        const redisUrl =
+          config.get<string>('REDIS_URL') || process.env.REDIS_URL;
+        if (!redisUrl) {
+          throw new Error('REDIS_URL environment variable is required and not configured');
+        }
+        return {
+          throttlers: [
+            { name: 'default', ttl: 60000, limit: 120 },
+            {
+              name: 'auth_login',
+              ttl: 60000,
+              limit: Number(config.get('THROTTLE_AUTH_LOGIN_LIMIT')) || 60,
+            },
+            {
+              name: 'auth_register',
+              ttl: 60000,
+              limit: Number(config.get('THROTTLE_AUTH_REGISTER_LIMIT')) || 30,
+            },
+            {
+              name: 'auth_invite',
+              ttl: 60000,
+              limit: Number(config.get('THROTTLE_AUTH_INVITE_LIMIT')) || 60,
+            },
+            {
+              name: 'auth_refresh',
+              ttl: 60000,
+              limit: Number(config.get('THROTTLE_AUTH_REFRESH_LIMIT')) || 60,
+            },
+          ],
+          storage: new RedisThrottlerStorage(redisUrl),
+        };
+      },
     }),
     PrismaModule,
     AuditModule,

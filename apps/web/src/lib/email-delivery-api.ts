@@ -152,9 +152,10 @@ export function useRetryTicketEmail(ticketId: string) {
   };
 }
 
-export function useUserNotificationPreferences() {
+export function useUserNotificationPreferences(options?: { enabled?: boolean }) {
   const query = useNotificationsControllerGetPreferences({
     query: {
+      enabled: options?.enabled ?? true,
       staleTime: 30000,
     },
   });

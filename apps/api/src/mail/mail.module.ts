@@ -17,31 +17,31 @@ import { AuditModule } from '../audit/audit.module.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const redisUrl =
-          config.get<string>('REDIS_URL') ||
-          process.env.REDIS_URL ||
-          'redis://localhost:6379';
-        try {
-          const parsed = new URL(redisUrl);
-          const isTls = parsed.protocol === 'rediss:';
-          return {
-            connection: {
-              host: parsed.hostname || 'localhost',
-              port: Number(parsed.port) || 6379,
-              password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
-              username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
-              maxRetriesPerRequest: null,
-              ...(isTls ? { tls: {} } : {}),
-            },
-          };
-        } catch {
-          return {
-            connection: {
-              host: 'localhost',
-              port: 6379,
-              maxRetriesPerRequest: null,
-            },
-          };
+          config.get<string>('REDIS_URL')?.trim() ||
+          process.env.REDIS_URL?.trim();
+        if (!redisUrl) {
+          throw new Error('REDIS_URL environment variable is required and not configured');
         }
+        let parsed: URL;
+        try {
+          parsed = new URL(redisUrl);
+        } catch {
+          throw new Error('REDIS_URL environment variable must be a valid URL');
+        }
+        if (!parsed.hostname) {
+          throw new Error('REDIS_URL environment variable must include a valid hostname');
+        }
+        const isTls = parsed.protocol === 'rediss:';
+        return {
+          connection: {
+            host: parsed.hostname,
+            port: parsed.port ? Number(parsed.port) : isTls ? 6380 : 6379,
+            password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+            username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+            maxRetriesPerRequest: null,
+            ...(isTls ? { tls: {} } : {}),
+          },
+        };
       },
     }),
     BullModule.registerQueue({

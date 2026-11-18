@@ -217,7 +217,7 @@ export class SettingsController {
 
   @Post('operational/simulate')
   @Roles('ADMIN', 'AGENT')
-  @Throttle({ default: { limit: process.env.NODE_ENV === 'test' ? 100 : 15, ttl: 60000 } })
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(simulateDemoEventSchema))
   @Serialize(simulateDemoEventResponseSchema)
   @ApiOperation({

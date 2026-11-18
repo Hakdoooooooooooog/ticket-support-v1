@@ -243,4 +243,31 @@ describe('MailService (SendGrid Web API v3, Dynamic Templates & Standard SMTP)',
     expect(body.content[0].value).toContain('Large attachments (> 5MB)');
     expect(body.content[0].value).toContain('https://portal.company.com/tickets/123');
   });
+
+  it('sanitizes provider details on non-admin email failures in production', async () => {
+    const origNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      prisma.systemSettings.findUnique.mockResolvedValue({
+        id: 'singleton',
+        emailProvider: 'sendgrid',
+        sendgridApiKey: 'SG.invalid_key',
+        smtpFrom: 'TicketSupport <unverified@company.com>',
+      });
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        json: vi.fn().mockResolvedValue({
+          errors: [{ message: 'Internal provider error detail' }],
+        }),
+      }) as unknown as typeof fetch;
+
+      await expect(
+        service.sendVerificationCodeEmail('realuser@company.com', 'Jane', '123456'),
+      ).rejects.toThrow('Email delivery service is currently unavailable. Please try again later.');
+    } finally {
+      process.env.NODE_ENV = origNodeEnv;
+    }
+  });
 });

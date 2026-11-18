@@ -35,7 +35,6 @@ import {
   authControllerResendInvite,
 } from "../../api/endpoints/authentication/authentication";
 import {
-  getStoredSession,
   formatLastUpdatedTimestamp,
   filterTickets,
   computeTicketKpis,
@@ -532,20 +531,13 @@ function AdminDashboardContent() {
   // Session guard
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const stored = getStoredSession();
-    if (!stored) {
-      clearSession();
-      router.replace("/");
-      return;
-    }
-    if (!isSessionVerified) {
-      void ensureSessionVerified().then((currentUser) => {
-        if (!currentUser) {
-          router.replace("/");
-        }
-      });
-    }
-  }, [clearSession, ensureSessionVerified, isSessionVerified, router]);
+    if (isSessionVerified && user) return;
+    void ensureSessionVerified().then((currentUser) => {
+      if (!currentUser) {
+        router.replace("/");
+      }
+    });
+  }, [ensureSessionVerified, isSessionVerified, user, router]);
 
   // Tickets query
   const {

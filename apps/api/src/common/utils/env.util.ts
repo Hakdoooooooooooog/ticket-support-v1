@@ -1,6 +1,108 @@
 import dotenv from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
+
+export const backendEnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'production']),
+  PORT: z.coerce.number().int().min(1).max(65535),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .refine(
+      (v) => v.startsWith('postgres://') || v.startsWith('postgresql://'),
+      { message: 'DATABASE_URL must be a postgres URI' },
+    ),
+  REDIS_URL: z
+    .string()
+    .min(1)
+    .refine((v) => v.startsWith('redis://') || v.startsWith('rediss://'), {
+      message: 'REDIS_URL must be a redis URI',
+    }),
+  JWT_SECRET: z.string().min(32),
+  SETTINGS_ENCRYPTION_KEY: z.string().min(32),
+  NEXT_PUBLIC_ATTACHMENT_KEY: z.string().min(32),
+  FRONTEND_URL: z.string().url(),
+  S3_ENDPOINT: z.string().optional(),
+  S3_ACCESS_KEY: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_KEY: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_BUCKET_NAME: z.string().optional(),
+  S3_REGION: z.string().optional(),
+  DEMO_MODE: z.enum(['true', 'false']).optional().default('false'),
+  COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).optional().default('lax'),
+  COOKIE_SECURE: z.coerce.boolean().optional().default(false),
+}).superRefine((data, ctx) => {
+  const endpoint = data.S3_ENDPOINT?.trim();
+  const accessKey = (data.S3_ACCESS_KEY || data.S3_ACCESS_KEY_ID)?.trim();
+  const secretKey = (data.S3_SECRET_KEY || data.S3_SECRET_ACCESS_KEY)?.trim();
+  const bucket = data.S3_BUCKET_NAME?.trim();
+  const region = data.S3_REGION?.trim();
+
+  const entries: Array<[string, string | undefined]> = [
+    ['S3_ENDPOINT', endpoint],
+    ['S3_ACCESS_KEY', accessKey],
+    ['S3_SECRET_KEY', secretKey],
+    ['S3_BUCKET_NAME', bucket],
+    ['S3_REGION', region],
+  ];
+  const anyProvided = entries.some(([, val]) => Boolean(val));
+  if (anyProvided) {
+    for (const [key, val] of entries) {
+      if (!val) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key} is required when S3 storage is partially configured (leave all S3_* variables empty to disable uploads)`,
+        });
+      }
+    }
+  }
+});
+
+export function isS3Configured(
+  rawEnv: Record<string, string | undefined> = process.env,
+): boolean {
+  const endpoint = rawEnv.S3_ENDPOINT?.trim();
+  const accessKey = (rawEnv.S3_ACCESS_KEY || rawEnv.S3_ACCESS_KEY_ID)?.trim();
+  const secretKey = (rawEnv.S3_SECRET_KEY || rawEnv.S3_SECRET_ACCESS_KEY)?.trim();
+  const bucket = rawEnv.S3_BUCKET_NAME?.trim();
+  const region = rawEnv.S3_REGION?.trim();
+  return Boolean(endpoint && accessKey && secretKey && bucket && region);
+}
+
+export type BackendEnv = z.infer<typeof backendEnvSchema>;
+
+export function validateBackendEnv(
+  rawEnv: Record<string, unknown> = process.env,
+): BackendEnv {
+  const result = backendEnvSchema.safeParse(rawEnv);
+  if (!result.success) {
+    const issues = result.error.issues;
+    const formattedErrors = issues.map((issue) => {
+      const field = issue.path.join('.') || 'unknown';
+      return `  - ${field}: ${issue.message}`;
+    });
+
+    console.error(`
+================================================================================
+                    BACKEND ENVIRONMENT VALIDATION FAILED                      
+================================================================================
+The following required environment variables are missing or invalid:
+
+${formattedErrors.join('\n')}
+
+Please review your .env file or deployment environment settings.
+================================================================================
+`);
+
+    throw new Error(
+      'Backend environment validation failed. Review the logs above.',
+    );
+  }
+  return result.data;
+}
 
 /**
  * Resolves candidate .env file paths in Twelve-Factor / Next.js priority order:

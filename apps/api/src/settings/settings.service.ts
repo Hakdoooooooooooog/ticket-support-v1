@@ -32,6 +32,7 @@ import {
   DEMO_BASELINE_BANNER_TITLE,
   getDemoSweepTtlMs,
 } from '../common/utils/demo.util.js';
+import { isS3Configured } from '../common/utils/env.util.js';
 import {
   UpdateOperationalSettingsDto,
   TestEmailDto,
@@ -168,6 +169,7 @@ export class SettingsService {
   async getPublicSecurityConfig(): Promise<{
     turnstileEnabled: boolean;
     turnstileSiteKey: string | null;
+    uploadsEnabled: boolean;
   }> {
     const raw = await this.getRawSettings();
     const siteKey =
@@ -176,6 +178,7 @@ export class SettingsService {
     return {
       turnstileEnabled: Boolean(raw.turnstileEnabled && siteKey),
       turnstileSiteKey: siteKey,
+      uploadsEnabled: isS3Configured(),
     };
   }
 
@@ -1109,7 +1112,7 @@ export class SettingsService {
   private async executeSeedResetScript(): Promise<void> {
     const scriptPath = this.resolveSeedScriptPath();
     if (!scriptPath) {
-      throw new BadRequestException('Showcase seed script was not found on this host');
+      throw new BadRequestException('Showcase reset is currently unavailable.');
     }
 
     let acquiredLock = false;
@@ -1178,7 +1181,7 @@ export class SettingsService {
     }
 
     const now = Date.now();
-    if (process.env.NODE_ENV !== 'test' && now - this.lastDemoResetAt < 5_000) {
+    if (now - this.lastDemoResetAt < 5_000) {
       const remaining = Math.ceil((5_000 - (now - this.lastDemoResetAt)) / 1000);
       throw new BadRequestException(
         `Showcase reset cooldown active. Please wait ${remaining}s before resetting again.`,

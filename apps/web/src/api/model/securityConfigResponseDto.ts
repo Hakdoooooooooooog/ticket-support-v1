@@ -11,4 +11,6 @@ export interface SecurityConfigResponseDto {
   turnstileEnabled: boolean;
   /** Public Cloudflare Turnstile site key for client rendering */
   turnstileSiteKey: unknown;
+  /** Whether S3 object storage is configured for attachment uploads */
+  uploadsEnabled?: boolean;
 }

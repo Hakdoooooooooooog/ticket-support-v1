@@ -11,6 +11,7 @@ databases:
     databaseName: ticketsupport
     user: ticketsupport
     plan: free
+    ipAllowList: []
 
 services:
   - type: keyvalue
@@ -48,8 +49,18 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET_NAME
+        sync: false
+      - key: S3_REGION
+        sync: false
       - key: COOKIE_SAME_SITE
-        value: none
+        value: lax
       - key: COOKIE_SECURE
         value: "true"
       - key: DEMO_MODE

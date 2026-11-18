@@ -1,4 +1,4 @@
-import { loadEnvCascade, resolveCorsOrigins } from './common/utils/env.util.js';
+import { loadEnvCascade, resolveCorsOrigins, validateBackendEnv } from './common/utils/env.util.js';
 
 // Resolve and load .env cascade before anything else
 loadEnvCascade(import.meta.dirname);
@@ -16,10 +16,7 @@ import { ZodValidationPipe } from './common/pipes/zod-validation.pipe.js';
 import { PiiRedactingLoggingInterceptor } from './common/interceptors/pii-logging.interceptor.js';
 
 async function bootstrap() {
-  const jwtSecret = process.env.JWT_SECRET?.trim();
-  if (!jwtSecret || jwtSecret.length < 32) {
-    throw new Error('JWT_SECRET environment variable is required and must be at least 32 characters');
-  }
+  const env = validateBackendEnv();
 
   const settingsEncryptionKey = process.env.SETTINGS_ENCRYPTION_KEY?.trim();
   if (!settingsEncryptionKey || settingsEncryptionKey.length < 32) {
@@ -93,7 +90,7 @@ async function bootstrap() {
     });
   }
 
-  const port = process.env.PORT ?? 3001;
+  const port = env.PORT;
   await app.listen(port);
   // Outbound email pipeline & IoAdapter initialized
   console.log(`Backend API is running on: http://localhost:${port}`);

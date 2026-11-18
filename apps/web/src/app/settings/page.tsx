@@ -15,7 +15,7 @@ import { AppHeader } from '@components/navigation/app-header';
 import { ContextualLoader } from '@ui/contextual-loader';
 import { useAuthStore } from '@store/auth.store';
 import { useRealtimeEvents } from '@hooks/use-realtime-events';
-import { getStoredSession, getUserDisplayName, getUserInitial } from '@lib/helpers';
+import { getUserDisplayName, getUserInitial } from '@lib/helpers';
 import { getScopedShortcuts, ShortcutItem } from '@lib/shortcuts-registry';
 import {
   useUserNotificationPreferences,
@@ -43,17 +43,14 @@ export default function SettingsPage() {
   // Verify auth session
   useEffect(() => {
     if (isSessionVerified && user) return;
-    const stored = getStoredSession();
-    if (!stored?.accessToken && !user) {
-      router.replace('/');
-      return;
-    }
     ensureSessionVerified().then((verified) => {
       if (!verified) router.replace('/');
     });
   }, [isSessionVerified, user, ensureSessionVerified, router]);
 
-  const { data: prefData, isLoading: isLoadingPrefs } = useUserNotificationPreferences();
+  const { data: prefData, isLoading: isLoadingPrefs } = useUserNotificationPreferences({
+    enabled: isSessionVerified && Boolean(user),
+  });
   const updatePrefsMutation = useUpdateUserNotificationPreferences();
 
   const handleSignOut = () => {

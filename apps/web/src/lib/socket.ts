@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { API_BASE_URL } from './constants';
+import { getWsBaseUrl } from './constants';
 
 let socket: Socket | null = null;
 let currentToken: string | null = null;
@@ -18,11 +18,10 @@ export function getRealtimeSocket(token: string): Socket {
   }
 
   currentToken = token;
-  const origin = API_BASE_URL.replace(/\/api$/, '').replace(/\/$/, '');
+  const origin = getWsBaseUrl();
 
   socket = io(`${origin}/realtime`, {
     auth: { token },
-    query: { token },
     transports: ['websocket', 'polling'],
     withCredentials: true,
     autoConnect: true,

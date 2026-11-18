@@ -71,14 +71,12 @@ export class AppThrottlerGuard extends ThrottlerGuard {
       return req._throttlerJwtUser;
     }
 
-    // 2. Decode & verify Authorization: Bearer <token> or query ?token=
+    // 2. Decode & verify Authorization: Bearer <token>
     const rawHeader = req.headers?.authorization;
     let token: string | undefined;
 
     if (rawHeader && typeof rawHeader === 'string' && rawHeader.toLowerCase().startsWith('bearer ')) {
       token = rawHeader.slice(7).trim();
-    } else if (req.query?.token && typeof req.query.token === 'string') {
-      token = req.query.token.trim();
     }
 
     if (!token) {

@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   S3Client,
@@ -11,6 +16,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
+import { resolveCorsOrigins } from '../common/utils/env.util.js';
 
 @Injectable()
 export class StorageService implements OnModuleInit {
@@ -21,10 +27,12 @@ export class StorageService implements OnModuleInit {
   private inFlightInitPromise: Promise<void> | null = null;
 
   constructor(private readonly config: ConfigService) {
-    this.bucketName =
+    const bucket = (
       this.config.get<string>('S3_BUCKET_NAME') ||
       process.env.S3_BUCKET_NAME ||
-      'ticketsupport-attachments';
+      ''
+    ).trim();
+    this.bucketName = bucket;
   }
 
   async onModuleInit() {
@@ -43,23 +51,60 @@ export class StorageService implements OnModuleInit {
     }
   }
 
-  private async doInitS3Client(): Promise<void> {
-    const endpoint =
-      this.config.get<string>('S3_ENDPOINT') || process.env.S3_ENDPOINT || 'http://localhost:9000';
-    const region =
-      this.config.get<string>('S3_REGION') || process.env.S3_REGION || 'ap-southeast-1';
-    const accessKeyId =
+  private getResolvedConfig() {
+    const endpoint = (
+      this.config.get<string>('S3_ENDPOINT') ||
+      process.env.S3_ENDPOINT ||
+      ''
+    ).trim();
+    const region = (
+      this.config.get<string>('S3_REGION') ||
+      process.env.S3_REGION ||
+      ''
+    ).trim();
+    const accessKeyId = (
       this.config.get<string>('S3_ACCESS_KEY') ||
       this.config.get<string>('S3_ACCESS_KEY_ID') ||
       process.env.S3_ACCESS_KEY ||
       process.env.S3_ACCESS_KEY_ID ||
-      'minioadmin';
-    const secretAccessKey =
+      ''
+    ).trim();
+    const secretAccessKey = (
       this.config.get<string>('S3_SECRET_KEY') ||
       this.config.get<string>('S3_SECRET_ACCESS_KEY') ||
       process.env.S3_SECRET_KEY ||
       process.env.S3_SECRET_ACCESS_KEY ||
-      'minioadmin';
+      ''
+    ).trim();
+    const bucketName = (
+      this.config.get<string>('S3_BUCKET_NAME') ||
+      process.env.S3_BUCKET_NAME ||
+      this.bucketName ||
+      ''
+    ).trim();
+    return { endpoint, region, accessKeyId, secretAccessKey, bucketName };
+  }
+
+  isEnabled(): boolean {
+    const { endpoint, region, accessKeyId, secretAccessKey, bucketName } =
+      this.getResolvedConfig();
+    return Boolean(endpoint && region && accessKeyId && secretAccessKey && bucketName);
+  }
+
+  private async doInitS3Client(): Promise<void> {
+    const { endpoint, region, accessKeyId, secretAccessKey, bucketName } =
+      this.getResolvedConfig();
+
+    if (!endpoint || !region || !accessKeyId || !secretAccessKey || !bucketName) {
+      this.s3Client = null;
+      this.isConfigured = false;
+      this.logger.warn(
+        'S3 variables are not supplied — attachment uploads are disabled.',
+      );
+      return;
+    }
+
+    this.bucketName = bucketName;
     const forcePathStyle =
       (this.config.get<string>('S3_FORCE_PATH_STYLE') || process.env.S3_FORCE_PATH_STYLE) !== 'false';
 
@@ -103,6 +148,7 @@ export class StorageService implements OnModuleInit {
 
   private async configureCors(): Promise<void> {
     if (!this.s3Client) return;
+    const allowedOrigins = resolveCorsOrigins();
     try {
       await this.s3Client.send(
         new PutBucketCorsCommand({
@@ -111,8 +157,8 @@ export class StorageService implements OnModuleInit {
             CORSRules: [
               {
                 AllowedHeaders: ['*'],
-                AllowedMethods: ['GET', 'PUT', 'HEAD', 'POST', 'DELETE'],
-                AllowedOrigins: ['*'],
+                AllowedMethods: ['GET', 'PUT', 'HEAD'],
+                AllowedOrigins: allowedOrigins,
                 ExposeHeaders: ['ETag'],
                 MaxAgeSeconds: 3600,
               },
@@ -140,11 +186,16 @@ export class StorageService implements OnModuleInit {
     prefix = 'attachments',
     expiresIn = 900,
   ): Promise<{ uploadUrl: string; storageKey: string; bucket: string; expiresIn: number }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are currently disabled.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -170,11 +221,16 @@ export class StorageService implements OnModuleInit {
     storageKey: string,
     expiresIn = 900,
   ): Promise<{ downloadUrl: string; expiresIn: number }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are currently disabled.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     const command = new GetObjectCommand({
@@ -195,11 +251,16 @@ export class StorageService implements OnModuleInit {
     buffer: Buffer,
     mimeType = 'application/octet-stream',
   ): Promise<{ storageKey: string; bucket: string }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are currently disabled.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     await this.s3Client.send(
@@ -220,11 +281,16 @@ export class StorageService implements OnModuleInit {
   async getObjectStream(
     storageKey: string,
   ): Promise<{ stream: Readable; contentType: string; contentLength?: number }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are currently disabled.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     const response = await this.s3Client.send(

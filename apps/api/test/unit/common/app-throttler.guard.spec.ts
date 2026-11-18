@@ -180,4 +180,28 @@ describe('AppThrottlerGuard', () => {
 
     expect(effectiveLimit).toBe(120); // Unauthenticated default limit
   });
+
+  it('ignores ?token= URL query parameter and treats request as unauthenticated', async () => {
+    const verifySpy = vi.spyOn(guard as any, 'verifyBearerToken').mockReturnValue({
+      sub: 'usr_abc_123',
+      email: 'agent@test.com',
+      role: 'AGENT',
+    });
+
+    const context = createMockContext({
+      ip: '203.0.113.196',
+      handlerName: 'findAll',
+    });
+    const req = context.switchToHttp().getRequest();
+    req.query = { token: 'leaked.jwt.in.url' };
+
+    const trackerKey = (guard as any).resolveTrackerKey(
+      context,
+      { name: 'default' },
+      req,
+    );
+
+    expect(verifySpy).not.toHaveBeenCalled();
+    expect(trackerKey).toBe('ip:203.0.113.196');
+  });
 });

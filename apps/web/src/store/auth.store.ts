@@ -5,8 +5,6 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import {
   AuthUser,
   AuthSession,
-  getStoredSession,
-  setStoredSession,
   clearStoredSession,
   verifyPassportSession,
   refreshPassportSession,
@@ -57,11 +55,6 @@ export const useAuthStore = create<AuthState>()(
           resetAllClientState();
         }
 
-        setStoredSession({
-          accessToken: session.accessToken,
-          user: sanitizedUser,
-        });
-
         set({
           user: sanitizedUser,
           accessToken: session.accessToken,
@@ -85,18 +78,12 @@ export const useAuthStore = create<AuthState>()(
       ensureSessionVerified: async () => {
         const state = get();
 
-        // Already verified in this session -> 0ms return, no loading screen
+        // Already verified in this session with an in-memory access token -> 0ms return
         if (state.isSessionVerified && state.user && state.accessToken) {
           return state.user;
         }
 
-        const stored = getStoredSession();
-        const token = state.accessToken || stored?.accessToken || null;
-        const cachedUser = state.user || (stored?.user ? sanitizeAuthUser(stored.user) : null);
-
-        if (cachedUser && !state.user && token) {
-          set({ user: cachedUser, accessToken: token });
-        }
+        const token = state.accessToken;
 
         if (inFlightVerification) {
           return inFlightVerification;
@@ -106,12 +93,11 @@ export const useAuthStore = create<AuthState>()(
 
         inFlightVerification = (async () => {
           try {
-            // 1. If an access token exists, verify it with /auth/me
+            // 1. If an in-memory access token exists, verify it with /auth/me
             if (token) {
               const verifiedUser = await verifyPassportSession(token);
               if (verifiedUser) {
                 const sanitized = sanitizeAuthUser(verifiedUser)!;
-                setStoredSession({ accessToken: token, user: sanitized });
                 set({
                   user: sanitized,
                   accessToken: token,
@@ -126,10 +112,6 @@ export const useAuthStore = create<AuthState>()(
             const refreshed = await refreshPassportSession();
             if (refreshed) {
               const sanitized = sanitizeAuthUser(refreshed.user)!;
-              setStoredSession({
-                accessToken: refreshed.accessToken,
-                user: sanitized,
-              });
               set({
                 user: sanitized,
                 accessToken: refreshed.accessToken,
@@ -178,16 +160,15 @@ export const useAuthStore = create<AuthState>()(
         };
       }),
       partialize: (state) => ({
-        // PRIVACY & SECURITY: PII (email, fullName) and credentials (accessToken)
-        // are omitted from browser storage and maintained strictly in runtime memory.
-        // Only minimal non-PII identity (id, role) is persisted to support page routing.
+        // PRIVACY & SECURITY: PII (email, fullName), credentials (accessToken),
+        // and session verification flags are omitted from browser storage and
+        // maintained strictly in runtime memory so reloads verify via httpOnly rt cookie.
         user: state.user
           ? {
               id: state.user.id,
               role: state.user.role,
             }
           : null,
-        isSessionVerified: state.isSessionVerified,
       }),
     },
   ),
@@ -195,7 +176,7 @@ export const useAuthStore = create<AuthState>()(
 
 // Register in-memory token getter with the API client
 registerAuthTokenGetter(() => {
-  return useAuthStore.getState().accessToken || getStoredSession()?.accessToken || null;
+  return useAuthStore.getState().accessToken || null;
 });
 
 // Register session refresh handler to update store automatically when axios interceptor rotates tokens

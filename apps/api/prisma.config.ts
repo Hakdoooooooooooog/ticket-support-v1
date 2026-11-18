@@ -9,13 +9,18 @@ const __dirname = path.dirname(__filename);
 // Load single root .env as the single source of truth
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const databaseUrl = process.env.DATABASE_URL?.trim();
+if (!databaseUrl) {
+  throw new Error('DATABASE_URL environment variable is required and not configured');
+}
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
   },
   datasource: {
-    url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/ticketsupport?schema=public',
+    url: databaseUrl,
     shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
   },
 });

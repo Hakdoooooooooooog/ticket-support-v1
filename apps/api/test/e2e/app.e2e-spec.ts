@@ -934,12 +934,18 @@ describe('TicketSupport API (e2e)', () => {
       expect(patchRes.body.discordRedactPii).toBe(true);
 
       // Restore previous Discord settings
+      const restoreWebhookUrl =
+        typeof initialRes.body.discordWebhookUrl === 'string' &&
+        (initialRes.body.discordWebhookUrl.includes('•') ||
+          initialRes.body.discordWebhookUrl.startsWith('enc:'))
+          ? undefined
+          : (initialRes.body.discordWebhookUrl ?? null);
       await request(app.getHttpServer())
         .patch('/settings/operational')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           discordEnabled: initialRes.body.discordEnabled ?? false,
-          discordWebhookUrl: initialRes.body.discordWebhookUrl ?? null,
+          ...(restoreWebhookUrl !== undefined ? { discordWebhookUrl: restoreWebhookUrl } : {}),
           discordRedactPii: initialRes.body.discordRedactPii ?? false,
         })
         .expect(200);

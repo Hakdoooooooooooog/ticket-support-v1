@@ -28,21 +28,27 @@ export function proxy(request: NextRequest) {
   // 2. Attach Edge Security Headers
   const response = NextResponse.next();
 
-  // Resolve S3 / MinIO and API origins for CSP directives
-  const s3Endpoint = process.env.S3_ENDPOINT || 'http://localhost:9000';
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  // Resolve S3 / MinIO, WebSocket, and API origins for CSP directives
+  const isProduction = process.env.NODE_ENV === 'production';
+  const s3Endpoint = process.env.S3_ENDPOINT?.trim();
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  const wsUrl = process.env.NEXT_PUBLIC_WS_URL?.trim();
 
   const connectSources = new Set<string>([
     "'self'",
-    'http://localhost:3001',
-    'http://127.0.0.1:3001',
-    'ws://localhost:3001',
-    'ws://127.0.0.1:3001',
-    'http://localhost:9000',
-    'http://127.0.0.1:9000',
     'https://challenges.cloudflare.com',
     'https:',
     'wss:',
+    ...(isProduction
+      ? []
+      : [
+          'http://localhost:3001',
+          'http://127.0.0.1:3001',
+          'ws://localhost:3001',
+          'ws://127.0.0.1:3001',
+          'http://localhost:9000',
+          'http://127.0.0.1:9000',
+        ]),
   ]);
 
   if (s3Endpoint) {
@@ -52,12 +58,14 @@ export function proxy(request: NextRequest) {
     } catch {}
   }
 
-  if (apiUrl) {
-    try {
-      const parsedApi = new URL(apiUrl);
-      connectSources.add(parsedApi.origin);
-      connectSources.add(parsedApi.origin.replace(/^http/, 'ws'));
-    } catch {}
+  for (const candidate of [apiUrl, wsUrl]) {
+    if (candidate) {
+      try {
+        const parsed = new URL(candidate);
+        connectSources.add(parsed.origin);
+        connectSources.add(parsed.origin.replace(/^http/, 'ws'));
+      } catch {}
+    }
   }
 
   const imgSources = new Set<string>([
@@ -65,10 +73,14 @@ export function proxy(request: NextRequest) {
     'data:',
     'blob:',
     'https:',
-    'http://localhost:9000',
-    'http://127.0.0.1:9000',
-    'http://localhost:3001',
-    'http://127.0.0.1:3001',
+    ...(isProduction
+      ? []
+      : [
+          'http://localhost:9000',
+          'http://127.0.0.1:9000',
+          'http://localhost:3001',
+          'http://127.0.0.1:3001',
+        ]),
   ]);
 
   if (s3Endpoint) {

@@ -7,6 +7,11 @@ export const securityConfigResponseSchema = z.object({
     .string()
     .nullable()
     .describe('Public Cloudflare Turnstile site key for client rendering'),
+  uploadsEnabled: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe('Whether S3 object storage is configured for attachment uploads'),
 });
 
 export type SecurityConfigResponse = z.infer<typeof securityConfigResponseSchema>;

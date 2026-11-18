@@ -11,7 +11,6 @@ import {
 import {
   AppNotification,
   NotificationListResponse,
-  getStoredSession,
 } from "@lib/helpers";
 import { APP_VERSION } from "@lib/constants";
 import { ContextualLoader } from "@ui/contextual-loader";
@@ -28,22 +27,17 @@ export default function NotificationsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { status: realtimeStatus } = useRealtimeEvents();
-  const { user, clearSession, ensureSessionVerified } = useAuthStore();
+  const { user, isSessionVerified, clearSession, ensureSessionVerified } = useAuthStore();
   const { highlightTicket } = useTicketsStore();
 
   const [activeFilter, setActiveFilter] = useState<"ALL" | "UNREAD">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    const stored = getStoredSession();
-    if (!stored?.accessToken && !user) {
-      router.replace("/");
-      return;
-    }
     ensureSessionVerified().then((verified) => {
       if (!verified) router.replace("/");
     });
-  }, [user, ensureSessionVerified, router]);
+  }, [ensureSessionVerified, router]);
 
   const queryKey = useMemo(
     () => ["notifications", user?.id || "me"],
@@ -53,6 +47,7 @@ export default function NotificationsPage() {
   const { data, isLoading, refetch, isFetching } =
     useQuery<NotificationListResponse>({
       queryKey,
+      enabled: isSessionVerified && Boolean(user),
       queryFn: async ({ signal }) => {
         const res = (await notificationsControllerGetMyNotifications({ signal }, signal)) as any;
         return res;

@@ -2,26 +2,15 @@
  * Returns true when interactive demo login and simulation endpoints are permitted.
  */
 export function isDemoModeEnabled(): boolean {
-  if (process.env.DEMO_MODE === 'false') return false;
-  if (process.env.DEMO_MODE === 'true') return true;
-  return process.env.NODE_ENV !== 'production';
+  return process.env.DEMO_MODE === 'true';
 }
 
 /**
  * Returns true when anti-griefing sandbox guardrails (credential locks,
  * baseline content preservation, and rolling FIFO ticket caps) should be enforced.
- *
- * In automated unit tests (NODE_ENV=test), guardrails are opt-in via DEMO_MODE=true
- * so pre-existing test suites remain unaffected while demo-specific tests can exercise locks.
  */
 export function isDemoSandboxEnforced(): boolean {
-  if (process.env.DEMO_MODE === 'false') {
-    return false;
-  }
-  if (process.env.DEMO_MODE === 'true') {
-    return true;
-  }
-  return process.env.NODE_ENV !== 'test';
+  return process.env.DEMO_MODE === 'true';
 }
 
 /**

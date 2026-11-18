@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from '../../../src/auth/auth.controller.js';
 import { AuthService } from '../../../src/auth/auth.service.js';
@@ -9,6 +10,8 @@ describe('AuthController', () => {
   let service: {
     register: ReturnType<typeof vi.fn>;
     login: ReturnType<typeof vi.fn>;
+    refreshSession: ReturnType<typeof vi.fn>;
+    logout: ReturnType<typeof vi.fn>;
     findAgents: ReturnType<typeof vi.fn>;
     verifyInviteCode: ReturnType<typeof vi.fn>;
     createInvite: ReturnType<typeof vi.fn>;
@@ -21,6 +24,8 @@ describe('AuthController', () => {
     service = {
       register: vi.fn(),
       login: vi.fn(),
+      refreshSession: vi.fn(),
+      logout: vi.fn(),
       findAgents: vi.fn(),
       verifyInviteCode: vi.fn(),
       createInvite: vi.fn(),
@@ -207,6 +212,51 @@ describe('AuthController', () => {
       const result = await controller.adminCreateUser(dto, { user: adminUser });
       expect(service.adminCreateUser).toHaveBeenCalledWith(dto, adminUser);
       expect(result).toEqual(mockCreated);
+    });
+  });
+
+  describe('refresh & logout CSRF origin verification', () => {
+    it('allows /auth/refresh from an allowed Origin', async () => {
+      service.refreshSession.mockResolvedValue({
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        user: { id: 'u-1', email: 'u@example.com', role: 'CUSTOMER' },
+      });
+
+      const res = await controller.refresh({
+        headers: { origin: 'http://localhost:3000' },
+        cookies: { rt: 'old-refresh' },
+      });
+
+      expect(res.accessToken).toBe('new-access');
+      expect(service.refreshSession).toHaveBeenCalledWith('old-refresh');
+    });
+
+    it('rejects /auth/refresh from an untrusted Origin', async () => {
+      await expect(
+        controller.refresh({
+          headers: { origin: 'https://evil.attacker.com' },
+          cookies: { rt: 'old-refresh' },
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(service.refreshSession).not.toHaveBeenCalled();
+    });
+
+    it('rejects /auth/logout from an untrusted Referer or null Origin', async () => {
+      await expect(
+        controller.logout({
+          headers: { referer: 'https://phishing.site/attack.html' },
+          cookies: { rt: 'old-refresh' },
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.logout({
+          headers: { origin: 'null' },
+          cookies: { rt: 'old-refresh' },
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(service.logout).not.toHaveBeenCalled();
     });
   });
 });

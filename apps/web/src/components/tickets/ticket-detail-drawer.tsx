@@ -42,6 +42,8 @@ import { CsatRatingWidget } from "@components/csat-rating-widget";
 import { CannedResponsesMenu } from "@components/canned-responses-menu";
 import { useTicketPresence } from "@hooks/use-ticket-presence";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
+import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useShortcutsStore } from "@store/shortcuts.store";
 import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
 
@@ -182,6 +184,7 @@ export function TicketDetailDrawer({
   onSendFollowUp,
   isSendingFollowUp = false,
 }: TicketDetailDrawerProps) {
+  const { uploadsEnabled } = useUploadsEnabled();
   const replyInputRef = useRef<HTMLDivElement>(null);
 
   // Staff composer local state
@@ -1275,20 +1278,30 @@ export function TicketDetailDrawer({
                     </label>
 
                     <div className="flex items-center gap-2">
-                      <label className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-spruce-600 dark:text-spruce-400 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors">
-                        <Paperclip className="size-3.5" />
-                        <span className="text-[11px]">
-                          {staffFile ? staffFile.name : "Attach screenshot"}
+                      {uploadsEnabled ? (
+                        <label className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-spruce-600 dark:text-spruce-400 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors">
+                          <Paperclip className="size-3.5" />
+                          <span className="text-[11px]">
+                            {staffFile ? staffFile.name : "Attach screenshot"}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) =>
+                              setStaffFile(e.target.files?.[0] || null)
+                            }
+                            className="hidden"
+                          />
+                        </label>
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] text-spruce-400 dark:text-spruce-500"
+                          title={UPLOADS_DISABLED_MESSAGE}
+                        >
+                          <Paperclip className="size-3.5 opacity-60" />
+                          {UPLOADS_DISABLED_MESSAGE}
                         </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) =>
-                            setStaffFile(e.target.files?.[0] || null)
-                          }
-                          className="hidden"
-                        />
-                      </label>
+                      )}
                       {staffFile && (
                         <button
                           type="button"
