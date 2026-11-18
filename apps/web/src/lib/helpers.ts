@@ -857,17 +857,12 @@ export async function compressAndEncryptImageFile(
       originalSize: file.size,
       compressedSize: payloadString.length,
     };
-  } catch {
-    // 3. Ultimate Fallback: Legacy inline base64
-    return {
-      storageType: 'BASE64',
-      ciphertext,
-      iv: ivBase64,
-      fileName: file.name,
-      mimeType,
-      originalSize: file.size,
-      compressedSize: payloadString.length,
-    };
+  } catch (err: any) {
+    const status = err?.response?.status;
+    if (status === 503) {
+      throw new Error('Attachment uploads are disabled because S3 storage is not configured.');
+    }
+    throw new Error('Failed to upload attachment to S3 object storage.');
   }
 }
 

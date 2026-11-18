@@ -11,6 +11,7 @@ import {
   EncryptedAttachmentPayload,
 } from "@lib/helpers";
 import { Ticket } from "./ticket-types";
+import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
 
 export interface TicketAmendmentFormProps {
@@ -56,6 +57,7 @@ export function TicketAmendmentForm({
   isPreparingImage,
   error,
 }: TicketAmendmentFormProps) {
+  const { uploadsEnabled } = useUploadsEnabled();
   return (
     <form
       onSubmit={onSubmit}
@@ -160,12 +162,18 @@ export function TicketAmendmentForm({
         <Label className="text-xs">
           Attach Screenshot to This Message (Optional)
         </Label>
-        <Input
-          type="file"
-          accept="image/*"
-          onChange={onFileChange}
-          className="h-8 text-xs cursor-pointer"
-        />
+        {!uploadsEnabled ? (
+          <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+            Screenshot uploads are disabled because S3 storage is not configured.
+          </p>
+        ) : (
+          <Input
+            type="file"
+            accept="image/*"
+            onChange={onFileChange}
+            className="h-8 text-xs cursor-pointer"
+          />
+        )}
         {amendAttachment && (
           <div className="flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 pt-0.5">
             <span>
