@@ -7,7 +7,7 @@ import { Input } from "@ui/input";
 import { Button } from "@ui/button";
 import {
   KnowledgeArticle,
-  fetchKnowledgeBaseArticles,
+  fetchKnowledgeBaseArticlesPaginated,
   fetchKnowledgeBaseStats,
   createKnowledgeArticle,
   updateKnowledgeArticle,
@@ -19,7 +19,7 @@ import {
 import { AuthUser, extractApiErrorMessage, formatEnumLabel } from "@lib/helpers";
 import { ChangeEvent, type SubmitEvent, useState } from "react";
 import { useDebounce } from "@hooks/use-debounce";
-import { useClientPagination } from "@hooks/use-client-pagination";
+import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
 import { PaginationBar } from "@ui/pagination-bar";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
 import { Lock, ShieldAlert } from "lucide-react";
@@ -42,6 +42,8 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const [kbPage, setKbPage] = useState<number>(1);
+  const [kbLimit, setKbLimit] = useState<number>(DEFAULT_COLLECTION_PAGE_SIZE);
 
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [editingArticle, setEditingArticle] = useState<KnowledgeArticle | null>(
@@ -71,7 +73,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
   });
 
   const {
-    data: articles = [],
+    data: paginatedKb,
     isLoading,
     isFetching,
     refetch,
@@ -81,29 +83,33 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
       statusFilter,
       departmentFilter,
       debouncedSearchQuery,
+      kbPage,
+      kbLimit,
     ],
     queryFn: ({ signal }) =>
-      fetchKnowledgeBaseArticles(
+      fetchKnowledgeBaseArticlesPaginated(
         {
           status: statusFilter !== "ALL" ? statusFilter : undefined,
           department: departmentFilter !== "ALL" ? departmentFilter : undefined,
           search: debouncedSearchQuery.trim() || undefined,
+          page: kbPage,
+          limit: kbLimit,
         },
         { signal },
       ),
+    placeholderData: (prev) => prev,
     staleTime: 10 * 1000,
   });
 
-  const {
-    page: kbPage,
-    limit: kbLimit,
-    total: kbTotal,
-    totalPages: kbTotalPages,
-    paginatedItems: paginatedArticles,
-    setPage: setKbPage,
-    setLimit: setKbLimit,
-    resetPage: resetKbPage,
-  } = useClientPagination(articles);
+  const articles = paginatedKb?.items ?? [];
+  const paginatedArticles = articles;
+  const kbTotal = paginatedKb?.total ?? articles.length;
+  const kbTotalPages = paginatedKb?.totalPages ?? Math.max(1, Math.ceil(kbTotal / kbLimit));
+  const resetKbPage = () => setKbPage(1);
+  const setKbLimitAndReset = (nextLimit: number) => {
+    setKbLimit(nextLimit);
+    setKbPage(1);
+  };
 
   const createMutation = useMutation({
     mutationFn: createKnowledgeArticle,
@@ -595,7 +601,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
             itemLabel="articles"
             isFetching={isFetching}
             onPageChange={setKbPage}
-            onLimitChange={setKbLimit}
+            onLimitChange={setKbLimitAndReset}
             testId="admin-kb-pagination-bar"
           />
         </div>

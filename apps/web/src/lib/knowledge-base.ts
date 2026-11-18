@@ -1,5 +1,6 @@
 import {
   knowledgeBaseControllerFindAll,
+  knowledgeBaseControllerFindPaginated,
   knowledgeBaseControllerGetStats,
   knowledgeBaseControllerCreate,
   knowledgeBaseControllerUpdate,
@@ -42,6 +43,20 @@ export interface KnowledgeBaseStats {
   generalArticles: number;
   totalHelpfulVotes: number;
   totalDeflections: number;
+}
+
+export interface PaginatedKnowledgeArticlesResponse {
+  items: KnowledgeArticle[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+  departmentCounts?: {
+    total: number;
+    technicalSupport: number;
+    general: number;
+  };
 }
 
 export interface CreateKnowledgeArticleInput {
@@ -343,6 +358,24 @@ export async function fetchKnowledgeBaseArticles(
 ): Promise<KnowledgeArticle[]> {
   const data = await knowledgeBaseControllerFindAll(params, options, options?.signal);
   return (data as unknown) as KnowledgeArticle[];
+}
+
+export async function fetchKnowledgeBaseArticlesPaginated(
+  params?: {
+    department?: string;
+    status?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  },
+  options?: { signal?: AbortSignal },
+): Promise<PaginatedKnowledgeArticlesResponse> {
+  const data = await knowledgeBaseControllerFindPaginated(
+    params,
+    options,
+    options?.signal,
+  );
+  return data as unknown as PaginatedKnowledgeArticlesResponse;
 }
 
 export async function fetchKnowledgeBaseStats(options?: {

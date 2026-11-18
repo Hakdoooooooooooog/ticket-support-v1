@@ -4,15 +4,16 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  notificationsControllerGetMyNotifications,
+  notificationsControllerGetMyNotificationsPaginated,
   notificationsControllerMarkRead,
   notificationsControllerMarkAllRead,
 } from "@api";
-import { AppNotification, NotificationListResponse } from "@lib/helpers";
+import { AppNotification } from "@lib/helpers";
 import { APP_VERSION } from "@lib/constants";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { PaginationBar } from "@ui/pagination-bar";
-import { useClientPagination } from "@hooks/use-client-pagination";
+import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
+import { useDebounce } from "@hooks/use-debounce";
 import { AppHeader } from "@components/navigation/app-header";
 import { NotificationHeader } from "@components/notifications/notification-header";
 import { NotificationFilters } from "@components/notifications/notification-filters";
@@ -32,6 +33,9 @@ export default function NotificationsPage() {
 
   const [activeFilter, setActiveFilter] = useState<"ALL" | "UNREAD">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 300);
+  const [notifPage, setNotifPage] = useState(1);
+  const [notifLimit, setNotifLimit] = useState(DEFAULT_COLLECTION_PAGE_SIZE);
 
   useEffect(() => {
     if (useAuthStore.getState().isSigningOut) return;
@@ -41,26 +45,48 @@ export default function NotificationsPage() {
   }, [ensureSessionVerified, router]);
 
   const queryKey = useMemo(
-    () => ["notifications", user?.id || "me"],
-    [user?.id],
+    () => [
+      "notifications",
+      "paginated",
+      user?.id || "me",
+      notifPage,
+      notifLimit,
+      activeFilter,
+      debouncedSearch,
+    ],
+    [user?.id, notifPage, notifLimit, activeFilter, debouncedSearch],
   );
 
-  const { data, isLoading, refetch, isFetching } =
-    useQuery<NotificationListResponse>({
-      queryKey,
-      enabled: isSessionVerified && Boolean(user),
-      queryFn: async ({ signal }) => {
-        const res = (await notificationsControllerGetMyNotifications(
-          { signal },
-          signal,
-        )) as any;
-        return res;
-      },
-      staleTime: 0,
-      refetchOnMount: "always",
-      refetchOnWindowFocus: true,
-      refetchInterval: 15000,
-    });
+  const { data, isLoading, refetch, isFetching } = useQuery<{
+    items: AppNotification[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    unreadCount: number;
+    totalCount: number;
+  }>({
+    queryKey,
+    enabled: isSessionVerified && Boolean(user),
+    queryFn: async ({ signal }) => {
+      const res = (await notificationsControllerGetMyNotificationsPaginated(
+        {
+          page: notifPage,
+          limit: notifLimit,
+          filter: activeFilter,
+          search: debouncedSearch.trim() || undefined,
+        },
+        { signal },
+        signal,
+      )) as any;
+      return res;
+    },
+    placeholderData: (prev) => prev,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15000,
+  });
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -80,33 +106,17 @@ export default function NotificationsPage() {
     },
   });
 
-  const allNotifications = data?.notifications || [];
-  const unreadCount = data?.unreadCount || 0;
-
-  const filteredNotifications = useMemo(() => {
-    return allNotifications.filter((n) => {
-      if (activeFilter === "UNREAD" && n.read) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchTitle = n.title.toLowerCase().includes(q);
-        const matchMsg = n.message.toLowerCase().includes(q);
-        const matchTicket = n.ticketId.toLowerCase().includes(q);
-        if (!matchTitle && !matchMsg && !matchTicket) return false;
-      }
-      return true;
-    });
-  }, [allNotifications, activeFilter, searchQuery]);
-
-  const {
-    page: notifPage,
-    limit: notifLimit,
-    total: notifTotal,
-    totalPages: notifTotalPages,
-    paginatedItems: paginatedNotifications,
-    setPage: setNotifPage,
-    setLimit: setNotifLimit,
-    resetPage: resetNotifPage,
-  } = useClientPagination(filteredNotifications);
+  const paginatedNotifications = data?.items || [];
+  const notifTotal = data?.total ?? paginatedNotifications.length;
+  const notifTotalPages =
+    data?.totalPages ?? Math.max(1, Math.ceil(notifTotal / notifLimit));
+  const unreadCount = data?.unreadCount ?? 0;
+  const totalNotificationsCount = data?.totalCount ?? notifTotal;
+  const resetNotifPage = () => setNotifPage(1);
+  const setNotifLimitAndReset = (nextLimit: number) => {
+    setNotifLimit(nextLimit);
+    setNotifPage(1);
+  };
 
   const handleOpenTicket = (notif: AppNotification) => {
     if (!notif.read) {
@@ -167,7 +177,7 @@ export default function NotificationsPage() {
               setActiveFilter(filter);
               resetNotifPage();
             }}
-            totalCount={allNotifications.length}
+            totalCount={totalNotificationsCount}
             unreadCount={unreadCount}
             searchQuery={searchQuery}
             onSearchChange={(q) => {
@@ -180,7 +190,7 @@ export default function NotificationsPage() {
             <div className="space-y-3">
               <ContextualLoader context="portal-auth" />
             </div>
-          ) : filteredNotifications.length === 0 ? (
+          ) : paginatedNotifications.length === 0 ? (
             <div className="p-12 text-center rounded-xl border border-spruce-200 bg-white dark:border-spruce-800 dark:bg-spruce-900/40 space-y-3">
               <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-spruce-100 text-spruce-600 dark:bg-spruce-800 dark:text-spruce-400">
                 <svg
@@ -241,7 +251,7 @@ export default function NotificationsPage() {
                 itemLabel="notifications"
                 isFetching={isFetching}
                 onPageChange={setNotifPage}
-                onLimitChange={setNotifLimit}
+                onLimitChange={setNotifLimitAndReset}
                 testId="notifications-pagination-bar"
               />
             </div>

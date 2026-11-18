@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { isDemoModeUiVisible } from "@lib/demo-showcase";
 import {
-  incidentBannersControllerFindAll,
+  incidentBannersControllerFindPaginated,
   incidentBannersControllerCreate,
   incidentBannersControllerUpdate,
   incidentBannersControllerDelete,
@@ -34,7 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { formatEnumLabel, formatTicketDateTime } from "@lib/helpers";
 import { toast } from "@store/toast.store";
-import { useClientPagination } from "@hooks/use-client-pagination";
+import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
 import { PaginationBar } from "@ui/pagination-bar";
 
 export interface AdminIncidentBanner {
@@ -67,42 +67,56 @@ export function AdminIncidentBanners() {
   const [affectedServicesInput, setAffectedServicesInput] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [bannerPage, setBannerPage] = useState<number>(1);
+  const [bannerLimit, setBannerLimit] = useState<number>(
+    DEFAULT_COLLECTION_PAGE_SIZE,
+  );
+  const [bannerTotal, setBannerTotal] = useState<number>(0);
+  const [bannerTotalPages, setBannerTotalPages] = useState<number>(1);
 
-  const {
-    page: bannerPage,
-    limit: bannerLimit,
-    total: bannerTotal,
-    totalPages: bannerTotalPages,
-    paginatedItems: paginatedBanners,
-    setPage: setBannerPage,
-    setLimit: setBannerLimit,
-  } = useClientPagination(banners);
-
-  const fetchBanners = useCallback(async (signal?: AbortSignal) => {
-    const activeSignal = signal instanceof AbortSignal ? signal : undefined;
-    try {
-      setLoading(true);
-      const data = await incidentBannersControllerFindAll(
-        { signal: activeSignal },
-        activeSignal,
-      );
-      if (!activeSignal?.aborted) {
-        setBanners(data as any);
-        setError(null);
+  const fetchBanners = useCallback(
+    async (signal?: AbortSignal) => {
+      const activeSignal = signal instanceof AbortSignal ? signal : undefined;
+      try {
+        setLoading(true);
+        const res = (await incidentBannersControllerFindPaginated(
+          { page: bannerPage, limit: bannerLimit },
+          { signal: activeSignal },
+          activeSignal,
+        )) as any;
+        if (!activeSignal?.aborted) {
+          const nextItems = Array.isArray(res?.items) ? res.items : [];
+          setBanners(nextItems);
+          setBannerTotal(
+            typeof res?.total === "number" ? res.total : nextItems.length,
+          );
+          setBannerTotalPages(
+            typeof res?.totalPages === "number" ? res.totalPages : 1,
+          );
+          if (
+            typeof res?.totalPages === "number" &&
+            bannerPage > res.totalPages &&
+            res.totalPages >= 1
+          ) {
+            setBannerPage(res.totalPages);
+          }
+          setError(null);
+        }
+      } catch (err: any) {
+        if (err?.code === "ERR_CANCELED" || activeSignal?.aborted) {
+          return;
+        }
+        setError(
+          err?.response?.data?.message || "Failed to fetch incident banners",
+        );
+      } finally {
+        if (!activeSignal?.aborted) {
+          setLoading(false);
+        }
       }
-    } catch (err: any) {
-      if (err?.code === "ERR_CANCELED" || activeSignal?.aborted) {
-        return;
-      }
-      setError(
-        err?.response?.data?.message || "Failed to fetch incident banners",
-      );
-    } finally {
-      if (!activeSignal?.aborted) {
-        setLoading(false);
-      }
-    }
-  }, []);
+    },
+    [bannerPage, bannerLimit],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -400,7 +414,7 @@ export function AdminIncidentBanners() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {paginatedBanners.map((banner) => {
+          {banners.map((banner) => {
             const isCritical = banner.severity === "CRITICAL";
             const isWarning = banner.severity === "WARNING";
 
@@ -542,7 +556,10 @@ export function AdminIncidentBanners() {
             itemLabel="banners"
             isFetching={loading && banners.length > 0}
             onPageChange={setBannerPage}
-            onLimitChange={setBannerLimit}
+            onLimitChange={(nextLimit) => {
+              setBannerLimit(nextLimit);
+              setBannerPage(1);
+            }}
             testId="incident-banners-pagination-bar"
           />
         </div>

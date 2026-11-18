@@ -17,14 +17,18 @@ import { Badge } from "@ui/badge";
 import {
   KNOWLEDGE_BASE_ARTICLES,
   searchKnowledgeBaseArticles,
-  fetchKnowledgeBaseArticles,
+  fetchKnowledgeBaseArticlesPaginated,
+  PaginatedKnowledgeArticlesResponse,
   submitArticleFeedback,
   KnowledgeArticle,
 } from "@lib/knowledge-base";
 import { usePortalStore, PortalDepartmentFilter } from "@store/portal.store";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useDebounce } from "@hooks/use-debounce";
-import { useClientPagination } from "@hooks/use-client-pagination";
+import {
+  DEFAULT_COLLECTION_PAGE_SIZE,
+  computeClientPaginationSlice,
+} from "@hooks/use-client-pagination";
 import { PaginationBar } from "@ui/pagination-bar";
 
 export function PortalKnowledgeBase() {
@@ -43,6 +47,8 @@ export function PortalKnowledgeBase() {
   const [copiedArticleId, setCopiedArticleId] = useState<string | null>(null);
   const [localSearch, setLocalSearch] = useState(knowledgeSearchQuery);
   const debouncedSearch = useDebounce(localSearch, 300);
+  const [guidePage, setGuidePage] = useState<number>(1);
+  const [guideLimit, setGuideLimit] = useState<number>(DEFAULT_COLLECTION_PAGE_SIZE);
 
   useEffect(() => {
     setLocalSearch(knowledgeSearchQuery);
@@ -51,61 +57,98 @@ export function PortalKnowledgeBase() {
   useEffect(() => {
     if (debouncedSearch !== knowledgeSearchQuery) {
       setKnowledgeSearchQuery(debouncedSearch);
+      setGuidePage(1);
     }
   }, [debouncedSearch, setKnowledgeSearchQuery, knowledgeSearchQuery]);
 
-  const { data: serverArticles } = useQuery({
-    queryKey: ["knowledge-base-articles"],
-    queryFn: async ({ signal }) => {
-      try {
-        const list = await fetchKnowledgeBaseArticles(undefined, { signal });
-        return list && list.length > 0 ? list : KNOWLEDGE_BASE_ARTICLES;
-      } catch (err: any) {
-        if (err?.code === "ERR_CANCELED" || signal.aborted) {
-          throw err;
-        }
-        return KNOWLEDGE_BASE_ARTICLES;
-      }
-    },
-    placeholderData: KNOWLEDGE_BASE_ARTICLES,
-    staleTime: 60 * 1000,
-  });
-
-  const allArticles = serverArticles ?? KNOWLEDGE_BASE_ARTICLES;
-
-  const filteredArticles = useMemo(() => {
-    let list = allArticles;
-
-    if (departmentFilter !== "ALL") {
-      list = list.filter((a) => a.department === departmentFilter);
-    }
-
-    if (knowledgeSearchQuery.trim()) {
-      const scored = searchKnowledgeBaseArticles(
-        list,
-        knowledgeSearchQuery,
-        departmentFilter,
-      );
-      return scored.map((item) => item.article);
-    }
-
-    return list;
-  }, [allArticles, departmentFilter, knowledgeSearchQuery]);
-
-  const {
-    page: guidePage,
-    limit: guideLimit,
-    total: guideTotal,
-    totalPages: guideTotalPages,
-    paginatedItems: paginatedArticles,
-    setPage: setGuidePage,
-    setLimit: setGuideLimit,
-    resetPage: resetGuidePage,
-  } = useClientPagination(filteredArticles);
-
   useEffect(() => {
-    resetGuidePage();
-  }, [departmentFilter, knowledgeSearchQuery, resetGuidePage]);
+    setGuidePage(1);
+  }, [departmentFilter]);
+
+  const { data: paginatedServerKb, isFetching } =
+    useQuery<PaginatedKnowledgeArticlesResponse>({
+      queryKey: [
+        "knowledge-base-articles",
+        departmentFilter,
+        knowledgeSearchQuery,
+        guidePage,
+        guideLimit,
+      ],
+      queryFn: async ({ signal }) => {
+        try {
+          const res = await fetchKnowledgeBaseArticlesPaginated(
+            {
+              department:
+                departmentFilter !== "ALL" ? departmentFilter : undefined,
+              search: knowledgeSearchQuery.trim() || undefined,
+              page: guidePage,
+              limit: guideLimit,
+            },
+            { signal },
+          );
+          if (res && res.items) {
+            return res;
+          }
+          throw new Error("Empty KB payload");
+        } catch (err: any) {
+          if (err?.code === "ERR_CANCELED" || signal.aborted) {
+            throw err;
+          }
+          let fallback = KNOWLEDGE_BASE_ARTICLES;
+          if (departmentFilter !== "ALL") {
+            fallback = fallback.filter(
+              (a) => a.department === departmentFilter,
+            );
+          }
+          if (knowledgeSearchQuery.trim()) {
+            fallback = searchKnowledgeBaseArticles(
+              fallback,
+              knowledgeSearchQuery,
+              departmentFilter,
+            ).map((item) => item.article);
+          }
+          const slice = computeClientPaginationSlice(
+            fallback,
+            guidePage,
+            guideLimit,
+          );
+          return {
+            items: slice.paginatedItems,
+            total: slice.total,
+            page: slice.page,
+            limit: slice.limit,
+            totalPages: slice.totalPages,
+            hasMore: slice.page < slice.totalPages,
+            departmentCounts: {
+              total: KNOWLEDGE_BASE_ARTICLES.length,
+              technicalSupport: KNOWLEDGE_BASE_ARTICLES.filter(
+                (a) => a.department === "TECHNICAL_SUPPORT",
+              ).length,
+              general: KNOWLEDGE_BASE_ARTICLES.filter(
+                (a) => a.department === "GENERAL",
+              ).length,
+            },
+          };
+        }
+      },
+      placeholderData: (prev) => prev,
+      staleTime: 60 * 1000,
+    });
+
+  const filteredArticles = paginatedServerKb?.items ?? [];
+  const paginatedArticles = filteredArticles;
+  const guideTotal = paginatedServerKb?.total ?? filteredArticles.length;
+  const guideTotalPages =
+    paginatedServerKb?.totalPages ?? Math.max(1, Math.ceil(guideTotal / guideLimit));
+  const totalGuidesCount =
+    paginatedServerKb?.departmentCounts?.total ?? KNOWLEDGE_BASE_ARTICLES.length;
+  const techCount =
+    paginatedServerKb?.departmentCounts?.technicalSupport ??
+    KNOWLEDGE_BASE_ARTICLES.filter((a) => a.department === "TECHNICAL_SUPPORT")
+      .length;
+  const generalCount =
+    paginatedServerKb?.departmentCounts?.general ??
+    KNOWLEDGE_BASE_ARTICLES.filter((a) => a.department === "GENERAL").length;
 
   const handleCopySteps = async (article: KnowledgeArticle) => {
     const stepsText =
@@ -132,16 +175,6 @@ export function PortalKnowledgeBase() {
       // Local optimistic feedback preserved in store
     }
   };
-
-  const techCount = useMemo(
-    () =>
-      allArticles.filter((a) => a.department === "TECHNICAL_SUPPORT").length,
-    [allArticles],
-  );
-  const generalCount = useMemo(
-    () => allArticles.filter((a) => a.department === "GENERAL").length,
-    [allArticles],
-  );
 
   return (
     <div className="space-y-6">
@@ -198,7 +231,7 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              All guides ({KNOWLEDGE_BASE_ARTICLES.length})
+              All guides ({totalGuidesCount})
             </button>
             <button
               type="button"
@@ -425,8 +458,12 @@ export function PortalKnowledgeBase() {
             total={guideTotal}
             totalPages={guideTotalPages}
             itemLabel="guides"
+            isFetching={isFetching}
             onPageChange={setGuidePage}
-            onLimitChange={setGuideLimit}
+            onLimitChange={(nextLimit) => {
+              setGuideLimit(nextLimit);
+              setGuidePage(1);
+            }}
             testId="portal-kb-pagination-bar"
           />
         </div>
