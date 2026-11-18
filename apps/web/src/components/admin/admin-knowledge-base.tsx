@@ -437,8 +437,9 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
           </Button>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {paginatedArticles.map((art) => {
+        <div className="space-y-4">
+          <div className="space-y-3">
+            {paginatedArticles.map((art) => {
             const status = art.status || "PUBLISHED";
             return (
               <div
@@ -592,6 +593,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
               </div>
             );
           })}
+          </div>
 
           <PaginationBar
             page={kbPage}

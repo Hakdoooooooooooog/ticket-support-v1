@@ -219,29 +219,31 @@ export default function NotificationsPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              <AnimatePresence initial={false}>
-                {paginatedNotifications.map((notif) => (
-                  <motion.div
-                    key={notif.id}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{
-                      opacity: 0,
-                      height: 0,
-                      marginBottom: 0,
-                      overflow: "hidden",
-                    }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    <NotificationItem
-                      notification={notif}
-                      onMarkRead={(id) => markReadMutation.mutate(id)}
-                      onOpenTicket={handleOpenTicket}
-                    />
-                  </motion.div>
-                ))}
-              </AnimatePresence>
+            <div className="space-y-4">
+              <div className="space-y-3">
+                <AnimatePresence initial={false}>
+                  {paginatedNotifications.map((notif) => (
+                    <motion.div
+                      key={notif.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{
+                        opacity: 0,
+                        height: 0,
+                        marginBottom: 0,
+                        overflow: "hidden",
+                      }}
+                      transition={{ duration: 0.18 }}
+                    >
+                      <NotificationItem
+                        notification={notif}
+                        onMarkRead={(id) => markReadMutation.mutate(id)}
+                        onOpenTicket={handleOpenTicket}
+                      />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
 
               <PaginationBar
                 page={notifPage}

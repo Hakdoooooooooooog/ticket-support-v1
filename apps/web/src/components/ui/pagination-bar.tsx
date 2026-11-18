@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -57,18 +58,59 @@ export function PaginationBar({
   testId = 'pagination-bar',
   className = '',
 }: PaginationBarProps) {
+  const safeTotalPages = Math.max(1, totalPages);
+  const safePage = Math.min(Math.max(1, page), safeTotalPages);
+  const navRef = useRef<HTMLElement | null>(null);
+  const pendingScrollRef = useRef(false);
+
+  useEffect(() => {
+    if (!pendingScrollRef.current || isFetching) {
+      return;
+    }
+
+    pendingScrollRef.current = false;
+    const navEl = navRef.current;
+    if (!navEl || typeof window === 'undefined') {
+      return;
+    }
+
+    const scrollTarget =
+      (navEl.previousElementSibling as HTMLElement | null) ??
+      navEl.parentElement ??
+      navEl;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const rect = scrollTarget.getBoundingClientRect();
+      const targetTop = Math.max(0, rect.top + window.scrollY - 88);
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [safePage, limit, isFetching]);
+
   if (total === 0) {
     return null;
   }
 
-  const safeTotalPages = Math.max(1, totalPages);
-  const safePage = Math.min(Math.max(1, page), safeTotalPages);
   const startIndex = (safePage - 1) * limit + 1;
   const endIndex = Math.min(safePage * limit, total);
   const visiblePages = buildVisiblePageNumbers(safePage, safeTotalPages);
 
+  const handlePageSelect = (nextPage: number) => {
+    if (nextPage === safePage) return;
+    pendingScrollRef.current = true;
+    onPageChange(nextPage);
+  };
+
+  const handleLimitSelect = (nextLimit: number) => {
+    if (nextLimit === limit || !onLimitChange) return;
+    pendingScrollRef.current = true;
+    onLimitChange(nextLimit);
+  };
+
   return (
     <nav
+      ref={navRef}
       aria-label={`${itemLabel} pagination`}
       data-testid={testId}
       className={`flex flex-col md:flex-row md:items-center justify-between gap-2.5 rounded-xl border border-spruce-200/90 dark:border-spruce-800 bg-white/85 dark:bg-spruce-900/50 px-3.5 py-2.5 shadow-2xs text-xs text-spruce-600 dark:text-spruce-300 ${className}`.trim()}
@@ -84,7 +126,7 @@ export function PaginationBar({
             <button
               type="button"
               disabled={safePage <= 1}
-              onClick={() => onPageChange(1)}
+              onClick={() => handlePageSelect(1)}
               aria-label="First page"
               title="First page"
               data-testid={`${testId}-first`}
@@ -97,7 +139,7 @@ export function PaginationBar({
           <button
             type="button"
             disabled={safePage <= 1}
-            onClick={() => onPageChange(safePage - 1)}
+            onClick={() => handlePageSelect(safePage - 1)}
             aria-label="Previous page"
             data-testid="pagination-prev"
             className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium text-spruce-700 dark:text-spruce-200 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
@@ -118,7 +160,7 @@ export function PaginationBar({
               <button
                 key={entry}
                 type="button"
-                onClick={() => onPageChange(entry)}
+                onClick={() => handlePageSelect(entry)}
                 aria-label={`Page ${entry}`}
                 aria-current={entry === safePage ? 'page' : undefined}
                 className={`inline-flex items-center justify-center h-6 min-w-6 px-1.5 rounded-md text-[11px] tabular-nums transition-all cursor-pointer ${
@@ -135,7 +177,7 @@ export function PaginationBar({
           <button
             type="button"
             disabled={safePage >= safeTotalPages}
-            onClick={() => onPageChange(safePage + 1)}
+            onClick={() => handlePageSelect(safePage + 1)}
             aria-label="Next page"
             data-testid="pagination-next"
             className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium text-spruce-700 dark:text-spruce-200 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
@@ -148,7 +190,7 @@ export function PaginationBar({
             <button
               type="button"
               disabled={safePage >= safeTotalPages}
-              onClick={() => onPageChange(safeTotalPages)}
+              onClick={() => handlePageSelect(safeTotalPages)}
               aria-label="Last page"
               title="Last page"
               data-testid={`${testId}-last`}
@@ -177,9 +219,7 @@ export function PaginationBar({
                     type="button"
                     aria-pressed={active}
                     data-testid={`${testId}-size-${opt}`}
-                    onClick={() => {
-                      if (!active) onLimitChange(opt);
-                    }}
+                    onClick={() => handleLimitSelect(opt)}
                     className={`h-6 min-w-7 px-2 rounded-md text-[11px] tabular-nums transition-all cursor-pointer ${
                       active
                         ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white font-bold shadow-2xs ring-1 ring-spruce-200/90 dark:ring-spruce-700'

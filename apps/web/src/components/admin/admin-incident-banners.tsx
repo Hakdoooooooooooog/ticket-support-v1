@@ -413,8 +413,9 @@ export function AdminIncidentBanners() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {banners.map((banner) => {
+        <div className="space-y-4">
+          <div className="space-y-3">
+            {banners.map((banner) => {
             const isCritical = banner.severity === "CRITICAL";
             const isWarning = banner.severity === "WARNING";
 
@@ -547,6 +548,7 @@ export function AdminIncidentBanners() {
               </div>
             );
           })}
+          </div>
 
           <PaginationBar
             page={bannerPage}

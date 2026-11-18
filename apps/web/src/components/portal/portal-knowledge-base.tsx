@@ -280,7 +280,8 @@ export function PortalKnowledgeBase() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {paginatedArticles.map((article) => {
+          <div className="space-y-4">
+            {paginatedArticles.map((article) => {
             const isExpanded = Boolean(expandedArticleIds[article.id]);
             const feedback = feedbackGiven[article.id];
 
@@ -451,6 +452,7 @@ export function PortalKnowledgeBase() {
               </div>
             );
           })}
+          </div>
 
           <PaginationBar
             page={guidePage}
