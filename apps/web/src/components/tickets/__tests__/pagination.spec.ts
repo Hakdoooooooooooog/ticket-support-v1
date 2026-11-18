@@ -1,10 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { buildVisiblePageNumbers } from '../ticket-pagination-bar';
 import {
   COLLECTION_PAGE_SIZE_OPTIONS,
   DEFAULT_COLLECTION_PAGE_SIZE,
   computeClientPaginationSlice,
 } from '../../../hooks/use-client-pagination';
+import { usePaginationPrefsStore } from '../../../store/pagination-prefs.store';
 
 describe('pagination controls & slicing', () => {
   it('returns sequential page numbers when totalPages <= 7', () => {
@@ -43,5 +44,28 @@ describe('pagination controls & slicing', () => {
     expect(clamped.page).toBe(1);
     expect(clamped.totalPages).toBe(1);
     expect(clamped.paginatedItems).toEqual(['item-1', 'item-2', 'item-3']);
+  });
+
+  describe('per-tab pagination preferences persistence store', () => {
+    beforeEach(() => {
+      usePaginationPrefsStore.getState().resetAllPrefs();
+    });
+
+    it('persists separate preferred row limits per tab scope without cross-overwriting', () => {
+      const store = usePaginationPrefsStore.getState();
+      store.setPreferredLimit('admin:kb', 10);
+      store.setPreferredLimit('admin:tickets:ALL_TICKETS', 25);
+      store.setPreferredLimit('portal:kb', 50);
+
+      const next = usePaginationPrefsStore.getState().limits;
+      expect(next['admin:kb']).toBe(10);
+      expect(next['admin:tickets:ALL_TICKETS']).toBe(25);
+      expect(next['portal:kb']).toBe(50);
+
+      // Ignore invalid values
+      store.setPreferredLimit('admin:kb', 0);
+      store.setPreferredLimit('', 25);
+      expect(usePaginationPrefsStore.getState().limits['admin:kb']).toBe(10);
+    });
   });
 });
