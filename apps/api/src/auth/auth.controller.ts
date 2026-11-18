@@ -4,6 +4,7 @@ import {
   Get,
   Delete,
   Param,
+  Query,
   Body,
   Req,
   Res,
@@ -14,7 +15,7 @@ import {
   UseInterceptors,
   ForbiddenException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
@@ -389,6 +390,23 @@ export class AuthController {
     return this.authService.findAgents();
   }
 
+  @Get('agents/paginated')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'AGENT')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List paginated IT Support Agents and Administrators' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiResponse({ status: 200, description: 'Paginated IT personnel list' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  getAgentsPaginated(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.authService.findAgentsPaginated({ page, limit });
+  }
+
   @Get('invites/verify/:code')
   @Throttle({ auth_invite: { limit: 15, ttl: 60000 } })
   @ApiOperation({ summary: 'Verify validity of a staff invitation code' })
@@ -445,6 +463,23 @@ export class AuthController {
   @ApiResponse({ status: 403, description: 'Forbidden' })
   listInvites(@Req() req: AuthenticatedRequest) {
     return this.authService.listInvites(req.user);
+  }
+
+  @Get('admin/invites/paginated')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List paginated staff invitations (Admin only)' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiResponse({ status: 200, description: 'Paginated invitations list' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  listInvitesPaginated(
+    @Req() req: AuthenticatedRequest,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.authService.listInvitesPaginated(req.user, { page, limit });
   }
 
   @Delete('admin/invites/:id')

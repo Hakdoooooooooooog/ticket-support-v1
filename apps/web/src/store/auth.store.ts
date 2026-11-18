@@ -12,6 +12,7 @@ import {
   sanitizeAuthUser,
 } from '@lib/helpers';
 import { resetAllClientState } from '@lib/session-cleanup';
+import { disconnectRealtimeSocket } from '@lib/socket';
 import {
   registerAuthTokenGetter,
   registerAuthSessionHandler,
@@ -23,14 +24,16 @@ export interface AuthState {
   isSessionVerified: boolean;
   isVerifyingSession: boolean;
   isSwitchingPersona: boolean;
+  isSigningOut: boolean;
 
   setSession: (session: AuthSession) => void;
-  clearSession: () => void;
+  clearSession: () => Promise<void>;
   setSwitchingPersona: (switching: boolean) => void;
   ensureSessionVerified: () => Promise<AuthUser | null>;
 }
 
 let inFlightVerification: Promise<AuthUser | null> | null = null;
+let inFlightLogout: Promise<void> | null = null;
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -40,6 +43,7 @@ export const useAuthStore = create<AuthState>()(
       isSessionVerified: false,
       isVerifyingSession: false,
       isSwitchingPersona: false,
+      isSigningOut: false,
 
       setSwitchingPersona: (switching: boolean) => {
         set({ isSwitchingPersona: switching });
@@ -60,23 +64,49 @@ export const useAuthStore = create<AuthState>()(
           accessToken: session.accessToken,
           isSessionVerified: true,
           isVerifyingSession: false,
+          isSigningOut: false,
         });
       },
 
-      clearSession: () => {
-        resetAllClientState();
-        void logoutPassportSession();
+      clearSession: async () => {
         set({
           user: null,
           accessToken: null,
           isSessionVerified: false,
           isVerifyingSession: false,
           isSwitchingPersona: false,
+          isSigningOut: true,
         });
+
+        if (inFlightLogout) {
+          return inFlightLogout;
+        }
+
+        inFlightLogout = (async () => {
+          disconnectRealtimeSocket();
+          resetAllClientState();
+
+          try {
+            await logoutPassportSession();
+          } finally {
+            set({ isSigningOut: false });
+            inFlightLogout = null;
+          }
+        })();
+
+        return inFlightLogout;
       },
 
       ensureSessionVerified: async () => {
+        if (inFlightLogout) {
+          await inFlightLogout;
+          return null;
+        }
+
         const state = get();
+        if (state.isSigningOut) {
+          return null;
+        }
 
         // Already verified in this session with an in-memory access token -> 0ms return
         if (state.isSessionVerified && state.user && state.accessToken) {
@@ -93,9 +123,16 @@ export const useAuthStore = create<AuthState>()(
 
         inFlightVerification = (async () => {
           try {
+            if (inFlightLogout || get().isSigningOut) {
+              return null;
+            }
+
             // 1. If an in-memory access token exists, verify it with /auth/me
             if (token) {
               const verifiedUser = await verifyPassportSession(token);
+              if (inFlightLogout || get().isSigningOut) {
+                return null;
+              }
               if (verifiedUser) {
                 const sanitized = sanitizeAuthUser(verifiedUser)!;
                 set({
@@ -108,8 +145,15 @@ export const useAuthStore = create<AuthState>()(
               }
             }
 
+            if (inFlightLogout || get().isSigningOut) {
+              return null;
+            }
+
             // 2. Access token is absent or expired: attempt silent refresh via httpOnly rt cookie
             const refreshed = await refreshPassportSession();
+            if (inFlightLogout || get().isSigningOut) {
+              return null;
+            }
             if (refreshed) {
               const sanitized = sanitizeAuthUser(refreshed.user)!;
               set({
@@ -182,6 +226,9 @@ registerAuthTokenGetter(() => {
 // Register session refresh handler to update store automatically when axios interceptor rotates tokens
 registerAuthSessionHandler(
   (session) => {
+    if (useAuthStore.getState().isSigningOut || inFlightLogout) {
+      return;
+    }
     if (session.user) {
       useAuthStore.getState().setSession({
         accessToken: session.accessToken,
@@ -192,6 +239,6 @@ registerAuthSessionHandler(
     }
   },
   () => {
-    useAuthStore.getState().clearSession();
+    void useAuthStore.getState().clearSession();
   },
 );

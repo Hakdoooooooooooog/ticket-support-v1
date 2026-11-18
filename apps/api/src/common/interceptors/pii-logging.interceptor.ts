@@ -253,11 +253,22 @@ export class PiiRedactingLoggingInterceptor implements NestInterceptor {
       query?: unknown;
       headers?: Record<string, string | string[] | undefined>;
     }>();
-    const res = http.getResponse<{ statusCode?: number }>();
+    const res = http.getResponse<{
+      statusCode?: number;
+      setHeader?: (name: string, value: string) => void;
+    }>();
 
     const method = req.method || 'UNKNOWN';
     const rawUrl = req.originalUrl || req.url || '/';
     const safeUrl = scrubInlinePii(rawUrl);
+
+    const incomingReqId =
+      typeof req.headers?.['x-request-id'] === 'string'
+        ? req.headers['x-request-id'].trim().slice(0, 64)
+        : undefined;
+    if (incomingReqId && typeof res.setHeader === 'function') {
+      res.setHeader('X-Request-Id', incomingReqId);
+    }
 
     const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase());
     let safeBody: string | undefined;
@@ -276,6 +287,7 @@ export class PiiRedactingLoggingInterceptor implements NestInterceptor {
         const safeResponsePreview = this.summarizeResponse(responseData);
 
         const parts = [`${method} ${safeUrl} ${statusCode} - ${duration}ms`];
+        if (incomingReqId) parts.push(`reqId=${incomingReqId}`);
         if (safeBody) parts.push(`req=${safeBody}`);
         if (safeResponsePreview) parts.push(`res=${safeResponsePreview}`);
 
@@ -292,6 +304,7 @@ export class PiiRedactingLoggingInterceptor implements NestInterceptor {
         const safeErrMsg = scrubInlinePii(String(errMsg));
 
         const parts = [`${method} ${safeUrl} ${statusCode} - ${duration}ms`];
+        if (incomingReqId) parts.push(`reqId=${incomingReqId}`);
         if (safeBody) parts.push(`req=${safeBody}`);
         parts.push(`err="${safeErrMsg}"`);
         this.logger.warn(parts.join(' | '));

@@ -89,6 +89,10 @@ function AuthContainer() {
   );
 
   useEffect(() => {
+    if (useAuthStore.getState().isSigningOut) {
+      return;
+    }
+
     if (isSessionVerified && storedUser) {
       redirectByUserRole(storedUser);
       return;

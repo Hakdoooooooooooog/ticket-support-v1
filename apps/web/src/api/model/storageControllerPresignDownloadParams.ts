@@ -7,5 +7,5 @@
  */
 
 export type StorageControllerPresignDownloadParams = {
-key: string;
+  key: string;
 };

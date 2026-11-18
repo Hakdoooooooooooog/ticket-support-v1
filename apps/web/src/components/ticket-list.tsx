@@ -23,6 +23,9 @@ import { TicketCard } from "./tickets/ticket-card";
 import { TicketLightbox } from "./tickets/ticket-lightbox";
 import { TicketDetailDrawer } from "./tickets/ticket-detail-drawer";
 import { TicketListSkeleton } from "./tickets/ticket-row-skeleton";
+import { TicketPaginationBar } from "./tickets/ticket-pagination-bar";
+import { usePaginatedTickets } from "@hooks/use-paginated-tickets";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { useState, useEffect, useMemo, ChangeEvent, type SubmitEvent } from "react";
 import { Search, RefreshCw, X } from "lucide-react";
 import { useDebounce } from "@hooks/use-debounce";
@@ -69,6 +72,8 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   const [activeDrawerTicketId, setActiveDrawerTicketId] = useState<string | null>(null);
   const [localSearch, setLocalSearch] = useState(portalSearchQuery);
   const debouncedSearch = useDebounce(localSearch, 300);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = usePreferredPageSize("portal:tickets", 10, [10, 25, 50]);
 
   useEffect(() => {
     setLocalSearch(portalSearchQuery);
@@ -77,6 +82,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   useEffect(() => {
     if (debouncedSearch !== portalSearchQuery) {
       setPortalSearchQuery(debouncedSearch);
+      setPage(1);
     }
   }, [debouncedSearch, setPortalSearchQuery, portalSearchQuery]);
   const [amendingTicketId, setAmendingTicketId] = useState<string | null>(null);
@@ -122,11 +128,32 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     ensureTicketAttachmentsLoaded,
   ]);
 
+  const paginatedQuery = usePaginatedTickets({
+    enabled: Boolean(user?.id),
+    search: portalSearchQuery,
+    page,
+    limit,
+  });
+
   const tickets = data || (hasLoadedTickets ? storedTickets : []);
-  const showInitialSkeleton = isLoading && !hasLoadedTickets;
+  const showInitialSkeleton = (isLoading && !hasLoadedTickets) || (paginatedQuery.isLoading && !hasLoadedTickets);
   const filteredTickets = useMemo(() => {
     return filterTickets(tickets, "ALL", "ALL", portalSearchQuery);
   }, [tickets, portalSearchQuery]);
+
+  const useServerPage = !paginatedQuery.isError && (paginatedQuery.total > 0 || !hasLoadedTickets);
+  const visiblePageTickets = useMemo(() => {
+    if (useServerPage) {
+      return paginatedQuery.items;
+    }
+    const start = (page - 1) * limit;
+    return filteredTickets.slice(start, start + limit);
+  }, [useServerPage, paginatedQuery.items, filteredTickets, page, limit]);
+
+  const totalCount = useServerPage ? paginatedQuery.total : filteredTickets.length;
+  const totalPages = useServerPage
+    ? paginatedQuery.totalPages
+    : Math.max(1, Math.ceil(filteredTickets.length / limit));
 
   const allExpanded =
     filteredTickets.length > 0 &&
@@ -324,13 +351,16 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            title={isFetching ? "Refreshing tickets..." : "Refresh tickets"}
+            onClick={() => {
+              void refetch();
+              void paginatedQuery.refetch();
+            }}
+            disabled={isFetching || paginatedQuery.isFetching}
+            title={isFetching || paginatedQuery.isFetching ? "Refreshing tickets..." : "Refresh tickets"}
             aria-label="Refresh tickets"
             className="h-8 w-8 p-0 shrink-0 text-spruce-700 dark:text-spruce-300"
           >
-            <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
+            <RefreshCw className={`size-3.5 ${isFetching || paginatedQuery.isFetching ? "animate-spin" : ""}`} />
           </Button>
         </div>
       </div>
@@ -368,7 +398,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         </div>
       )}
 
-      {!isLoading && filteredTickets.length === 0 && (
+      {!showInitialSkeleton && visiblePageTickets.length === 0 && (
         <div className="text-center py-12 border border-dashed rounded-xl bg-spruce-50/50 dark:bg-spruce-900/20 border-spruce-300 dark:border-spruce-800">
           <p className="text-sm text-spruce-600 dark:text-spruce-400">
             {portalSearchQuery
@@ -378,8 +408,21 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         </div>
       )}
 
+      <TicketPaginationBar
+        page={page}
+        limit={limit}
+        total={totalCount}
+        totalPages={totalPages}
+        isFetching={paginatedQuery.isFetching && paginatedQuery.isPlaceholderData}
+        onPageChange={(nextPage) => setPage(nextPage)}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit);
+          setPage(1);
+        }}
+      />
+
       <div className="space-y-3">
-        {filteredTickets.map((ticket) => {
+        {visiblePageTickets.map((ticket) => {
           const isExpanded = Boolean(expandedTicketIds[ticket.id]);
           const unread = isTicketUnread(ticket.id, ticket.updatedAt);
           const isViewed = !unread;

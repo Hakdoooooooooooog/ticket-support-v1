@@ -116,6 +116,7 @@ export type AuditControllerFindAllInfiniteQueryResult = NonNullable<Awaited<Retu
 export type AuditControllerFindAllInfiniteQueryError = void
 
 
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof auditControllerFindAll>>, AuditControllerFindAllParams['page']>, TError = void>(
  params: undefined |  AuditControllerFindAllParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData, QueryKey, AuditControllerFindAllParams['page']>> & Pick<
         DefinedInitialDataOptions<
@@ -126,6 +127,7 @@ export function useAuditControllerFindAllInfinite<TData = InfiniteData<Awaited<R
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof auditControllerFindAll>>, AuditControllerFindAllParams['page']>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData, QueryKey, AuditControllerFindAllParams['page']>> & Pick<
         UndefinedInitialDataOptions<
@@ -136,14 +138,12 @@ export function useAuditControllerFindAllInfinite<TData = InfiniteData<Awaited<R
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof auditControllerFindAll>>, AuditControllerFindAllParams['page']>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData, QueryKey, AuditControllerFindAllParams['page']>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
-
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof auditControllerFindAll>>, AuditControllerFindAllParams['page']>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData, QueryKey, AuditControllerFindAllParams['page']>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -156,9 +156,7 @@ export function useAuditControllerFindAllInfinite<TData = InfiniteData<Awaited<R
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
+/** @summary List and filter audit trail logs (Admin only) */
 export const prefetchAuditControllerFindAllInfiniteQuery = async <TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  queryClient: QueryClient, params?: AuditControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData, QueryKey, AuditControllerFindAllParams['page']>>, request?: SecondParameter<typeof customInstance>}
 
@@ -183,9 +181,7 @@ export const invalidateAuditControllerFindAllInfinite = async (
   return queryClient;
 }
 
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
+/** @summary List and filter audit trail logs (Admin only) */
 export const useSetAuditControllerFindAllInfiniteQueryData = () => {
   const queryClient = useQueryClient();
   return (params: AuditControllerFindAllParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof auditControllerFindAll>>, AuditControllerFindAllParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof auditControllerFindAll>>, AuditControllerFindAllParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof auditControllerFindAll>>, AuditControllerFindAllParams['page']> | undefined), $exactMatch: boolean = true) => {
@@ -193,9 +189,7 @@ export const useSetAuditControllerFindAllInfiniteQueryData = () => {
   };
 }
 
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
+/** @summary List and filter audit trail logs (Admin only) */
 export const useGetAuditControllerFindAllInfiniteQueryData = () => {
   const queryClient = useQueryClient();
   return (params?: AuditControllerFindAllParams,) =>
@@ -225,6 +219,7 @@ export type AuditControllerFindAllQueryResult = NonNullable<Awaited<ReturnType<t
 export type AuditControllerFindAllQueryError = void
 
 
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAll<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params: undefined |  AuditControllerFindAllParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -235,6 +230,7 @@ export function useAuditControllerFindAll<TData = Awaited<ReturnType<typeof audi
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAll<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -245,14 +241,12 @@ export function useAuditControllerFindAll<TData = Awaited<ReturnType<typeof audi
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAll<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
-
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAll<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -265,9 +259,7 @@ export function useAuditControllerFindAll<TData = Awaited<ReturnType<typeof audi
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
+/** @summary List and filter audit trail logs (Admin only) */
 export const prefetchAuditControllerFindAllQuery = async <TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  queryClient: QueryClient, params?: AuditControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -292,9 +284,7 @@ export const invalidateAuditControllerFindAll = async (
   return queryClient;
 }
 
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
+/** @summary List and filter audit trail logs (Admin only) */
 export const useSetAuditControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (params: AuditControllerFindAllParams | undefined,updater: Awaited<ReturnType<typeof auditControllerFindAll>> | undefined | ((old: Awaited<ReturnType<typeof auditControllerFindAll>> | undefined) => Awaited<ReturnType<typeof auditControllerFindAll>> | undefined), $exactMatch: boolean = true) => {
@@ -302,9 +292,7 @@ export const useSetAuditControllerFindAllQueryData = () => {
   };
 }
 
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
+/** @summary List and filter audit trail logs (Admin only) */
 export const useGetAuditControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (params?: AuditControllerFindAllParams,) =>
@@ -334,22 +322,22 @@ export type AuditControllerFindAllSuspenseQueryResult = NonNullable<Awaited<Retu
 export type AuditControllerFindAllSuspenseQueryError = void
 
 
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllSuspense<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params: undefined |  AuditControllerFindAllParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllSuspense<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllSuspense<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List and filter audit trail logs (Admin only)
- */
-
+/** @summary List and filter audit trail logs (Admin only) */
 export function useAuditControllerFindAllSuspense<TData = Awaited<ReturnType<typeof auditControllerFindAll>>, TError = void>(
  params?: AuditControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -414,6 +402,7 @@ export type AuditControllerGetSettingsQueryResult = NonNullable<Awaited<ReturnTy
 export type AuditControllerGetSettingsQueryError = void
 
 
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettings<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -424,6 +413,7 @@ export function useAuditControllerGetSettings<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettings<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -434,14 +424,12 @@ export function useAuditControllerGetSettings<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettings<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get audit retention policy configuration (Admin only)
- */
-
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettings<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -454,9 +442,7 @@ export function useAuditControllerGetSettings<TData = Awaited<ReturnType<typeof 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get audit retention policy configuration (Admin only)
- */
+/** @summary Get audit retention policy configuration (Admin only) */
 export const prefetchAuditControllerGetSettingsQuery = async <TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -481,9 +467,7 @@ export const invalidateAuditControllerGetSettings = async (
   return queryClient;
 }
 
-/**
- * @summary Get audit retention policy configuration (Admin only)
- */
+/** @summary Get audit retention policy configuration (Admin only) */
 export const useSetAuditControllerGetSettingsQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof auditControllerGetSettings>> | undefined | ((old: Awaited<ReturnType<typeof auditControllerGetSettings>> | undefined) => Awaited<ReturnType<typeof auditControllerGetSettings>> | undefined), $exactMatch: boolean = true) => {
@@ -491,9 +475,7 @@ export const useSetAuditControllerGetSettingsQueryData = () => {
   };
 }
 
-/**
- * @summary Get audit retention policy configuration (Admin only)
- */
+/** @summary Get audit retention policy configuration (Admin only) */
 export const useGetAuditControllerGetSettingsQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -523,22 +505,22 @@ export type AuditControllerGetSettingsSuspenseQueryResult = NonNullable<Awaited<
 export type AuditControllerGetSettingsSuspenseQueryError = void
 
 
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettingsSuspense<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettingsSuspense<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettingsSuspense<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get audit retention policy configuration (Admin only)
- */
-
+/** @summary Get audit retention policy configuration (Admin only) */
 export function useAuditControllerGetSettingsSuspense<TData = Awaited<ReturnType<typeof auditControllerGetSettings>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof auditControllerGetSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -610,9 +592,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuditControllerUpdateSettingsMutationError = void
     export type AuditControllerUpdateSettingsMutationVariables = {data: UpdateAuditSettingsDto}
 
-    /**
- * @summary Update audit retention policy configuration (Admin only)
- */
+    /** @summary Update audit retention policy configuration (Admin only) */
 export const useAuditControllerUpdateSettings = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof auditControllerUpdateSettings>>, TError,AuditControllerUpdateSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

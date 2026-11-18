@@ -353,7 +353,7 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
         data: { currentPassword: deletePassword },
       });
       toast.success(res.message || 'Your account has been anonymized.');
-      useAuthStore.getState().clearSession();
+      await useAuthStore.getState().clearSession();
       router.replace('/');
     } catch (err: any) {
       const msg =

@@ -6,11 +6,12 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   UseGuards,
   Request,
   ForbiddenException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CannedResponsesService } from './canned-responses.service.js';
 import {
@@ -29,6 +30,26 @@ export class CannedResponsesController {
   @ApiOperation({ summary: 'List all organization canned responses and quick reply templates' })
   async findAll() {
     return this.cannedResponsesService.findAll();
+  }
+
+  @Get('paginated')
+  @ApiOperation({ summary: 'List paginated canned responses with category and keyword filters' })
+  @ApiQuery({ name: 'category', required: false, type: String })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async findPaginated(
+    @Query('category') category?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.cannedResponsesService.findPaginated({
+      category,
+      search,
+      page,
+      limit,
+    });
   }
 
   @Post()

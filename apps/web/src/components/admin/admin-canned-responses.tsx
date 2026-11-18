@@ -6,7 +6,7 @@ import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Badge } from "@ui/badge";
 import {
-  cannedResponsesControllerFindAll,
+  cannedResponsesControllerFindPaginated,
   cannedResponsesControllerCreate,
   cannedResponsesControllerUpdate,
   cannedResponsesControllerDelete,
@@ -18,6 +18,13 @@ import {
 } from "@lib/helpers";
 import { useState, useMemo } from "react";
 import { useDebounce } from "@hooks/use-debounce";
+import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
+  DEFAULT_COLLECTION_PAGE_SIZE,
+  computeClientPaginationSlice,
+} from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
+import { PaginationBar } from "@ui/pagination-bar";
 import { useAuthStore } from "@store/auth.store";
 import { toast } from "@store/toast.store";
 import { CannedResponseModal } from "./canned-response-modal";
@@ -45,6 +52,12 @@ export function AdminCannedResponses({
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const [templatePage, setTemplatePage] = useState<number>(1);
+  const [templateLimit, setTemplateLimit] = usePreferredPageSize(
+    "admin:canned",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
 
   // Modal & Edit State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -54,23 +67,77 @@ export function AdminCannedResponses({
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const {
-    data: templates = CANNED_RESPONSES,
+    data: paginatedTemplatesRes,
     isLoading,
     refetch,
     isFetching,
-  } = useQuery<CannedResponseTemplate[]>({
-    queryKey: ["canned-responses"],
+  } = useQuery<{
+    items: CannedResponseTemplate[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    categories: string[];
+  }>({
+    queryKey: [
+      "canned-responses",
+      "paginated",
+      activeCategory,
+      debouncedSearchQuery,
+      templatePage,
+      templateLimit,
+    ],
     queryFn: async ({ signal }) => {
       try {
-        const res = (await cannedResponsesControllerFindAll({ signal }, signal)) as any;
+        const res = (await cannedResponsesControllerFindPaginated(
+          {
+            category: activeCategory !== "ALL" ? activeCategory : undefined,
+            search: debouncedSearchQuery.trim() || undefined,
+            page: templatePage,
+            limit: templateLimit,
+          },
+          { signal },
+          signal,
+        )) as any;
         return res;
       } catch (err: any) {
         if (err?.code === "ERR_CANCELED" || signal.aborted) {
           throw err;
         }
-        return CANNED_RESPONSES;
+        const filtered = CANNED_RESPONSES.filter((t) => {
+          const matchesCategory =
+            activeCategory === "ALL" || t.category === activeCategory;
+          const matchesSearch =
+            !debouncedSearchQuery.trim() ||
+            t.label
+              .toLowerCase()
+              .includes(debouncedSearchQuery.toLowerCase()) ||
+            t.content
+              .toLowerCase()
+              .includes(debouncedSearchQuery.toLowerCase()) ||
+            t.category
+              .toLowerCase()
+              .includes(debouncedSearchQuery.toLowerCase());
+          return matchesCategory && matchesSearch;
+        });
+        const slice = computeClientPaginationSlice(
+          filtered,
+          templatePage,
+          templateLimit,
+        );
+        return {
+          items: slice.paginatedItems,
+          total: slice.total,
+          page: slice.page,
+          limit: slice.limit,
+          totalPages: slice.totalPages,
+          categories: Array.from(
+            new Set(CANNED_RESPONSES.map((t) => t.category)),
+          ),
+        };
       }
     },
+    placeholderData: (prev) => prev,
   });
 
   const createMutation = useMutation({
@@ -176,24 +243,26 @@ export function AdminCannedResponses({
 
   // Categories list
   const categories = useMemo(() => {
+    const serverCategories = paginatedTemplatesRes?.categories ?? [];
+    if (serverCategories.length > 0) {
+      return ["ALL", ...serverCategories];
+    }
     const set = new Set<string>();
-    templates.forEach((t) => set.add(t.category));
+    (paginatedTemplatesRes?.items ?? []).forEach((t) => set.add(t.category));
     return ["ALL", ...Array.from(set)];
-  }, [templates]);
+  }, [paginatedTemplatesRes]);
 
-  // Filtered templates
-  const filteredTemplates = useMemo(() => {
-    return templates.filter((t) => {
-      const matchesCategory =
-        activeCategory === "ALL" || t.category === activeCategory;
-      const matchesSearch =
-        !debouncedSearchQuery.trim() ||
-        t.label.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-        t.content.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
-        t.category.toLowerCase().includes(debouncedSearchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
-    });
-  }, [templates, activeCategory, debouncedSearchQuery]);
+  const paginatedTemplates = paginatedTemplatesRes?.items ?? [];
+  const filteredTemplates = paginatedTemplates;
+  const templateTotal = paginatedTemplatesRes?.total ?? paginatedTemplates.length;
+  const templateTotalPages =
+    paginatedTemplatesRes?.totalPages ??
+    Math.max(1, Math.ceil(templateTotal / templateLimit));
+  const resetTemplatePage = () => setTemplatePage(1);
+  const setTemplateLimitAndReset = (nextLimit: number) => {
+    setTemplateLimit(nextLimit);
+    setTemplatePage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -263,7 +332,10 @@ export function AdminCannedResponses({
               type="button"
               size="sm"
               variant={activeCategory === cat ? "default" : "outline"}
-              onClick={() => setActiveCategory(cat)}
+              onClick={() => {
+                setActiveCategory(cat);
+                resetTemplatePage();
+              }}
               className="text-xs h-8"
             >
               {cat}
@@ -275,7 +347,10 @@ export function AdminCannedResponses({
           data-search-input="true"
           placeholder="Search templates by keyword or variable..."
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            resetTemplatePage();
+          }}
           className="w-full sm:w-72 text-xs h-8"
         />
       </div>
@@ -291,8 +366,21 @@ export function AdminCannedResponses({
             No canned response templates found matching your filters.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredTemplates.map((template) => (
+          <div className="space-y-4">
+            <PaginationBar
+              page={templatePage}
+              limit={templateLimit}
+              total={templateTotal}
+              totalPages={templateTotalPages}
+              itemLabel="templates"
+              isFetching={isFetching}
+              onPageChange={setTemplatePage}
+              onLimitChange={setTemplateLimitAndReset}
+              testId="canned-responses-pagination-bar"
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {paginatedTemplates.map((template) => (
               <Card
                 key={template.id}
                 className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/50 shadow-xs flex flex-col justify-between hover:border-spruce-300 dark:hover:border-spruce-700 transition-colors"
@@ -395,6 +483,7 @@ export function AdminCannedResponses({
                 </CardContent>
               </Card>
             ))}
+            </div>
           </div>
         )}
       </div>

@@ -42,8 +42,20 @@ export interface TicketActorContext {
 export interface TicketQueryFilters {
   priority?: string;
   department?: string;
+  assignment?: string;
   search?: string;
   actor?: TicketActorContext;
+  page?: number;
+  limit?: number;
+}
+
+export interface PaginatedTicketsResponse {
+  items: TicketResponseDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
 }
 
 @Injectable()
@@ -150,10 +162,10 @@ export class TicketsService implements OnModuleInit {
     }
   }
 
-  async findAll(
+  private buildWhereClause(
     status?: string,
     filters?: TicketQueryFilters,
-  ): Promise<TicketResponseDto[]> {
+  ): Record<string, unknown> | undefined {
     const where: Record<string, unknown> = {};
 
     if (status && status !== 'ALL') {
@@ -166,6 +178,12 @@ export class TicketsService implements OnModuleInit {
 
     if (filters?.department && filters.department !== 'ALL') {
       where.department = filters.department;
+    }
+
+    if (filters?.assignment === 'UNASSIGNED') {
+      where.assigneeId = null;
+    } else if (filters?.assignment === 'ASSIGNED') {
+      where.assigneeId = { not: null };
     }
 
     if (filters?.actor?.role === 'CUSTOMER') {
@@ -193,15 +211,74 @@ export class TicketsService implements OnModuleInit {
       }
     }
 
-    const hasWhereConditions = Object.keys(where).length > 0;
+    return Object.keys(where).length > 0 ? where : undefined;
+  }
+
+  async findAll(
+    status?: string,
+    filters?: TicketQueryFilters,
+  ): Promise<TicketResponseDto[]> {
+    const where = this.buildWhereClause(status, filters);
+
+    const rawLimit = filters?.limit;
+    const rawPage = filters?.page;
+    const hasPagination =
+      typeof rawLimit === 'number' && !Number.isNaN(rawLimit) && rawLimit > 0;
+    const take = hasPagination ? Math.min(Math.floor(rawLimit), 100) : undefined;
+    const page =
+      typeof rawPage === 'number' && !Number.isNaN(rawPage) && rawPage >= 1
+        ? Math.floor(rawPage)
+        : 1;
+    const skip = take !== undefined ? (page - 1) * take : undefined;
 
     const records = await this.prisma.ticket.findMany({
-      where: hasWhereConditions ? (where as any) : undefined,
+      where: where as any,
       include: this.standardTicketInclude,
       orderBy: { createdAt: 'desc' },
+      ...(take !== undefined ? { take } : {}),
+      ...(skip !== undefined && skip > 0 ? { skip } : {}),
     });
 
     return records.map((record) => this.presentTicket(record, filters?.actor));
+  }
+
+  async findPaginated(
+    status?: string,
+    filters?: TicketQueryFilters,
+  ): Promise<PaginatedTicketsResponse> {
+    const where = this.buildWhereClause(status, filters);
+    const page =
+      typeof filters?.page === 'number' && !Number.isNaN(filters.page) && filters.page >= 1
+        ? Math.floor(filters.page)
+        : 1;
+    const limit =
+      typeof filters?.limit === 'number' && !Number.isNaN(filters.limit) && filters.limit >= 1
+        ? Math.min(Math.floor(filters.limit), 100)
+        : 25;
+    const skip = (page - 1) * limit;
+
+    const [records, total] = await Promise.all([
+      this.prisma.ticket.findMany({
+        where: where as any,
+        include: this.standardTicketInclude,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.ticket.count({
+        where: where as any,
+      }),
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    return {
+      items: records.map((record) => this.presentTicket(record, filters?.actor)),
+      total,
+      page,
+      limit,
+      totalPages,
+      hasMore: page * limit < total,
+    };
   }
 
   async findOne(id: string, actor?: TicketActorContext): Promise<TicketResponseDto> {

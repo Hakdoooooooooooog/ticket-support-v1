@@ -7,6 +7,7 @@
  */
 import {
   queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -15,7 +16,9 @@ import {
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   InvalidateOptions,
   MutationFunction,
   MutationFunctionContext,
@@ -23,6 +26,8 @@ import type {
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -32,6 +37,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CannedResponsesControllerFindPaginatedParams,
   CreateCannedResponseDto,
   UpdateCannedResponseDto
 } from '../../model';
@@ -105,6 +111,7 @@ export type CannedResponsesControllerFindAllQueryResult = NonNullable<Awaited<Re
 export type CannedResponsesControllerFindAllQueryError = unknown
 
 
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAll<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -115,6 +122,7 @@ export function useCannedResponsesControllerFindAll<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAll<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -125,14 +133,12 @@ export function useCannedResponsesControllerFindAll<TData = Awaited<ReturnType<t
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAll<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all organization canned responses and quick reply templates
- */
-
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAll<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -145,9 +151,7 @@ export function useCannedResponsesControllerFindAll<TData = Awaited<ReturnType<t
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List all organization canned responses and quick reply templates
- */
+/** @summary List all organization canned responses and quick reply templates */
 export const prefetchCannedResponsesControllerFindAllQuery = async <TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -172,9 +176,7 @@ export const invalidateCannedResponsesControllerFindAll = async (
   return queryClient;
 }
 
-/**
- * @summary List all organization canned responses and quick reply templates
- */
+/** @summary List all organization canned responses and quick reply templates */
 export const useSetCannedResponsesControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof cannedResponsesControllerFindAll>> | undefined | ((old: Awaited<ReturnType<typeof cannedResponsesControllerFindAll>> | undefined) => Awaited<ReturnType<typeof cannedResponsesControllerFindAll>> | undefined), $exactMatch: boolean = true) => {
@@ -182,9 +184,7 @@ export const useSetCannedResponsesControllerFindAllQueryData = () => {
   };
 }
 
-/**
- * @summary List all organization canned responses and quick reply templates
- */
+/** @summary List all organization canned responses and quick reply templates */
 export const useGetCannedResponsesControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -214,22 +214,22 @@ export type CannedResponsesControllerFindAllSuspenseQueryResult = NonNullable<Aw
 export type CannedResponsesControllerFindAllSuspenseQueryError = unknown
 
 
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAllSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAllSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAllSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all organization canned responses and quick reply templates
- */
-
+/** @summary List all organization canned responses and quick reply templates */
 export function useCannedResponsesControllerFindAllSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -306,9 +306,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CannedResponsesControllerCreateMutationError = unknown
     export type CannedResponsesControllerCreateMutationVariables = {data: CreateCannedResponseDto}
 
-    /**
- * @summary Create a new canned response template (Admin only)
- */
+    /** @summary Create a new canned response template (Admin only) */
 export const useCannedResponsesControllerCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cannedResponsesControllerCreate>>, TError,CannedResponsesControllerCreateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -321,6 +319,299 @@ export const useCannedResponsesControllerCreate = <TError = unknown,
       return useMutation(getCannedResponsesControllerCreateMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
     /**
+ * @summary List paginated canned responses with category and keyword filters
+ */
+export const cannedResponsesControllerFindPaginated = (
+    params?: CannedResponsesControllerFindPaginatedParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/canned-responses/paginated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCannedResponsesControllerFindPaginatedInfiniteQueryKey = (params?: CannedResponsesControllerFindPaginatedParams,) => {
+    return [
+    'infinite', `/canned-responses/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getCannedResponsesControllerFindPaginatedQueryKey = (params?: CannedResponsesControllerFindPaginatedParams,) => {
+    return [
+    `/canned-responses/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCannedResponsesControllerFindPaginatedInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']>, TError = unknown>(params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData, QueryKey, CannedResponsesControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCannedResponsesControllerFindPaginatedInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, QueryKey, CannedResponsesControllerFindPaginatedParams['page']> = ({ signal, pageParam }) => cannedResponsesControllerFindPaginated({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData, QueryKey, CannedResponsesControllerFindPaginatedParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CannedResponsesControllerFindPaginatedInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>>
+export type CannedResponsesControllerFindPaginatedInfiniteQueryError = unknown
+
+
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']>, TError = unknown>(
+ params: undefined |  CannedResponsesControllerFindPaginatedParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData, QueryKey, CannedResponsesControllerFindPaginatedParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData, QueryKey, CannedResponsesControllerFindPaginatedParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData, QueryKey, CannedResponsesControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData, QueryKey, CannedResponsesControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCannedResponsesControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated canned responses with category and keyword filters */
+export const prefetchCannedResponsesControllerFindPaginatedInfiniteQuery = async <TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData, QueryKey, CannedResponsesControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getCannedResponsesControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useCannedResponsesControllerFindPaginatedInfinite} query
+ */
+export const invalidateCannedResponsesControllerFindPaginatedInfinite = async (
+ queryClient: QueryClient, params?: CannedResponsesControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getCannedResponsesControllerFindPaginatedInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated canned responses with category and keyword filters */
+export const useSetCannedResponsesControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: CannedResponsesControllerFindPaginatedParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']>>({ exact: $exactMatch, queryKey: getCannedResponsesControllerFindPaginatedInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated canned responses with category and keyword filters */
+export const useGetCannedResponsesControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: CannedResponsesControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, CannedResponsesControllerFindPaginatedParams['page']>>(getCannedResponsesControllerFindPaginatedInfiniteQueryKey(params));
+}
+
+
+export const getCannedResponsesControllerFindPaginatedQueryOptions = <TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCannedResponsesControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>> = ({ signal }) => cannedResponsesControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CannedResponsesControllerFindPaginatedQueryResult = NonNullable<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>>
+export type CannedResponsesControllerFindPaginatedQueryError = unknown
+
+
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginated<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  CannedResponsesControllerFindPaginatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginated<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginated<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginated<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCannedResponsesControllerFindPaginatedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated canned responses with category and keyword filters */
+export const prefetchCannedResponsesControllerFindPaginatedQuery = async <TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getCannedResponsesControllerFindPaginatedQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useCannedResponsesControllerFindPaginated} query
+ */
+export const invalidateCannedResponsesControllerFindPaginated = async (
+ queryClient: QueryClient, params?: CannedResponsesControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getCannedResponsesControllerFindPaginatedQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated canned responses with category and keyword filters */
+export const useSetCannedResponsesControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: CannedResponsesControllerFindPaginatedParams | undefined,updater: Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>> | undefined | ((old: Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>> | undefined) => Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>>({ exact: $exactMatch, queryKey: getCannedResponsesControllerFindPaginatedQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated canned responses with category and keyword filters */
+export const useGetCannedResponsesControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: CannedResponsesControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>>(getCannedResponsesControllerFindPaginatedQueryKey(params));
+}
+
+
+export const getCannedResponsesControllerFindPaginatedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCannedResponsesControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>> = ({ signal }) => cannedResponsesControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type CannedResponsesControllerFindPaginatedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>>
+export type CannedResponsesControllerFindPaginatedSuspenseQueryError = unknown
+
+
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  CannedResponsesControllerFindPaginatedParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated canned responses with category and keyword filters */
+export function useCannedResponsesControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError = unknown>(
+ params?: CannedResponsesControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof cannedResponsesControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCannedResponsesControllerFindPaginatedSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Update an existing canned response template (Admin only)
  */
 export const cannedResponsesControllerUpdate = (
@@ -380,9 +671,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CannedResponsesControllerUpdateMutationError = unknown
     export type CannedResponsesControllerUpdateMutationVariables = {id: string;data: UpdateCannedResponseDto}
 
-    /**
- * @summary Update an existing canned response template (Admin only)
- */
+    /** @summary Update an existing canned response template (Admin only) */
 export const useCannedResponsesControllerUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cannedResponsesControllerUpdate>>, TError,CannedResponsesControllerUpdateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -451,9 +740,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CannedResponsesControllerDeleteMutationError = unknown
     export type CannedResponsesControllerDeleteMutationVariables = {id: string}
 
-    /**
- * @summary Delete a canned response template (Admin only)
- */
+    /** @summary Delete a canned response template (Admin only) */
 export const useCannedResponsesControllerDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cannedResponsesControllerDelete>>, TError,CannedResponsesControllerDeleteMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

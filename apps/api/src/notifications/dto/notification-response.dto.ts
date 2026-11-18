@@ -30,5 +30,17 @@ export const notificationListResponseSchema = z.object({
   unreadCount: z.number().int().min(0).default(0),
 });
 
+export const notificationPaginatedResponseSchema = z.object({
+  items: z.array(notificationResponseSchema).default([]),
+  total: z.number().int().min(0).default(0),
+  page: z.number().int().min(1).default(1),
+  limit: z.number().int().min(1).default(5),
+  totalPages: z.number().int().min(1).default(1),
+  hasMore: z.boolean().default(false),
+  unreadCount: z.number().int().min(0).default(0),
+  totalCount: z.number().int().min(0).default(0),
+});
+
 export class NotificationResponseDto extends createZodDto(notificationResponseSchema) {}
 export class NotificationListResponseDto extends createZodDto(notificationListResponseSchema) {}
+export class NotificationPaginatedResponseDto extends createZodDto(notificationPaginatedResponseSchema) {}

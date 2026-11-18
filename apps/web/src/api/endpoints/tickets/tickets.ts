@@ -7,6 +7,7 @@
  */
 import {
   queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -15,7 +16,9 @@ import {
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   InvalidateOptions,
   MutationFunction,
   MutationFunctionContext,
@@ -23,6 +26,8 @@ import type {
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -36,6 +41,7 @@ import type {
   CreateCsatDto,
   CreateTicketDto,
   TicketsControllerFindAllParams,
+  TicketsControllerFindPaginatedParams,
   UpdateTicketDto
 } from '../../model';
 
@@ -62,7 +68,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * @summary List tickets with role-scoped visibility and optional filters
+ * @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination
  */
 export const ticketsControllerFindAll = (
     params?: TicketsControllerFindAllParams,
@@ -80,11 +86,120 @@ export const ticketsControllerFindAll = (
 
 
 
+export const getTicketsControllerFindAllInfiniteQueryKey = (params?: TicketsControllerFindAllParams,) => {
+    return [
+    'infinite', `/tickets`, ...(params ? [params] : [])
+    ] as const;
+    }
+
 export const getTicketsControllerFindAllQueryKey = (params?: TicketsControllerFindAllParams,) => {
     return [
     `/tickets`, ...(params ? [params] : [])
     ] as const;
     }
+
+
+export const getTicketsControllerFindAllInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']>, TError = unknown>(params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData, QueryKey, TicketsControllerFindAllParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTicketsControllerFindAllInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof ticketsControllerFindAll>>, QueryKey, TicketsControllerFindAllParams['page']> = ({ signal, pageParam }) => ticketsControllerFindAll({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData, QueryKey, TicketsControllerFindAllParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TicketsControllerFindAllInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerFindAll>>>
+export type TicketsControllerFindAllInfiniteQueryError = unknown
+
+
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
+export function useTicketsControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']>, TError = unknown>(
+ params: undefined |  TicketsControllerFindAllParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData, QueryKey, TicketsControllerFindAllParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerFindAll>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerFindAll>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
+export function useTicketsControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']>, TError = unknown>(
+ params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData, QueryKey, TicketsControllerFindAllParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerFindAll>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerFindAll>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
+export function useTicketsControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']>, TError = unknown>(
+ params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData, QueryKey, TicketsControllerFindAllParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
+export function useTicketsControllerFindAllInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']>, TError = unknown>(
+ params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData, QueryKey, TicketsControllerFindAllParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTicketsControllerFindAllInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
+export const prefetchTicketsControllerFindAllInfiniteQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
+ queryClient: QueryClient, params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData, QueryKey, TicketsControllerFindAllParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getTicketsControllerFindAllInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useTicketsControllerFindAllInfinite} query
+ */
+export const invalidateTicketsControllerFindAllInfinite = async (
+ queryClient: QueryClient, params?: TicketsControllerFindAllParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getTicketsControllerFindAllInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
+export const useSetTicketsControllerFindAllInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: TicketsControllerFindAllParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']>>({ exact: $exactMatch, queryKey: getTicketsControllerFindAllInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
+export const useGetTicketsControllerFindAllInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: TicketsControllerFindAllParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TicketsControllerFindAllParams['page']>>(getTicketsControllerFindAllInfiniteQueryKey(params));
+}
 
 
 export const getTicketsControllerFindAllQueryOptions = <TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -109,6 +224,7 @@ export type TicketsControllerFindAllQueryResult = NonNullable<Awaited<ReturnType
 export type TicketsControllerFindAllQueryError = unknown
 
 
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAll<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params: undefined |  TicketsControllerFindAllParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -119,6 +235,7 @@ export function useTicketsControllerFindAll<TData = Awaited<ReturnType<typeof ti
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAll<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -129,14 +246,12 @@ export function useTicketsControllerFindAll<TData = Awaited<ReturnType<typeof ti
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAll<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List tickets with role-scoped visibility and optional filters
- */
-
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAll<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -149,9 +264,7 @@ export function useTicketsControllerFindAll<TData = Awaited<ReturnType<typeof ti
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List tickets with role-scoped visibility and optional filters
- */
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export const prefetchTicketsControllerFindAllQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  queryClient: QueryClient, params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -176,9 +289,7 @@ export const invalidateTicketsControllerFindAll = async (
   return queryClient;
 }
 
-/**
- * @summary List tickets with role-scoped visibility and optional filters
- */
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export const useSetTicketsControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (params: TicketsControllerFindAllParams | undefined,updater: Awaited<ReturnType<typeof ticketsControllerFindAll>> | undefined | ((old: Awaited<ReturnType<typeof ticketsControllerFindAll>> | undefined) => Awaited<ReturnType<typeof ticketsControllerFindAll>> | undefined), $exactMatch: boolean = true) => {
@@ -186,9 +297,7 @@ export const useSetTicketsControllerFindAllQueryData = () => {
   };
 }
 
-/**
- * @summary List tickets with role-scoped visibility and optional filters
- */
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export const useGetTicketsControllerFindAllQueryData = () => {
   const queryClient = useQueryClient();
   return (params?: TicketsControllerFindAllParams,) =>
@@ -218,22 +327,22 @@ export type TicketsControllerFindAllSuspenseQueryResult = NonNullable<Awaited<Re
 export type TicketsControllerFindAllSuspenseQueryError = unknown
 
 
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAllSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params: undefined |  TicketsControllerFindAllParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAllSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAllSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List tickets with role-scoped visibility and optional filters
- */
-
+/** @summary List tickets with role-scoped visibility, optional filters, and optional DB pagination */
 export function useTicketsControllerFindAllSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError = unknown>(
  params?: TicketsControllerFindAllParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindAll>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -310,9 +419,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TicketsControllerCreateMutationError = unknown
     export type TicketsControllerCreateMutationVariables = {data: CreateTicketDto}
 
-    /**
- * @summary Create a new support ticket
- */
+    /** @summary Create a new support ticket */
 export const useTicketsControllerCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerCreate>>, TError,TicketsControllerCreateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -325,6 +432,299 @@ export const useTicketsControllerCreate = <TError = unknown,
       return useMutation(getTicketsControllerCreateMutationOptions(queryClient ?? backupQueryClient, options), queryClient);
     }
     /**
+ * @summary List paginated tickets with total count and metadata
+ */
+export const ticketsControllerFindPaginated = (
+    params?: TicketsControllerFindPaginatedParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/tickets/paginated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getTicketsControllerFindPaginatedInfiniteQueryKey = (params?: TicketsControllerFindPaginatedParams,) => {
+    return [
+    'infinite', `/tickets/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getTicketsControllerFindPaginatedQueryKey = (params?: TicketsControllerFindPaginatedParams,) => {
+    return [
+    `/tickets/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getTicketsControllerFindPaginatedInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']>, TError = unknown>(params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData, QueryKey, TicketsControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTicketsControllerFindPaginatedInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, QueryKey, TicketsControllerFindPaginatedParams['page']> = ({ signal, pageParam }) => ticketsControllerFindPaginated({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData, QueryKey, TicketsControllerFindPaginatedParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TicketsControllerFindPaginatedInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>>
+export type TicketsControllerFindPaginatedInfiniteQueryError = unknown
+
+
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']>, TError = unknown>(
+ params: undefined |  TicketsControllerFindPaginatedParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData, QueryKey, TicketsControllerFindPaginatedParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData, QueryKey, TicketsControllerFindPaginatedParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData, QueryKey, TicketsControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData, QueryKey, TicketsControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTicketsControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated tickets with total count and metadata */
+export const prefetchTicketsControllerFindPaginatedInfiniteQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData, QueryKey, TicketsControllerFindPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getTicketsControllerFindPaginatedInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useTicketsControllerFindPaginatedInfinite} query
+ */
+export const invalidateTicketsControllerFindPaginatedInfinite = async (
+ queryClient: QueryClient, params?: TicketsControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getTicketsControllerFindPaginatedInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated tickets with total count and metadata */
+export const useSetTicketsControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: TicketsControllerFindPaginatedParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']>>({ exact: $exactMatch, queryKey: getTicketsControllerFindPaginatedInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated tickets with total count and metadata */
+export const useGetTicketsControllerFindPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: TicketsControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TicketsControllerFindPaginatedParams['page']>>(getTicketsControllerFindPaginatedInfiniteQueryKey(params));
+}
+
+
+export const getTicketsControllerFindPaginatedQueryOptions = <TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTicketsControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>> = ({ signal }) => ticketsControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type TicketsControllerFindPaginatedQueryResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>>
+export type TicketsControllerFindPaginatedQueryError = unknown
+
+
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginated<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  TicketsControllerFindPaginatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginated<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof ticketsControllerFindPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginated<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginated<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTicketsControllerFindPaginatedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated tickets with total count and metadata */
+export const prefetchTicketsControllerFindPaginatedQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ queryClient: QueryClient, params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getTicketsControllerFindPaginatedQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useTicketsControllerFindPaginated} query
+ */
+export const invalidateTicketsControllerFindPaginated = async (
+ queryClient: QueryClient, params?: TicketsControllerFindPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getTicketsControllerFindPaginatedQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated tickets with total count and metadata */
+export const useSetTicketsControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: TicketsControllerFindPaginatedParams | undefined,updater: Awaited<ReturnType<typeof ticketsControllerFindPaginated>> | undefined | ((old: Awaited<ReturnType<typeof ticketsControllerFindPaginated>> | undefined) => Awaited<ReturnType<typeof ticketsControllerFindPaginated>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>>({ exact: $exactMatch, queryKey: getTicketsControllerFindPaginatedQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated tickets with total count and metadata */
+export const useGetTicketsControllerFindPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: TicketsControllerFindPaginatedParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>>(getTicketsControllerFindPaginatedQueryKey(params));
+}
+
+
+export const getTicketsControllerFindPaginatedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTicketsControllerFindPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>> = ({ signal }) => ticketsControllerFindPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type TicketsControllerFindPaginatedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>>
+export type TicketsControllerFindPaginatedSuspenseQueryError = unknown
+
+
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params: undefined |  TicketsControllerFindPaginatedParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated tickets with total count and metadata */
+export function useTicketsControllerFindPaginatedSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError = unknown>(
+ params?: TicketsControllerFindPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getTicketsControllerFindPaginatedSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Get a single ticket by id
  */
 export const ticketsControllerFindOne = (
@@ -371,6 +771,7 @@ export type TicketsControllerFindOneQueryResult = NonNullable<Awaited<ReturnType
 export type TicketsControllerFindOneQueryError = void
 
 
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOne<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -381,6 +782,7 @@ export function useTicketsControllerFindOne<TData = Awaited<ReturnType<typeof ti
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOne<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -391,14 +793,12 @@ export function useTicketsControllerFindOne<TData = Awaited<ReturnType<typeof ti
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOne<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get a single ticket by id
- */
-
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOne<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -411,9 +811,7 @@ export function useTicketsControllerFindOne<TData = Awaited<ReturnType<typeof ti
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get a single ticket by id
- */
+/** @summary Get a single ticket by id */
 export const prefetchTicketsControllerFindOneQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  queryClient: QueryClient, id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -438,9 +836,7 @@ export const invalidateTicketsControllerFindOne = async (
   return queryClient;
 }
 
-/**
- * @summary Get a single ticket by id
- */
+/** @summary Get a single ticket by id */
 export const useSetTicketsControllerFindOneQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,updater: Awaited<ReturnType<typeof ticketsControllerFindOne>> | undefined | ((old: Awaited<ReturnType<typeof ticketsControllerFindOne>> | undefined) => Awaited<ReturnType<typeof ticketsControllerFindOne>> | undefined), $exactMatch: boolean = true) => {
@@ -448,9 +844,7 @@ export const useSetTicketsControllerFindOneQueryData = () => {
   };
 }
 
-/**
- * @summary Get a single ticket by id
- */
+/** @summary Get a single ticket by id */
 export const useGetTicketsControllerFindOneQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,) =>
@@ -480,22 +874,22 @@ export type TicketsControllerFindOneSuspenseQueryResult = NonNullable<Awaited<Re
 export type TicketsControllerFindOneSuspenseQueryError = void
 
 
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOneSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOneSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOneSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get a single ticket by id
- */
-
+/** @summary Get a single ticket by id */
 export function useTicketsControllerFindOneSuspense<TData = Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerFindOne>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -573,9 +967,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TicketsControllerUpdateMutationError = void
     export type TicketsControllerUpdateMutationVariables = {id: string;data: UpdateTicketDto}
 
-    /**
- * @summary Update an existing ticket
- */
+    /** @summary Update an existing ticket */
 export const useTicketsControllerUpdate = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerUpdate>>, TError,TicketsControllerUpdateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -644,9 +1036,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TicketsControllerRemoveMutationError = void
     export type TicketsControllerRemoveMutationVariables = {id: string}
 
-    /**
- * @summary Delete a ticket (Admin only)
- */
+    /** @summary Delete a ticket (Admin only) */
 export const useTicketsControllerRemove = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerRemove>>, TError,TicketsControllerRemoveMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -705,6 +1095,7 @@ export type TicketsControllerGetAttachmentQueryResult = NonNullable<Awaited<Retu
 export type TicketsControllerGetAttachmentQueryError = void
 
 
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -715,6 +1106,7 @@ export function useTicketsControllerGetAttachment<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -725,14 +1117,12 @@ export function useTicketsControllerGetAttachment<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Retrieve ticket image attachment
- */
-
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -745,9 +1135,7 @@ export function useTicketsControllerGetAttachment<TData = Awaited<ReturnType<typ
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Retrieve ticket image attachment
- */
+/** @summary Retrieve ticket image attachment */
 export const prefetchTicketsControllerGetAttachmentQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  queryClient: QueryClient, id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -772,9 +1160,7 @@ export const invalidateTicketsControllerGetAttachment = async (
   return queryClient;
 }
 
-/**
- * @summary Retrieve ticket image attachment
- */
+/** @summary Retrieve ticket image attachment */
 export const useSetTicketsControllerGetAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,updater: Awaited<ReturnType<typeof ticketsControllerGetAttachment>> | undefined | ((old: Awaited<ReturnType<typeof ticketsControllerGetAttachment>> | undefined) => Awaited<ReturnType<typeof ticketsControllerGetAttachment>> | undefined), $exactMatch: boolean = true) => {
@@ -782,9 +1168,7 @@ export const useSetTicketsControllerGetAttachmentQueryData = () => {
   };
 }
 
-/**
- * @summary Retrieve ticket image attachment
- */
+/** @summary Retrieve ticket image attachment */
 export const useGetTicketsControllerGetAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,) =>
@@ -814,22 +1198,22 @@ export type TicketsControllerGetAttachmentSuspenseQueryResult = NonNullable<Awai
 export type TicketsControllerGetAttachmentSuspenseQueryError = void
 
 
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Retrieve ticket image attachment
- */
-
+/** @summary Retrieve ticket image attachment */
 export function useTicketsControllerGetAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -897,6 +1281,7 @@ export type TicketsControllerGetCommentAttachmentQueryResult = NonNullable<Await
 export type TicketsControllerGetCommentAttachmentQueryError = void
 
 
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>> & Pick<
@@ -908,6 +1293,7 @@ export function useTicketsControllerGetCommentAttachment<TData = Awaited<ReturnT
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>> & Pick<
@@ -919,15 +1305,13 @@ export function useTicketsControllerGetCommentAttachment<TData = Awaited<ReturnT
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Retrieve comment or follow-up message image attachment
- */
-
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachment<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -941,9 +1325,7 @@ export function useTicketsControllerGetCommentAttachment<TData = Awaited<ReturnT
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Retrieve comment or follow-up message image attachment
- */
+/** @summary Retrieve comment or follow-up message image attachment */
 export const prefetchTicketsControllerGetCommentAttachmentQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  queryClient: QueryClient, id: string,
     commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -970,9 +1352,7 @@ export const invalidateTicketsControllerGetCommentAttachment = async (
   return queryClient;
 }
 
-/**
- * @summary Retrieve comment or follow-up message image attachment
- */
+/** @summary Retrieve comment or follow-up message image attachment */
 export const useSetTicketsControllerGetCommentAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,
@@ -981,9 +1361,7 @@ export const useSetTicketsControllerGetCommentAttachmentQueryData = () => {
   };
 }
 
-/**
- * @summary Retrieve comment or follow-up message image attachment
- */
+/** @summary Retrieve comment or follow-up message image attachment */
 export const useGetTicketsControllerGetCommentAttachmentQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,
@@ -1015,25 +1393,25 @@ export type TicketsControllerGetCommentAttachmentSuspenseQueryResult = NonNullab
 export type TicketsControllerGetCommentAttachmentSuspenseQueryError = void
 
 
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Retrieve comment or follow-up message image attachment
- */
-
+/** @summary Retrieve comment or follow-up message image attachment */
 export function useTicketsControllerGetCommentAttachmentSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError = void>(
  id: string,
     commentId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetCommentAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -1109,9 +1487,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TicketsControllerAutoAssignMutationError = void
     export type TicketsControllerAutoAssignMutationVariables = {id: string}
 
-    /**
- * @summary Automatically assign ticket via round-robin distribution
- */
+    /** @summary Automatically assign ticket via round-robin distribution */
 export const useTicketsControllerAutoAssign = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerAutoAssign>>, TError,TicketsControllerAutoAssignMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1183,9 +1559,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TicketsControllerAddCommentMutationError = void
     export type TicketsControllerAddCommentMutationVariables = {id: string;data: CreateCommentDto}
 
-    /**
- * @summary Add a comment or resolution note to a ticket
- */
+    /** @summary Add a comment or resolution note to a ticket */
 export const useTicketsControllerAddComment = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerAddComment>>, TError,TicketsControllerAddCommentMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1252,9 +1626,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TicketsControllerSubmitCsatMutationError = void
     export type TicketsControllerSubmitCsatMutationVariables = {id: string;data: CreateCsatDto}
 
-    /**
- * @summary Submit customer satisfaction feedback on a resolved ticket
- */
+    /** @summary Submit customer satisfaction feedback on a resolved ticket */
 export const useTicketsControllerSubmitCsat = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerSubmitCsat>>, TError,TicketsControllerSubmitCsatMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1312,6 +1684,7 @@ export type TicketsControllerGetEmailLogsQueryResult = NonNullable<Awaited<Retur
 export type TicketsControllerGetEmailLogsQueryError = void
 
 
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1322,6 +1695,7 @@ export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1332,14 +1706,12 @@ export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List recent email delivery statuses for a ticket (Staff only)
- */
-
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1352,9 +1724,7 @@ export function useTicketsControllerGetEmailLogs<TData = Awaited<ReturnType<type
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List recent email delivery statuses for a ticket (Staff only)
- */
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export const prefetchTicketsControllerGetEmailLogsQuery = async <TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  queryClient: QueryClient, id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -1379,9 +1749,7 @@ export const invalidateTicketsControllerGetEmailLogs = async (
   return queryClient;
 }
 
-/**
- * @summary List recent email delivery statuses for a ticket (Staff only)
- */
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export const useSetTicketsControllerGetEmailLogsQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,updater: Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>> | undefined | ((old: Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>> | undefined) => Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>> | undefined), $exactMatch: boolean = true) => {
@@ -1389,9 +1757,7 @@ export const useSetTicketsControllerGetEmailLogsQueryData = () => {
   };
 }
 
-/**
- * @summary List recent email delivery statuses for a ticket (Staff only)
- */
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export const useGetTicketsControllerGetEmailLogsQueryData = () => {
   const queryClient = useQueryClient();
   return (id: string,) =>
@@ -1421,22 +1787,22 @@ export type TicketsControllerGetEmailLogsSuspenseQueryResult = NonNullable<Await
 export type TicketsControllerGetEmailLogsSuspenseQueryError = void
 
 
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List recent email delivery statuses for a ticket (Staff only)
- */
-
+/** @summary List recent email delivery statuses for a ticket (Staff only) */
 export function useTicketsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError = void>(
  id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof ticketsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1507,9 +1873,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TicketsControllerRetryEmailLogMutationError = void
     export type TicketsControllerRetryEmailLogMutationVariables = {id: string;logId: string}
 
-    /**
- * @summary Retry a failed outbound email notification for a ticket (Staff only)
- */
+    /** @summary Retry a failed outbound email notification for a ticket (Staff only) */
 export const useTicketsControllerRetryEmailLog = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerRetryEmailLog>>, TError,TicketsControllerRetryEmailLogMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

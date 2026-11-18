@@ -20,7 +20,9 @@ TicketSupport is a helpdesk platform that connects customers with IT support tea
 - **Discord Webhook Notifications**: Sends ticket lifecycle alerts to Discord with thread-per-ticket routing, 10-second burst coalescing into digest embeds, optional PII redaction, and rate-limit retries.
 - **Grouped In-App Notifications**: Coalesces rapid ticket messages into grouped notifications with live unread counts.
 - **Smooth Layouts & Clean Scrollbars**: Floating scrollbars that don't shift content or stutter the screen when opening modals or drawers.
-- **Client-Side File Encryption**: Encrypts and compresses diagnostic screenshots in the browser before upload so sensitive data stays private.
+- **Client-Side & Server-Side Attachment Encryption**: Compresses and encrypts diagnostic screenshots before upload, with server-only HKDF-SHA256 (`TSENC2`) per-object envelope sealing on S3/MinIO endpoints.
+- **Resilient Data Hydration & Connectivity Bar**: Splits workspace loading into fail-fast critical dependencies (`Promise.all`) and gracefully degraded auxiliary modules (`Promise.allSettled`) with `AbortController` cleanup, concurrency-limited attachment pools, standardized `http-status-codes` errors, and a live offline/slow-network banner with one-click reload.
+- **Scalable Real-Time Sync, Caching & Health Probes**: Uses `@socket.io/redis-adapter` for multi-instance WebSocket scaling, fail-open Redis caching with event-driven eviction, DB-level ticket pagination and SQL aggregations, `X-Request-Id`/`X-Trace-Id` correlation, and `/health/live` + `/health/ready` probes.
 - **Self-Service Deflection**: Recommends troubleshooting articles as customers type their ticket title to answer common questions before submission.
 - **Customer Feedback (CSAT)**: Collects 1–5 star ratings on resolved tickets. Rated tickets are locked from reopening to maintain accurate records.
 - **Customer Ticket Cancellation**: Customers can cancel open tickets anytime before work starts, closing the ticket cleanly and skipping surveys.
@@ -87,8 +89,8 @@ Resolution confirmed & CSAT rated
 
 This project is a monorepo managed with **Turborepo**:
 
-- **Frontend (`apps/web`)**: Next.js 16 (React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Zustand 5, Socket.IO Client, Orval.
-- **Backend (`apps/api`)**: NestJS 12 (Node ESM), Prisma ORM 7, PostgreSQL 16, BullMQ 5, Redis 7, Socket.IO, Nodemailer, Cloudflare Turnstile, Zod.
+- **Frontend (`apps/web`)**: Next.js 16 (React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Zustand 5, Socket.IO Client, Orval, `http-status-codes`.
+- **Backend (`apps/api`)**: NestJS 12 (Node ESM), Prisma ORM 7, PostgreSQL 16, BullMQ 5, Redis 7, Socket.IO (`@socket.io/redis-adapter`), Nodemailer, Cloudflare Turnstile, Zod, `http-status-codes`.
 - **Storage**: MinIO / S3-compatible storage for encrypted attachments.
 - **Testing**: Vitest 4, Supertest, Playwright MCP end-to-end stress testing.
 
@@ -125,6 +127,7 @@ npm run dev
 
 - **Web App**: [http://localhost:3000](http://localhost:3000)
 - **API Server**: [http://localhost:3001](http://localhost:3001)
+- **Health Probes**: [http://localhost:3001/health/live](http://localhost:3001/health/live) & [http://localhost:3001/health/ready](http://localhost:3001/health/ready)
 - **Swagger Docs**: [http://localhost:3001/api/docs](http://localhost:3001/api/docs)
 
 ### Default Test Accounts

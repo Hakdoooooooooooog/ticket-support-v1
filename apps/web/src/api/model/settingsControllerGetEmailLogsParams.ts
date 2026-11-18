@@ -7,8 +7,8 @@
  */
 
 export type SettingsControllerGetEmailLogsParams = {
-status?: string;
-search?: string;
-limit?: number;
-offset?: number;
+  status?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
 };

@@ -22,6 +22,10 @@ import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service.js';
+import {
+  buildPaginatedResult,
+  normalizePaginationParams,
+} from '../common/pagination/pagination.util.js';
 import { MailService } from '../mail/mail.service.js';
 import { MailQueueService } from '../mail/mail-queue.service.js';
 import { EmailTemplateKey } from '../mail/templates/email-template.types.js';
@@ -2153,7 +2157,46 @@ export class AuthService implements OnModuleInit {
       },
     });
 
-    return invites.map((invite) => ({
+    return invites.map((invite) => this.mapInviteRecord(invite));
+  }
+
+  async listInvitesPaginated(
+    actor?: { id: string; role: string },
+    params?: { page?: unknown; limit?: unknown },
+  ) {
+    if (actor && actor.role !== 'ADMIN') {
+      throw new ForbiddenException('Only administrators can view staff invitations');
+    }
+
+    const { page, limit, skip } = normalizePaginationParams(
+      params?.page,
+      params?.limit,
+    );
+
+    const [invites, total] = await Promise.all([
+      this.prisma.invite.findMany({
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          createdBy: {
+            select: { id: true, fullName: true, email: true },
+          },
+        },
+      }),
+      this.prisma.invite.count(),
+    ]);
+
+    return buildPaginatedResult(
+      invites.map((invite) => this.mapInviteRecord(invite)),
+      total,
+      page,
+      limit,
+    );
+  }
+
+  private mapInviteRecord(invite: any) {
+    return {
       id: invite.id,
       email: invite.email,
       role: invite.role,
@@ -2164,7 +2207,7 @@ export class AuthService implements OnModuleInit {
       expiresAt: invite.expiresAt.toISOString(),
       createdById: invite.createdById,
       createdBy: invite.createdBy,
-    }));
+    };
   }
 
   /**
@@ -2478,6 +2521,43 @@ export class AuthService implements OnModuleInit {
     });
 
     return users.map((u) => AuthMapper.toUserResponseDto(u));
+  }
+
+  async findAgentsPaginated(params?: { page?: unknown; limit?: unknown }) {
+    const { page, limit, skip } = normalizePaginationParams(
+      params?.page,
+      params?.limit,
+    );
+
+    const where = {
+      role: { in: ['ADMIN' as const, 'AGENT' as const] },
+    };
+
+    const [users, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        distinct: ['email', 'fullName', 'role'],
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          role: true,
+          createdAt: true,
+          emailVerified: true,
+        },
+        orderBy: [{ role: 'asc' }, { fullName: 'asc' }],
+        skip,
+        take: limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return buildPaginatedResult(
+      users.map((u) => AuthMapper.toUserResponseDto(u)),
+      total,
+      page,
+      limit,
+    );
   }
 
   protected async hashPassword(password: string): Promise<string> {

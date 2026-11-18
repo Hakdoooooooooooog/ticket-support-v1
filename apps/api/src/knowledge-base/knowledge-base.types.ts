@@ -32,6 +32,20 @@ export interface KnowledgeBaseStats {
   totalDeflections: number;
 }
 
+export interface PaginatedKnowledgeArticlesResponse {
+  items: KnowledgeArticle[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+  departmentCounts: {
+    total: number;
+    technicalSupport: number;
+    general: number;
+  };
+}
+
 export class CreateArticleDto {
   title!: string;
   summary!: string;

@@ -7,6 +7,7 @@
  */
 import {
   queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -15,7 +16,9 @@ import {
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   InvalidateOptions,
   MutationFunction,
   MutationFunctionContext,
@@ -23,6 +26,8 @@ import type {
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -33,6 +38,8 @@ import type {
 
 import type {
   AdminCreateUserDto,
+  AuthControllerGetAgentsPaginatedParams,
+  AuthControllerListInvitesPaginatedParams,
   AuthResponseDto,
   CreateInviteDto,
   DeleteAccountDto,
@@ -122,6 +129,7 @@ export type AuthControllerGetSecurityConfigQueryResult = NonNullable<Awaited<Ret
 export type AuthControllerGetSecurityConfigQueryError = unknown
 
 
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -132,6 +140,7 @@ export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -142,14 +151,12 @@ export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<ty
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get public security configuration for bot protection
- */
-
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -162,9 +169,7 @@ export function useAuthControllerGetSecurityConfig<TData = Awaited<ReturnType<ty
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get public security configuration for bot protection
- */
+/** @summary Get public security configuration for bot protection */
 export const prefetchAuthControllerGetSecurityConfigQuery = async <TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -189,9 +194,7 @@ export const invalidateAuthControllerGetSecurityConfig = async (
   return queryClient;
 }
 
-/**
- * @summary Get public security configuration for bot protection
- */
+/** @summary Get public security configuration for bot protection */
 export const useSetAuthControllerGetSecurityConfigQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof authControllerGetSecurityConfig>> | undefined | ((old: Awaited<ReturnType<typeof authControllerGetSecurityConfig>> | undefined) => Awaited<ReturnType<typeof authControllerGetSecurityConfig>> | undefined), $exactMatch: boolean = true) => {
@@ -199,9 +202,7 @@ export const useSetAuthControllerGetSecurityConfigQueryData = () => {
   };
 }
 
-/**
- * @summary Get public security configuration for bot protection
- */
+/** @summary Get public security configuration for bot protection */
 export const useGetAuthControllerGetSecurityConfigQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -231,22 +232,22 @@ export type AuthControllerGetSecurityConfigSuspenseQueryResult = NonNullable<Awa
 export type AuthControllerGetSecurityConfigSuspenseQueryError = unknown
 
 
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get public security configuration for bot protection
- */
-
+/** @summary Get public security configuration for bot protection */
 export function useAuthControllerGetSecurityConfigSuspense<TData = Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError = unknown>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetSecurityConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -318,9 +319,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerRegisterMutationError = void
     export type AuthControllerRegisterMutationVariables = {data: RegisterDto}
 
-    /**
- * @summary Register a new customer account or staff member with an invite code
- */
+    /** @summary Register a new customer account or staff member with an invite code */
 export const useAuthControllerRegister = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRegister>>, TError,AuthControllerRegisterMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -385,9 +384,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerLoginMutationError = void
     export type AuthControllerLoginMutationVariables = {data: LoginDto}
 
-    /**
- * @summary Authenticate user via Passport JWT and return token
- */
+    /** @summary Authenticate user via Passport JWT and return token */
 export const useAuthControllerLogin = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerLogin>>, TError,AuthControllerLoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -452,9 +449,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerDemoLoginMutationError = void
     export type AuthControllerDemoLoginMutationVariables = {data: DemoLoginDto}
 
-    /**
- * @summary Sign in as an authorized demo persona (Demo Mode)
- */
+    /** @summary Sign in as an authorized demo persona (Demo Mode) */
 export const useAuthControllerDemoLogin = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDemoLogin>>, TError,AuthControllerDemoLoginMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -519,9 +514,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerVerifyEmailMutationError = void
     export type AuthControllerVerifyEmailMutationVariables = {data: VerifyEmailDto}
 
-    /**
- * @summary Verify email address with 6-digit OTP code
- */
+    /** @summary Verify email address with 6-digit OTP code */
 export const useAuthControllerVerifyEmail = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmail>>, TError,AuthControllerVerifyEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -586,9 +579,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerResendVerificationMutationError = void
     export type AuthControllerResendVerificationMutationVariables = {data: ResendVerificationDto}
 
-    /**
- * @summary Request a new 6-digit email verification code
- */
+    /** @summary Request a new 6-digit email verification code */
 export const useAuthControllerResendVerification = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResendVerification>>, TError,AuthControllerResendVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -653,9 +644,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerForgotPasswordMutationError = unknown
     export type AuthControllerForgotPasswordMutationVariables = {data: ForgotPasswordDto}
 
-    /**
- * @summary Request a 6-digit password reset code via email
- */
+    /** @summary Request a 6-digit password reset code via email */
 export const useAuthControllerForgotPassword = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerForgotPassword>>, TError,AuthControllerForgotPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -720,9 +709,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerResetPasswordMutationError = void
     export type AuthControllerResetPasswordMutationVariables = {data: ResetPasswordDto}
 
-    /**
- * @summary Reset account password using 6-digit OTP code
- */
+    /** @summary Reset account password using 6-digit OTP code */
 export const useAuthControllerResetPassword = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResetPassword>>, TError,AuthControllerResetPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -785,9 +772,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerRefreshMutationError = void
 
 
-    /**
- * @summary Rotate refresh token and issue a fresh 15-minute access token
- */
+    /** @summary Rotate refresh token and issue a fresh 15-minute access token */
 export const useAuthControllerRefresh = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRefresh>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -850,9 +835,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerLogoutMutationError = unknown
 
 
-    /**
- * @summary Revoke active refresh token and clear authentication cookie
- */
+    /** @summary Revoke active refresh token and clear authentication cookie */
 export const useAuthControllerLogout = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerLogout>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -910,6 +893,7 @@ export type AuthControllerGetProfileQueryResult = NonNullable<Awaited<ReturnType
 export type AuthControllerGetProfileQueryError = void
 
 
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfile<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -920,6 +904,7 @@ export function useAuthControllerGetProfile<TData = Awaited<ReturnType<typeof au
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfile<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -930,14 +915,12 @@ export function useAuthControllerGetProfile<TData = Awaited<ReturnType<typeof au
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfile<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get current authenticated user profile via Passport JWT
- */
-
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfile<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -950,9 +933,7 @@ export function useAuthControllerGetProfile<TData = Awaited<ReturnType<typeof au
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get current authenticated user profile via Passport JWT
- */
+/** @summary Get current authenticated user profile via Passport JWT */
 export const prefetchAuthControllerGetProfileQuery = async <TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -977,9 +958,7 @@ export const invalidateAuthControllerGetProfile = async (
   return queryClient;
 }
 
-/**
- * @summary Get current authenticated user profile via Passport JWT
- */
+/** @summary Get current authenticated user profile via Passport JWT */
 export const useSetAuthControllerGetProfileQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof authControllerGetProfile>> | undefined | ((old: Awaited<ReturnType<typeof authControllerGetProfile>> | undefined) => Awaited<ReturnType<typeof authControllerGetProfile>> | undefined), $exactMatch: boolean = true) => {
@@ -987,9 +966,7 @@ export const useSetAuthControllerGetProfileQueryData = () => {
   };
 }
 
-/**
- * @summary Get current authenticated user profile via Passport JWT
- */
+/** @summary Get current authenticated user profile via Passport JWT */
 export const useGetAuthControllerGetProfileQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -1019,22 +996,22 @@ export type AuthControllerGetProfileSuspenseQueryResult = NonNullable<Awaited<Re
 export type AuthControllerGetProfileSuspenseQueryError = void
 
 
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfileSuspense<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfileSuspense<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfileSuspense<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get current authenticated user profile via Passport JWT
- */
-
+/** @summary Get current authenticated user profile via Passport JWT */
 export function useAuthControllerGetProfileSuspense<TData = Awaited<ReturnType<typeof authControllerGetProfile>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetProfile>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1106,9 +1083,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerDeleteMyAccountMutationError = void
     export type AuthControllerDeleteMyAccountMutationVariables = {data: DeleteAccountDto}
 
-    /**
- * @summary Anonymize and erase current user personal data (GDPR Art. 17)
- */
+    /** @summary Anonymize and erase current user personal data (GDPR Art. 17) */
 export const useAuthControllerDeleteMyAccount = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerDeleteMyAccount>>, TError,AuthControllerDeleteMyAccountMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1166,6 +1141,7 @@ export type AuthControllerExportMyDataQueryResult = NonNullable<Awaited<ReturnTy
 export type AuthControllerExportMyDataQueryError = void
 
 
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1176,6 +1152,7 @@ export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1186,14 +1163,12 @@ export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Export current authenticated user personal data (GDPR Art. 15/20)
- */
-
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1206,9 +1181,7 @@ export function useAuthControllerExportMyData<TData = Awaited<ReturnType<typeof 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Export current authenticated user personal data (GDPR Art. 15/20)
- */
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export const prefetchAuthControllerExportMyDataQuery = async <TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -1233,9 +1206,7 @@ export const invalidateAuthControllerExportMyData = async (
   return queryClient;
 }
 
-/**
- * @summary Export current authenticated user personal data (GDPR Art. 15/20)
- */
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export const useSetAuthControllerExportMyDataQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof authControllerExportMyData>> | undefined | ((old: Awaited<ReturnType<typeof authControllerExportMyData>> | undefined) => Awaited<ReturnType<typeof authControllerExportMyData>> | undefined), $exactMatch: boolean = true) => {
@@ -1243,9 +1214,7 @@ export const useSetAuthControllerExportMyDataQueryData = () => {
   };
 }
 
-/**
- * @summary Export current authenticated user personal data (GDPR Art. 15/20)
- */
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export const useGetAuthControllerExportMyDataQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -1275,22 +1244,22 @@ export type AuthControllerExportMyDataSuspenseQueryResult = NonNullable<Awaited<
 export type AuthControllerExportMyDataSuspenseQueryError = void
 
 
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Export current authenticated user personal data (GDPR Art. 15/20)
- */
-
+/** @summary Export current authenticated user personal data (GDPR Art. 15/20) */
 export function useAuthControllerExportMyDataSuspense<TData = Awaited<ReturnType<typeof authControllerExportMyData>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerExportMyData>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1355,6 +1324,7 @@ export type AuthControllerGetAgentsQueryResult = NonNullable<Awaited<ReturnType<
 export type AuthControllerGetAgentsQueryError = void
 
 
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgents<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1365,6 +1335,7 @@ export function useAuthControllerGetAgents<TData = Awaited<ReturnType<typeof aut
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgents<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1375,14 +1346,12 @@ export function useAuthControllerGetAgents<TData = Awaited<ReturnType<typeof aut
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgents<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all IT Support Agents and Administrators
- */
-
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgents<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1395,9 +1364,7 @@ export function useAuthControllerGetAgents<TData = Awaited<ReturnType<typeof aut
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List all IT Support Agents and Administrators
- */
+/** @summary List all IT Support Agents and Administrators */
 export const prefetchAuthControllerGetAgentsQuery = async <TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -1422,9 +1389,7 @@ export const invalidateAuthControllerGetAgents = async (
   return queryClient;
 }
 
-/**
- * @summary List all IT Support Agents and Administrators
- */
+/** @summary List all IT Support Agents and Administrators */
 export const useSetAuthControllerGetAgentsQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof authControllerGetAgents>> | undefined | ((old: Awaited<ReturnType<typeof authControllerGetAgents>> | undefined) => Awaited<ReturnType<typeof authControllerGetAgents>> | undefined), $exactMatch: boolean = true) => {
@@ -1432,9 +1397,7 @@ export const useSetAuthControllerGetAgentsQueryData = () => {
   };
 }
 
-/**
- * @summary List all IT Support Agents and Administrators
- */
+/** @summary List all IT Support Agents and Administrators */
 export const useGetAuthControllerGetAgentsQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -1464,28 +1427,321 @@ export type AuthControllerGetAgentsSuspenseQueryResult = NonNullable<Awaited<Ret
 export type AuthControllerGetAgentsSuspenseQueryError = void
 
 
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgentsSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgentsSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgentsSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all IT Support Agents and Administrators
- */
-
+/** @summary List all IT Support Agents and Administrators */
 export function useAuthControllerGetAgentsSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgents>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgents>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getAuthControllerGetAgentsSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary List paginated IT Support Agents and Administrators
+ */
+export const authControllerGetAgentsPaginated = (
+    params?: AuthControllerGetAgentsPaginatedParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/auth/agents/paginated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerGetAgentsPaginatedInfiniteQueryKey = (params?: AuthControllerGetAgentsPaginatedParams,) => {
+    return [
+    'infinite', `/auth/agents/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getAuthControllerGetAgentsPaginatedQueryKey = (params?: AuthControllerGetAgentsPaginatedParams,) => {
+    return [
+    `/auth/agents/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAuthControllerGetAgentsPaginatedInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']>, TError = void>(params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData, QueryKey, AuthControllerGetAgentsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerGetAgentsPaginatedInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, QueryKey, AuthControllerGetAgentsPaginatedParams['page']> = ({ signal, pageParam }) => authControllerGetAgentsPaginated({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData, QueryKey, AuthControllerGetAgentsPaginatedParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuthControllerGetAgentsPaginatedInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>>
+export type AuthControllerGetAgentsPaginatedInfiniteQueryError = void
+
+
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']>, TError = void>(
+ params: undefined |  AuthControllerGetAgentsPaginatedParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData, QueryKey, AuthControllerGetAgentsPaginatedParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData, QueryKey, AuthControllerGetAgentsPaginatedParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData, QueryKey, AuthControllerGetAgentsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData, QueryKey, AuthControllerGetAgentsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerGetAgentsPaginatedInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated IT Support Agents and Administrators */
+export const prefetchAuthControllerGetAgentsPaginatedInfiniteQuery = async <TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ queryClient: QueryClient, params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData, QueryKey, AuthControllerGetAgentsPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getAuthControllerGetAgentsPaginatedInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useAuthControllerGetAgentsPaginatedInfinite} query
+ */
+export const invalidateAuthControllerGetAgentsPaginatedInfinite = async (
+ queryClient: QueryClient, params?: AuthControllerGetAgentsPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getAuthControllerGetAgentsPaginatedInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated IT Support Agents and Administrators */
+export const useSetAuthControllerGetAgentsPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: AuthControllerGetAgentsPaginatedParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']>>({ exact: $exactMatch, queryKey: getAuthControllerGetAgentsPaginatedInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated IT Support Agents and Administrators */
+export const useGetAuthControllerGetAgentsPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: AuthControllerGetAgentsPaginatedParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, AuthControllerGetAgentsPaginatedParams['page']>>(getAuthControllerGetAgentsPaginatedInfiniteQueryKey(params));
+}
+
+
+export const getAuthControllerGetAgentsPaginatedQueryOptions = <TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerGetAgentsPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>> = ({ signal }) => authControllerGetAgentsPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuthControllerGetAgentsPaginatedQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>>
+export type AuthControllerGetAgentsPaginatedQueryError = void
+
+
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginated<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params: undefined |  AuthControllerGetAgentsPaginatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginated<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginated<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginated<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerGetAgentsPaginatedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated IT Support Agents and Administrators */
+export const prefetchAuthControllerGetAgentsPaginatedQuery = async <TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ queryClient: QueryClient, params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getAuthControllerGetAgentsPaginatedQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useAuthControllerGetAgentsPaginated} query
+ */
+export const invalidateAuthControllerGetAgentsPaginated = async (
+ queryClient: QueryClient, params?: AuthControllerGetAgentsPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getAuthControllerGetAgentsPaginatedQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated IT Support Agents and Administrators */
+export const useSetAuthControllerGetAgentsPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: AuthControllerGetAgentsPaginatedParams | undefined,updater: Awaited<ReturnType<typeof authControllerGetAgentsPaginated>> | undefined | ((old: Awaited<ReturnType<typeof authControllerGetAgentsPaginated>> | undefined) => Awaited<ReturnType<typeof authControllerGetAgentsPaginated>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>>({ exact: $exactMatch, queryKey: getAuthControllerGetAgentsPaginatedQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated IT Support Agents and Administrators */
+export const useGetAuthControllerGetAgentsPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: AuthControllerGetAgentsPaginatedParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>>(getAuthControllerGetAgentsPaginatedQueryKey(params));
+}
+
+
+export const getAuthControllerGetAgentsPaginatedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerGetAgentsPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>> = ({ signal }) => authControllerGetAgentsPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type AuthControllerGetAgentsPaginatedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>>
+export type AuthControllerGetAgentsPaginatedSuspenseQueryError = void
+
+
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params: undefined |  AuthControllerGetAgentsPaginatedParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated IT Support Agents and Administrators */
+export function useAuthControllerGetAgentsPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError = void>(
+ params?: AuthControllerGetAgentsPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerGetAgentsPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerGetAgentsPaginatedSuspenseQueryOptions(params,options)
 
   const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1544,6 +1800,7 @@ export type AuthControllerVerifyInviteQueryResult = NonNullable<Awaited<ReturnTy
 export type AuthControllerVerifyInviteQueryError = unknown
 
 
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInvite<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1554,6 +1811,7 @@ export function useAuthControllerVerifyInvite<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInvite<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1564,14 +1822,12 @@ export function useAuthControllerVerifyInvite<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInvite<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Verify validity of a staff invitation code
- */
-
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInvite<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1584,9 +1840,7 @@ export function useAuthControllerVerifyInvite<TData = Awaited<ReturnType<typeof 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Verify validity of a staff invitation code
- */
+/** @summary Verify validity of a staff invitation code */
 export const prefetchAuthControllerVerifyInviteQuery = async <TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  queryClient: QueryClient, code: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -1611,9 +1865,7 @@ export const invalidateAuthControllerVerifyInvite = async (
   return queryClient;
 }
 
-/**
- * @summary Verify validity of a staff invitation code
- */
+/** @summary Verify validity of a staff invitation code */
 export const useSetAuthControllerVerifyInviteQueryData = () => {
   const queryClient = useQueryClient();
   return (code: string,updater: Awaited<ReturnType<typeof authControllerVerifyInvite>> | undefined | ((old: Awaited<ReturnType<typeof authControllerVerifyInvite>> | undefined) => Awaited<ReturnType<typeof authControllerVerifyInvite>> | undefined), $exactMatch: boolean = true) => {
@@ -1621,9 +1873,7 @@ export const useSetAuthControllerVerifyInviteQueryData = () => {
   };
 }
 
-/**
- * @summary Verify validity of a staff invitation code
- */
+/** @summary Verify validity of a staff invitation code */
 export const useGetAuthControllerVerifyInviteQueryData = () => {
   const queryClient = useQueryClient();
   return (code: string,) =>
@@ -1653,22 +1903,22 @@ export type AuthControllerVerifyInviteSuspenseQueryResult = NonNullable<Awaited<
 export type AuthControllerVerifyInviteSuspenseQueryError = unknown
 
 
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInviteSuspense<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInviteSuspense<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInviteSuspense<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Verify validity of a staff invitation code
- */
-
+/** @summary Verify validity of a staff invitation code */
 export function useAuthControllerVerifyInviteSuspense<TData = Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError = unknown>(
  code: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerVerifyInvite>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1745,9 +1995,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerCreateInviteMutationError = void
     export type AuthControllerCreateInviteMutationVariables = {data: CreateInviteDto}
 
-    /**
- * @summary Generate and send a new staff invitation (Admin only)
- */
+    /** @summary Generate and send a new staff invitation (Admin only) */
 export const useAuthControllerCreateInvite = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerCreateInvite>>, TError,AuthControllerCreateInviteMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -1806,6 +2054,7 @@ export type AuthControllerListInvitesQueryResult = NonNullable<Awaited<ReturnTyp
 export type AuthControllerListInvitesQueryError = void
 
 
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvites<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1816,6 +2065,7 @@ export function useAuthControllerListInvites<TData = Awaited<ReturnType<typeof a
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvites<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1826,14 +2076,12 @@ export function useAuthControllerListInvites<TData = Awaited<ReturnType<typeof a
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvites<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all staff invitations (Admin only)
- */
-
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvites<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1846,9 +2094,7 @@ export function useAuthControllerListInvites<TData = Awaited<ReturnType<typeof a
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary List all staff invitations (Admin only)
- */
+/** @summary List all staff invitations (Admin only) */
 export const prefetchAuthControllerListInvitesQuery = async <TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -1873,9 +2119,7 @@ export const invalidateAuthControllerListInvites = async (
   return queryClient;
 }
 
-/**
- * @summary List all staff invitations (Admin only)
- */
+/** @summary List all staff invitations (Admin only) */
 export const useSetAuthControllerListInvitesQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof authControllerListInvites>> | undefined | ((old: Awaited<ReturnType<typeof authControllerListInvites>> | undefined) => Awaited<ReturnType<typeof authControllerListInvites>> | undefined), $exactMatch: boolean = true) => {
@@ -1883,9 +2127,7 @@ export const useSetAuthControllerListInvitesQueryData = () => {
   };
 }
 
-/**
- * @summary List all staff invitations (Admin only)
- */
+/** @summary List all staff invitations (Admin only) */
 export const useGetAuthControllerListInvitesQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -1915,22 +2157,22 @@ export type AuthControllerListInvitesSuspenseQueryResult = NonNullable<Awaited<R
 export type AuthControllerListInvitesSuspenseQueryError = void
 
 
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvitesSuspense<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvitesSuspense<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvitesSuspense<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List all staff invitations (Admin only)
- */
-
+/** @summary List all staff invitations (Admin only) */
 export function useAuthControllerListInvitesSuspense<TData = Awaited<ReturnType<typeof authControllerListInvites>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvites>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -2000,9 +2242,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerResendInviteMutationError = void
     export type AuthControllerResendInviteMutationVariables = {id: string}
 
-    /**
- * @summary Resend an active staff invitation email (Admin only)
- */
+    /** @summary Resend an active staff invitation email (Admin only) */
 export const useAuthControllerResendInvite = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerResendInvite>>, TError,AuthControllerResendInviteMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2014,6 +2254,299 @@ export const useAuthControllerResendInvite = <TError = void,
       return useMutation(getAuthControllerResendInviteMutationOptions(options), queryClient);
     }
     /**
+ * @summary List paginated staff invitations (Admin only)
+ */
+export const authControllerListInvitesPaginated = (
+    params?: AuthControllerListInvitesPaginatedParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/auth/admin/invites/paginated`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getAuthControllerListInvitesPaginatedInfiniteQueryKey = (params?: AuthControllerListInvitesPaginatedParams,) => {
+    return [
+    'infinite', `/auth/admin/invites/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getAuthControllerListInvitesPaginatedQueryKey = (params?: AuthControllerListInvitesPaginatedParams,) => {
+    return [
+    `/auth/admin/invites/paginated`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAuthControllerListInvitesPaginatedInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']>, TError = void>(params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData, QueryKey, AuthControllerListInvitesPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerListInvitesPaginatedInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, QueryKey, AuthControllerListInvitesPaginatedParams['page']> = ({ signal, pageParam }) => authControllerListInvitesPaginated({...params, 'page': pageParam ?? params?.['page']}, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData, QueryKey, AuthControllerListInvitesPaginatedParams['page']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuthControllerListInvitesPaginatedInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>>
+export type AuthControllerListInvitesPaginatedInfiniteQueryError = void
+
+
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']>, TError = void>(
+ params: undefined |  AuthControllerListInvitesPaginatedParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData, QueryKey, AuthControllerListInvitesPaginatedParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData, QueryKey, AuthControllerListInvitesPaginatedParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData, QueryKey, AuthControllerListInvitesPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedInfinite<TData = InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData, QueryKey, AuthControllerListInvitesPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerListInvitesPaginatedInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated staff invitations (Admin only) */
+export const prefetchAuthControllerListInvitesPaginatedInfiniteQuery = async <TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ queryClient: QueryClient, params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData, QueryKey, AuthControllerListInvitesPaginatedParams['page']>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getAuthControllerListInvitesPaginatedInfiniteQueryOptions(params,options)
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useAuthControllerListInvitesPaginatedInfinite} query
+ */
+export const invalidateAuthControllerListInvitesPaginatedInfinite = async (
+ queryClient: QueryClient, params?: AuthControllerListInvitesPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getAuthControllerListInvitesPaginatedInfiniteQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated staff invitations (Admin only) */
+export const useSetAuthControllerListInvitesPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: AuthControllerListInvitesPaginatedParams | undefined,updater: InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']> | undefined | ((old: InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']> | undefined) => InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']>>({ exact: $exactMatch, queryKey: getAuthControllerListInvitesPaginatedInfiniteQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated staff invitations (Admin only) */
+export const useGetAuthControllerListInvitesPaginatedInfiniteQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: AuthControllerListInvitesPaginatedParams,) =>
+    queryClient.getQueryData<InfiniteData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, AuthControllerListInvitesPaginatedParams['page']>>(getAuthControllerListInvitesPaginatedInfiniteQueryKey(params));
+}
+
+
+export const getAuthControllerListInvitesPaginatedQueryOptions = <TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerListInvitesPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>> = ({ signal }) => authControllerListInvitesPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AuthControllerListInvitesPaginatedQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>>
+export type AuthControllerListInvitesPaginatedQueryError = void
+
+
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginated<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params: undefined |  AuthControllerListInvitesPaginatedParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginated<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>,
+          TError,
+          Awaited<ReturnType<typeof authControllerListInvitesPaginated>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginated<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginated<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerListInvitesPaginatedQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary List paginated staff invitations (Admin only) */
+export const prefetchAuthControllerListInvitesPaginatedQuery = async <TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ queryClient: QueryClient, params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getAuthControllerListInvitesPaginatedQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useAuthControllerListInvitesPaginated} query
+ */
+export const invalidateAuthControllerListInvitesPaginated = async (
+ queryClient: QueryClient, params?: AuthControllerListInvitesPaginatedParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getAuthControllerListInvitesPaginatedQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/** @summary List paginated staff invitations (Admin only) */
+export const useSetAuthControllerListInvitesPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: AuthControllerListInvitesPaginatedParams | undefined,updater: Awaited<ReturnType<typeof authControllerListInvitesPaginated>> | undefined | ((old: Awaited<ReturnType<typeof authControllerListInvitesPaginated>> | undefined) => Awaited<ReturnType<typeof authControllerListInvitesPaginated>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>>({ exact: $exactMatch, queryKey: getAuthControllerListInvitesPaginatedQueryKey(params) }, updater);
+  };
+}
+
+/** @summary List paginated staff invitations (Admin only) */
+export const useGetAuthControllerListInvitesPaginatedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params?: AuthControllerListInvitesPaginatedParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>>(getAuthControllerListInvitesPaginatedQueryKey(params));
+}
+
+
+export const getAuthControllerListInvitesPaginatedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthControllerListInvitesPaginatedQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>> = ({ signal }) => authControllerListInvitesPaginated(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type AuthControllerListInvitesPaginatedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>>
+export type AuthControllerListInvitesPaginatedSuspenseQueryError = void
+
+
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params: undefined |  AuthControllerListInvitesPaginatedParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List paginated staff invitations (Admin only) */
+export function useAuthControllerListInvitesPaginatedSuspense<TData = Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError = void>(
+ params?: AuthControllerListInvitesPaginatedParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authControllerListInvitesPaginated>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAuthControllerListInvitesPaginatedSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Revoke an invitation by ID (Admin only)
  */
 export const authControllerRevokeInvite = (
@@ -2070,9 +2603,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerRevokeInviteMutationError = void
     export type AuthControllerRevokeInviteMutationVariables = {id: string}
 
-    /**
- * @summary Revoke an invitation by ID (Admin only)
- */
+    /** @summary Revoke an invitation by ID (Admin only) */
 export const useAuthControllerRevokeInvite = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRevokeInvite>>, TError,AuthControllerRevokeInviteMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2143,9 +2674,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerAdminCreateUserMutationError = void
     export type AuthControllerAdminCreateUserMutationVariables = {data: AdminCreateUserDto}
 
-    /**
- * @summary Directly provision a new staff account (Admin only)
- */
+    /** @summary Directly provision a new staff account (Admin only) */
 export const useAuthControllerAdminCreateUser = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerAdminCreateUser>>, TError,AuthControllerAdminCreateUserMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2211,9 +2740,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerRequestEmailChangeMutationError = void
     export type AuthControllerRequestEmailChangeMutationVariables = {data: RequestEmailChangeDto}
 
-    /**
- * @summary Request profile email change with 6-digit OTP verification
- */
+    /** @summary Request profile email change with 6-digit OTP verification */
 export const useAuthControllerRequestEmailChange = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestEmailChange>>, TError,AuthControllerRequestEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2276,9 +2803,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerCancelEmailChangeMutationError = void
 
 
-    /**
- * @summary Cancel pending profile email change
- */
+    /** @summary Cancel pending profile email change */
 export const useAuthControllerCancelEmailChange = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerCancelEmailChange>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2343,9 +2868,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerVerifyEmailChangeMutationError = void
     export type AuthControllerVerifyEmailChangeMutationVariables = {data: VerifyEmailChangeDto}
 
-    /**
- * @summary Verify OTP code and update account email address
- */
+    /** @summary Verify OTP code and update account email address */
 export const useAuthControllerVerifyEmailChange = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyEmailChange>>, TError,AuthControllerVerifyEmailChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2408,9 +2931,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerRequestPasswordChangeMutationError = void
 
 
-    /**
- * @summary Request profile password change with 6-digit OTP verification
- */
+    /** @summary Request profile password change with 6-digit OTP verification */
 export const useAuthControllerRequestPasswordChange = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerRequestPasswordChange>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2475,9 +2996,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AuthControllerVerifyPasswordChangeMutationError = void
     export type AuthControllerVerifyPasswordChangeMutationVariables = {data: VerifyPasswordChangeDto}
 
-    /**
- * @summary Verify OTP code and update account password
- */
+    /** @summary Verify OTP code and update account password */
 export const useAuthControllerVerifyPasswordChange = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authControllerVerifyPasswordChange>>, TError,AuthControllerVerifyPasswordChangeMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

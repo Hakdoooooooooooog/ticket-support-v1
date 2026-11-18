@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -7,11 +9,22 @@ import { Card, CardHeader, CardTitle, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Badge } from "@ui/badge";
+import {
+  authControllerGetAgentsPaginated,
+  authControllerListInvitesPaginated,
+} from "@api/endpoints/authentication/authentication";
 import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
 import { Lock, ShieldAlert, UserCheck } from "lucide-react";
 import { isDemoModeUiVisible, useSwitchDemoPersona } from "@lib/demo-showcase";
 import { useAuthStore } from "@store/auth.store";
+import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
+  DEFAULT_COLLECTION_PAGE_SIZE,
+  computeClientPaginationSlice,
+} from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
+import { PaginationBar } from "@ui/pagination-bar";
 
 export interface StaffInviteRecord {
   id: string;
@@ -92,6 +105,87 @@ export function AdminTeamManagement({
   const currentUser = useAuthStore((s) => s.user);
   const { switchPersona, isSwitching, switchingEmail } = useSwitchDemoPersona();
 
+  const [membersPage, setMembersPage] = useState(1);
+  const [membersLimit, setMembersLimit] = usePreferredPageSize(
+    "admin:team:members",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
+  const [invitesPage, setInvitesPage] = useState(1);
+  const [invitesLimit, setInvitesLimit] = usePreferredPageSize(
+    "admin:team:invites",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
+
+  const fallbackMembers = computeClientPaginationSlice(
+    agents,
+    membersPage,
+    membersLimit,
+  );
+  const { data: paginatedAgentsRes, isFetching: isFetchingMembers } = useQuery<{
+    items: AuthUser[];
+    total: number;
+    totalPages: number;
+  }>({
+    queryKey: ["admin-agents-paginated", membersPage, membersLimit],
+    enabled: subtab === "MEMBERS",
+    queryFn: async ({ signal }) =>
+      (await authControllerGetAgentsPaginated(
+        { page: membersPage, limit: membersLimit },
+        { signal },
+        signal,
+      )) as any,
+    placeholderData: (prev) => prev,
+  });
+
+  const paginatedAgents =
+    paginatedAgentsRes?.items ?? fallbackMembers.paginatedItems;
+  const membersTotal = paginatedAgentsRes?.total ?? fallbackMembers.total;
+  const membersTotalPages =
+    paginatedAgentsRes?.totalPages ?? fallbackMembers.totalPages;
+  const setMembersLimitAndReset = (nextLimit: number) => {
+    setMembersLimit(nextLimit);
+    setMembersPage(1);
+  };
+
+  const fallbackInvites = computeClientPaginationSlice(
+    invites,
+    invitesPage,
+    invitesLimit,
+  );
+  const { data: paginatedInvitesRes, isFetching: isFetchingInvites } =
+    useQuery<{
+      items: StaffInviteRecord[];
+      total: number;
+      totalPages: number;
+    }>({
+      queryKey: [
+        "admin-invites-paginated",
+        invitesPage,
+        invitesLimit,
+        invites.length,
+      ],
+      enabled: subtab === "INVITE",
+      queryFn: async ({ signal }) =>
+        (await authControllerListInvitesPaginated(
+          { page: invitesPage, limit: invitesLimit },
+          { signal },
+          signal,
+        )) as any,
+      placeholderData: (prev) => prev,
+    });
+
+  const paginatedInvites =
+    paginatedInvitesRes?.items ?? fallbackInvites.paginatedItems;
+  const invitesTotal = paginatedInvitesRes?.total ?? fallbackInvites.total;
+  const invitesTotalPages =
+    paginatedInvitesRes?.totalPages ?? fallbackInvites.totalPages;
+  const setInvitesLimitAndReset = (nextLimit: number) => {
+    setInvitesLimit(nextLimit);
+    setInvitesPage(1);
+  };
+
   const inviteForm = useForm<InviteFormValues>({
     resolver: zodResolver(inviteFormSchema),
     defaultValues: {
@@ -145,7 +239,7 @@ export function AdminTeamManagement({
           onClick={() => onSelectSubtab("MEMBERS")}
           className="text-xs h-8"
         >
-          Active team members ({agents.length})
+          Active team members ({membersTotal || agents.length})
         </Button>
         <Button
           type="button"
@@ -154,7 +248,7 @@ export function AdminTeamManagement({
           onClick={() => onSelectSubtab("INVITE")}
           className="text-xs h-8"
         >
-          Staff invitations ({invites.length})
+          Staff invitations ({invitesTotal || invites.length})
         </Button>
         <Button
           type="button"
@@ -175,8 +269,20 @@ export function AdminTeamManagement({
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            <PaginationBar
+              page={membersPage}
+              limit={membersLimit}
+              total={membersTotal}
+              totalPages={membersTotalPages}
+              itemLabel="members"
+              isFetching={isFetchingMembers}
+              onPageChange={setMembersPage}
+              onLimitChange={setMembersLimitAndReset}
+              testId="team-members-pagination-bar"
+              className="rounded-none border-x-0 border-t-0 border-b"
+            />
             <div className="divide-y divide-spruce-100 dark:divide-spruce-800/80 overflow-x-auto">
-              {agents.map((agent) => {
+              {paginatedAgents.map((agent) => {
                 const activeCount = tickets.filter(
                   (t) =>
                     resolveTicketAssigneeId(t.assignee) === agent.id &&
@@ -400,13 +506,27 @@ export function AdminTeamManagement({
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
+              {invitesTotal > 0 && (
+                <PaginationBar
+                  page={invitesPage}
+                  limit={invitesLimit}
+                  total={invitesTotal}
+                  totalPages={invitesTotalPages}
+                  itemLabel="invitations"
+                  isFetching={isFetchingInvites}
+                  onPageChange={setInvitesPage}
+                  onLimitChange={setInvitesLimitAndReset}
+                  testId="team-invites-pagination-bar"
+                  className="rounded-none border-x-0 border-t-0 border-b"
+                />
+              )}
               {invites.length === 0 ? (
                 <p className="p-6 text-center text-xs text-spruce-600 dark:text-spruce-400">
                   No staff invitations issued yet.
                 </p>
               ) : (
                 <div className="divide-y divide-spruce-100 dark:divide-spruce-800/80 overflow-x-auto">
-                  {invites.map((invite) => {
+                  {paginatedInvites.map((invite) => {
                     const isExpired = new Date() > new Date(invite.expiresAt);
                     return (
                       <div

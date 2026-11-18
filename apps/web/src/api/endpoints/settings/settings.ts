@@ -113,6 +113,7 @@ export type SettingsControllerGetOperationalSettingsQueryResult = NonNullable<Aw
 export type SettingsControllerGetOperationalSettingsQueryError = void
 
 
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettings<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -123,6 +124,7 @@ export function useSettingsControllerGetOperationalSettings<TData = Awaited<Retu
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettings<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -133,14 +135,12 @@ export function useSettingsControllerGetOperationalSettings<TData = Awaited<Retu
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettings<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get operational system settings (Admin only)
- */
-
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettings<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -153,9 +153,7 @@ export function useSettingsControllerGetOperationalSettings<TData = Awaited<Retu
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get operational system settings (Admin only)
- */
+/** @summary Get operational system settings (Admin only) */
 export const prefetchSettingsControllerGetOperationalSettingsQuery = async <TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -180,9 +178,7 @@ export const invalidateSettingsControllerGetOperationalSettings = async (
   return queryClient;
 }
 
-/**
- * @summary Get operational system settings (Admin only)
- */
+/** @summary Get operational system settings (Admin only) */
 export const useSetSettingsControllerGetOperationalSettingsQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>> | undefined | ((old: Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>> | undefined) => Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>> | undefined), $exactMatch: boolean = true) => {
@@ -190,9 +186,7 @@ export const useSetSettingsControllerGetOperationalSettingsQueryData = () => {
   };
 }
 
-/**
- * @summary Get operational system settings (Admin only)
- */
+/** @summary Get operational system settings (Admin only) */
 export const useGetSettingsControllerGetOperationalSettingsQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -222,22 +216,22 @@ export type SettingsControllerGetOperationalSettingsSuspenseQueryResult = NonNul
 export type SettingsControllerGetOperationalSettingsSuspenseQueryError = void
 
 
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettingsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettingsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettingsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get operational system settings (Admin only)
- */
-
+/** @summary Get operational system settings (Admin only) */
 export function useSettingsControllerGetOperationalSettingsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetOperationalSettings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -309,9 +303,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerUpdateOperationalSettingsMutationError = void
     export type SettingsControllerUpdateOperationalSettingsMutationVariables = {data: UpdateOperationalSettingsDto}
 
-    /**
- * @summary Update operational system settings (Admin only)
- */
+    /** @summary Update operational system settings (Admin only) */
 export const useSettingsControllerUpdateOperationalSettings = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerUpdateOperationalSettings>>, TError,SettingsControllerUpdateOperationalSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -376,9 +368,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerSendTestEmailMutationError = void
     export type SettingsControllerSendTestEmailMutationVariables = {data: TestEmailDto}
 
-    /**
- * @summary Send a test email to verify SMTP configuration (Admin only)
- */
+    /** @summary Send a test email to verify SMTP configuration (Admin only) */
 export const useSettingsControllerSendTestEmail = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestEmail>>, TError,SettingsControllerSendTestEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -443,9 +433,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerSendTestDiscordMutationError = void
     export type SettingsControllerSendTestDiscordMutationVariables = {data: TestDiscordDto}
 
-    /**
- * @summary Send a test message to verify Discord webhook configuration (Admin only)
- */
+    /** @summary Send a test message to verify Discord webhook configuration (Admin only) */
 export const useSettingsControllerSendTestDiscord = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestDiscord>>, TError,SettingsControllerSendTestDiscordMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -510,9 +498,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerPreviewEmailMutationError = void
     export type SettingsControllerPreviewEmailMutationVariables = {data: PreviewEmailDto}
 
-    /**
- * @summary Preview a rendered email template with sample variables (Admin only)
- */
+    /** @summary Preview a rendered email template with sample variables (Admin only) */
 export const useSettingsControllerPreviewEmail = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerPreviewEmail>>, TError,SettingsControllerPreviewEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -571,6 +557,7 @@ export type SettingsControllerGetEmailLogsQueryResult = NonNullable<Awaited<Retu
 export type SettingsControllerGetEmailLogsQueryError = void
 
 
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params: undefined |  SettingsControllerGetEmailLogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -581,6 +568,7 @@ export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -591,14 +579,12 @@ export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get outbound email delivery logs and summary counts (Admin only)
- */
-
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -611,9 +597,7 @@ export function useSettingsControllerGetEmailLogs<TData = Awaited<ReturnType<typ
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get outbound email delivery logs and summary counts (Admin only)
- */
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export const prefetchSettingsControllerGetEmailLogsQuery = async <TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  queryClient: QueryClient, params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -638,9 +622,7 @@ export const invalidateSettingsControllerGetEmailLogs = async (
   return queryClient;
 }
 
-/**
- * @summary Get outbound email delivery logs and summary counts (Admin only)
- */
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export const useSetSettingsControllerGetEmailLogsQueryData = () => {
   const queryClient = useQueryClient();
   return (params: SettingsControllerGetEmailLogsParams | undefined,updater: Awaited<ReturnType<typeof settingsControllerGetEmailLogs>> | undefined | ((old: Awaited<ReturnType<typeof settingsControllerGetEmailLogs>> | undefined) => Awaited<ReturnType<typeof settingsControllerGetEmailLogs>> | undefined), $exactMatch: boolean = true) => {
@@ -648,9 +630,7 @@ export const useSetSettingsControllerGetEmailLogsQueryData = () => {
   };
 }
 
-/**
- * @summary Get outbound email delivery logs and summary counts (Admin only)
- */
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export const useGetSettingsControllerGetEmailLogsQueryData = () => {
   const queryClient = useQueryClient();
   return (params?: SettingsControllerGetEmailLogsParams,) =>
@@ -680,22 +660,22 @@ export type SettingsControllerGetEmailLogsSuspenseQueryResult = NonNullable<Awai
 export type SettingsControllerGetEmailLogsSuspenseQueryError = void
 
 
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params: undefined |  SettingsControllerGetEmailLogsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get outbound email delivery logs and summary counts (Admin only)
- */
-
+/** @summary Get outbound email delivery logs and summary counts (Admin only) */
 export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError = void>(
  params?: SettingsControllerGetEmailLogsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogs>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -765,9 +745,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerRetryAllFailedEmailsMutationError = void
 
 
-    /**
- * @summary Retry all failed retryable emails in the outbox (Admin only)
- */
+    /** @summary Retry all failed retryable emails in the outbox (Admin only) */
 export const useSettingsControllerRetryAllFailedEmails = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetryAllFailedEmails>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -830,9 +808,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerRetrySingleEmailMutationError = void
     export type SettingsControllerRetrySingleEmailMutationVariables = {id: string}
 
-    /**
- * @summary Retry a single failed outbound email (Admin only)
- */
+    /** @summary Retry a single failed outbound email (Admin only) */
 export const useSettingsControllerRetrySingleEmail = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerRetrySingleEmail>>, TError,SettingsControllerRetrySingleEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -890,6 +866,7 @@ export type SettingsControllerGetSystemTelemetryQueryResult = NonNullable<Awaite
 export type SettingsControllerGetSystemTelemetryQueryError = void
 
 
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -900,6 +877,7 @@ export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnTy
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -910,14 +888,12 @@ export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnTy
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
- */
-
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -930,9 +906,7 @@ export function useSettingsControllerGetSystemTelemetry<TData = Awaited<ReturnTy
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
- */
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export const prefetchSettingsControllerGetSystemTelemetryQuery = async <TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -957,9 +931,7 @@ export const invalidateSettingsControllerGetSystemTelemetry = async (
   return queryClient;
 }
 
-/**
- * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
- */
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export const useSetSettingsControllerGetSystemTelemetryQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>> | undefined | ((old: Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>> | undefined) => Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>> | undefined), $exactMatch: boolean = true) => {
@@ -967,9 +939,7 @@ export const useSetSettingsControllerGetSystemTelemetryQueryData = () => {
   };
 }
 
-/**
- * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
- */
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export const useGetSettingsControllerGetSystemTelemetryQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -999,22 +969,22 @@ export type SettingsControllerGetSystemTelemetrySuspenseQueryResult = NonNullabl
 export type SettingsControllerGetSystemTelemetrySuspenseQueryError = void
 
 
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff)
- */
-
+/** @summary Get live BullMQ, Socket.IO, SLA window, and database telemetry (Staff) */
 export function useSettingsControllerGetSystemTelemetrySuspense<TData = Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetSystemTelemetry>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -1086,9 +1056,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerSimulateDemoEventMutationError = void
     export type SettingsControllerSimulateDemoEventMutationVariables = {data: SimulateDemoEventDto}
 
-    /**
- * @summary Trigger a live demo event simulation or baseline reset (Staff)
- */
+    /** @summary Trigger a live demo event simulation or baseline reset (Staff) */
 export const useSettingsControllerSimulateDemoEvent = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSimulateDemoEvent>>, TError,SettingsControllerSimulateDemoEventMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<

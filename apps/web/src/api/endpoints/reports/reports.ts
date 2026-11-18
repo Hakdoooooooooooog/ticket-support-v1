@@ -99,6 +99,7 @@ export type ReportsControllerGetSummaryQueryResult = NonNullable<Awaited<ReturnT
 export type ReportsControllerGetSummaryQueryError = void
 
 
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummary<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -109,6 +110,7 @@ export function useReportsControllerGetSummary<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummary<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -119,14 +121,12 @@ export function useReportsControllerGetSummary<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummary<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get operational metrics, department volumes, and CSAT breakdown
- */
-
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummary<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -139,9 +139,7 @@ export function useReportsControllerGetSummary<TData = Awaited<ReturnType<typeof
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Get operational metrics, department volumes, and CSAT breakdown
- */
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export const prefetchReportsControllerGetSummaryQuery = async <TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -166,9 +164,7 @@ export const invalidateReportsControllerGetSummary = async (
   return queryClient;
 }
 
-/**
- * @summary Get operational metrics, department volumes, and CSAT breakdown
- */
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export const useSetReportsControllerGetSummaryQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof reportsControllerGetSummary>> | undefined | ((old: Awaited<ReturnType<typeof reportsControllerGetSummary>> | undefined) => Awaited<ReturnType<typeof reportsControllerGetSummary>> | undefined), $exactMatch: boolean = true) => {
@@ -176,9 +172,7 @@ export const useSetReportsControllerGetSummaryQueryData = () => {
   };
 }
 
-/**
- * @summary Get operational metrics, department volumes, and CSAT breakdown
- */
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export const useGetReportsControllerGetSummaryQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -208,22 +202,22 @@ export type ReportsControllerGetSummarySuspenseQueryResult = NonNullable<Awaited
 export type ReportsControllerGetSummarySuspenseQueryError = void
 
 
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummarySuspense<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummarySuspense<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummarySuspense<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get operational metrics, department volumes, and CSAT breakdown
- */
-
+/** @summary Get operational metrics, department volumes, and CSAT breakdown */
 export function useReportsControllerGetSummarySuspense<TData = Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerGetSummary>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -289,6 +283,7 @@ export type ReportsControllerExportTicketsCsvQueryResult = NonNullable<Awaited<R
 export type ReportsControllerExportTicketsCsvQueryError = void
 
 
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsv<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params: undefined |  ReportsControllerExportTicketsCsvParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -299,6 +294,7 @@ export function useReportsControllerExportTicketsCsv<TData = Awaited<ReturnType<
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsv<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params?: ReportsControllerExportTicketsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -309,14 +305,12 @@ export function useReportsControllerExportTicketsCsv<TData = Awaited<ReturnType<
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsv<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params?: ReportsControllerExportTicketsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Export ticket dataset as RFC 4180 CSV
- */
-
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsv<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params?: ReportsControllerExportTicketsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -329,9 +323,7 @@ export function useReportsControllerExportTicketsCsv<TData = Awaited<ReturnType<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Export ticket dataset as RFC 4180 CSV
- */
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export const prefetchReportsControllerExportTicketsCsvQuery = async <TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  queryClient: QueryClient, params?: ReportsControllerExportTicketsCsvParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -356,9 +348,7 @@ export const invalidateReportsControllerExportTicketsCsv = async (
   return queryClient;
 }
 
-/**
- * @summary Export ticket dataset as RFC 4180 CSV
- */
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export const useSetReportsControllerExportTicketsCsvQueryData = () => {
   const queryClient = useQueryClient();
   return (params: ReportsControllerExportTicketsCsvParams | undefined,updater: Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>> | undefined | ((old: Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>> | undefined) => Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>> | undefined), $exactMatch: boolean = true) => {
@@ -366,9 +356,7 @@ export const useSetReportsControllerExportTicketsCsvQueryData = () => {
   };
 }
 
-/**
- * @summary Export ticket dataset as RFC 4180 CSV
- */
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export const useGetReportsControllerExportTicketsCsvQueryData = () => {
   const queryClient = useQueryClient();
   return (params?: ReportsControllerExportTicketsCsvParams,) =>
@@ -398,22 +386,22 @@ export type ReportsControllerExportTicketsCsvSuspenseQueryResult = NonNullable<A
 export type ReportsControllerExportTicketsCsvSuspenseQueryError = void
 
 
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params: undefined |  ReportsControllerExportTicketsCsvParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params?: ReportsControllerExportTicketsCsvParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params?: ReportsControllerExportTicketsCsvParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Export ticket dataset as RFC 4180 CSV
- */
-
+/** @summary Export ticket dataset as RFC 4180 CSV */
 export function useReportsControllerExportTicketsCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError = void>(
  params?: ReportsControllerExportTicketsCsvParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportTicketsCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -478,6 +466,7 @@ export type ReportsControllerExportCsatCsvQueryResult = NonNullable<Awaited<Retu
 export type ReportsControllerExportCsatCsvQueryError = void
 
 
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsv<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -488,6 +477,7 @@ export function useReportsControllerExportCsatCsv<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsv<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -498,14 +488,12 @@ export function useReportsControllerExportCsatCsv<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsv<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Export CSAT customer survey feedback as RFC 4180 CSV
- */
-
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsv<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -518,9 +506,7 @@ export function useReportsControllerExportCsatCsv<TData = Awaited<ReturnType<typ
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/**
- * @summary Export CSAT customer survey feedback as RFC 4180 CSV
- */
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export const prefetchReportsControllerExportCsatCsvQuery = async <TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -545,9 +531,7 @@ export const invalidateReportsControllerExportCsatCsv = async (
   return queryClient;
 }
 
-/**
- * @summary Export CSAT customer survey feedback as RFC 4180 CSV
- */
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export const useSetReportsControllerExportCsatCsvQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof reportsControllerExportCsatCsv>> | undefined | ((old: Awaited<ReturnType<typeof reportsControllerExportCsatCsv>> | undefined) => Awaited<ReturnType<typeof reportsControllerExportCsatCsv>> | undefined), $exactMatch: boolean = true) => {
@@ -555,9 +539,7 @@ export const useSetReportsControllerExportCsatCsvQueryData = () => {
   };
 }
 
-/**
- * @summary Export CSAT customer survey feedback as RFC 4180 CSV
- */
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export const useGetReportsControllerExportCsatCsvQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -587,22 +569,22 @@ export type ReportsControllerExportCsatCsvSuspenseQueryResult = NonNullable<Awai
 export type ReportsControllerExportCsatCsvSuspenseQueryError = void
 
 
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Export CSAT customer survey feedback as RFC 4180 CSV
- */
-
+/** @summary Export CSAT customer survey feedback as RFC 4180 CSV */
 export function useReportsControllerExportCsatCsvSuspense<TData = Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof reportsControllerExportCsatCsv>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient

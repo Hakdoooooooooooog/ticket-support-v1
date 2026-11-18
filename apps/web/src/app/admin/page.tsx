@@ -72,11 +72,16 @@ import {
 import { TicketCard } from "@components/tickets/ticket-card";
 import { TicketDetailDrawer } from "@components/tickets/ticket-detail-drawer";
 import { TicketLightbox } from "@components/tickets/ticket-lightbox";
+import { TicketPaginationBar } from "@components/tickets/ticket-pagination-bar";
+import { usePaginatedTickets } from "@hooks/use-paginated-tickets";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { GlobalIncidentBanner } from "@components/incident-banner";
+import { ConnectivityBar } from "@components/navigation/connectivity-bar";
+import { useWorkspaceSync } from "@hooks/use-workspace-sync";
 import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useEmailDeliveryLogs, useRetryAllFailedEmails } from "@lib/email-delivery-api";
-import { Mail, RefreshCw, Loader2 } from "lucide-react";
+import { Mail, RefreshCw, Loader2, AlertCircle } from "lucide-react";
 
 const TAB_PARAM_TO_SECTION: Record<string, AdminSection> = {
   dashboard: "DASHBOARD",
@@ -358,6 +363,12 @@ function AdminDashboardContent() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
+  const [queuePage, setQueuePage] = useState<number>(1);
+  const [queueLimit, setQueueLimit] = usePreferredPageSize(
+    `admin:tickets:${activeSection}`,
+    10,
+    [10, 25, 50],
+  );
 
   const [quickSearchInput, setQuickSearchInput] = useState(searchQuery);
   const debouncedQuickSearch = useDebounce(quickSearchInput, 300);
@@ -531,13 +542,29 @@ function AdminDashboardContent() {
   // Session guard
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (isSessionVerified && user) return;
+    if (useAuthStore.getState().isSigningOut || (isSessionVerified && user)) return;
     void ensureSessionVerified().then((currentUser) => {
       if (!currentUser) {
         router.replace("/");
       }
     });
   }, [ensureSessionVerified, isSessionVerified, user, router]);
+
+  // Staged workspace hydration (Promise.all for core + Promise.allSettled for auxiliary)
+  const isStaffVerified =
+    isSessionVerified && Boolean(user) && (user?.role === "ADMIN" || user?.role === "AGENT");
+
+  const {
+    syncPhase,
+    coreError,
+    degradedModules,
+    isResyncing,
+    resyncWorkspace,
+    retryModule,
+  } = useWorkspaceSync({
+    scope: "staff",
+    enabled: isStaffVerified,
+  });
 
   // Tickets query
   const {
@@ -547,13 +574,37 @@ function AdminDashboardContent() {
     refetch,
   } = useQuery<Ticket[]>({
     queryKey: ["tickets"],
-    enabled: isSessionVerified && Boolean(user) && (user?.role === "ADMIN" || user?.role === "AGENT"),
+    enabled: isStaffVerified,
     queryFn: async ({ signal }) => {
       const res = (await ticketsControllerFindAll(undefined, { signal }, signal)) as any;
       return res;
     },
     staleTime: 60 * 1000,
     placeholderData: (previousData) => previousData,
+  });
+
+  // Reset pagination to page 1 when switching section or changing queue filters
+  useEffect(() => {
+    setQueuePage(1);
+  }, [
+    activeSection,
+    assignedScope,
+    assignmentFilter,
+    statusFilter,
+    priorityFilter,
+    departmentFilter,
+    searchQuery,
+  ]);
+
+  const paginatedAllTickets = usePaginatedTickets({
+    enabled: isStaffVerified && activeSection === "ALL_TICKETS",
+    status: statusFilter,
+    priority: priorityFilter,
+    department: departmentFilter,
+    assignment: assignmentFilter,
+    search: searchQuery,
+    page: queuePage,
+    limit: queueLimit,
   });
 
   const tickets = queriedTickets ?? storedTickets;
@@ -828,8 +879,8 @@ function AdminDashboardContent() {
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const handleSignOut = () => {
-    clearSession();
+  const handleSignOut = async () => {
+    await clearSession();
     clearTickets();
     router.replace("/");
   };
@@ -1059,6 +1110,27 @@ function AdminDashboardContent() {
     setAllTicketsExpanded(displayedTickets, !allExpanded);
   };
 
+  const isServerPaginatedView =
+    activeSection === "ALL_TICKETS" &&
+    !paginatedAllTickets.isError &&
+    (paginatedAllTickets.total > 0 || paginatedAllTickets.isLoading || !hasLoadedTickets);
+
+  const visibleQueueTickets = useMemo(() => {
+    if (isServerPaginatedView) {
+      return paginatedAllTickets.items;
+    }
+    const start = (queuePage - 1) * queueLimit;
+    return displayedTickets.slice(start, start + queueLimit);
+  }, [isServerPaginatedView, paginatedAllTickets.items, displayedTickets, queuePage, queueLimit]);
+
+  const activeQueueTotal = isServerPaginatedView
+    ? paginatedAllTickets.total
+    : displayedTickets.length;
+
+  const activeQueueTotalPages = isServerPaginatedView
+    ? paginatedAllTickets.totalPages
+    : Math.max(1, Math.ceil(displayedTickets.length / queueLimit));
+
   if (
     !user?.fullName ||
     isVerifyingSession ||
@@ -1075,11 +1147,43 @@ function AdminDashboardContent() {
   }
 
   const renderTicketList = (emptyMessage: string) => {
-    if (showInitialSkeleton) {
+    if (syncPhase === "core-error" && !hasLoadedTickets && coreError) {
+      return (
+        <Card
+          data-testid="critical-error-panel"
+          className="border-rose-300 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30"
+        >
+          <CardContent className="p-6 flex flex-col items-center text-center gap-3">
+            <AlertCircle className="size-8 text-rose-600 dark:text-rose-400" />
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-rose-950 dark:text-rose-100">
+                {coreError.userMessage}
+              </h3>
+              <p className="text-xs text-rose-700 dark:text-rose-300 font-mono">
+                {coreError.diagnosticTag}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isResyncing}
+              onClick={() => void resyncWorkspace()}
+              data-testid="critical-reload-btn"
+              className="gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`size-3.5 ${isResyncing ? "animate-spin" : ""}`} />
+              <span>{isResyncing ? "Reloading..." : "Reload Workspace"}</span>
+            </Button>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    if (showInitialSkeleton || (isServerPaginatedView && paginatedAllTickets.isLoading && !hasLoadedTickets)) {
       return <ContextualLoader context="admin-queue" count={3} />;
     }
 
-    if (displayedTickets.length === 0) {
+    if (visibleQueueTickets.length === 0) {
       return (
         <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/40">
           <CardContent className="p-8 text-center text-sm text-spruce-500">
@@ -1090,55 +1194,70 @@ function AdminDashboardContent() {
     }
 
     return (
-      <div className="space-y-2.5">
-        {displayedTickets.map((ticket) => (
-          <TicketCard
-            key={ticket.id}
-            ticket={ticket}
-            isExpanded={false}
-            isViewed={Boolean(viewedTicketIds[ticket.id])}
-            isHighlighted={
-              highlightedTicketId === ticket.id ||
-              selectedDrawerTicketId === ticket.id
-            }
-            onToggleExpand={(id) => {
-              markTicketViewed(id);
-              setSelectedDrawerTicketId(id);
-              highlightTicket(id);
-              void ensureTicketAttachmentsLoaded(ticket);
-            }}
-            onToggleViewed={(id) => {
-              if (viewedTicketIds[id]) {
-                markTicketUnviewed(id);
-              } else {
-                markTicketViewed(id);
+      <div className="space-y-3">
+        <TicketPaginationBar
+          page={queuePage}
+          limit={queueLimit}
+          total={activeQueueTotal}
+          totalPages={activeQueueTotalPages}
+          isFetching={isServerPaginatedView && paginatedAllTickets.isFetching && paginatedAllTickets.isPlaceholderData}
+          onPageChange={(nextPage) => setQueuePage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setQueueLimit(nextLimit);
+            setQueuePage(1);
+          }}
+        />
+
+        <div className="space-y-2.5">
+          {visibleQueueTickets.map((ticket) => (
+            <TicketCard
+              key={ticket.id}
+              ticket={ticket}
+              isExpanded={false}
+              isViewed={Boolean(viewedTicketIds[ticket.id])}
+              isHighlighted={
+                highlightedTicketId === ticket.id ||
+                selectedDrawerTicketId === ticket.id
               }
-            }}
-            currentUserId={user?.id}
-            currentUserRole={user?.role === "AGENT" ? "AGENT" : "ADMIN"}
-            showAssignee={true}
-            onAssignToMe={
-              !resolveTicketAssigneeId(ticket)
-                ? () => {
-                    if (user?.id) {
-                      updateTicketMutation.mutate({
-                        id: ticket.id,
-                        payload: {
-                          assigneeId: user.id,
-                          status:
-                            ticket.status === "OPEN"
-                              ? "IN_PROGRESS"
-                              : ticket.status,
-                        },
-                      });
+              onToggleExpand={(id) => {
+                markTicketViewed(id);
+                setSelectedDrawerTicketId(id);
+                highlightTicket(id);
+                void ensureTicketAttachmentsLoaded(ticket);
+              }}
+              onToggleViewed={(id) => {
+                if (viewedTicketIds[id]) {
+                  markTicketUnviewed(id);
+                } else {
+                  markTicketViewed(id);
+                }
+              }}
+              currentUserId={user?.id}
+              currentUserRole={user?.role === "AGENT" ? "AGENT" : "ADMIN"}
+              showAssignee={true}
+              onAssignToMe={
+                !resolveTicketAssigneeId(ticket)
+                  ? () => {
+                      if (user?.id) {
+                        updateTicketMutation.mutate({
+                          id: ticket.id,
+                          payload: {
+                            assigneeId: user.id,
+                            status:
+                              ticket.status === "OPEN"
+                                ? "IN_PROGRESS"
+                                : ticket.status,
+                          },
+                        });
+                      }
                     }
-                  }
-                : undefined
-            }
-            decryptedAttachments={decryptedAttachments}
-            onInspectImage={setLightboxImage}
-          />
-        ))}
+                  : undefined
+              }
+              decryptedAttachments={decryptedAttachments}
+              onInspectImage={setLightboxImage}
+            />
+          ))}
+        </div>
       </div>
     );
   };
@@ -1177,7 +1296,16 @@ function AdminDashboardContent() {
 
       {/* 3. Main Content Workspace */}
       <div className="lg:pl-64 flex-1 flex flex-col min-w-0">
-        <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8 space-y-6 max-w-7xl w-full mx-auto pb-28 lg:pb-8">
+        <main className="flex-1 py-6 px-4 sm:px-6 lg:px-8 space-y-6 max-w-7xl w-full mx-auto pb-28 lg:pb-24">
+          {/* Network, Latency & Partial Degradation Status Bar */}
+          <ConnectivityBar
+            degradedModules={degradedModules}
+            isResyncing={isResyncing}
+            realtimeStatus={realtimeStatus}
+            onResync={() => void resyncWorkspace()}
+            onRetryModule={(key) => void retryModule(key)}
+          />
+
           {/* Global Incident Outage & Maintenance Banner */}
           <GlobalIncidentBanner />
 

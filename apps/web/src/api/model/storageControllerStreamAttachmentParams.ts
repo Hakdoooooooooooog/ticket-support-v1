@@ -7,5 +7,5 @@
  */
 
 export type StorageControllerStreamAttachmentParams = {
-key: string;
+  key: string;
 };

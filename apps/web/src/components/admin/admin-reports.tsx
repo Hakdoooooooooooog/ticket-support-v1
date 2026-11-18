@@ -17,6 +17,8 @@ import {
 } from "../../api/endpoints/reports/reports";
 import { formatTicketDate } from "@lib/helpers";
 import { useState } from "react";
+import { useClientPagination } from "@hooks/use-client-pagination";
+import { PaginationBar } from "@ui/pagination-bar";
 
 interface ReportsSummaryData {
   kpis: {
@@ -72,6 +74,18 @@ export function AdminReports() {
       const res = (await reportsControllerGetSummary({ signal }, signal)) as any;
       return res;
     },
+  });
+
+  const {
+    page: staffPage,
+    limit: staffLimit,
+    total: staffTotal,
+    totalPages: staffTotalPages,
+    paginatedItems: paginatedStaffAgents,
+    setPage: setStaffPage,
+    setLimit: setStaffLimit,
+  } = useClientPagination(data?.agents ?? [], {
+    persistenceKey: "admin:reports:staff",
   });
 
   const handleDownloadTicketsCsv = async () => {
@@ -464,6 +478,17 @@ export function AdminReports() {
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
+          <PaginationBar
+            page={staffPage}
+            limit={staffLimit}
+            total={staffTotal}
+            totalPages={staffTotalPages}
+            itemLabel="staff members"
+            onPageChange={setStaffPage}
+            onLimitChange={setStaffLimit}
+            testId="reports-staff-pagination-bar"
+            className="rounded-none border-x-0 border-t-0 border-b"
+          />
           <table className="w-full text-xs text-left">
             <thead className="bg-spruce-100/60 dark:bg-spruce-900/40 text-spruce-600 dark:text-spruce-400 font-semibold border-y border-spruce-200 dark:border-spruce-800">
               <tr>
@@ -476,7 +501,7 @@ export function AdminReports() {
               </tr>
             </thead>
             <tbody className="divide-y divide-spruce-100 dark:divide-spruce-800/60">
-              {agents.map((agent) => (
+              {paginatedStaffAgents.map((agent) => (
                 <tr
                   key={agent.id}
                   className="hover:bg-spruce-50/50 dark:hover:bg-spruce-900/20"

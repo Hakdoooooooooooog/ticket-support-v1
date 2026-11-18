@@ -8,9 +8,15 @@ import { decryptSettingSecret } from '../settings/settings-crypto.util.js';
 import {
   NotificationResponseDto,
   NotificationListResponseDto,
+  NotificationPaginatedResponseDto,
   notificationResponseSchema,
   notificationListResponseSchema,
+  notificationPaginatedResponseSchema,
 } from './dto/notification-response.dto.js';
+import {
+  buildPaginatedResult,
+  normalizePaginationParams,
+} from '../common/pagination/pagination.util.js';
 
 export interface CreateNotificationParams {
   userId: string;
@@ -104,6 +110,63 @@ export class NotificationsService {
     return notificationListResponseSchema.parse({
       notifications: mapped,
       unreadCount,
+    });
+  }
+
+  async getPaginatedForUser(
+    userId: string,
+    params: {
+      page?: unknown;
+      limit?: unknown;
+      filter?: string;
+      search?: string;
+    },
+  ): Promise<NotificationPaginatedResponseDto> {
+    const { page, limit, skip } = normalizePaginationParams(
+      params.page,
+      params.limit,
+    );
+
+    const baseWhere: any = { userId };
+    const filteredWhere: any = { userId };
+
+    if (params.filter === 'UNREAD') {
+      filteredWhere.read = false;
+    }
+
+    const trimmedSearch = params.search?.trim();
+    if (trimmedSearch) {
+      filteredWhere.OR = [
+        { title: { contains: trimmedSearch, mode: 'insensitive' } },
+        { message: { contains: trimmedSearch, mode: 'insensitive' } },
+        { ticketId: { contains: trimmedSearch, mode: 'insensitive' } },
+      ];
+    }
+
+    const [notifications, total, unreadCount, totalCount] = await Promise.all([
+      this.prisma.notification.findMany({
+        where: filteredWhere,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.notification.count({ where: filteredWhere }),
+      this.prisma.notification.count({ where: { ...baseWhere, read: false } }),
+      this.prisma.notification.count({ where: baseWhere }),
+    ]);
+
+    const mapped = notifications.map((n) =>
+      notificationResponseSchema.parse({
+        ...n,
+        readAt: n.readAt ? n.readAt.toISOString() : null,
+        createdAt: n.createdAt.toISOString(),
+      }),
+    );
+
+    return notificationPaginatedResponseSchema.parse({
+      ...buildPaginatedResult(mapped, total, page, limit),
+      unreadCount,
+      totalCount,
     });
   }
 

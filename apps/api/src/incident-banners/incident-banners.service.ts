@@ -1,7 +1,12 @@
 import { Injectable, ForbiddenException, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { RedisCacheService } from '../common/cache/redis-cache.service.js';
 import { CreateIncidentBannerDto, UpdateIncidentBannerDto } from './dto/create-incident-banner.dto.js';
+import {
+  buildPaginatedResult,
+  normalizePaginationParams,
+} from '../common/pagination/pagination.util.js';
 import {
   DEMO_BASELINE_BANNER_TITLE,
   isDemoSandboxEnforced,
@@ -12,18 +17,26 @@ export class IncidentBannersService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly realtimeService?: RealtimeService,
+    @Optional() private readonly redisCache?: RedisCacheService,
   ) {}
 
   async findActive() {
-    return this.prisma.incidentBanner.findMany({
-      where: { isActive: true },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        createdBy: {
-          select: { id: true, fullName: true, email: true },
+    const loadActive = () =>
+      this.prisma.incidentBanner.findMany({
+        where: { isActive: true },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          createdBy: {
+            select: { id: true, fullName: true, email: true },
+          },
         },
-      },
-    });
+      });
+
+    if (this.redisCache) {
+      return this.redisCache.remember('incident-banners:active', 30, loadActive);
+    }
+
+    return loadActive();
   }
 
   async findAll() {
@@ -35,6 +48,29 @@ export class IncidentBannersService {
         },
       },
     });
+  }
+
+  async findPaginated(params: { page?: unknown; limit?: unknown }) {
+    const { page, limit, skip } = normalizePaginationParams(
+      params.page,
+      params.limit,
+    );
+
+    const [items, total] = await Promise.all([
+      this.prisma.incidentBanner.findMany({
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          createdBy: {
+            select: { id: true, fullName: true, email: true },
+          },
+        },
+      }),
+      this.prisma.incidentBanner.count(),
+    ]);
+
+    return buildPaginatedResult(items, total, page, limit);
   }
 
   async findOne(id: string) {

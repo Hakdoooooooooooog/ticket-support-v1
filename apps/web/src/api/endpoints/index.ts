@@ -2,6 +2,7 @@ export * from './app/app';
 export * from './audit/audit';
 export * from './authentication/authentication';
 export * from './canned-responses/canned-responses';
+export * from './health/health';
 export * from './incident-banners/incident-banners';
 export * from './knowledge-base/knowledge-base';
 export * from './notifications/notifications';
