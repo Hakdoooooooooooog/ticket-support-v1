@@ -1,6 +1,60 @@
 import type { NextConfig } from "next";
 import fs from "node:fs";
 import path from "node:path";
+import { z } from "zod";
+
+const frontendEnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "production"]),
+    NEXT_PUBLIC_API_URL: z.string().trim().min(1, "NEXT_PUBLIC_API_URL is required"),
+    NEXT_PUBLIC_ATTACHMENT_KEY: z
+      .string()
+      .trim()
+      .min(32, "NEXT_PUBLIC_ATTACHMENT_KEY must be at least 32 characters"),
+    NEXT_PUBLIC_WS_URL: z.string().trim().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const api = data.NEXT_PUBLIC_API_URL.trim();
+    const isAbsolute = /^https?:\/\//i.test(api);
+    const isRelative = api.startsWith("/");
+    if (!isAbsolute && !isRelative) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["NEXT_PUBLIC_API_URL"],
+        message: "NEXT_PUBLIC_API_URL must be an http(s):// URL or a / relative proxy path",
+      });
+    }
+    if (isRelative && !data.NEXT_PUBLIC_WS_URL?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["NEXT_PUBLIC_WS_URL"],
+        message:
+          "NEXT_PUBLIC_WS_URL is required when NEXT_PUBLIC_API_URL is a relative proxy path",
+      });
+    }
+  });
+
+function validateFrontendEnv(rawEnv: Record<string, string | undefined>): void {
+  const result = frontendEnvSchema.safeParse(rawEnv);
+  if (!result.success) {
+    const formatted = result.error.issues.map((issue) => {
+      const field = issue.path.join(".") || "unknown";
+      return `  - ${field}: ${issue.message}`;
+    });
+    console.error(`
+================================================================================
+                    FRONTEND ENVIRONMENT VALIDATION FAILED
+================================================================================
+The following required environment variables are missing or invalid:
+
+${formatted.join("\n")}
+
+Please review your .env file or deployment environment settings.
+================================================================================
+`);
+    throw new Error("Frontend environment validation failed. Review the logs above.");
+  }
+}
 
 function loadMonorepoRootEnv(): Record<string, string> {
   const candidateRoots = [
@@ -61,6 +115,13 @@ function loadMonorepoRootEnv(): Record<string, string> {
 }
 
 const rootPublicEnv = loadMonorepoRootEnv();
+validateFrontendEnv({
+  NODE_ENV: process.env.NODE_ENV,
+  NEXT_PUBLIC_API_URL: rootPublicEnv.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_URL,
+  NEXT_PUBLIC_ATTACHMENT_KEY:
+    rootPublicEnv.NEXT_PUBLIC_ATTACHMENT_KEY ?? process.env.NEXT_PUBLIC_ATTACHMENT_KEY,
+  NEXT_PUBLIC_WS_URL: rootPublicEnv.NEXT_PUBLIC_WS_URL ?? process.env.NEXT_PUBLIC_WS_URL,
+});
 
 const nextConfig: NextConfig = {
   output: process.env.NETLIFY === "true" ? undefined : "standalone",
@@ -69,6 +130,9 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: process.env.NEXT_SKIP_TYPECHECK === "true",
   },
   env: rootPublicEnv,
+  experimental: {
+    agentUpgrade: "security",
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
