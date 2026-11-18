@@ -28,7 +28,7 @@ export class StorageController {
   async presignUpload(@Body() dto: PresignUploadDto): Promise<PresignUploadResponseDto> {
     if (!this.storageService.isEnabled()) {
       throw new ServiceUnavailableException(
-        'Attachment uploads are disabled because S3 object storage is not configured.',
+        'Attachment uploads are currently disabled.',
       );
     }
     return this.storageService.generatePresignedUploadUrl(dto.fileName, dto.mimeType);
@@ -41,7 +41,7 @@ export class StorageController {
   ) {
     if (!this.storageService.isEnabled()) {
       throw new ServiceUnavailableException(
-        'Attachment uploads are disabled because S3 object storage is not configured.',
+        'Attachment uploads are currently disabled.',
       );
     }
     if (!payload?.data || !payload?.fileName) {

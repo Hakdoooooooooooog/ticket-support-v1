@@ -443,7 +443,7 @@ export class TicketsService implements OnModuleInit {
       : isS3Configured();
     if (!enabled) {
       throw new ServiceUnavailableException(
-        'Attachment uploads are disabled because S3 object storage is not configured.',
+        'Attachment uploads are currently disabled.',
       );
     }
   }

@@ -188,14 +188,14 @@ export class StorageService implements OnModuleInit {
   ): Promise<{ uploadUrl: string; storageKey: string; bucket: string; expiresIn: number }> {
     if (!this.isEnabled()) {
       throw new ServiceUnavailableException(
-        'Attachment uploads are disabled because S3 storage is not configured.',
+        'Attachment uploads are currently disabled.',
       );
     }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new ServiceUnavailableException('S3 storage client is unavailable.');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -223,14 +223,14 @@ export class StorageService implements OnModuleInit {
   ): Promise<{ downloadUrl: string; expiresIn: number }> {
     if (!this.isEnabled()) {
       throw new ServiceUnavailableException(
-        'Attachment uploads are disabled because S3 storage is not configured.',
+        'Attachment uploads are currently disabled.',
       );
     }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new ServiceUnavailableException('S3 storage client is unavailable.');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     const command = new GetObjectCommand({
@@ -253,14 +253,14 @@ export class StorageService implements OnModuleInit {
   ): Promise<{ storageKey: string; bucket: string }> {
     if (!this.isEnabled()) {
       throw new ServiceUnavailableException(
-        'Attachment uploads are disabled because S3 storage is not configured.',
+        'Attachment uploads are currently disabled.',
       );
     }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new ServiceUnavailableException('S3 storage client is unavailable.');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     await this.s3Client.send(
@@ -283,14 +283,14 @@ export class StorageService implements OnModuleInit {
   ): Promise<{ stream: Readable; contentType: string; contentLength?: number }> {
     if (!this.isEnabled()) {
       throw new ServiceUnavailableException(
-        'Attachment uploads are disabled because S3 storage is not configured.',
+        'Attachment uploads are currently disabled.',
       );
     }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new ServiceUnavailableException('S3 storage client is unavailable.');
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
     }
 
     const response = await this.s3Client.send(
