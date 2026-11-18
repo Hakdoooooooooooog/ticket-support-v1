@@ -20,6 +20,14 @@ priority?: string;
  */
 search?: string;
 /**
+ * 1-based page number when paginating
+ */
+page?: string;
+/**
+ * Page size (max 100)
+ */
+limit?: string;
+/**
  * Filter by ticket department
  */
 department?: unknown;

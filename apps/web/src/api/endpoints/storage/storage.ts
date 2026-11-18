@@ -34,6 +34,7 @@ import type {
   PresignUploadDto,
   StorageControllerPresignDownloadParams,
   StorageControllerStreamAttachmentParams,
+  StorageControllerUnsealAttachmentParams,
   UploadFallbackDto
 } from '../../model';
 
@@ -194,6 +195,263 @@ export const useStorageControllerUploadFallback = <TError = unknown,
       return useMutation(getStorageControllerUploadFallbackMutationOptions(options), queryClient);
     }
     /**
+ * @summary Upload and server-seal attachment bytes using per-object HKDF AES-256-GCM encryption
+ */
+export const storageControllerUploadSealed = (
+    uploadFallbackDto: UploadFallbackDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/tickets/attachments/upload-sealed`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uploadFallbackDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getStorageControllerUploadSealedMutationKey = () => ['storageControllerUploadSealed'] as const;
+
+export const getStorageControllerUploadSealedMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof storageControllerUploadSealed>>, TError,StorageControllerUploadSealedMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof storageControllerUploadSealed>>, TError,StorageControllerUploadSealedMutationVariables, TContext> => {
+
+const mutationKey = getStorageControllerUploadSealedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof storageControllerUploadSealed>>, StorageControllerUploadSealedMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  storageControllerUploadSealed(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StorageControllerUploadSealedMutationResult = NonNullable<Awaited<ReturnType<typeof storageControllerUploadSealed>>>
+    export type StorageControllerUploadSealedMutationBody = UploadFallbackDto
+    export type StorageControllerUploadSealedMutationError = unknown
+    export type StorageControllerUploadSealedMutationVariables = {data: UploadFallbackDto}
+
+    /**
+ * @summary Upload and server-seal attachment bytes using per-object HKDF AES-256-GCM encryption
+ */
+export const useStorageControllerUploadSealed = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof storageControllerUploadSealed>>, TError,StorageControllerUploadSealedMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof storageControllerUploadSealed>>,
+        TError,
+        StorageControllerUploadSealedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStorageControllerUploadSealedMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Decrypt and stream a server-sealed attachment over TLS
+ */
+export const storageControllerUnsealAttachment = (
+    params: StorageControllerUnsealAttachmentParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/tickets/attachments/unseal`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getStorageControllerUnsealAttachmentQueryKey = (params?: StorageControllerUnsealAttachmentParams,) => {
+    return [
+    `/tickets/attachments/unseal`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getStorageControllerUnsealAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStorageControllerUnsealAttachmentQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>> = ({ signal }) => storageControllerUnsealAttachment(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StorageControllerUnsealAttachmentQueryResult = NonNullable<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>>
+export type StorageControllerUnsealAttachmentQueryError = unknown
+
+
+export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof storageControllerUnsealAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof storageControllerUnsealAttachment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof storageControllerUnsealAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof storageControllerUnsealAttachment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Decrypt and stream a server-sealed attachment over TLS
+ */
+
+export function useStorageControllerUnsealAttachment<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStorageControllerUnsealAttachmentQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Decrypt and stream a server-sealed attachment over TLS
+ */
+export const prefetchStorageControllerUnsealAttachmentQuery = async <TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ queryClient: QueryClient, params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getStorageControllerUnsealAttachmentQueryOptions(params,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useStorageControllerUnsealAttachment} query
+ */
+export const invalidateStorageControllerUnsealAttachment = async (
+ queryClient: QueryClient, params: StorageControllerUnsealAttachmentParams, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getStorageControllerUnsealAttachmentQueryKey(params) }, options);
+
+  return queryClient;
+}
+
+/**
+ * @summary Decrypt and stream a server-sealed attachment over TLS
+ */
+export const useSetStorageControllerUnsealAttachmentQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: StorageControllerUnsealAttachmentParams | undefined,updater: Awaited<ReturnType<typeof storageControllerUnsealAttachment>> | undefined | ((old: Awaited<ReturnType<typeof storageControllerUnsealAttachment>> | undefined) => Awaited<ReturnType<typeof storageControllerUnsealAttachment>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>>({ exact: $exactMatch, queryKey: getStorageControllerUnsealAttachmentQueryKey(params) }, updater);
+  };
+}
+
+/**
+ * @summary Decrypt and stream a server-sealed attachment over TLS
+ */
+export const useGetStorageControllerUnsealAttachmentQueryData = () => {
+  const queryClient = useQueryClient();
+  return (params: StorageControllerUnsealAttachmentParams,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>>(getStorageControllerUnsealAttachmentQueryKey(params));
+}
+
+
+export const getStorageControllerUnsealAttachmentSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStorageControllerUnsealAttachmentQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>> = ({ signal }) => storageControllerUnsealAttachment(params, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type StorageControllerUnsealAttachmentSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>>
+export type StorageControllerUnsealAttachmentSuspenseQueryError = unknown
+
+
+export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Decrypt and stream a server-sealed attachment over TLS
+ */
+
+export function useStorageControllerUnsealAttachmentSuspense<TData = Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError = unknown>(
+ params: StorageControllerUnsealAttachmentParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof storageControllerUnsealAttachment>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStorageControllerUnsealAttachmentSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Generate a presigned S3/MinIO direct download URL for a storage key
  */
 export const storageControllerPresignDownload = (
