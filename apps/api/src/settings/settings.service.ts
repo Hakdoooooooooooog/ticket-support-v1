@@ -1112,7 +1112,7 @@ export class SettingsService {
   private async executeSeedResetScript(): Promise<void> {
     const scriptPath = this.resolveSeedScriptPath();
     if (!scriptPath) {
-      throw new BadRequestException('Showcase seed script was not found on this host');
+      throw new BadRequestException('Showcase reset is currently unavailable.');
     }
 
     let acquiredLock = false;

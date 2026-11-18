@@ -422,6 +422,11 @@ export class MailService {
     } catch (err: any) {
       this.logger.error(`Failed to send email via SendGrid Web API v3: ${err.message}`);
       if (options.strictThrow || process.env.NODE_ENV === 'production') {
+        if (!options.strictThrow) {
+          throw new BadRequestException(
+            'Email delivery service is currently unavailable. Please try again later.',
+          );
+        }
         if (err instanceof BadRequestException) {
           throw err;
         }
@@ -514,6 +519,11 @@ export class MailService {
       this.transporterCache.delete(key);
 
       if (options.strictThrow || process.env.NODE_ENV === 'production') {
+        if (!options.strictThrow) {
+          throw new BadRequestException(
+            'Email delivery service is currently unavailable. Please try again later.',
+          );
+        }
         const errorDetail = err.response || err.message;
         const ex = new BadRequestException(
           `SMTP delivery failed (${config.host}:${config.port}): ${errorDetail}`,

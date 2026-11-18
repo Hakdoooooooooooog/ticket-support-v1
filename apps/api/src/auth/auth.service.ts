@@ -343,9 +343,7 @@ export class AuthService implements OnModuleInit {
     }
 
     if (!token || !token.trim()) {
-      throw new BadRequestException(
-        'Cloudflare Turnstile bot verification token is required.',
-      );
+      throw new BadRequestException('Bot verification token is required.');
     }
 
     const trimmedToken = token.trim();
