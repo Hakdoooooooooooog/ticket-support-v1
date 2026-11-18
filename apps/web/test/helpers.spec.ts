@@ -18,8 +18,6 @@ import {
   formatNotificationTime,
   getNotificationBadge,
   sanitizeAuthUser,
-  getStoredSession,
-  setStoredSession,
   clearStoredSession,
   interpolateCannedResponse,
   isSafeImageDataUrl,
@@ -504,9 +502,14 @@ describe('Web Helpers & Domain Functions', () => {
       expect((clean as any).passwordHash).toBeUndefined();
     });
 
-    it('encodes and decodes session in secure vault format without plaintext token', () => {
-      const mockStorage: Record<string, string> = {};
-      const mockSessionStorage: Record<string, string> = {};
+    it('scrubs legacy vault keys and Zustand persisted storage cleanly via clearStoredSession', () => {
+      const mockStorage: Record<string, string> = { ts_auth_s: 'legacy-vault' };
+      const mockSessionStorage: Record<string, string> = {
+        ts_auth_s: 'legacy-vault',
+        ts_auth: '{"state":{"user":{"id":"u-1"}}}',
+        ts_admin: '{}',
+        ts_tickets: '{}',
+      };
       (globalThis as any).window = {
         localStorage: {
           getItem: (k: string) => mockStorage[k] || null,
@@ -528,37 +531,12 @@ describe('Web Helpers & Domain Functions', () => {
         },
       };
 
-      const session = {
-        accessToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.secretpayload.sig',
-        user: {
-          id: 'u-1',
-          email: 'admin@test.local',
-          fullName: 'Admin User',
-          role: 'ADMIN' as const,
-        },
-      };
-
-      setStoredSession(session);
-
-      const storedRaw = mockStorage['ts_auth_s'];
-      expect(storedRaw).toBeDefined();
-      expect(storedRaw.startsWith('sec_v1:')).toBe(true);
-      expect(mockSessionStorage['ts_auth_s']).toBe(storedRaw);
-      // Ensure raw JWT does NOT appear in plaintext
-      expect(storedRaw).not.toContain('eyJhbGciOiJIUzI1Ni');
-      expect(storedRaw).not.toContain('"accessToken"');
-
-      // Decodes back accurately from tab-isolated sessionStorage
-      const restored = getStoredSession();
-      expect(restored).not.toBeNull();
-      expect(restored?.accessToken).toBe(session.accessToken);
-      expect(restored?.user.id).toBe('u-1');
-      expect(restored?.user.role).toBe('ADMIN');
-
-      // Clears cleanly from both storage locations
       clearStoredSession();
       expect(mockStorage['ts_auth_s']).toBeUndefined();
       expect(mockSessionStorage['ts_auth_s']).toBeUndefined();
+      expect(mockSessionStorage['ts_auth']).toBeUndefined();
+      expect(mockSessionStorage['ts_admin']).toBeUndefined();
+      expect(mockSessionStorage['ts_tickets']).toBeUndefined();
     });
   });
 

@@ -20,7 +20,6 @@ import { Label } from "@ui/label";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ticketsControllerCreate } from "../../api/endpoints/tickets/tickets";
 import {
-  getStoredSession,
   formatShortTicketId,
   extractApiErrorMessage,
   compressAndEncryptImageFile,
@@ -283,8 +282,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
 
   const createTicketMutation = useMutation({
     mutationFn: async (values: TicketFormValues) => {
-      const session = getStoredSession();
-      const activeCreatorId = creatorId || user?.id || session?.user?.id;
+      const activeCreatorId = creatorId || user?.id;
       const response = (await ticketsControllerCreate({
         ...values,
         ...(activeCreatorId ? { creatorId: activeCreatorId } : {}),

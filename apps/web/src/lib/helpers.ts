@@ -160,121 +160,16 @@ export function getUserDisplayName(user?: Partial<AuthUser> | null, fallback: st
       : fallback;
 }
 
-const AUTH_STORAGE_KEY = 'ts_auth_s';
-const VAULT_SALT = 'ts_sec_k9u28_v1';
-
-function encodeSessionVault(session: AuthSession): string {
-  try {
-    const payload = JSON.stringify({
-      t: session.accessToken,
-      // Minimal non-PII identity (id and role only, email and fullName omitted)
-      u: {
-        id: session.user.id,
-        role: session.user.role,
-      },
-      ts: Date.now(),
-    });
-    let masked = '';
-    for (let i = 0; i < payload.length; i++) {
-      masked += String.fromCharCode(payload.charCodeAt(i) ^ VAULT_SALT.charCodeAt(i % VAULT_SALT.length));
-    }
-    return `sec_v1:${btoa(masked)}`;
-  } catch {
-    return '';
-  }
-}
-
-function decodeSessionVault(vaultStr: string): AuthSession | null {
-  try {
-    if (!vaultStr) return null;
-    let rawStr = vaultStr;
-    if (vaultStr.startsWith('sec_v1:')) {
-      const base64Data = vaultStr.slice(7);
-      const decoded = atob(base64Data);
-      let unmasked = '';
-      for (let i = 0; i < decoded.length; i++) {
-        unmasked += String.fromCharCode(decoded.charCodeAt(i) ^ VAULT_SALT.charCodeAt(i % VAULT_SALT.length));
-      }
-      rawStr = unmasked;
-    }
-    const parsed = JSON.parse(rawStr);
-    if (parsed?.t && parsed?.u?.id) {
-      return {
-        accessToken: parsed.t,
-        user: {
-          id: String(parsed.u.id),
-          email: String(parsed.u.email || ''),
-          fullName: String(parsed.u.fullName || ''),
-          role: parsed.u.role || 'CUSTOMER',
-        },
-      };
-    }
-    if (parsed?.accessToken && parsed?.user) {
-      const sanitized = sanitizeAuthUser(parsed.user);
-      if (!sanitized) return null;
-      return {
-        accessToken: parsed.accessToken,
-        user: sanitized,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function getStoredSession(): AuthSession | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    // 1. Check tab-isolated sessionStorage first to prevent cross-session bleeding
-    const sessionRaw = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
-    if (sessionRaw) {
-      const session = decodeSessionVault(sessionRaw);
-      if (session) return session;
-    }
-
-    // 2. Fall back to localStorage for cross-tab or initial boot
-    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return null;
-    const session = decodeSessionVault(raw);
-    if (session) {
-      // Initialize this tab's sessionStorage from localStorage
-      window.sessionStorage.setItem(AUTH_STORAGE_KEY, raw);
-      if (raw.startsWith('{')) {
-        setStoredSession(session);
-      }
-      return session;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredSession(session: AuthSession): void {
-  if (typeof window === 'undefined') return;
-  const sanitizedUser = sanitizeAuthUser(session.user);
-  if (!sanitizedUser) return;
-  const vault = encodeSessionVault({
-    accessToken: session.accessToken,
-    user: sanitizedUser,
-  });
-  if (vault) {
-    try {
-      window.sessionStorage.setItem(AUTH_STORAGE_KEY, vault);
-      window.localStorage.setItem(AUTH_STORAGE_KEY, vault);
-    } catch {}
-  }
-}
+const LEGACY_AUTH_STORAGE_KEY = 'ts_auth_s';
 
 export function clearStoredSession(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
     window.sessionStorage.removeItem('ts_auth');
     window.sessionStorage.removeItem('ts_admin');
     window.sessionStorage.removeItem('ts_tickets');
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
   } catch {
     // Ignore storage clear errors
   }

@@ -6,7 +6,6 @@ import { TicketForm } from "@components/forms/ticket-form";
 import { TicketList } from "@components/ticket-list";
 import { AppHeader } from "@components/navigation/app-header";
 import { ContextualLoader } from "@ui/contextual-loader";
-import { getStoredSession } from "@lib/helpers";
 import { APP_VERSION } from "@lib/constants";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
@@ -96,12 +95,6 @@ export default function CustomerPortalPage() {
 
   useEffect(() => {
     if (isSessionVerified && user) {
-      return;
-    }
-
-    const stored = getStoredSession();
-    if (!stored?.accessToken && !user) {
-      router.replace("/");
       return;
     }
 

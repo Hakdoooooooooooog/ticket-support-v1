@@ -40,7 +40,7 @@ export function NotificationCenter({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
+  const { user, accessToken, isSessionVerified } = useAuthStore();
 
   const queryKey = useMemo(
     () => ["notifications", user?.id || "me"],
@@ -49,6 +49,7 @@ export function NotificationCenter({
 
   const { data, refetch } = useQuery<NotificationListResponse>({
     queryKey,
+    enabled: isSessionVerified && Boolean(accessToken),
     queryFn: async ({ signal }) => {
       const res = (await notificationsControllerGetMyNotifications({ signal }, signal)) as any;
       return res;
