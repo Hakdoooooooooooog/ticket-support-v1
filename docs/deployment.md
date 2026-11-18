@@ -92,11 +92,11 @@ Only two `NODE_ENV` values are supported (`development` and `production`). Demo 
 | `SETTINGS_ENCRYPTION_KEY` | Minimum 32 characters | AES encryption key for SMTP/SendGrid/Discord secrets at rest |
 | `NEXT_PUBLIC_ATTACHMENT_KEY` | Minimum 32 characters (must match web) | Shared AES-256-GCM transit secret |
 | `FRONTEND_URL` | Full `https://` or `http://` origin | CORS allowlist, CSRF origin check, email links |
-| `S3_ENDPOINT` | Non-empty URL | S3 / R2 / MinIO endpoint |
-| `S3_ACCESS_KEY` | Non-empty string | Object storage access key |
-| `S3_SECRET_KEY` | Non-empty string | Object storage secret key |
-| `S3_BUCKET_NAME` | Non-empty string | Target S3 bucket name |
-| `S3_REGION` | Non-empty string | S3 region (e.g. `auto` for Cloudflare R2, `us-east-1`) |
+| `S3_ENDPOINT` | Optional (all-or-nothing group) | S3 / R2 / MinIO endpoint (leave all `S3_*` unset to disable uploads) |
+| `S3_ACCESS_KEY` | Optional (all-or-nothing group) | Object storage access key |
+| `S3_SECRET_KEY` | Optional (all-or-nothing group) | Object storage secret key |
+| `S3_BUCKET_NAME` | Optional (all-or-nothing group) | Target S3 bucket name |
+| `S3_REGION` | Optional (all-or-nothing group) | S3 region (e.g. `auto` for Cloudflare R2, `us-east-1`) |
 
 ### Frontend Mandatory Variables (`apps/web`)
 
@@ -113,15 +113,15 @@ Never place `JWT_SECRET`, `DATABASE_URL`, `REDIS_URL`, `SETTINGS_ENCRYPTION_KEY`
 
 ## 5. Step-by-Step Deployment: Render (Backend + Private Data Tier)
 
-### Step 1: Provision External S3 Object Storage
-Render does not persist local disk across deploys. Create a bucket on **Cloudflare R2**, **AWS S3**, or **Backblaze B2** and collect:
+### Step 1: Provision External S3 Object Storage (Optional)
+Render does not persist local disk across deploys. If you want encrypted file/screenshot uploads enabled, create a bucket on **Cloudflare R2**, **AWS S3**, or **Backblaze B2** and collect:
 - `S3_ENDPOINT`
 - `S3_REGION`
 - `S3_BUCKET_NAME`
 - `S3_ACCESS_KEY`
 - `S3_SECRET_KEY`
 
-On startup, `StorageService` automatically configures bucket CORS to allow `['GET', 'PUT', 'HEAD']` strictly from your `FRONTEND_URL`.
+If you leave all five `S3_*` variables unset, the API and UI start normally with attachment uploads disabled (partial configuration fails startup validation). On startup when configured, `StorageService` automatically configures bucket CORS to allow `['GET', 'PUT', 'HEAD']` strictly from your `FRONTEND_URL`.
 
 ### Step 2: Apply the Render Blueprint
 1. Go to [dashboard.render.com](https://dashboard.render.com) and click **New +** > **Blueprint**.
