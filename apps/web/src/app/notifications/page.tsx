@@ -8,12 +8,11 @@ import {
   notificationsControllerMarkRead,
   notificationsControllerMarkAllRead,
 } from "@api";
-import {
-  AppNotification,
-  NotificationListResponse,
-} from "@lib/helpers";
+import { AppNotification, NotificationListResponse } from "@lib/helpers";
 import { APP_VERSION } from "@lib/constants";
 import { ContextualLoader } from "@ui/contextual-loader";
+import { PaginationBar } from "@ui/pagination-bar";
+import { useClientPagination } from "@hooks/use-client-pagination";
 import { AppHeader } from "@components/navigation/app-header";
 import { NotificationHeader } from "@components/notifications/notification-header";
 import { NotificationFilters } from "@components/notifications/notification-filters";
@@ -27,12 +26,8 @@ export default function NotificationsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { status: realtimeStatus } = useRealtimeEvents();
-  const {
-    user,
-    isSessionVerified,
-    clearSession,
-    ensureSessionVerified,
-  } = useAuthStore();
+  const { user, isSessionVerified, clearSession, ensureSessionVerified } =
+    useAuthStore();
   const { highlightTicket } = useTicketsStore();
 
   const [activeFilter, setActiveFilter] = useState<"ALL" | "UNREAD">("ALL");
@@ -55,7 +50,10 @@ export default function NotificationsPage() {
       queryKey,
       enabled: isSessionVerified && Boolean(user),
       queryFn: async ({ signal }) => {
-        const res = (await notificationsControllerGetMyNotifications({ signal }, signal)) as any;
+        const res = (await notificationsControllerGetMyNotifications(
+          { signal },
+          signal,
+        )) as any;
         return res;
       },
       staleTime: 0,
@@ -98,6 +96,17 @@ export default function NotificationsPage() {
       return true;
     });
   }, [allNotifications, activeFilter, searchQuery]);
+
+  const {
+    page: notifPage,
+    limit: notifLimit,
+    total: notifTotal,
+    totalPages: notifTotalPages,
+    paginatedItems: paginatedNotifications,
+    setPage: setNotifPage,
+    setLimit: setNotifLimit,
+    resetPage: resetNotifPage,
+  } = useClientPagination(filteredNotifications);
 
   const handleOpenTicket = (notif: AppNotification) => {
     if (!notif.read) {
@@ -154,11 +163,17 @@ export default function NotificationsPage() {
 
           <NotificationFilters
             activeFilter={activeFilter}
-            onFilterChange={setActiveFilter}
+            onFilterChange={(filter) => {
+              setActiveFilter(filter);
+              resetNotifPage();
+            }}
             totalCount={allNotifications.length}
             unreadCount={unreadCount}
             searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            onSearchChange={(q) => {
+              setSearchQuery(q);
+              resetNotifPage();
+            }}
           />
 
           {isLoading ? (
@@ -196,7 +211,7 @@ export default function NotificationsPage() {
           ) : (
             <div className="space-y-3">
               <AnimatePresence initial={false}>
-                {filteredNotifications.map((notif) => (
+                {paginatedNotifications.map((notif) => (
                   <motion.div
                     key={notif.id}
                     initial={{ opacity: 0, y: 6 }}
@@ -217,6 +232,18 @@ export default function NotificationsPage() {
                   </motion.div>
                 ))}
               </AnimatePresence>
+
+              <PaginationBar
+                page={notifPage}
+                limit={notifLimit}
+                total={notifTotal}
+                totalPages={notifTotalPages}
+                itemLabel="notifications"
+                isFetching={isFetching}
+                onPageChange={setNotifPage}
+                onLimitChange={setNotifLimit}
+                testId="notifications-pagination-bar"
+              />
             </div>
           )}
         </div>

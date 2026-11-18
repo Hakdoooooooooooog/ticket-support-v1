@@ -18,6 +18,8 @@ import {
 } from "@lib/helpers";
 import { useState, useMemo } from "react";
 import { useDebounce } from "@hooks/use-debounce";
+import { useClientPagination } from "@hooks/use-client-pagination";
+import { PaginationBar } from "@ui/pagination-bar";
 import { useAuthStore } from "@store/auth.store";
 import { toast } from "@store/toast.store";
 import { CannedResponseModal } from "./canned-response-modal";
@@ -195,6 +197,17 @@ export function AdminCannedResponses({
     });
   }, [templates, activeCategory, debouncedSearchQuery]);
 
+  const {
+    page: templatePage,
+    limit: templateLimit,
+    total: templateTotal,
+    totalPages: templateTotalPages,
+    paginatedItems: paginatedTemplates,
+    setPage: setTemplatePage,
+    setLimit: setTemplateLimit,
+    resetPage: resetTemplatePage,
+  } = useClientPagination(filteredTemplates);
+
   return (
     <div className="space-y-6">
       {isDemoMode && (
@@ -263,7 +276,10 @@ export function AdminCannedResponses({
               type="button"
               size="sm"
               variant={activeCategory === cat ? "default" : "outline"}
-              onClick={() => setActiveCategory(cat)}
+              onClick={() => {
+                setActiveCategory(cat);
+                resetTemplatePage();
+              }}
               className="text-xs h-8"
             >
               {cat}
@@ -275,7 +291,10 @@ export function AdminCannedResponses({
           data-search-input="true"
           placeholder="Search templates by keyword or variable..."
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            resetTemplatePage();
+          }}
           className="w-full sm:w-72 text-xs h-8"
         />
       </div>
@@ -291,8 +310,9 @@ export function AdminCannedResponses({
             No canned response templates found matching your filters.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredTemplates.map((template) => (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {paginatedTemplates.map((template) => (
               <Card
                 key={template.id}
                 className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/50 shadow-xs flex flex-col justify-between hover:border-spruce-300 dark:hover:border-spruce-700 transition-colors"
@@ -395,6 +415,19 @@ export function AdminCannedResponses({
                 </CardContent>
               </Card>
             ))}
+            </div>
+
+            <PaginationBar
+              page={templatePage}
+              limit={templateLimit}
+              total={templateTotal}
+              totalPages={templateTotalPages}
+              itemLabel="templates"
+              isFetching={isFetching}
+              onPageChange={setTemplatePage}
+              onLimitChange={setTemplateLimit}
+              testId="canned-responses-pagination-bar"
+            />
           </div>
         )}
       </div>

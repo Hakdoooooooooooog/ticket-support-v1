@@ -13,6 +13,8 @@ import {
 } from "@api/endpoints/audit/audit";
 import { formatCommentTime, formatEnumLabel } from "@lib/helpers";
 import { useDebounce } from "@hooks/use-debounce";
+import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
+import { PaginationBar } from "@ui/pagination-bar";
 
 export interface AuditRecord {
   id: string;
@@ -53,11 +55,15 @@ function formatAuditChanges(changes?: Record<string, unknown> | null): string {
     if (val && typeof val === "object") {
       const v = val as Record<string, unknown>;
       if ("from" in v || "to" in v) {
-        diffs.push(`${key}: ${String(v.from ?? "none")} → ${String(v.to ?? "none")}`);
+        diffs.push(
+          `${key}: ${String(v.from ?? "none")} → ${String(v.to ?? "none")}`,
+        );
         continue;
       }
       if ("before" in v || "after" in v) {
-        diffs.push(`${key}: ${String(v.before ?? "none")} → ${String(v.after ?? "none")}`);
+        diffs.push(
+          `${key}: ${String(v.before ?? "none")} → ${String(v.after ?? "none")}`,
+        );
         continue;
       }
     }
@@ -70,18 +76,23 @@ function formatAuditChanges(changes?: Record<string, unknown> | null): string {
 export function AdminAuditLogs() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_COLLECTION_PAGE_SIZE);
   const [actionFilter, setActionFilter] = useState("");
   const [emailSearch, setEmailSearch] = useState("");
   const debouncedEmailSearch = useDebounce(emailSearch, 300);
   const [retentionDaysInput, setRetentionDaysInput] = useState("7");
 
-  const { data: logsDataRaw, isLoading: isLoadingLogs } = useQuery({
-    queryKey: ["auditLogs", page, actionFilter, debouncedEmailSearch],
+  const {
+    data: logsDataRaw,
+    isLoading: isLoadingLogs,
+    isFetching: isFetchingLogs,
+  } = useQuery({
+    queryKey: ["auditLogs", page, limit, actionFilter, debouncedEmailSearch],
     queryFn: async ({ signal }) => {
       const res = await auditControllerFindAll(
         {
           page,
-          limit: 15,
+          limit,
           action: actionFilter || undefined,
           actorEmail: debouncedEmailSearch.trim() || undefined,
         },
@@ -103,7 +114,9 @@ export function AdminAuditLogs() {
   useEffect(() => {
     if (settingsDataRaw && settingsDataRaw.retentionDays !== undefined) {
       setRetentionDaysInput(
-        settingsDataRaw.retentionDays === null ? "" : String(settingsDataRaw.retentionDays),
+        settingsDataRaw.retentionDays === null
+          ? ""
+          : String(settingsDataRaw.retentionDays),
       );
     }
   }, [settingsDataRaw]);
@@ -119,7 +132,9 @@ export function AdminAuditLogs() {
 
   const handleSaveSettings = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const parsed = retentionDaysInput.trim() ? parseInt(retentionDaysInput, 10) : null;
+    const parsed = retentionDaysInput.trim()
+      ? parseInt(retentionDaysInput, 10)
+      : null;
     updateSettingsMutation.mutate(parsed);
   };
 
@@ -134,7 +149,10 @@ export function AdminAuditLogs() {
             <div>
               <h2 className="text-sm font-semibold text-spruce-900 dark:text-spruce-100 flex items-center gap-2">
                 Audit trail immutability & retention
-                <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-500 text-emerald-600 dark:text-emerald-400">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] py-0 px-1.5 border-emerald-500 text-emerald-600 dark:text-emerald-400"
+                >
                   DB protected (append-only)
                 </Badge>
                 <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
@@ -144,11 +162,17 @@ export function AdminAuditLogs() {
                 </Badge>
               </h2>
               <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
-                Audit logs are locked against manual modification or deletion via database triggers. Retention purges run daily for audit logs, email delivery logs, and expired auth tokens (default: 7 days).
+                Audit logs are locked against manual modification or deletion
+                via database triggers. Retention purges run daily for audit
+                logs, email delivery logs, and expired auth tokens (default: 7
+                days).
               </p>
             </div>
 
-            <form onSubmit={handleSaveSettings} className="flex items-center gap-2">
+            <form
+              onSubmit={handleSaveSettings}
+              className="flex items-center gap-2"
+            >
               <Input
                 type="number"
                 min="1"
@@ -199,17 +223,24 @@ export function AdminAuditLogs() {
             <option value="INVITE_REVOKED">Invite revoked</option>
             <option value="AUTH_EMAIL_VERIFIED">Email verified</option>
             <option value="AUTH_PASSWORD_RESET">Password reset</option>
-            <option value="SYSTEM_SETTINGS_UPDATED">System settings updated</option>
+            <option value="SYSTEM_SETTINGS_UPDATED">
+              System settings updated
+            </option>
             <option value="TICKET_CREATED">Ticket created</option>
             <option value="TICKET_UPDATED">Ticket updated</option>
             <option value="TICKET_DELETED">Ticket deleted</option>
-            <option value="AUDIT_SETTINGS_UPDATED">Audit settings updated</option>
+            <option value="AUDIT_SETTINGS_UPDATED">
+              Audit settings updated
+            </option>
             <option value="AUDIT_LOGS_PURGED">Retention purged</option>
           </select>
         </div>
 
         <span className="text-xs text-spruce-500 dark:text-spruce-400 self-end sm:self-center">
-          Total records: <strong className="text-spruce-800 dark:text-spruce-200">{meta.total}</strong>
+          Total records:{" "}
+          <strong className="text-spruce-800 dark:text-spruce-200">
+            {meta.total}
+          </strong>
         </span>
       </div>
 
@@ -241,7 +272,10 @@ export function AdminAuditLogs() {
                 </tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-spruce-50/40 dark:hover:bg-spruce-800/30">
+                  <tr
+                    key={log.id}
+                    className="hover:bg-spruce-50/40 dark:hover:bg-spruce-800/30"
+                  >
                     <td className="py-2.5 px-3 whitespace-nowrap text-spruce-500 dark:text-spruce-400">
                       {formatCommentTime(log.createdAt)}
                     </td>
@@ -254,17 +288,24 @@ export function AdminAuditLogs() {
                       </span>
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
-                      <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-medium">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] py-0 px-1.5 font-medium"
+                      >
                         {formatEnumLabel(log.action)}
                       </Badge>
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-spruce-600 dark:text-spruce-300">
-                      {formatEnumLabel(log.entityType)} #{log.entityId.slice(-6)}
+                      {formatEnumLabel(log.entityType)} #
+                      {log.entityId.slice(-6)}
                     </td>
                     <td className="py-2.5 px-3 text-spruce-800 dark:text-spruce-200">
                       {log.summary}
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[10px] text-spruce-600 dark:text-spruce-400 max-w-xs truncate" title={formatAuditChanges(log.changes as any)}>
+                    <td
+                      className="py-2.5 px-3 font-mono text-[10px] text-spruce-600 dark:text-spruce-400 max-w-xs truncate"
+                      title={formatAuditChanges(log.changes as any)}
+                    >
                       {formatAuditChanges(log.changes as any)}
                     </td>
                   </tr>
@@ -274,32 +315,21 @@ export function AdminAuditLogs() {
           </table>
         </div>
 
-        {/* Pagination Controls */}
-        {meta.totalPages > 1 && (
-          <div className="p-3 border-t border-spruce-200 dark:border-spruce-800 flex items-center justify-between text-xs">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-7 text-xs"
-            >
-              Previous
-            </Button>
-            <span className="text-spruce-500">
-              Page {meta.page} of {meta.totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= meta.totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="h-7 text-xs"
-            >
-              Next
-            </Button>
-          </div>
-        )}
+        <PaginationBar
+          page={meta.page}
+          limit={limit}
+          total={meta.total}
+          totalPages={meta.totalPages}
+          itemLabel="audit records"
+          isFetching={isFetchingLogs}
+          onPageChange={setPage}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+          testId="audit-logs-pagination-bar"
+          className="rounded-t-none border-x-0 border-b-0 border-t"
+        />
       </div>
     </div>
   );

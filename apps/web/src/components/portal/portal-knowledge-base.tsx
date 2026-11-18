@@ -24,6 +24,8 @@ import {
 import { usePortalStore, PortalDepartmentFilter } from "@store/portal.store";
 import { useState, useMemo, useEffect } from "react";
 import { useDebounce } from "@hooks/use-debounce";
+import { useClientPagination } from "@hooks/use-client-pagination";
+import { PaginationBar } from "@ui/pagination-bar";
 
 export function PortalKnowledgeBase() {
   const {
@@ -89,6 +91,21 @@ export function PortalKnowledgeBase() {
 
     return list;
   }, [allArticles, departmentFilter, knowledgeSearchQuery]);
+
+  const {
+    page: guidePage,
+    limit: guideLimit,
+    total: guideTotal,
+    totalPages: guideTotalPages,
+    paginatedItems: paginatedArticles,
+    setPage: setGuidePage,
+    setLimit: setGuideLimit,
+    resetPage: resetGuidePage,
+  } = useClientPagination(filteredArticles);
+
+  useEffect(() => {
+    resetGuidePage();
+  }, [departmentFilter, knowledgeSearchQuery, resetGuidePage]);
 
   const handleCopySteps = async (article: KnowledgeArticle) => {
     const stepsText =
@@ -230,7 +247,7 @@ export function PortalKnowledgeBase() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {filteredArticles.map((article) => {
+          {paginatedArticles.map((article) => {
             const isExpanded = Boolean(expandedArticleIds[article.id]);
             const feedback = feedbackGiven[article.id];
 
@@ -401,6 +418,17 @@ export function PortalKnowledgeBase() {
               </div>
             );
           })}
+
+          <PaginationBar
+            page={guidePage}
+            limit={guideLimit}
+            total={guideTotal}
+            totalPages={guideTotalPages}
+            itemLabel="guides"
+            onPageChange={setGuidePage}
+            onLimitChange={setGuideLimit}
+            testId="portal-kb-pagination-bar"
+          />
         </div>
       )}
     </div>

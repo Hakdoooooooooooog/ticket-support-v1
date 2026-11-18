@@ -22,6 +22,8 @@ import {
 } from '@lib/email-delivery-api';
 import { toast } from '@store/toast.store';
 import { formatRelativeTime } from '@lib/helpers';
+import { DEFAULT_COLLECTION_PAGE_SIZE } from '@hooks/use-client-pagination';
+import { PaginationBar } from '@ui/pagination-bar';
 
 export interface EmailDeliveryOutboxProps {
   isActive?: boolean;
@@ -31,6 +33,8 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const [limit, setLimit] = useState<number>(DEFAULT_COLLECTION_PAGE_SIZE);
   const [isHighlighted, setIsHighlighted] = useState<boolean>(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,11 +66,12 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
     };
   }, []);
 
-  const { data, isLoading, refetch } = useEmailDeliveryLogs(
+  const { data, isLoading, isFetching, refetch } = useEmailDeliveryLogs(
     {
       status: statusFilter || undefined,
       search: debouncedSearch || undefined,
-      limit: 25,
+      limit,
+      offset: (page - 1) * limit,
     },
     { enabled: isActive },
   );
@@ -81,6 +86,7 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
     }
     searchTimeoutRef.current = setTimeout(() => {
       setDebouncedSearch(val.trim());
+      setPage(1);
     }, 300);
   };
 
@@ -252,7 +258,10 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setStatusFilter(tab.id)}
+                onClick={() => {
+                  setStatusFilter(tab.id);
+                  setPage(1);
+                }}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
                   statusFilter === tab.id
                     ? 'bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs'
@@ -419,6 +428,21 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
             </table>
           </div>
         </div>
+
+        <PaginationBar
+          page={page}
+          limit={limit}
+          total={data?.total ?? items.length}
+          totalPages={Math.max(1, Math.ceil((data?.total ?? items.length) / limit))}
+          itemLabel="email logs"
+          isFetching={isFetching}
+          onPageChange={setPage}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+          testId="email-outbox-pagination-bar"
+        />
       </CardContent>
     </Card>
   );

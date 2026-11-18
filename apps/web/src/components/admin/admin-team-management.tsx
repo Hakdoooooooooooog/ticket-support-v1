@@ -12,6 +12,8 @@ import type { Ticket } from "@components/ticket-list";
 import { Lock, ShieldAlert, UserCheck } from "lucide-react";
 import { isDemoModeUiVisible, useSwitchDemoPersona } from "@lib/demo-showcase";
 import { useAuthStore } from "@store/auth.store";
+import { useClientPagination } from "@hooks/use-client-pagination";
+import { PaginationBar } from "@ui/pagination-bar";
 
 export interface StaffInviteRecord {
   id: string;
@@ -91,6 +93,26 @@ export function AdminTeamManagement({
   const isDemoMode = isDemoModeUiVisible();
   const currentUser = useAuthStore((s) => s.user);
   const { switchPersona, isSwitching, switchingEmail } = useSwitchDemoPersona();
+
+  const {
+    page: membersPage,
+    limit: membersLimit,
+    total: membersTotal,
+    totalPages: membersTotalPages,
+    paginatedItems: paginatedAgents,
+    setPage: setMembersPage,
+    setLimit: setMembersLimit,
+  } = useClientPagination(agents);
+
+  const {
+    page: invitesPage,
+    limit: invitesLimit,
+    total: invitesTotal,
+    totalPages: invitesTotalPages,
+    paginatedItems: paginatedInvites,
+    setPage: setInvitesPage,
+    setLimit: setInvitesLimit,
+  } = useClientPagination(invites);
 
   const inviteForm = useForm<InviteFormValues>({
     resolver: zodResolver(inviteFormSchema),
@@ -176,7 +198,7 @@ export function AdminTeamManagement({
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-spruce-100 dark:divide-spruce-800/80 overflow-x-auto">
-              {agents.map((agent) => {
+              {paginatedAgents.map((agent) => {
                 const activeCount = tickets.filter(
                   (t) =>
                     resolveTicketAssigneeId(t.assignee) === agent.id &&
@@ -251,6 +273,17 @@ export function AdminTeamManagement({
                 );
               })}
             </div>
+            <PaginationBar
+              page={membersPage}
+              limit={membersLimit}
+              total={membersTotal}
+              totalPages={membersTotalPages}
+              itemLabel="members"
+              onPageChange={setMembersPage}
+              onLimitChange={setMembersLimit}
+              testId="team-members-pagination-bar"
+              className="rounded-t-none border-x-0 border-b-0 border-t"
+            />
           </CardContent>
         </Card>
       )}
@@ -406,7 +439,7 @@ export function AdminTeamManagement({
                 </p>
               ) : (
                 <div className="divide-y divide-spruce-100 dark:divide-spruce-800/80 overflow-x-auto">
-                  {invites.map((invite) => {
+                  {paginatedInvites.map((invite) => {
                     const isExpired = new Date() > new Date(invite.expiresAt);
                     return (
                       <div
@@ -499,6 +532,19 @@ export function AdminTeamManagement({
                     );
                   })}
                 </div>
+              )}
+              {invitesTotal > 0 && (
+                <PaginationBar
+                  page={invitesPage}
+                  limit={invitesLimit}
+                  total={invitesTotal}
+                  totalPages={invitesTotalPages}
+                  itemLabel="invitations"
+                  onPageChange={setInvitesPage}
+                  onLimitChange={setInvitesLimit}
+                  testId="team-invites-pagination-bar"
+                  className="rounded-t-none border-x-0 border-b-0 border-t"
+                />
               )}
             </CardContent>
           </Card>

@@ -19,6 +19,8 @@ import {
 import { AuthUser, extractApiErrorMessage, formatEnumLabel } from "@lib/helpers";
 import { ChangeEvent, type SubmitEvent, useState } from "react";
 import { useDebounce } from "@hooks/use-debounce";
+import { useClientPagination } from "@hooks/use-client-pagination";
+import { PaginationBar } from "@ui/pagination-bar";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
 import { Lock, ShieldAlert } from "lucide-react";
 import { isDemoModeUiVisible } from "@lib/demo-showcase";
@@ -71,6 +73,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
   const {
     data: articles = [],
     isLoading,
+    isFetching,
     refetch,
   } = useQuery({
     queryKey: [
@@ -90,6 +93,17 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
       ),
     staleTime: 10 * 1000,
   });
+
+  const {
+    page: kbPage,
+    limit: kbLimit,
+    total: kbTotal,
+    totalPages: kbTotalPages,
+    paginatedItems: paginatedArticles,
+    setPage: setKbPage,
+    setLimit: setKbLimit,
+    resetPage: resetKbPage,
+  } = useClientPagination(articles);
 
   const createMutation = useMutation({
     mutationFn: createKnowledgeArticle,
@@ -334,7 +348,10 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
               <button
                 key={st}
                 type="button"
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setStatusFilter(st);
+                  resetKbPage();
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   statusFilter === st
                     ? "bg-spruce-800 text-white dark:bg-spruce-100 dark:text-spruce-950 shadow-xs"
@@ -347,7 +364,10 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
             <select
               value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
+              onChange={(e) => {
+                setDepartmentFilter(e.target.value);
+                resetKbPage();
+              }}
               className="px-2.5 py-1.5 rounded-lg text-xs border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200"
             >
               <option value="ALL">All scopes</option>
@@ -362,9 +382,10 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
               type="text"
               placeholder="Filter by keyword..."
               value={searchQuery}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setSearchQuery(e.target.value)
-              }
+              onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                setSearchQuery(e.target.value);
+                resetKbPage();
+              }}
               className="text-xs h-9 w-full md:w-56"
             />
             <Button
@@ -411,7 +432,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
         </Card>
       ) : (
         <div className="space-y-3">
-          {articles.map((art) => {
+          {paginatedArticles.map((art) => {
             const status = art.status || "PUBLISHED";
             return (
               <div
@@ -565,6 +586,18 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
               </div>
             );
           })}
+
+          <PaginationBar
+            page={kbPage}
+            limit={kbLimit}
+            total={kbTotal}
+            totalPages={kbTotalPages}
+            itemLabel="articles"
+            isFetching={isFetching}
+            onPageChange={setKbPage}
+            onLimitChange={setKbLimit}
+            testId="admin-kb-pagination-bar"
+          />
         </div>
       )}
     </div>
