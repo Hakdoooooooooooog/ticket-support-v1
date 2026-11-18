@@ -21,7 +21,8 @@ The frontend web application for TicketSupport, built with Next.js 16 and Tailwi
 - **Staff Console (`/admin`)**: Shared interface with strict role separation:
   - **Agents**: Claim tickets, update status, insert canned responses, post internal notes, and monitor per-ticket email delivery pills.
   - **Admins**: All agent tools plus operational settings (SMTP, Discord webhooks, Turnstile), email template customization with single/multi-message live previews, email delivery outbox (with `SUPPRESSED` tracking and bulk retry), team invites, incident banners, and audit logs.
-- **Real-Time Sync & Collision Detection**: Live WebSockets update queues without page refreshes and alert agents when a colleague is already viewing or typing on a ticket. Reconnection automatically refreshes query caches.
+- **Real-Time Sync & Adaptive Polling**: Live WebSockets update queues without page refreshes and alert agents when a colleague is viewing or typing on a ticket. Background REST polling pauses while Socket.IO is connected and resumes automatically on disconnect.
+- **Staged Hydration & Connectivity Recovery**: Separates workspace fetching into fail-fast core requests (`Promise.all`) and isolated auxiliary widgets (`Promise.allSettled`) with `AbortController` cancellation, concurrency-capped attachment loading (`batchSettledPool`), standardized `http-status-codes` error normalization (`status-dictionary.ts`), and a live `ConnectivityBar` for offline/slow-network recovery.
 - **Client-Side File Encryption**: Compresses and encrypts diagnostic attachments in the browser with AES-GCM before upload.
 - **Theme Hydration**: Supports dark, light, and system themes with a pre-paint script that avoids flickering on page load.
 
@@ -33,7 +34,7 @@ The frontend web application for TicketSupport, built with Next.js 16 and Tailwi
 |:---|:---|
 | **Framework** | Next.js 16 (App Router, Turbopack, React 19) |
 | **Styling & Animation** | Tailwind CSS v4, Framer Motion 12 |
-| **State & Data Fetching** | TanStack Query v5, Zustand 5 |
+| **State & Data Fetching** | TanStack Query v5, Zustand 5, `http-status-codes` |
 | **API Client** | Orval 8 (automated typed Axios client) |
 | **Bot Protection** | `@marsidev/react-turnstile` |
 | **Real-Time Client** | Socket.IO Client |
