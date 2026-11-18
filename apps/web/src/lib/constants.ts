@@ -1,4 +1,5 @@
 export const APP_VERSION = 'v1.0.0';
+export const UPLOADS_DISABLED_MESSAGE = 'Attachment uploads are currently disabled.';
 
 function requirePublicEnv(
   name: string,

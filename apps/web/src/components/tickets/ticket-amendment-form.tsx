@@ -12,6 +12,7 @@ import {
 } from "@lib/helpers";
 import { Ticket } from "./ticket-types";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
+import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
 
 export interface TicketAmendmentFormProps {
@@ -164,7 +165,7 @@ export function TicketAmendmentForm({
         </Label>
         {!uploadsEnabled ? (
           <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
-            Screenshot uploads are disabled because S3 storage is not configured.
+            {UPLOADS_DISABLED_MESSAGE}
           </p>
         ) : (
           <Input

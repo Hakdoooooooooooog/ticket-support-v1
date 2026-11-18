@@ -28,6 +28,7 @@ import {
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
+import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useTicketsStore } from "@store/tickets.store";
 import { usePortalStore } from "@store/portal.store";
 import {
@@ -213,7 +214,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
 
   const processImageFile = async (file: File) => {
     if (!uploadsEnabled) {
-      setAttachmentError("Attachment uploads are disabled because S3 storage is not configured.");
+      setAttachmentError(UPLOADS_DISABLED_MESSAGE);
       return;
     }
     const seq = ++attachmentSeqRef.current;
@@ -607,7 +608,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
 
         {!uploadsEnabled ? (
           <div className="border border-dashed rounded-xl p-3 text-center border-spruce-200 dark:border-spruce-800 bg-spruce-50/40 dark:bg-spruce-950/30 text-xs text-spruce-500 dark:text-spruce-400">
-            Attachment uploads are disabled (S3 storage is not configured).
+            {UPLOADS_DISABLED_MESSAGE}
           </div>
         ) : encryptedAttachment ? (
           <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-spruce-50 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 text-xs">

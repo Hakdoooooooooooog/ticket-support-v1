@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import type { Ticket } from '@components/ticket-list';
+import { UPLOADS_DISABLED_MESSAGE } from './constants';
 import {
   storageControllerPresignUpload,
   storageControllerUploadFallback,
@@ -860,9 +861,9 @@ export async function compressAndEncryptImageFile(
   } catch (err: any) {
     const status = err?.response?.status;
     if (status === 503) {
-      throw new Error('Attachment uploads are disabled because S3 storage is not configured.');
+      throw new Error(UPLOADS_DISABLED_MESSAGE);
     }
-    throw new Error('Failed to upload attachment to S3 object storage.');
+    throw new Error('Failed to upload attachment.');
   }
 }
 

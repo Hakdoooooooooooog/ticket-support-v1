@@ -43,6 +43,7 @@ import { CannedResponsesMenu } from "@components/canned-responses-menu";
 import { useTicketPresence } from "@hooks/use-ticket-presence";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
+import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useShortcutsStore } from "@store/shortcuts.store";
 import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
 
@@ -1295,10 +1296,10 @@ export function TicketDetailDrawer({
                       ) : (
                         <span
                           className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] text-spruce-400 dark:text-spruce-500"
-                          title="S3 object storage is not configured"
+                          title={UPLOADS_DISABLED_MESSAGE}
                         >
                           <Paperclip className="size-3.5 opacity-60" />
-                          Uploads disabled
+                          {UPLOADS_DISABLED_MESSAGE}
                         </span>
                       )}
                       {staffFile && (
