@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isCancelledError } from '@tanstack/react-query';
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
 import { create } from 'zustand';
 import { STATUS_DICTIONARY } from './status-dictionary';
@@ -82,9 +83,26 @@ export class TransportError extends Error {
   }
 }
 
+export function isTimeoutError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  if (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'TimeoutError') {
+    return true;
+  }
+  const obj = err as Record<string, any>;
+  if (obj.name === 'TimeoutError' || obj.code === 'ECONNABORTED') {
+    return true;
+  }
+  const signalReason = obj.config?.signal?.reason;
+  if (signalReason && typeof signalReason === 'object' && signalReason.name === 'TimeoutError') {
+    return true;
+  }
+  return false;
+}
+
 export function isCanceledRequest(err: unknown): boolean {
   if (!err) return false;
-  if (axios.isCancel(err)) return true;
+  if (isTimeoutError(err)) return false;
+  if (axios.isCancel(err) || isCancelledError(err)) return true;
   if (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError') {
     return true;
   }
@@ -92,6 +110,8 @@ export function isCanceledRequest(err: unknown): boolean {
   return (
     obj.name === 'AbortError' ||
     obj.name === 'CanceledError' ||
+    obj.name === 'CancelledError' ||
+    obj.message === 'CancelledError' ||
     obj.code === 'ERR_CANCELED' ||
     Boolean(obj.config?.signal?.aborted)
   );

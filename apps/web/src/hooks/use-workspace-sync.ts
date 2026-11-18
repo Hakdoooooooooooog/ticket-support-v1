@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useQueryClient, onlineManager } from '@tanstack/react-query';
+import { useQueryClient, onlineManager, isCancelledError } from '@tanstack/react-query';
 import { ticketsControllerFindAll } from '../api/endpoints/tickets/tickets';
 import { authControllerGetAgents } from '../api/endpoints/authentication/authentication';
 import { incidentBannersControllerFindActive } from '../api/endpoints/incident-banners/incident-banners';
@@ -16,6 +16,7 @@ import type { Ticket } from '@components/ticket-list';
 import {
   orchestrateHydration,
   isCanceledRequest,
+  isTimeoutError,
   useConnectivityStore,
   type AuxiliaryDescriptor,
 } from '@lib/http-transport';
@@ -76,12 +77,28 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
       setCoreError(null);
 
       try {
+        const fetchQueryResilient = async <TData>(
+          signal: AbortSignal,
+          options: Parameters<typeof queryClient.fetchQuery<TData>>[0],
+        ): Promise<TData> => {
+          try {
+            return await queryClient.fetchQuery<TData>(options);
+          } catch (err) {
+            // If a sibling QueryObserver unmounted (StrictMode or tab switch) and cancelled
+            // the shared query while our hydration scope is still live, re-fetch cleanly once.
+            if (isCancelledError(err) && !signal.aborted) {
+              return queryClient.fetchQuery<TData>(options);
+            }
+            throw err;
+          }
+        };
+
         const auxiliary: Record<string, AuxiliaryDescriptor<any>> = {
           incidentBanners: {
             id: 'incidentBanners',
             defaultValue: [],
             run: (signal) =>
-              queryClient.fetchQuery({
+              fetchQueryResilient(signal, {
                 queryKey: ['incident-banners', 'active'],
                 queryFn: () => incidentBannersControllerFindActive({ signal }, signal),
                 staleTime: isManualResync ? 0 : 60_000,
@@ -91,7 +108,7 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
             id: 'notifications',
             defaultValue: DEFAULT_NOTIFICATIONS,
             run: (signal) =>
-              queryClient.fetchQuery<NotificationListResponse>({
+              fetchQueryResilient<NotificationListResponse>(signal, {
                 queryKey: ['notifications', user?.id || 'me'],
                 queryFn: () =>
                   notificationsControllerGetMyNotifications(
@@ -108,7 +125,7 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
             id: 'agents',
             defaultValue: [] as AuthUser[],
             run: (signal) =>
-              queryClient.fetchQuery<AuthUser[]>({
+              fetchQueryResilient<AuthUser[]>(signal, {
                 queryKey: ['agents'],
                 queryFn: () =>
                   authControllerGetAgents({ signal }, signal) as unknown as Promise<AuthUser[]>,
@@ -119,7 +136,7 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
             id: 'cannedResponses',
             defaultValue: CANNED_RESPONSES,
             run: (signal) =>
-              queryClient.fetchQuery({
+              fetchQueryResilient(signal, {
                 queryKey: ['/canned-responses'],
                 queryFn: () => cannedResponsesControllerFindAll({ signal }, signal),
                 staleTime: isManualResync ? 0 : 5 * 60_000,
@@ -127,9 +144,18 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
           };
         }
 
+        const navConn = typeof navigator !== 'undefined' ? (navigator as any).connection : undefined;
+        const isConstrainedNetwork = Boolean(
+          navConn?.saveData ||
+            navConn?.effectiveType === 'slow-2g' ||
+            navConn?.effectiveType === '2g' ||
+            navConn?.effectiveType === '3g' ||
+            (typeof navConn?.rtt === 'number' && navConn.rtt > 600),
+        );
+
         const outcome = await orchestrateHydration({
           signal: controller.signal,
-          ttlMs: 15_000,
+          ttlMs: isConstrainedNetwork ? 45_000 : 25_000,
           core: [
             async () => {
               const verified = await ensureSessionVerified();
@@ -139,7 +165,7 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
               return verified;
             },
             (signal) =>
-              queryClient.fetchQuery<Ticket[]>({
+              fetchQueryResilient<Ticket[]>(signal, {
                 queryKey: ['tickets'],
                 queryFn: () =>
                   ticketsControllerFindAll(undefined, { signal }, signal) as unknown as Promise<
@@ -151,15 +177,25 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
           auxiliary,
         });
 
+        if (scopeControllerRef.current !== controller || controller.signal.aborted) {
+          return;
+        }
+
         setDegradedModules(outcome.degradedModules.map((m) => String(m.key)));
         setSyncPhase('ready');
         useConnectivityStore.getState().resetNotices();
       } catch (err) {
+        if (scopeControllerRef.current !== controller) return;
         if (isCanceledRequest(err)) return;
+        if (controller.signal.aborted && !isTimeoutError(controller.signal.reason) && !isTimeoutError(err)) {
+          return;
+        }
         setCoreError(parseClientError(err));
         setSyncPhase('core-error');
       } finally {
-        setIsResyncing(false);
+        if (scopeControllerRef.current === controller) {
+          setIsResyncing(false);
+        }
       }
     },
     [accessToken, enabled, ensureSessionVerified, queryClient, scope, user?.id],

@@ -68,4 +68,22 @@ describe('status-dictionary', () => {
     );
     expect(validationErr.fieldErrors).toHaveLength(2);
   });
+
+  it('maps aborted requests carrying a TimeoutError reason to 408 Request Timeout instead of NETWORK_ERROR', () => {
+    const err408 = parseClientError({
+      code: 'ERR_CANCELED',
+      name: 'CanceledError',
+      config: {
+        signal: {
+          aborted: true,
+          reason: new DOMException('Operation timed out', 'TimeoutError'),
+        },
+      },
+    });
+
+    expect(err408.status).toBe(StatusCodes.REQUEST_TIMEOUT);
+    expect(err408.code).toBe('HTTP_408');
+    expect(err408.userMessage).toBe(STATUS_DICTIONARY[StatusCodes.REQUEST_TIMEOUT]);
+    expect(err408.retryable).toBe(true);
+  });
 });

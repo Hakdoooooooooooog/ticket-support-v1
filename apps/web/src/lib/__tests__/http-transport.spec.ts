@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { CancelledError } from '@tanstack/react-query';
 import { StatusCodes, ReasonPhrases } from 'http-status-codes';
 import {
   requestResource,
@@ -9,6 +10,7 @@ import {
   resolveBackoffMs,
   useConnectivityStore,
   isCanceledRequest,
+  isTimeoutError,
 } from '../http-transport';
 
 describe('http-transport', () => {
@@ -225,10 +227,23 @@ describe('http-transport', () => {
       expect(outcomes.filter((o) => o.status === 'rejected')).toHaveLength(2);
     });
 
-    it('detects AbortError and Axios cancellation consistently', () => {
+    it('detects AbortError, TanStack CancelledError, and Axios cancellation consistently without swallowing timeouts', () => {
       expect(isCanceledRequest(new DOMException('Aborted', 'AbortError'))).toBe(true);
       expect(isCanceledRequest({ code: 'ERR_CANCELED' })).toBe(true);
+      expect(isCanceledRequest(new CancelledError())).toBe(true);
       expect(isCanceledRequest(new Error('Normal error'))).toBe(false);
+
+      const timeoutErr = new DOMException('Operation timed out', 'TimeoutError');
+      expect(isTimeoutError(timeoutErr)).toBe(true);
+      expect(isCanceledRequest(timeoutErr)).toBe(false);
+
+      const axiosAbortWithTimeoutReason = {
+        code: 'ERR_CANCELED',
+        name: 'CanceledError',
+        config: { signal: { aborted: true, reason: timeoutErr } },
+      };
+      expect(isTimeoutError(axiosAbortWithTimeoutReason)).toBe(true);
+      expect(isCanceledRequest(axiosAbortWithTimeoutReason)).toBe(false);
     });
   });
 });

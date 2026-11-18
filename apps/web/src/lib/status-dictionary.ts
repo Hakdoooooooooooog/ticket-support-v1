@@ -67,12 +67,15 @@ export function parseClientError(
   fallback = 'Request failed.',
 ): NormalizedApiError {
   const raw = err as Record<string, any>;
+  const isTimeoutReason =
+    raw?.code === 'ECONNABORTED' ||
+    raw?.name === 'TimeoutError' ||
+    raw?.config?.signal?.reason?.name === 'TimeoutError';
+
   const status: number =
     raw?.status ??
     raw?.response?.status ??
-    (raw?.code === 'ECONNABORTED' || raw?.name === 'TimeoutError'
-      ? StatusCodes.REQUEST_TIMEOUT
-      : 0);
+    (isTimeoutReason ? StatusCodes.REQUEST_TIMEOUT : 0);
 
   if (status === 0 && typeof navigator !== 'undefined' && navigator.onLine === false) {
     return {
