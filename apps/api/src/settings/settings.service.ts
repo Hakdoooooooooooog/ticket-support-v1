@@ -1178,7 +1178,7 @@ export class SettingsService {
     }
 
     const now = Date.now();
-    if (process.env.NODE_ENV !== 'test' && now - this.lastDemoResetAt < 5_000) {
+    if (now - this.lastDemoResetAt < 5_000) {
       const remaining = Math.ceil((5_000 - (now - this.lastDemoResetAt)) / 1000);
       throw new BadRequestException(
         `Showcase reset cooldown active. Please wait ${remaining}s before resetting again.`,

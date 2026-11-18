@@ -47,7 +47,7 @@ import {
 } from './dto/index.js';
 import { AuthMapper } from './mappers/auth.mapper.js';
 import { getJwtSecret, verifyJwtToken as verifyJwtTokenUtil } from './strategies/jwt.strategy.js';
-import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
+import { isDemoModeEnabled, isDemoSandboxEnforced } from '../common/utils/demo.util.js';
 
 interface SeedAccountConfig {
   email: string;
@@ -994,7 +994,7 @@ export class AuthService implements OnModuleInit {
    * Disabled when DEMO_MODE=false and restricted strictly to authorized demo accounts.
    */
   async demoLogin(email: string, clientIp?: string): Promise<AuthResponseDto> {
-    if (process.env.DEMO_MODE === 'false') {
+    if (!isDemoModeEnabled()) {
       throw new ForbiddenException('Interactive demo mode is disabled');
     }
 

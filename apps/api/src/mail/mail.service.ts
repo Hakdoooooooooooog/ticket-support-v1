@@ -218,11 +218,13 @@ export class MailService {
   }
 
   getFrontendUrl(): string {
-    return (
-      this.configService.get<string>('FRONTEND_URL') ||
-      process.env.FRONTEND_URL ||
-      'http://localhost:3000'
-    ).replace(/\/$/, '');
+    const url =
+      this.configService.get<string>('FRONTEND_URL')?.trim() ||
+      process.env.FRONTEND_URL?.trim();
+    if (!url) {
+      throw new Error('FRONTEND_URL environment variable is required and not configured');
+    }
+    return url.replace(/\/$/, '');
   }
 
   private getTransporter(config: SmtpConfigSnapshot): Transporter {

@@ -8,9 +8,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly pool: pg.Pool;
 
   constructor() {
-    const connectionString =
-      process.env.DATABASE_URL ||
-      'postgresql://postgres:postgres@localhost:5432/ticketsupport?schema=public';
+    const connectionString = process.env.DATABASE_URL?.trim();
+    if (!connectionString) {
+      throw new Error(
+        'DATABASE_URL environment variable is required and not configured',
+      );
+    }
 
     const pool = new pg.Pool({ connectionString });
 

@@ -11,6 +11,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
+import { resolveCorsOrigins } from '../common/utils/env.util.js';
 
 @Injectable()
 export class StorageService implements OnModuleInit {
@@ -21,10 +22,13 @@ export class StorageService implements OnModuleInit {
   private inFlightInitPromise: Promise<void> | null = null;
 
   constructor(private readonly config: ConfigService) {
-    this.bucketName =
+    const bucket =
       this.config.get<string>('S3_BUCKET_NAME') ||
-      process.env.S3_BUCKET_NAME ||
-      'ticketsupport-attachments';
+      process.env.S3_BUCKET_NAME;
+    if (!bucket) {
+      throw new Error('S3_BUCKET_NAME environment variable is required and not configured');
+    }
+    this.bucketName = bucket;
   }
 
   async onModuleInit() {
@@ -45,21 +49,31 @@ export class StorageService implements OnModuleInit {
 
   private async doInitS3Client(): Promise<void> {
     const endpoint =
-      this.config.get<string>('S3_ENDPOINT') || process.env.S3_ENDPOINT || 'http://localhost:9000';
+      this.config.get<string>('S3_ENDPOINT') || process.env.S3_ENDPOINT;
+    if (!endpoint) {
+      throw new Error('S3_ENDPOINT environment variable is required and not configured');
+    }
     const region =
-      this.config.get<string>('S3_REGION') || process.env.S3_REGION || 'ap-southeast-1';
+      this.config.get<string>('S3_REGION') || process.env.S3_REGION;
+    if (!region) {
+      throw new Error('S3_REGION environment variable is required and not configured');
+    }
     const accessKeyId =
       this.config.get<string>('S3_ACCESS_KEY') ||
       this.config.get<string>('S3_ACCESS_KEY_ID') ||
       process.env.S3_ACCESS_KEY ||
-      process.env.S3_ACCESS_KEY_ID ||
-      'minioadmin';
+      process.env.S3_ACCESS_KEY_ID;
+    if (!accessKeyId) {
+      throw new Error('S3_ACCESS_KEY environment variable is required and not configured');
+    }
     const secretAccessKey =
       this.config.get<string>('S3_SECRET_KEY') ||
       this.config.get<string>('S3_SECRET_ACCESS_KEY') ||
       process.env.S3_SECRET_KEY ||
-      process.env.S3_SECRET_ACCESS_KEY ||
-      'minioadmin';
+      process.env.S3_SECRET_ACCESS_KEY;
+    if (!secretAccessKey) {
+      throw new Error('S3_SECRET_KEY environment variable is required and not configured');
+    }
     const forcePathStyle =
       (this.config.get<string>('S3_FORCE_PATH_STYLE') || process.env.S3_FORCE_PATH_STYLE) !== 'false';
 
@@ -103,6 +117,7 @@ export class StorageService implements OnModuleInit {
 
   private async configureCors(): Promise<void> {
     if (!this.s3Client) return;
+    const allowedOrigins = resolveCorsOrigins();
     try {
       await this.s3Client.send(
         new PutBucketCorsCommand({
@@ -111,8 +126,8 @@ export class StorageService implements OnModuleInit {
             CORSRules: [
               {
                 AllowedHeaders: ['*'],
-                AllowedMethods: ['GET', 'PUT', 'HEAD', 'POST', 'DELETE'],
-                AllowedOrigins: ['*'],
+                AllowedMethods: ['GET', 'PUT', 'HEAD'],
+                AllowedOrigins: allowedOrigins,
                 ExposeHeaders: ['ETag'],
                 MaxAgeSeconds: 3600,
               },
