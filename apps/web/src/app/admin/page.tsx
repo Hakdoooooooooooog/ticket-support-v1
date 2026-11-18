@@ -74,6 +74,7 @@ import { TicketDetailDrawer } from "@components/tickets/ticket-detail-drawer";
 import { TicketLightbox } from "@components/tickets/ticket-lightbox";
 import { TicketPaginationBar } from "@components/tickets/ticket-pagination-bar";
 import { usePaginatedTickets } from "@hooks/use-paginated-tickets";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { ConnectivityBar } from "@components/navigation/connectivity-bar";
 import { useWorkspaceSync } from "@hooks/use-workspace-sync";
@@ -363,7 +364,11 @@ function AdminDashboardContent() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [queuePage, setQueuePage] = useState<number>(1);
-  const [queueLimit, setQueueLimit] = useState<number>(10);
+  const [queueLimit, setQueueLimit] = usePreferredPageSize(
+    `admin:tickets:${activeSection}`,
+    10,
+    [10, 25, 50],
+  );
 
   const [quickSearchInput, setQuickSearchInput] = useState(searchQuery);
   const debouncedQuickSearch = useDebounce(quickSearchInput, 300);
@@ -1190,6 +1195,19 @@ function AdminDashboardContent() {
 
     return (
       <div className="space-y-3">
+        <TicketPaginationBar
+          page={queuePage}
+          limit={queueLimit}
+          total={activeQueueTotal}
+          totalPages={activeQueueTotalPages}
+          isFetching={isServerPaginatedView && paginatedAllTickets.isFetching && paginatedAllTickets.isPlaceholderData}
+          onPageChange={(nextPage) => setQueuePage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setQueueLimit(nextLimit);
+            setQueuePage(1);
+          }}
+        />
+
         <div className="space-y-2.5">
           {visibleQueueTickets.map((ticket) => (
             <TicketCard
@@ -1240,19 +1258,6 @@ function AdminDashboardContent() {
             />
           ))}
         </div>
-
-        <TicketPaginationBar
-          page={queuePage}
-          limit={queueLimit}
-          total={activeQueueTotal}
-          totalPages={activeQueueTotalPages}
-          isFetching={isServerPaginatedView && paginatedAllTickets.isFetching && paginatedAllTickets.isPlaceholderData}
-          onPageChange={(nextPage) => setQueuePage(nextPage)}
-          onLimitChange={(nextLimit) => {
-            setQueueLimit(nextLimit);
-            setQueuePage(1);
-          }}
-        />
       </div>
     );
   };

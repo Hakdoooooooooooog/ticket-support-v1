@@ -19,9 +19,11 @@ import { Lock, ShieldAlert, UserCheck } from "lucide-react";
 import { isDemoModeUiVisible, useSwitchDemoPersona } from "@lib/demo-showcase";
 import { useAuthStore } from "@store/auth.store";
 import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
   DEFAULT_COLLECTION_PAGE_SIZE,
   computeClientPaginationSlice,
 } from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { PaginationBar } from "@ui/pagination-bar";
 
 export interface StaffInviteRecord {
@@ -104,9 +106,17 @@ export function AdminTeamManagement({
   const { switchPersona, isSwitching, switchingEmail } = useSwitchDemoPersona();
 
   const [membersPage, setMembersPage] = useState(1);
-  const [membersLimit, setMembersLimit] = useState(DEFAULT_COLLECTION_PAGE_SIZE);
+  const [membersLimit, setMembersLimit] = usePreferredPageSize(
+    "admin:team:members",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
   const [invitesPage, setInvitesPage] = useState(1);
-  const [invitesLimit, setInvitesLimit] = useState(DEFAULT_COLLECTION_PAGE_SIZE);
+  const [invitesLimit, setInvitesLimit] = usePreferredPageSize(
+    "admin:team:invites",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
 
   const fallbackMembers = computeClientPaginationSlice(
     agents,
@@ -259,6 +269,18 @@ export function AdminTeamManagement({
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            <PaginationBar
+              page={membersPage}
+              limit={membersLimit}
+              total={membersTotal}
+              totalPages={membersTotalPages}
+              itemLabel="members"
+              isFetching={isFetchingMembers}
+              onPageChange={setMembersPage}
+              onLimitChange={setMembersLimitAndReset}
+              testId="team-members-pagination-bar"
+              className="rounded-none border-x-0 border-t-0 border-b"
+            />
             <div className="divide-y divide-spruce-100 dark:divide-spruce-800/80 overflow-x-auto">
               {paginatedAgents.map((agent) => {
                 const activeCount = tickets.filter(
@@ -335,18 +357,6 @@ export function AdminTeamManagement({
                 );
               })}
             </div>
-            <PaginationBar
-              page={membersPage}
-              limit={membersLimit}
-              total={membersTotal}
-              totalPages={membersTotalPages}
-              itemLabel="members"
-              isFetching={isFetchingMembers}
-              onPageChange={setMembersPage}
-              onLimitChange={setMembersLimitAndReset}
-              testId="team-members-pagination-bar"
-              className="rounded-t-none border-x-0 border-b-0 border-t"
-            />
           </CardContent>
         </Card>
       )}
@@ -496,6 +506,20 @@ export function AdminTeamManagement({
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
+              {invitesTotal > 0 && (
+                <PaginationBar
+                  page={invitesPage}
+                  limit={invitesLimit}
+                  total={invitesTotal}
+                  totalPages={invitesTotalPages}
+                  itemLabel="invitations"
+                  isFetching={isFetchingInvites}
+                  onPageChange={setInvitesPage}
+                  onLimitChange={setInvitesLimitAndReset}
+                  testId="team-invites-pagination-bar"
+                  className="rounded-none border-x-0 border-t-0 border-b"
+                />
+              )}
               {invites.length === 0 ? (
                 <p className="p-6 text-center text-xs text-spruce-600 dark:text-spruce-400">
                   No staff invitations issued yet.
@@ -595,20 +619,6 @@ export function AdminTeamManagement({
                     );
                   })}
                 </div>
-              )}
-              {invitesTotal > 0 && (
-                <PaginationBar
-                  page={invitesPage}
-                  limit={invitesLimit}
-                  total={invitesTotal}
-                  totalPages={invitesTotalPages}
-                  itemLabel="invitations"
-                  isFetching={isFetchingInvites}
-                  onPageChange={setInvitesPage}
-                  onLimitChange={setInvitesLimitAndReset}
-                  testId="team-invites-pagination-bar"
-                  className="rounded-t-none border-x-0 border-b-0 border-t"
-                />
               )}
             </CardContent>
           </Card>

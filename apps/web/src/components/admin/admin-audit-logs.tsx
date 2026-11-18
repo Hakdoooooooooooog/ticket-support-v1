@@ -13,7 +13,11 @@ import {
 } from "@api/endpoints/audit/audit";
 import { formatCommentTime, formatEnumLabel } from "@lib/helpers";
 import { useDebounce } from "@hooks/use-debounce";
-import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
+import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
+  DEFAULT_COLLECTION_PAGE_SIZE,
+} from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { PaginationBar } from "@ui/pagination-bar";
 
 export interface AuditRecord {
@@ -76,7 +80,11 @@ function formatAuditChanges(changes?: Record<string, unknown> | null): string {
 export function AdminAuditLogs() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(DEFAULT_COLLECTION_PAGE_SIZE);
+  const [limit, setLimit] = usePreferredPageSize(
+    "admin:audit",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
   const [actionFilter, setActionFilter] = useState("");
   const [emailSearch, setEmailSearch] = useState("");
   const debouncedEmailSearch = useDebounce(emailSearch, 300);
@@ -245,6 +253,22 @@ export function AdminAuditLogs() {
       </div>
 
       <div className="border border-spruce-200 dark:border-spruce-800 rounded-lg overflow-hidden bg-white dark:bg-spruce-900/40">
+        <PaginationBar
+          page={meta.page}
+          limit={limit}
+          total={meta.total}
+          totalPages={meta.totalPages}
+          itemLabel="audit records"
+          isFetching={isFetchingLogs}
+          onPageChange={setPage}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+          testId="audit-logs-pagination-bar"
+          className="rounded-none border-x-0 border-t-0 border-b"
+        />
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-spruce-50/70 dark:bg-spruce-800/50 border-b border-spruce-200 dark:border-spruce-800 text-spruce-600 dark:text-spruce-300">
@@ -314,22 +338,6 @@ export function AdminAuditLogs() {
             </tbody>
           </table>
         </div>
-
-        <PaginationBar
-          page={meta.page}
-          limit={limit}
-          total={meta.total}
-          totalPages={meta.totalPages}
-          itemLabel="audit records"
-          isFetching={isFetchingLogs}
-          onPageChange={setPage}
-          onLimitChange={(nextLimit) => {
-            setLimit(nextLimit);
-            setPage(1);
-          }}
-          testId="audit-logs-pagination-bar"
-          className="rounded-t-none border-x-0 border-b-0 border-t"
-        />
       </div>
     </div>
   );

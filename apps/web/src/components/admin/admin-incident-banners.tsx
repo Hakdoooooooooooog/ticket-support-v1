@@ -34,7 +34,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { formatEnumLabel, formatTicketDateTime } from "@lib/helpers";
 import { toast } from "@store/toast.store";
-import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
+import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
+  DEFAULT_COLLECTION_PAGE_SIZE,
+} from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { PaginationBar } from "@ui/pagination-bar";
 
 export interface AdminIncidentBanner {
@@ -68,8 +72,10 @@ export function AdminIncidentBanners() {
   const [isActive, setIsActive] = useState(true);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [bannerPage, setBannerPage] = useState<number>(1);
-  const [bannerLimit, setBannerLimit] = useState<number>(
+  const [bannerLimit, setBannerLimit] = usePreferredPageSize(
+    "admin:banners",
     DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
   );
   const [bannerTotal, setBannerTotal] = useState<number>(0);
   const [bannerTotalPages, setBannerTotalPages] = useState<number>(1);
@@ -414,6 +420,21 @@ export function AdminIncidentBanners() {
         </Card>
       ) : (
         <div className="space-y-4">
+          <PaginationBar
+            page={bannerPage}
+            limit={bannerLimit}
+            total={bannerTotal}
+            totalPages={bannerTotalPages}
+            itemLabel="banners"
+            isFetching={loading && banners.length > 0}
+            onPageChange={setBannerPage}
+            onLimitChange={(nextLimit) => {
+              setBannerLimit(nextLimit);
+              setBannerPage(1);
+            }}
+            testId="incident-banners-pagination-bar"
+          />
+
           <div className="space-y-3">
             {banners.map((banner) => {
             const isCritical = banner.severity === "CRITICAL";
@@ -549,21 +570,6 @@ export function AdminIncidentBanners() {
             );
           })}
           </div>
-
-          <PaginationBar
-            page={bannerPage}
-            limit={bannerLimit}
-            total={bannerTotal}
-            totalPages={bannerTotalPages}
-            itemLabel="banners"
-            isFetching={loading && banners.length > 0}
-            onPageChange={setBannerPage}
-            onLimitChange={(nextLimit) => {
-              setBannerLimit(nextLimit);
-              setBannerPage(1);
-            }}
-            testId="incident-banners-pagination-bar"
-          />
         </div>
       )}
     </div>

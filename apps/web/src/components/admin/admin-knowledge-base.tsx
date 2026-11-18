@@ -19,7 +19,11 @@ import {
 import { AuthUser, extractApiErrorMessage, formatEnumLabel } from "@lib/helpers";
 import { ChangeEvent, type SubmitEvent, useState } from "react";
 import { useDebounce } from "@hooks/use-debounce";
-import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
+import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
+  DEFAULT_COLLECTION_PAGE_SIZE,
+} from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { PaginationBar } from "@ui/pagination-bar";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
 import { Lock, ShieldAlert } from "lucide-react";
@@ -43,7 +47,11 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [kbPage, setKbPage] = useState<number>(1);
-  const [kbLimit, setKbLimit] = useState<number>(DEFAULT_COLLECTION_PAGE_SIZE);
+  const [kbLimit, setKbLimit] = usePreferredPageSize(
+    "admin:kb",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
 
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [editingArticle, setEditingArticle] = useState<KnowledgeArticle | null>(
@@ -438,6 +446,18 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
         </Card>
       ) : (
         <div className="space-y-4">
+          <PaginationBar
+            page={kbPage}
+            limit={kbLimit}
+            total={kbTotal}
+            totalPages={kbTotalPages}
+            itemLabel="articles"
+            isFetching={isFetching}
+            onPageChange={setKbPage}
+            onLimitChange={setKbLimitAndReset}
+            testId="admin-kb-pagination-bar"
+          />
+
           <div className="space-y-3">
             {paginatedArticles.map((art) => {
             const status = art.status || "PUBLISHED";
@@ -594,18 +614,6 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
             );
           })}
           </div>
-
-          <PaginationBar
-            page={kbPage}
-            limit={kbLimit}
-            total={kbTotal}
-            totalPages={kbTotalPages}
-            itemLabel="articles"
-            isFetching={isFetching}
-            onPageChange={setKbPage}
-            onLimitChange={setKbLimitAndReset}
-            testId="admin-kb-pagination-bar"
-          />
         </div>
       )}
     </div>

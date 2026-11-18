@@ -84,7 +84,9 @@ export function AdminReports() {
     paginatedItems: paginatedStaffAgents,
     setPage: setStaffPage,
     setLimit: setStaffLimit,
-  } = useClientPagination(data?.agents ?? []);
+  } = useClientPagination(data?.agents ?? [], {
+    persistenceKey: "admin:reports:staff",
+  });
 
   const handleDownloadTicketsCsv = async () => {
     setIsExportingTickets(true);
@@ -476,6 +478,17 @@ export function AdminReports() {
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
+          <PaginationBar
+            page={staffPage}
+            limit={staffLimit}
+            total={staffTotal}
+            totalPages={staffTotalPages}
+            itemLabel="staff members"
+            onPageChange={setStaffPage}
+            onLimitChange={setStaffLimit}
+            testId="reports-staff-pagination-bar"
+            className="rounded-none border-x-0 border-t-0 border-b"
+          />
           <table className="w-full text-xs text-left">
             <thead className="bg-spruce-100/60 dark:bg-spruce-900/40 text-spruce-600 dark:text-spruce-400 font-semibold border-y border-spruce-200 dark:border-spruce-800">
               <tr>
@@ -535,17 +548,6 @@ export function AdminReports() {
               ))}
             </tbody>
           </table>
-          <PaginationBar
-            page={staffPage}
-            limit={staffLimit}
-            total={staffTotal}
-            totalPages={staffTotalPages}
-            itemLabel="staff members"
-            onPageChange={setStaffPage}
-            onLimitChange={setStaffLimit}
-            testId="reports-staff-pagination-bar"
-            className="rounded-t-none border-x-0 border-b-0 border-t"
-          />
         </CardContent>
       </Card>
     </div>

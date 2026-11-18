@@ -12,7 +12,11 @@ import { AppNotification } from "@lib/helpers";
 import { APP_VERSION } from "@lib/constants";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { PaginationBar } from "@ui/pagination-bar";
-import { DEFAULT_COLLECTION_PAGE_SIZE } from "@hooks/use-client-pagination";
+import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
+  DEFAULT_COLLECTION_PAGE_SIZE,
+} from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { useDebounce } from "@hooks/use-debounce";
 import { AppHeader } from "@components/navigation/app-header";
 import { NotificationHeader } from "@components/notifications/notification-header";
@@ -35,7 +39,11 @@ export default function NotificationsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebounce(searchQuery, 300);
   const [notifPage, setNotifPage] = useState(1);
-  const [notifLimit, setNotifLimit] = useState(DEFAULT_COLLECTION_PAGE_SIZE);
+  const [notifLimit, setNotifLimit] = usePreferredPageSize(
+    "notifications",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
 
   useEffect(() => {
     if (useAuthStore.getState().isSigningOut) return;
@@ -220,6 +228,18 @@ export default function NotificationsPage() {
             </div>
           ) : (
             <div className="space-y-4">
+              <PaginationBar
+                page={notifPage}
+                limit={notifLimit}
+                total={notifTotal}
+                totalPages={notifTotalPages}
+                itemLabel="notifications"
+                isFetching={isFetching}
+                onPageChange={setNotifPage}
+                onLimitChange={setNotifLimitAndReset}
+                testId="notifications-pagination-bar"
+              />
+
               <div className="space-y-3">
                 <AnimatePresence initial={false}>
                   {paginatedNotifications.map((notif) => (
@@ -244,18 +264,6 @@ export default function NotificationsPage() {
                   ))}
                 </AnimatePresence>
               </div>
-
-              <PaginationBar
-                page={notifPage}
-                limit={notifLimit}
-                total={notifTotal}
-                totalPages={notifTotalPages}
-                itemLabel="notifications"
-                isFetching={isFetching}
-                onPageChange={setNotifPage}
-                onLimitChange={setNotifLimitAndReset}
-                testId="notifications-pagination-bar"
-              />
             </div>
           )}
         </div>

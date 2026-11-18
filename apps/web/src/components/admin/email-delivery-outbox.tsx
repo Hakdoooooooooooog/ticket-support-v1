@@ -22,7 +22,11 @@ import {
 } from '@lib/email-delivery-api';
 import { toast } from '@store/toast.store';
 import { formatRelativeTime } from '@lib/helpers';
-import { DEFAULT_COLLECTION_PAGE_SIZE } from '@hooks/use-client-pagination';
+import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
+  DEFAULT_COLLECTION_PAGE_SIZE,
+} from '@hooks/use-client-pagination';
+import { usePreferredPageSize } from '@hooks/use-preferred-page-size';
 import { PaginationBar } from '@ui/pagination-bar';
 
 export interface EmailDeliveryOutboxProps {
@@ -34,7 +38,11 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [page, setPage] = useState<number>(1);
-  const [limit, setLimit] = useState<number>(DEFAULT_COLLECTION_PAGE_SIZE);
+  const [limit, setLimit] = usePreferredPageSize(
+    'admin:email-outbox',
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
   const [isHighlighted, setIsHighlighted] = useState<boolean>(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -285,6 +293,21 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
           </div>
         </div>
 
+        <PaginationBar
+          page={page}
+          limit={limit}
+          total={data?.total ?? items.length}
+          totalPages={Math.max(1, Math.ceil((data?.total ?? items.length) / limit))}
+          itemLabel="email logs"
+          isFetching={isFetching}
+          onPageChange={setPage}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+          testId="email-outbox-pagination-bar"
+        />
+
         {/* Delivery Logs Table */}
         <div className="rounded-xl border border-spruce-200 dark:border-spruce-800 overflow-hidden">
           <div className="overflow-x-auto">
@@ -428,21 +451,6 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
             </table>
           </div>
         </div>
-
-        <PaginationBar
-          page={page}
-          limit={limit}
-          total={data?.total ?? items.length}
-          totalPages={Math.max(1, Math.ceil((data?.total ?? items.length) / limit))}
-          itemLabel="email logs"
-          isFetching={isFetching}
-          onPageChange={setPage}
-          onLimitChange={(nextLimit) => {
-            setLimit(nextLimit);
-            setPage(1);
-          }}
-          testId="email-outbox-pagination-bar"
-        />
       </CardContent>
     </Card>
   );

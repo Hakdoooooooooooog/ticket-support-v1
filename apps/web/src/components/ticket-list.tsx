@@ -25,6 +25,7 @@ import { TicketDetailDrawer } from "./tickets/ticket-detail-drawer";
 import { TicketListSkeleton } from "./tickets/ticket-row-skeleton";
 import { TicketPaginationBar } from "./tickets/ticket-pagination-bar";
 import { usePaginatedTickets } from "@hooks/use-paginated-tickets";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { useState, useEffect, useMemo, ChangeEvent, type SubmitEvent } from "react";
 import { Search, RefreshCw, X } from "lucide-react";
 import { useDebounce } from "@hooks/use-debounce";
@@ -72,7 +73,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   const [localSearch, setLocalSearch] = useState(portalSearchQuery);
   const debouncedSearch = useDebounce(localSearch, 300);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = usePreferredPageSize("portal:tickets", 10, [10, 25, 50]);
 
   useEffect(() => {
     setLocalSearch(portalSearchQuery);
@@ -407,6 +408,19 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         </div>
       )}
 
+      <TicketPaginationBar
+        page={page}
+        limit={limit}
+        total={totalCount}
+        totalPages={totalPages}
+        isFetching={paginatedQuery.isFetching && paginatedQuery.isPlaceholderData}
+        onPageChange={(nextPage) => setPage(nextPage)}
+        onLimitChange={(nextLimit) => {
+          setLimit(nextLimit);
+          setPage(1);
+        }}
+      />
+
       <div className="space-y-3">
         {visiblePageTickets.map((ticket) => {
           const isExpanded = Boolean(expandedTicketIds[ticket.id]);
@@ -496,19 +510,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
           );
         })}
       </div>
-
-      <TicketPaginationBar
-        page={page}
-        limit={limit}
-        total={totalCount}
-        totalPages={totalPages}
-        isFetching={paginatedQuery.isFetching && paginatedQuery.isPlaceholderData}
-        onPageChange={(nextPage) => setPage(nextPage)}
-        onLimitChange={(nextLimit) => {
-          setLimit(nextLimit);
-          setPage(1);
-        }}
-      />
 
       {/* Slide-over Ticket Detail Drawer */}
       <TicketDetailDrawer

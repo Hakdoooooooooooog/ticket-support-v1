@@ -26,9 +26,11 @@ import { usePortalStore, PortalDepartmentFilter } from "@store/portal.store";
 import { useState, useEffect } from "react";
 import { useDebounce } from "@hooks/use-debounce";
 import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
   DEFAULT_COLLECTION_PAGE_SIZE,
   computeClientPaginationSlice,
 } from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { PaginationBar } from "@ui/pagination-bar";
 
 export function PortalKnowledgeBase() {
@@ -48,7 +50,11 @@ export function PortalKnowledgeBase() {
   const [localSearch, setLocalSearch] = useState(knowledgeSearchQuery);
   const debouncedSearch = useDebounce(localSearch, 300);
   const [guidePage, setGuidePage] = useState<number>(1);
-  const [guideLimit, setGuideLimit] = useState<number>(DEFAULT_COLLECTION_PAGE_SIZE);
+  const [guideLimit, setGuideLimit] = usePreferredPageSize(
+    "portal:kb",
+    DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
+  );
 
   useEffect(() => {
     setLocalSearch(knowledgeSearchQuery);
@@ -280,6 +286,21 @@ export function PortalKnowledgeBase() {
         </Card>
       ) : (
         <div className="space-y-4">
+          <PaginationBar
+            page={guidePage}
+            limit={guideLimit}
+            total={guideTotal}
+            totalPages={guideTotalPages}
+            itemLabel="guides"
+            isFetching={isFetching}
+            onPageChange={setGuidePage}
+            onLimitChange={(nextLimit) => {
+              setGuideLimit(nextLimit);
+              setGuidePage(1);
+            }}
+            testId="portal-kb-pagination-bar"
+          />
+
           <div className="space-y-4">
             {paginatedArticles.map((article) => {
             const isExpanded = Boolean(expandedArticleIds[article.id]);
@@ -453,21 +474,6 @@ export function PortalKnowledgeBase() {
             );
           })}
           </div>
-
-          <PaginationBar
-            page={guidePage}
-            limit={guideLimit}
-            total={guideTotal}
-            totalPages={guideTotalPages}
-            itemLabel="guides"
-            isFetching={isFetching}
-            onPageChange={setGuidePage}
-            onLimitChange={(nextLimit) => {
-              setGuideLimit(nextLimit);
-              setGuidePage(1);
-            }}
-            testId="portal-kb-pagination-bar"
-          />
         </div>
       )}
     </div>

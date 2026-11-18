@@ -19,9 +19,11 @@ import {
 import { useState, useMemo } from "react";
 import { useDebounce } from "@hooks/use-debounce";
 import {
+  COLLECTION_PAGE_SIZE_OPTIONS,
   DEFAULT_COLLECTION_PAGE_SIZE,
   computeClientPaginationSlice,
 } from "@hooks/use-client-pagination";
+import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { PaginationBar } from "@ui/pagination-bar";
 import { useAuthStore } from "@store/auth.store";
 import { toast } from "@store/toast.store";
@@ -51,8 +53,10 @@ export function AdminCannedResponses({
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [templatePage, setTemplatePage] = useState<number>(1);
-  const [templateLimit, setTemplateLimit] = useState<number>(
+  const [templateLimit, setTemplateLimit] = usePreferredPageSize(
+    "admin:canned",
     DEFAULT_COLLECTION_PAGE_SIZE,
+    COLLECTION_PAGE_SIZE_OPTIONS,
   );
 
   // Modal & Edit State
@@ -363,6 +367,18 @@ export function AdminCannedResponses({
           </div>
         ) : (
           <div className="space-y-4">
+            <PaginationBar
+              page={templatePage}
+              limit={templateLimit}
+              total={templateTotal}
+              totalPages={templateTotalPages}
+              itemLabel="templates"
+              isFetching={isFetching}
+              onPageChange={setTemplatePage}
+              onLimitChange={setTemplateLimitAndReset}
+              testId="canned-responses-pagination-bar"
+            />
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {paginatedTemplates.map((template) => (
               <Card
@@ -468,18 +484,6 @@ export function AdminCannedResponses({
               </Card>
             ))}
             </div>
-
-            <PaginationBar
-              page={templatePage}
-              limit={templateLimit}
-              total={templateTotal}
-              totalPages={templateTotalPages}
-              itemLabel="templates"
-              isFetching={isFetching}
-              onPageChange={setTemplatePage}
-              onLimitChange={setTemplateLimitAndReset}
-              testId="canned-responses-pagination-bar"
-            />
           </div>
         )}
       </div>
