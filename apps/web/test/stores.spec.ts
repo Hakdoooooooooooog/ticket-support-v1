@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { useTicketsStore } from '../src/store/tickets.store';
 import { useAdminStore } from '../src/store/admin.store';
 import { useAuthStore } from '../src/store/auth.store';
 import { useToastStore, toast } from '../src/store/toast.store';
+import * as helpers from '../src/lib/helpers';
+import * as socketModule from '../src/lib/socket';
 import type { Ticket } from '../src/components/ticket-list';
 
 // Provide a mock sessionStorage & localStorage for zustand persist middleware in Node environment
@@ -321,8 +323,15 @@ describe('Web State Management Stores (Zustand)', () => {
   });
 
   describe('AuthStore', () => {
-    beforeEach(() => {
-      useAuthStore.getState().clearSession();
+    beforeEach(async () => {
+      const spy = vi
+        .spyOn(helpers, 'logoutPassportSession')
+        .mockResolvedValue(undefined);
+      try {
+        await useAuthStore.getState().clearSession();
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('sets session and retains accessToken strictly in-memory without sessionStorage persistence', () => {
@@ -360,24 +369,102 @@ describe('Web State Management Stores (Zustand)', () => {
       }
     });
 
-    it('clears session and scrubs stored credentials', () => {
-      const store = useAuthStore.getState();
-      store.setSession({
-        accessToken: 'temp-token',
-        user: {
-          id: 'user-1',
-          email: 'agent@test.local',
-          fullName: 'Agent Smith',
-          role: 'AGENT' as const,
-        },
+    it('clears session and scrubs stored credentials', async () => {
+      const logoutSpy = vi
+        .spyOn(helpers, 'logoutPassportSession')
+        .mockResolvedValue(undefined);
+      const disconnectSpy = vi
+        .spyOn(socketModule, 'disconnectRealtimeSocket')
+        .mockImplementation(() => {});
+
+      try {
+        const store = useAuthStore.getState();
+        store.setSession({
+          accessToken: 'temp-token',
+          user: {
+            id: 'user-1',
+            email: 'agent@test.local',
+            fullName: 'Agent Smith',
+            role: 'AGENT' as const,
+          },
+        });
+
+        await store.clearSession();
+
+        const cleared = useAuthStore.getState();
+        expect(cleared.user).toBeNull();
+        expect(cleared.accessToken).toBeNull();
+        expect(cleared.isSessionVerified).toBe(false);
+        expect(cleared.isSigningOut).toBe(false);
+        expect(disconnectSpy).toHaveBeenCalledTimes(1);
+        expect(logoutSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        logoutSpy.mockRestore();
+        disconnectSpy.mockRestore();
+      }
+    });
+
+    it('blocks concurrent ensureSessionVerified refresh attempts while logout is in flight', async () => {
+      let resolveLogout!: () => void;
+      const logoutDeferred = new Promise<void>((resolve) => {
+        resolveLogout = resolve;
       });
 
-      store.clearSession();
+      const logoutSpy = vi
+        .spyOn(helpers, 'logoutPassportSession')
+        .mockImplementation(() => logoutDeferred);
+      const refreshSpy = vi
+        .spyOn(helpers, 'refreshPassportSession')
+        .mockResolvedValue({
+          accessToken: 'resurrected-token',
+          user: {
+            id: 'admin-1',
+            email: 'admin@test.local',
+            fullName: 'Admin User',
+            role: 'ADMIN',
+          },
+        });
+      const disconnectSpy = vi
+        .spyOn(socketModule, 'disconnectRealtimeSocket')
+        .mockImplementation(() => {});
 
-      const cleared = useAuthStore.getState();
-      expect(cleared.user).toBeNull();
-      expect(cleared.accessToken).toBeNull();
-      expect(cleared.isSessionVerified).toBe(false);
+      try {
+        const store = useAuthStore.getState();
+        store.setSession({
+          accessToken: 'active-token',
+          user: {
+            id: 'admin-1',
+            email: 'admin@test.local',
+            fullName: 'Admin User',
+            role: 'ADMIN' as const,
+          },
+        });
+
+        // Trigger logout without immediately resolving backend request
+        const clearPromise = store.clearSession();
+        const secondClearPromise = store.clearSession();
+
+        expect(useAuthStore.getState().isSigningOut).toBe(true);
+        expect(useAuthStore.getState().user).toBeNull();
+
+        // Simulate React session guard firing during sign-out
+        const verifyPromise = store.ensureSessionVerified();
+        expect(refreshSpy).not.toHaveBeenCalled();
+
+        resolveLogout();
+        await Promise.all([clearPromise, secondClearPromise]);
+
+        const verifiedUser = await verifyPromise;
+        expect(verifiedUser).toBeNull();
+        expect(refreshSpy).not.toHaveBeenCalled();
+        expect(logoutSpy).toHaveBeenCalledTimes(1);
+        expect(useAuthStore.getState().user).toBeNull();
+        expect(useAuthStore.getState().isSigningOut).toBe(false);
+      } finally {
+        logoutSpy.mockRestore();
+        refreshSpy.mockRestore();
+        disconnectSpy.mockRestore();
+      }
     });
   });
 

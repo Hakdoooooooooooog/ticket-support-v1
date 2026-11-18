@@ -29,8 +29,10 @@ export function resetAllClientState(): void {
     usePortalStore.getState().resetPortalStore?.();
   } catch {}
 
-  // 3. Purge TanStack Query cache in memory
+  // 3. Cancel active queries and purge TanStack Query cache in memory
   try {
-    getQueryClient().clear();
+    const queryClient = getQueryClient();
+    void queryClient.cancelQueries();
+    queryClient.clear();
   } catch {}
 }

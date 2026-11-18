@@ -109,7 +109,7 @@ export default function CustomerPortalPage() {
   }, [handleSelectTicket]);
 
   useEffect(() => {
-    if (isSessionVerified && user) {
+    if (useAuthStore.getState().isSigningOut || (isSessionVerified && user)) {
       return;
     }
 
@@ -120,8 +120,8 @@ export default function CustomerPortalPage() {
     });
   }, [isSessionVerified, user, ensureSessionVerified, router]);
 
-  const handleSignOut = () => {
-    clearSession();
+  const handleSignOut = async () => {
+    await clearSession();
     clearTickets();
     router.replace("/");
   };

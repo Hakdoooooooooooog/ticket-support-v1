@@ -27,13 +27,19 @@ export default function NotificationsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { status: realtimeStatus } = useRealtimeEvents();
-  const { user, isSessionVerified, clearSession, ensureSessionVerified } = useAuthStore();
+  const {
+    user,
+    isSessionVerified,
+    clearSession,
+    ensureSessionVerified,
+  } = useAuthStore();
   const { highlightTicket } = useTicketsStore();
 
   const [activeFilter, setActiveFilter] = useState<"ALL" | "UNREAD">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
+    if (useAuthStore.getState().isSigningOut) return;
     ensureSessionVerified().then((verified) => {
       if (!verified) router.replace("/");
     });
@@ -105,8 +111,8 @@ export default function NotificationsPage() {
     }
   };
 
-  const handleSignOut = () => {
-    clearSession();
+  const handleSignOut = async () => {
+    await clearSession();
     router.replace("/");
   };
 

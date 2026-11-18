@@ -42,7 +42,7 @@ export default function SettingsPage() {
 
   // Verify auth session
   useEffect(() => {
-    if (isSessionVerified && user) return;
+    if (useAuthStore.getState().isSigningOut || (isSessionVerified && user)) return;
     ensureSessionVerified().then((verified) => {
       if (!verified) router.replace('/');
     });
@@ -53,8 +53,8 @@ export default function SettingsPage() {
   });
   const updatePrefsMutation = useUpdateUserNotificationPreferences();
 
-  const handleSignOut = () => {
-    clearSession();
+  const handleSignOut = async () => {
+    await clearSession();
     router.replace('/');
   };
 

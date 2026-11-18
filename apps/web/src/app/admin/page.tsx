@@ -537,7 +537,7 @@ function AdminDashboardContent() {
   // Session guard
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (isSessionVerified && user) return;
+    if (useAuthStore.getState().isSigningOut || (isSessionVerified && user)) return;
     void ensureSessionVerified().then((currentUser) => {
       if (!currentUser) {
         router.replace("/");
@@ -874,8 +874,8 @@ function AdminDashboardContent() {
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const handleSignOut = () => {
-    clearSession();
+  const handleSignOut = async () => {
+    await clearSession();
     clearTickets();
     router.replace("/");
   };
