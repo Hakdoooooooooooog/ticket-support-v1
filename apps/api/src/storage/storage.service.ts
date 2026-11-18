@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   S3Client,
@@ -22,12 +27,11 @@ export class StorageService implements OnModuleInit {
   private inFlightInitPromise: Promise<void> | null = null;
 
   constructor(private readonly config: ConfigService) {
-    const bucket =
+    const bucket = (
       this.config.get<string>('S3_BUCKET_NAME') ||
-      process.env.S3_BUCKET_NAME;
-    if (!bucket) {
-      throw new Error('S3_BUCKET_NAME environment variable is required and not configured');
-    }
+      process.env.S3_BUCKET_NAME ||
+      ''
+    ).trim();
     this.bucketName = bucket;
   }
 
@@ -47,33 +51,60 @@ export class StorageService implements OnModuleInit {
     }
   }
 
-  private async doInitS3Client(): Promise<void> {
-    const endpoint =
-      this.config.get<string>('S3_ENDPOINT') || process.env.S3_ENDPOINT;
-    if (!endpoint) {
-      throw new Error('S3_ENDPOINT environment variable is required and not configured');
-    }
-    const region =
-      this.config.get<string>('S3_REGION') || process.env.S3_REGION;
-    if (!region) {
-      throw new Error('S3_REGION environment variable is required and not configured');
-    }
-    const accessKeyId =
+  private getResolvedConfig() {
+    const endpoint = (
+      this.config.get<string>('S3_ENDPOINT') ||
+      process.env.S3_ENDPOINT ||
+      ''
+    ).trim();
+    const region = (
+      this.config.get<string>('S3_REGION') ||
+      process.env.S3_REGION ||
+      ''
+    ).trim();
+    const accessKeyId = (
       this.config.get<string>('S3_ACCESS_KEY') ||
       this.config.get<string>('S3_ACCESS_KEY_ID') ||
       process.env.S3_ACCESS_KEY ||
-      process.env.S3_ACCESS_KEY_ID;
-    if (!accessKeyId) {
-      throw new Error('S3_ACCESS_KEY environment variable is required and not configured');
-    }
-    const secretAccessKey =
+      process.env.S3_ACCESS_KEY_ID ||
+      ''
+    ).trim();
+    const secretAccessKey = (
       this.config.get<string>('S3_SECRET_KEY') ||
       this.config.get<string>('S3_SECRET_ACCESS_KEY') ||
       process.env.S3_SECRET_KEY ||
-      process.env.S3_SECRET_ACCESS_KEY;
-    if (!secretAccessKey) {
-      throw new Error('S3_SECRET_KEY environment variable is required and not configured');
+      process.env.S3_SECRET_ACCESS_KEY ||
+      ''
+    ).trim();
+    const bucketName = (
+      this.config.get<string>('S3_BUCKET_NAME') ||
+      process.env.S3_BUCKET_NAME ||
+      this.bucketName ||
+      ''
+    ).trim();
+    return { endpoint, region, accessKeyId, secretAccessKey, bucketName };
+  }
+
+  isEnabled(): boolean {
+    const { endpoint, region, accessKeyId, secretAccessKey, bucketName } =
+      this.getResolvedConfig();
+    return Boolean(endpoint && region && accessKeyId && secretAccessKey && bucketName);
+  }
+
+  private async doInitS3Client(): Promise<void> {
+    const { endpoint, region, accessKeyId, secretAccessKey, bucketName } =
+      this.getResolvedConfig();
+
+    if (!endpoint || !region || !accessKeyId || !secretAccessKey || !bucketName) {
+      this.s3Client = null;
+      this.isConfigured = false;
+      this.logger.warn(
+        'S3 variables are not supplied — attachment uploads are disabled.',
+      );
+      return;
     }
+
+    this.bucketName = bucketName;
     const forcePathStyle =
       (this.config.get<string>('S3_FORCE_PATH_STYLE') || process.env.S3_FORCE_PATH_STYLE) !== 'false';
 
@@ -155,11 +186,16 @@ export class StorageService implements OnModuleInit {
     prefix = 'attachments',
     expiresIn = 900,
   ): Promise<{ uploadUrl: string; storageKey: string; bucket: string; expiresIn: number }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are disabled because S3 storage is not configured.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('S3 storage client is unavailable.');
     }
 
     const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -185,11 +221,16 @@ export class StorageService implements OnModuleInit {
     storageKey: string,
     expiresIn = 900,
   ): Promise<{ downloadUrl: string; expiresIn: number }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are disabled because S3 storage is not configured.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('S3 storage client is unavailable.');
     }
 
     const command = new GetObjectCommand({
@@ -210,11 +251,16 @@ export class StorageService implements OnModuleInit {
     buffer: Buffer,
     mimeType = 'application/octet-stream',
   ): Promise<{ storageKey: string; bucket: string }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are disabled because S3 storage is not configured.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('S3 storage client is unavailable.');
     }
 
     await this.s3Client.send(
@@ -235,11 +281,16 @@ export class StorageService implements OnModuleInit {
   async getObjectStream(
     storageKey: string,
   ): Promise<{ stream: Readable; contentType: string; contentLength?: number }> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are disabled because S3 storage is not configured.',
+      );
+    }
     if (!this.s3Client) {
       await this.initS3Client();
     }
     if (!this.s3Client) {
-      throw new Error('S3 client is not available');
+      throw new ServiceUnavailableException('S3 storage client is unavailable.');
     }
 
     const response = await this.s3Client.send(

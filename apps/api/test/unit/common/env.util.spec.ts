@@ -138,7 +138,30 @@ describe('env.util', () => {
         expect(loggedText).toContain('DATABASE_URL');
         expect(loggedText).toContain('REDIS_URL');
         expect(loggedText).toContain('JWT_SECRET');
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('allows omitting all S3_* variables (uploads disabled) while rejecting partial S3 config', () => {
+      const {
+        S3_ENDPOINT: _1,
+        S3_ACCESS_KEY: _2,
+        S3_SECRET_KEY: _3,
+        S3_BUCKET_NAME: _4,
+        S3_REGION: _5,
+        ...noS3Env
+      } = validEnv;
+      expect(() => validateBackendEnv(noS3Env)).not.toThrow();
+
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(() =>
+          validateBackendEnv({ ...noS3Env, S3_BUCKET_NAME: 'only-bucket' }),
+        ).toThrow(/Backend environment validation failed/);
+        const loggedText = errorSpy.mock.calls[0][0] as string;
         expect(loggedText).toContain('S3_ENDPOINT');
+        expect(loggedText).toContain('S3_ACCESS_KEY');
       } finally {
         errorSpy.mockRestore();
       }

@@ -6,6 +6,7 @@ import {
   Query,
   UseGuards,
   BadRequestException,
+  ServiceUnavailableException,
   Res,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -25,6 +26,11 @@ export class StorageController {
   @Post('presign-upload')
   @ApiOperation({ summary: 'Generate a presigned S3/MinIO direct upload URL for encrypted attachments' })
   async presignUpload(@Body() dto: PresignUploadDto): Promise<PresignUploadResponseDto> {
+    if (!this.storageService.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are disabled because S3 object storage is not configured.',
+      );
+    }
     return this.storageService.generatePresignedUploadUrl(dto.fileName, dto.mimeType);
   }
 
@@ -33,6 +39,11 @@ export class StorageController {
   async uploadFallback(
     @Body() payload: UploadFallbackDto,
   ) {
+    if (!this.storageService.isEnabled()) {
+      throw new ServiceUnavailableException(
+        'Attachment uploads are disabled because S3 object storage is not configured.',
+      );
+    }
     if (!payload?.data || !payload?.fileName) {
       throw new BadRequestException('Missing fileName or data payload');
     }

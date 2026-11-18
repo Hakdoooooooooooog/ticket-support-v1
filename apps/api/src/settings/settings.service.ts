@@ -32,6 +32,7 @@ import {
   DEMO_BASELINE_BANNER_TITLE,
   getDemoSweepTtlMs,
 } from '../common/utils/demo.util.js';
+import { isS3Configured } from '../common/utils/env.util.js';
 import {
   UpdateOperationalSettingsDto,
   TestEmailDto,
@@ -168,6 +169,7 @@ export class SettingsService {
   async getPublicSecurityConfig(): Promise<{
     turnstileEnabled: boolean;
     turnstileSiteKey: string | null;
+    uploadsEnabled: boolean;
   }> {
     const raw = await this.getRawSettings();
     const siteKey =
@@ -176,6 +178,7 @@ export class SettingsService {
     return {
       turnstileEnabled: Boolean(raw.turnstileEnabled && siteKey),
       turnstileSiteKey: siteKey,
+      uploadsEnabled: isS3Configured(),
     };
   }
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { StorageService } from '../../../src/storage/storage.service.js';
 
 vi.mock('@aws-sdk/s3-request-presigner', () => ({
@@ -87,5 +88,37 @@ describe('StorageService', () => {
     expect(aliasService.isReady()).toBe(true);
     expect(aliasConfig.get).toHaveBeenCalledWith('S3_ACCESS_KEY_ID');
     expect(aliasConfig.get).toHaveBeenCalledWith('S3_SECRET_ACCESS_KEY');
+  });
+
+  it('disables uploads cleanly when S3 variables are omitted', async () => {
+    const origVars = {
+      S3_ENDPOINT: process.env.S3_ENDPOINT,
+      S3_ACCESS_KEY: process.env.S3_ACCESS_KEY,
+      S3_SECRET_KEY: process.env.S3_SECRET_KEY,
+      S3_BUCKET_NAME: process.env.S3_BUCKET_NAME,
+      S3_REGION: process.env.S3_REGION,
+    };
+    delete process.env.S3_ENDPOINT;
+    delete process.env.S3_ACCESS_KEY;
+    delete process.env.S3_SECRET_KEY;
+    delete process.env.S3_BUCKET_NAME;
+    delete process.env.S3_REGION;
+
+    try {
+      const emptyConfig = { get: vi.fn().mockReturnValue(undefined) };
+      const disabledService = new StorageService(emptyConfig as any);
+      await disabledService.onModuleInit();
+
+      expect(disabledService.isEnabled()).toBe(false);
+      expect(disabledService.isReady()).toBe(false);
+      await expect(
+        disabledService.generatePresignedUploadUrl('test.png', 'image/png'),
+      ).rejects.toThrow(ServiceUnavailableException);
+      await expect(
+        disabledService.uploadBuffer('attachments/test.png', Buffer.from('x')),
+      ).rejects.toThrow(ServiceUnavailableException);
+    } finally {
+      Object.assign(process.env, origVars);
+    }
   });
 });
