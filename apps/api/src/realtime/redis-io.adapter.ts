@@ -35,16 +35,23 @@ export class RedisIoAdapter extends IoAdapter {
     }
 
     try {
+      let initialConnected = false;
       const baseOptions = {
         lazyConnect: true,
         enableOfflineQueue: false,
         maxRetriesPerRequest: 1,
         connectTimeout: REDIS_ADAPTER_CONNECT_TIMEOUT_MS,
-        retryStrategy: (times: number) => (times > 1 ? null : 500),
+        retryStrategy: (times: number) => {
+          if (!initialConnected) {
+            return times > 1 ? null : 500;
+          }
+          return Math.min(times * 1_000, 15_000);
+        },
       };
 
       this.pubClient = new Redis(redisUrl, baseOptions);
       this.subClient = this.pubClient.duplicate(baseOptions);
+      this.guardSubClientUnsubscribe(this.subClient);
 
       this.pubClient.on('error', (err) => {
         this.logThrottled(
@@ -60,6 +67,7 @@ export class RedisIoAdapter extends IoAdapter {
       });
 
       await Promise.all([this.pubClient.connect(), this.subClient.connect()]);
+      initialConnected = true;
       this.adapterConstructor = createAdapter(this.pubClient, this.subClient);
       this.redisLogger.log(
         'Socket.IO Redis Pub/Sub adapter connected for horizontal scaling.',
@@ -80,6 +88,35 @@ export class RedisIoAdapter extends IoAdapter {
       server.adapter(this.adapterConstructor);
     }
     return server;
+  }
+
+  /**
+   * @socket.io/redis-adapter invokes subClient.punsubscribe() and subClient.unsubscribe()
+   * without awaiting or catching returned Promises in RedisAdapter.close().
+   * When enableOfflineQueue is false and the stream is already closing on SIGINT/ECONNABORTED,
+   * ioredis rejects those calls synchronously as unhandled Promise rejections unless guarded.
+   */
+  private guardSubClientUnsubscribe(client: Redis): void {
+    const origPunsubscribe = client.punsubscribe.bind(client);
+    const origUnsubscribe = client.unsubscribe.bind(client);
+
+    client.punsubscribe = ((...args: Parameters<Redis['punsubscribe']>) => {
+      if (client.status !== 'ready') {
+        return Promise.resolve(0) as ReturnType<Redis['punsubscribe']>;
+      }
+      return origPunsubscribe(...args).catch(() => 0) as ReturnType<
+        Redis['punsubscribe']
+      >;
+    }) as Redis['punsubscribe'];
+
+    client.unsubscribe = ((...args: Parameters<Redis['unsubscribe']>) => {
+      if (client.status !== 'ready') {
+        return Promise.resolve(0) as ReturnType<Redis['unsubscribe']>;
+      }
+      return origUnsubscribe(...args).catch(() => 0) as ReturnType<
+        Redis['unsubscribe']
+      >;
+    }) as Redis['unsubscribe'];
   }
 
   private async disconnectClientSafely(client: Redis | null): Promise<void> {
@@ -112,9 +149,13 @@ export class RedisIoAdapter extends IoAdapter {
   }
 
   override async close(server?: Server): Promise<void> {
-    await this.disconnectRedisClients();
     if (server) {
-      await super.close(server);
+      try {
+        await super.close(server);
+      } catch {
+        // Ignore Socket.IO close errors during shutdown
+      }
     }
+    await this.disconnectRedisClients();
   }
 }

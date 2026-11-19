@@ -8,6 +8,7 @@ import { StartupTaskRegistry } from '../../../src/common/services/startup-task-r
 import { MailService } from '../../../src/mail/mail.service.js';
 import { DiscordIntegrationService } from '../../../src/integrations/discord/discord-integration.service.js';
 import { WebhookSandboxFeedService } from '../../../src/integrations/discord/webhook-sandbox-feed.service.js';
+import { RedisIoAdapter } from '../../../src/realtime/redis-io.adapter.js';
 
 describe('Startup Resilience & Virtual Sandbox Isolation', () => {
   let originalDemoMode: string | undefined;
@@ -113,5 +114,38 @@ describe('Startup Resilience & Virtual Sandbox Isolation', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]!.redactPii).toBe(true);
     expect(entries[0]!.description).toContain('[REDACTED_EMAIL]');
+  });
+
+  it('guards RedisIoAdapter subClient unsubscribe calls when stream is closed during shutdown', async () => {
+    const adapter = new RedisIoAdapter({} as any);
+    const mockSubClient = {
+      status: 'end',
+      punsubscribe: vi
+        .fn()
+        .mockRejectedValue(
+          new Error("Stream isn't writeable and enableOfflineQueue options is false"),
+        ),
+      unsubscribe: vi
+        .fn()
+        .mockRejectedValue(
+          new Error("Stream isn't writeable and enableOfflineQueue options is false"),
+        ),
+      disconnect: vi.fn(),
+      quit: vi.fn(),
+    };
+
+    (adapter as any).guardSubClientUnsubscribe(mockSubClient);
+    (adapter as any).subClient = mockSubClient;
+
+    // Fire-and-forget calls made by @socket.io/redis-adapter RedisAdapter.close()
+    await expect(mockSubClient.punsubscribe('socket.io#*')).resolves.toBe(0);
+    await expect(mockSubClient.unsubscribe(['req', 'res'])).resolves.toBe(0);
+
+    const mockServer = {
+      close: (cb?: () => void) => cb?.(),
+    } as any;
+
+    await expect(adapter.close(mockServer)).resolves.toBeUndefined();
+    expect(mockSubClient.disconnect).toHaveBeenCalledWith(false);
   });
 });
