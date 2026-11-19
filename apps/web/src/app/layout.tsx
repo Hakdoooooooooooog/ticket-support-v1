@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@app/providers";
@@ -30,30 +31,26 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function () {
-                try {
-                  var stored = localStorage.getItem('ts_theme');
-                  var mql = window.matchMedia('(prefers-color-scheme: dark)');
-                  var isDark = stored === 'dark' || ((!stored || stored === 'system') && mql.matches);
-                  var root = document.documentElement;
-                  if (isDark) {
-                    root.classList.add('dark');
-                    root.classList.remove('light');
-                  } else {
-                    root.classList.remove('dark');
-                    root.classList.add('light');
-                  }
-                } catch (err) {}
-              })();
-            `,
-          }}
-        />
-      </head>
       <body className="min-h-full flex flex-col bg-spruce-50 text-spruce-950 dark:bg-spruce-950 dark:text-spruce-50 transition-colors duration-200">
+        <Script id="ts-theme-init" strategy="beforeInteractive">
+          {`
+            (function () {
+              try {
+                var stored = localStorage.getItem('ts_theme');
+                var mql = window.matchMedia('(prefers-color-scheme: dark)');
+                var isDark = stored === 'dark' || ((!stored || stored === 'system') && mql.matches);
+                var root = document.documentElement;
+                if (isDark) {
+                  root.classList.add('dark');
+                  root.classList.remove('light');
+                } else {
+                  root.classList.remove('dark');
+                  root.classList.add('light');
+                }
+              } catch (err) {}
+            })();
+          `}
+        </Script>
         <Providers>{children}</Providers>
       </body>
     </html>

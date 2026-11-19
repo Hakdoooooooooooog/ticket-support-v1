@@ -39,7 +39,7 @@ const PERSPECTIVE_CONTENT: Record<
     },
     {
       icon: ShieldCheck,
-      text: "Client-side encrypted screenshot attachments before upload",
+      text: "Server-sealed encrypted screenshot attachments",
     },
   ],
   operations: [

@@ -69,6 +69,18 @@ describe('Next.js Edge Middleware', () => {
     expect(res.headers.get('X-Frame-Options')).toBe('DENY');
   });
 
+  it('does not issue cacheable 307 redirects on unauthenticated router prefetch requests', () => {
+    const req = new NextRequest('http://localhost:3000/admin', {
+      headers: {
+        'next-router-prefetch': '1',
+      },
+    });
+    const res = middleware(req);
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
   it('allows authenticated users possessing the httpOnly rt cookie to enter /portal', () => {
     const req = new NextRequest('http://localhost:3000/portal', {
       headers: {
