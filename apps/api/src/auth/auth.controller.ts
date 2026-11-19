@@ -57,6 +57,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { getAdminActorEmail } from '../common/utils/actor.util.js';
 import { resolveCorsOrigins } from '../common/utils/env.util.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
+import { DemoModeGuard } from '../common/guards/demo-mode.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { ZodSerializerInterceptor } from '../common/interceptors/zod-serializer.interceptor.js';
@@ -138,12 +139,14 @@ export class AuthController {
   }
 
   @Post('demo-login')
+  @UseGuards(DemoModeGuard)
   @Throttle({ auth_login: { limit: 20, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(demoLoginSchema))
   @ApiOperation({ summary: 'Sign in as an authorized demo persona (Demo Mode)' })
   @ApiResponse({ status: 200, description: 'Switched demo persona', type: AuthResponseDto })
-  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({ status: 403, description: 'Forbidden when DEMO_MODE=false (non-production)' })
+  @ApiResponse({ status: 404, description: 'Not found when DEMO_MODE=false (production)' })
   async demoLogin(
     @Body() dto: DemoLoginDto,
     @Req() req: Request,
