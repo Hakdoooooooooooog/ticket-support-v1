@@ -902,56 +902,57 @@ describe('TicketSupport API (e2e)', () => {
 
     it('POST /settings/operational/test-discord & PATCH /settings/operational -> should test and toggle Discord webhook in mock mode', async () => {
       const dummyUrl = 'https://discord.com/api/webhooks/000000000000000000/mock-e2e-token';
-
-      await request(app.getHttpServer())
-        .post('/settings/operational/test-discord')
-        .set('Authorization', `Bearer ${agentToken}`)
-        .send({ webhookUrl: dummyUrl })
-        .expect(403);
-
-      const testRes = await request(app.getHttpServer())
-        .post('/settings/operational/test-discord')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ webhookUrl: dummyUrl })
-        .expect(201);
-
-      expect(testRes.body.success).toBe(true);
-      expect(testRes.body.mocked).toBe(true);
-
-      const initialRes = await request(app.getHttpServer())
-        .get('/settings/operational')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
-
-      const patchRes = await request(app.getHttpServer())
-        .patch('/settings/operational')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
+      const initialRow = await prisma.systemSettings.findUnique({
+        where: { id: 'singleton' },
+        select: {
           discordEnabled: true,
-          discordWebhookUrl: dummyUrl,
+          discordWebhookUrl: true,
+          discordChannelId: true,
           discordRedactPii: true,
-        })
-        .expect(200);
+        },
+      });
 
-      expect(patchRes.body.discordEnabled).toBe(true);
-      expect(patchRes.body.discordRedactPii).toBe(true);
+      try {
+        await request(app.getHttpServer())
+          .post('/settings/operational/test-discord')
+          .set('Authorization', `Bearer ${agentToken}`)
+          .send({ webhookUrl: dummyUrl })
+          .expect(403);
 
-      // Restore previous Discord settings
-      const restoreWebhookUrl =
-        typeof initialRes.body.discordWebhookUrl === 'string' &&
-        (initialRes.body.discordWebhookUrl.includes('•') ||
-          initialRes.body.discordWebhookUrl.startsWith('enc:'))
-          ? undefined
-          : (initialRes.body.discordWebhookUrl ?? null);
-      await request(app.getHttpServer())
-        .patch('/settings/operational')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          discordEnabled: initialRes.body.discordEnabled ?? false,
-          ...(restoreWebhookUrl !== undefined ? { discordWebhookUrl: restoreWebhookUrl } : {}),
-          discordRedactPii: initialRes.body.discordRedactPii ?? false,
-        })
-        .expect(200);
+        const testRes = await request(app.getHttpServer())
+          .post('/settings/operational/test-discord')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ webhookUrl: dummyUrl })
+          .expect(201);
+
+        expect(testRes.body.success).toBe(true);
+        expect(testRes.body.mocked).toBe(true);
+
+        const patchRes = await request(app.getHttpServer())
+          .patch('/settings/operational')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            discordEnabled: true,
+            discordWebhookUrl: dummyUrl,
+            discordRedactPii: true,
+          })
+          .expect(200);
+
+        expect(patchRes.body.discordEnabled).toBe(true);
+        expect(patchRes.body.discordRedactPii).toBe(true);
+      } finally {
+        if (initialRow) {
+          await prisma.systemSettings.update({
+            where: { id: 'singleton' },
+            data: {
+              discordEnabled: initialRow.discordEnabled,
+              discordWebhookUrl: initialRow.discordWebhookUrl,
+              discordChannelId: initialRow.discordChannelId,
+              discordRedactPii: initialRow.discordRedactPii,
+            },
+          });
+        }
+      }
     });
 
     it('POST /canned-responses -> should forbid agent from mutating templates and allow admin', async () => {
