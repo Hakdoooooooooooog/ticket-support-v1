@@ -6,6 +6,7 @@ import {
   Optional,
   Inject,
   forwardRef,
+  OnModuleInit,
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Cron } from '@nestjs/schedule';
@@ -65,6 +66,7 @@ import { getAdminActorEmail } from '../common/utils/actor.util.js';
 import {
   encryptSettingSecret,
   decryptSystemSettingsRow,
+  isEncryptedSettingSecret,
   SECRET_SETTING_FIELDS,
 } from './settings-crypto.util.js';
 
@@ -104,7 +106,7 @@ const DEFAULT_SETTINGS = DEFAULT_SYSTEM_SETTINGS;
 const execFileAsync = promisify(execFile);
 
 @Injectable()
-export class SettingsService {
+export class SettingsService implements OnModuleInit {
   private readonly logger = new Logger(SettingsService.name);
   private lastDemoResetAt = 0;
   private isResettingDemo = false;
@@ -123,6 +125,52 @@ export class SettingsService {
     @Optional() @Inject('SLA_SERVICE') private readonly slaServiceOverride?: SlaService,
     @Optional() private readonly webhookSandboxFeed?: WebhookSandboxFeedService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.upgradeLegacyPlaintextSecrets().catch(() => {});
+  }
+
+  /**
+   * Ensures any legacy unencrypted integration secrets in system_settings are
+   * upgraded to AES-256-GCM ciphertext (`enc:v1:...`) at rest.
+   */
+  async upgradeLegacyPlaintextSecrets(): Promise<number> {
+    if (
+      typeof this.prisma?.systemSettings?.findUnique !== 'function' ||
+      typeof this.prisma?.systemSettings?.update !== 'function'
+    ) {
+      return 0;
+    }
+
+    const row = await this.prisma.systemSettings.findUnique({
+      where: { id: SINGLETON_RECORD_ID },
+    });
+    if (!row || typeof row !== 'object') {
+      return 0;
+    }
+
+    const updates: Record<string, string | null> = {};
+    const rowRecord = row as unknown as Record<string, unknown>;
+    for (const secretField of SECRET_SETTING_FIELDS) {
+      const storedValue = rowRecord[secretField];
+      if (
+        typeof storedValue === 'string' &&
+        storedValue.trim().length > 0 &&
+        !isEncryptedSettingSecret(storedValue.trim())
+      ) {
+        updates[secretField] = encryptSettingSecret(storedValue);
+      }
+    }
+
+    const upgradedCount = Object.keys(updates).length;
+    if (upgradedCount > 0) {
+      await this.prisma.systemSettings.update({
+        where: { id: SINGLETON_RECORD_ID },
+        data: updates,
+      });
+    }
+    return upgradedCount;
+  }
 
   private async resolveSlaService(): Promise<SlaService | undefined> {
     if (this.slaServiceOverride) {
