@@ -184,9 +184,52 @@ jobs:
             exit 1
           fi
 
+  verify-deployment-health:
+    name: Verify Deployed Service Health
+    needs: [deploy-render, deploy-netlify]
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Poll Backend Readiness & Frontend Health Endpoints
+        shell: bash
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+          WEB_HEALTH_URL: ${{ vars.WEB_HEALTH_URL }}
+        run: |
+          if [ -z "$API_HEALTH_URL" ] && [ -z "$WEB_HEALTH_URL" ]; then
+            echo "::notice ::API_HEALTH_URL and WEB_HEALTH_URL repository variables are unset; skipping live health polling."
+            exit 0
+          fi
+
+          wait_for_health() {
+            local label="$1"
+            local url="$2"
+            local attempts=18
+            local delay=10
+            for i in $(seq 1 $attempts); do
+              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$url" || true)
+              if [ "$HTTP_CODE" = "200" ]; then
+                echo "✅ $label healthy ($url -> HTTP $HTTP_CODE)"
+                return 0
+              fi
+              echo "⏳ Waiting for $label ($i/$attempts, HTTP $HTTP_CODE)..."
+              sleep "$delay"
+            done
+            echo "❌ $label failed health check at $url"
+            return 1
+          }
+
+          if [ -n "$API_HEALTH_URL" ]; then
+            wait_for_health "Backend API Readiness" "$API_HEALTH_URL"
+          fi
+
+          if [ -n "$WEB_HEALTH_URL" ]; then
+            wait_for_health "Frontend Web Liveness" "$WEB_HEALTH_URL"
+          fi
+
   cd-summary:
     name: CD Pipeline Summary
-    needs: [build-and-push, deploy-render, deploy-netlify]
+    needs: [build-and-push, deploy-render, deploy-netlify, verify-deployment-health]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -199,5 +242,6 @@ jobs:
           echo "| GHCR Image Build & Push | \`${{ needs.build-and-push.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Render Backend Deploy | \`${{ needs.deploy-render.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Netlify Frontend Deploy | \`${{ needs.deploy-netlify.result }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Post-Deploy Health Verification | \`${{ needs.verify-deployment-health.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Images published to GitHub Container Registry under \`ghcr.io/${{ github.repository }}\`." >> $GITHUB_STEP_SUMMARY

@@ -23,7 +23,7 @@ services:
     name: ticketsupport-api
     runtime: node
     plan: free
-    healthCheckPath: /
+    healthCheckPath: /health/ready
     buildCommand: npm ci && npm run db:generate --workspace=api && npm run build --workspace=api
     startCommand: npm run db:migrate --workspace=api && npm run db:seed --workspace=api && npm run start:prod --workspace=api
     envVars:

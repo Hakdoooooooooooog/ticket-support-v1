@@ -177,7 +177,10 @@ Under **Site configuration** > **Environment variables** (scoped to Builds + Fun
 No separate frontend demo flag or shared client attachment secret is required—Netlify reads `demoModeEnabled` at runtime from `GET /api-proxy/auth/security-config`, and attachments are sealed/unsealed server-side (`POST /tickets/attachments/upload-sealed` and `GET /tickets/attachments/unseal`). Trigger a deploy cleanly from Netlify.
 
 ### Step 4: Post-Deployment Verification Checklist
-1. Open `https://<your-site>.netlify.app` and check DevTools **Network** & **Console**:
+1. Check live service health probes directly:
+   - **Backend API**: `GET https://<your-render-service>.onrender.com/health/ready` (returns `200 OK` when PostgreSQL/Redis are up; `/health/live` for process liveness)
+   - **Frontend Web**: `GET https://<your-site>.netlify.app/api/health` (returns `200 OK` with `status: "ok"`)
+2. Open `https://<your-site>.netlify.app` and check DevTools **Network** & **Console**:
    - Confirm `X-Frame-Options: DENY` and `Content-Security-Policy` headers are present on document responses.
    - Sign in (or switch demo persona if `DEMO_MODE=true`), then perform a hard reload (`Ctrl+Shift+R`).
    - Confirm `/api-proxy/auth/refresh` returns `200 OK` via the `HttpOnly` cookie and zero 401 errors appear.
@@ -194,7 +197,7 @@ No separate frontend demo flag or shared client attachment secret is required—
 
 Workflow: `.github/workflows/cd.yml`
 
-- **Release Tags**: Pushing a tag matching `v*.*.*` (`git tag v1.0.0 && git push origin v1.0.0`) builds/pushes GHCR Docker images and triggers `RENDER_DEPLOY_HOOK_URL` and `NETLIFY_DEPLOY_HOOK_URL`.
+- **Release Tags**: Pushing a tag matching `v*.*.*` (`git tag v1.0.0 && git push origin v1.0.0`) builds/pushes GHCR Docker images, triggers `RENDER_DEPLOY_HOOK_URL` and `NETLIFY_DEPLOY_HOOK_URL`, and polls optional GitHub repository variables `API_HEALTH_URL` (`.../health/ready`) and `WEB_HEALTH_URL` (`.../api/health`) to confirm deployed service health.
 - **Manual Trigger**: Run via GitHub **Actions** > **CD** (`workflow_dispatch`).
 
 ---
