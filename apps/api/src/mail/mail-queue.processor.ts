@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, Optional } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { PrismaService } from '../database/prisma.service.js';
@@ -7,12 +7,21 @@ import { MailQueueService } from './mail-queue.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { getSystemActorEmail } from '../common/utils/actor.util.js';
+import { createThrottledErrorNotifier, formatNetworkError } from '../common/utils/error.util.js';
+import { MAIL_QUEUE_CONFIG, QUEUE_NAMES } from '../constants/queues.constants.js';
 
-@Processor('email-delivery', {
-  limiter: { max: 5, duration: 1000 },
+@Processor(QUEUE_NAMES.EMAIL_DELIVERY, {
+  limiter: {
+    max: MAIL_QUEUE_CONFIG.WORKER_LIMITER_MAX,
+    duration: MAIL_QUEUE_CONFIG.WORKER_LIMITER_DURATION_MS,
+  },
 })
 export class MailQueueProcessor extends WorkerHost {
   private readonly logger = new Logger(MailQueueProcessor.name);
+  private readonly logWorkerErrorThrottled = createThrottledErrorNotifier(
+    (msg) => this.logger.warn(msg),
+    30_000,
+  );
 
   constructor(
     private readonly prisma: PrismaService,
@@ -22,6 +31,14 @@ export class MailQueueProcessor extends WorkerHost {
     @Optional() private readonly auditService?: AuditService,
   ) {
     super();
+  }
+
+  @OnWorkerEvent('error')
+  onWorkerError(err: Error) {
+    this.logWorkerErrorThrottled(
+      'mail-worker-error',
+      `Email queue worker connection error (${formatNetworkError(err)}); waiting for broker recovery.`,
+    );
   }
 
   async process(job: Job<{ logId: string }>): Promise<any> {

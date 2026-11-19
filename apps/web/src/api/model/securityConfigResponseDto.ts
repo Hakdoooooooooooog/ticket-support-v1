@@ -13,4 +13,6 @@ export interface SecurityConfigResponseDto {
   turnstileSiteKey: unknown;
   /** Whether S3 object storage is configured for attachment uploads */
   uploadsEnabled?: boolean;
+  /** Whether interactive demo sandbox mode is enabled on the backend */
+  demoModeEnabled?: boolean;
 }

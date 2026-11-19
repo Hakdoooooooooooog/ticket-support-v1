@@ -1,5 +1,8 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { PrismaService } from '../database/prisma.service.js';
@@ -9,10 +12,13 @@ import {
 } from './templates/email-template.types.js';
 import { EnterpriseEmailBuilder } from './templates/enterprise-email-builder.js';
 import { decryptSystemSettingsRow } from '../settings/settings-crypto.util.js';
+import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
+import { DEMO_DEFAULT_MAIL_TRANSPORTS } from '../constants/sandbox.constants.js';
+import { MAIL_TRANSPORT_DEFAULTS, SINGLETON_RECORD_ID } from '../constants/system.constants.js';
 
 export interface EmailDeliveryResult {
   delivered: boolean;
-  transport: 'smtp' | 'sendgrid-api' | 'console-fallback';
+  transport: 'smtp' | 'sendgrid-api' | 'console-fallback' | 'demo-sandbox';
   messageId?: string;
 }
 
@@ -53,7 +59,7 @@ export interface SmtpConfigSnapshot {
 }
 
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleDestroy {
   private readonly logger = new Logger(MailService.name);
 
   // Short-lived 10s config cache to prevent DB query thrashing on high-throughput bursts
@@ -69,11 +75,28 @@ export class MailService {
     private readonly configService: ConfigService,
   ) {}
 
+  onModuleDestroy(): void {
+    this.closeCachedTransporters();
+  }
+
+  private closeCachedTransporters(): void {
+    for (const transporter of this.transporterCache.values()) {
+      try {
+        if (typeof transporter.close === 'function') {
+          transporter.close();
+        }
+      } catch {
+        // Ignore close errors during shutdown/invalidation
+      }
+    }
+    this.transporterCache.clear();
+  }
+
   invalidateConfigCache(): void {
     this.cachedConfig = null;
     this.configCacheExpiry = 0;
     this.inFlightConfigPromise = null;
-    this.transporterCache.clear();
+    this.closeCachedTransporters();
   }
 
   async getSmtpConfig(): Promise<SmtpConfigSnapshot> {
@@ -101,7 +124,7 @@ export class MailService {
       if (typeof this.prisma?.systemSettings?.findUnique === 'function') {
         settings = decryptSystemSettingsRow(
           await this.prisma.systemSettings.findUnique({
-            where: { id: 'singleton' },
+            where: { id: SINGLETON_RECORD_ID },
           }),
         );
       }
@@ -131,7 +154,7 @@ export class MailService {
       settings?.smtpPort ||
       Number(this.configService.get<string>('SMTP_PORT')) ||
       Number(process.env.SMTP_PORT) ||
-      587;
+      MAIL_TRANSPORT_DEFAULTS.DEFAULT_SMTP_PORT;
     const user =
       settings?.smtpUser ||
       this.configService.get<string>('SMTP_USER') ||
@@ -144,7 +167,7 @@ export class MailService {
       settings?.smtpFrom ||
       this.configService.get<string>('SMTP_FROM') ||
       process.env.SMTP_FROM ||
-      'TicketSupport <no-reply@ticketsupport.local>';
+      MAIL_TRANSPORT_DEFAULTS.FALLBACK_FROM;
 
     const config: SmtpConfigSnapshot = {
       emailProvider,
@@ -158,35 +181,73 @@ export class MailService {
       port,
       user: user?.trim() || null,
       pass: pass?.trim() || null,
-      from: from?.trim() || 'TicketSupport <no-reply@ticketsupport.local>',
+      from: from?.trim() || MAIL_TRANSPORT_DEFAULTS.FALLBACK_FROM,
     };
 
     this.cachedConfig = config;
-    this.configCacheExpiry = now + 10_000; // 10 seconds cache
+    this.configCacheExpiry = now + MAIL_TRANSPORT_DEFAULTS.CONFIG_CACHE_TTL_MS;
     return config;
   }
 
+  private isBlockedIpAddress(ip: string): boolean {
+    const normalized = ip.toLowerCase().trim();
+    const mappedIpv4 = normalized.startsWith('::ffff:') ? normalized.slice(7) : null;
+    const v4 = mappedIpv4 || (isIP(normalized) === 4 ? normalized : null);
+
+    if (v4) {
+      const parts = v4.split('.').map(Number);
+      if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+      const [a, b] = parts;
+      if (a === 0 || a === 10 || a === 127) return true;
+      if (a === 169 && b === 254) return true;
+      if (a === 172 && b !== undefined && b >= 16 && b <= 31) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 100 && b !== undefined && b >= 64 && b <= 127) return true;
+      return false;
+    }
+
+    if (isIP(normalized) === 6) {
+      if (normalized === '::1' || normalized === '::') return true;
+      const firstHextet = normalized.split(':')[0] || '';
+      if (/^f[cd]/i.test(firstHextet)) return true; // ULA fc00::/7
+      if (/^fe[89ab]/i.test(firstHextet)) return true; // Link-local fe80::/10
+      return false;
+    }
+
+    return false;
+  }
+
   /**
-   * SSRF Protection: Blocks private networks, AWS metadata, and loopbacks in production
+   * SSRF Protection: Blocks private networks, cloud metadata endpoints, and loopbacks in production,
+   * including DNS resolution checks to prevent DNS-rebinding bypasses.
    */
-  private assertSafeSmtpHost(host: string): void {
+  async assertSafeSmtpHost(host: string): Promise<void> {
     if (process.env.NODE_ENV !== 'production') return;
     const lower = host.toLowerCase().trim();
     if (
+      !lower ||
       lower === 'localhost' ||
       lower.endsWith('.local') ||
       lower.endsWith('.internal') ||
-      lower.startsWith('127.') ||
-      lower.startsWith('10.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(lower) ||
-      lower.startsWith('192.168.') ||
-      lower.startsWith('169.254.') ||
-      lower === '::1' ||
-      lower === '0.0.0.0'
+      this.isBlockedIpAddress(lower)
     ) {
       throw new BadRequestException(
         `Configured SMTP host (${host}) is blocked in production to protect internal network infrastructure.`,
       );
+    }
+
+    if (isIP(lower) === 0) {
+      try {
+        const resolved = await lookup(lower, { all: true });
+        if (resolved.some((entry) => this.isBlockedIpAddress(entry.address))) {
+          throw new BadRequestException(
+            `Configured SMTP host (${host}) resolves to an internal address and is blocked in production.`,
+          );
+        }
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        // DNS failure will be handled cleanly by transport dialer
+      }
     }
   }
 
@@ -231,23 +292,56 @@ export class MailService {
     const key = `${config.host}:${config.port}:${config.user || ''}:${config.pass || ''}`;
     let transporter = this.transporterCache.get(key);
     if (!transporter) {
+      if (this.transporterCache.size >= MAIL_TRANSPORT_DEFAULTS.TRANSPORTER_CACHE_MAX) {
+        const oldestKey = this.transporterCache.keys().next().value;
+        if (oldestKey) {
+          const evicted = this.transporterCache.get(oldestKey);
+          try {
+            evicted?.close?.();
+          } catch {
+            // Ignore close error
+          }
+          this.transporterCache.delete(oldestKey);
+        }
+      }
       transporter = nodemailer.createTransport({
         host: config.host!,
         port: config.port,
-        secure: config.port === 465,
+        secure: config.port === MAIL_TRANSPORT_DEFAULTS.SMTPS_PORT,
         auth: config.user
           ? {
               user: config.user,
               pass: config.pass || '',
             }
           : undefined,
-        connectionTimeout: 8000,
-        greetingTimeout: 8000,
-        socketTimeout: 10000,
+        connectionTimeout: MAIL_TRANSPORT_DEFAULTS.CONNECTION_TIMEOUT_MS,
+        greetingTimeout: MAIL_TRANSPORT_DEFAULTS.GREETING_TIMEOUT_MS,
+        socketTimeout: MAIL_TRANSPORT_DEFAULTS.SOCKET_TIMEOUT_MS,
       });
       this.transporterCache.set(key, transporter);
     }
     return transporter;
+  }
+
+  private escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private sanitizeHttpUrl(rawUrl: string, fallbackUrl: string): string {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.toString();
+      }
+    } catch {
+      // Fall back to safe portal URL
+    }
+    return fallbackUrl;
   }
 
   private static readonly MAX_RAW_ATTACHMENT_BYTES = 5 * 1024 * 1024;
@@ -262,7 +356,7 @@ export class MailService {
             Precedence: 'bulk',
           };
 
-    const merged = { ...baseHeaders, ...(options.headers || {}) };
+    const merged = { ...baseHeaders, ...options.headers };
     const sanitized: Record<string, string> = {};
     for (const [k, v] of Object.entries(merged)) {
       if (typeof v === 'string' && v.trim()) {
@@ -326,10 +420,11 @@ export class MailService {
       '<p style="font-size:12px;color:#475569;">Large attachments (&gt; 5MB) are available via the TicketSupport portal:</p>' +
       '<ul style="font-size:12px;color:#0f766e;">' +
       strippedNotes
-        .map(
-          (item) =>
-            `<li><a href="${item.url}">${item.filename}</a></li>`,
-        )
+        .map((item) => {
+          const safeUrl = this.escapeHtml(this.sanitizeHttpUrl(item.url, `${portalBase}/portal`));
+          const safeName = this.escapeHtml(item.filename);
+          return `<li><a href="${safeUrl}">${safeName}</a></li>`;
+        })
         .join('') +
       '</ul>';
 
@@ -452,6 +547,15 @@ export class MailService {
   }
 
   async sendMail(options: SendMailOptions): Promise<EmailDeliveryResult> {
+    // Hard sandbox isolation: never issue external SMTP or SendGrid requests in Demo Mode
+    if (isDemoSandboxEnforced()) {
+      return {
+        delivered: true,
+        transport: DEMO_DEFAULT_MAIL_TRANSPORTS.SANDBOX,
+        messageId: `<sandbox-${randomUUID()}@ticketsupport.local>`,
+      };
+    }
+
     // Safety guard: Never dispatch external network emails to dummy/test recipients
     const cleanTo = options.to.replace(/[\r\n]+/g, '').trim();
     const isDummyOrTestRecipient =
@@ -459,7 +563,7 @@ export class MailService {
       /@(example\.(com|org|net)|test\.local|ticketsupport\.local|\w+\.test|\w+\.example|\w+\.invalid|localhost)$/i.test(
         cleanTo,
       );
-    if (!options.strictThrow && isDummyOrTestRecipient) {
+    if (isDummyOrTestRecipient) {
       return this.logConsoleFallback(
         options,
         `DUMMY/TEST RECIPIENT (${cleanTo}) - NETWORK DISPATCH PREVENTED`,
@@ -488,7 +592,7 @@ export class MailService {
       return this.logConsoleFallback(options, 'DEV EMAIL LOG - SMTP NOT CONFIGURED');
     }
 
-    this.assertSafeSmtpHost(config.host);
+    await this.assertSafeSmtpHost(config.host);
     this.parseSenderAddress(config.from);
 
     try {

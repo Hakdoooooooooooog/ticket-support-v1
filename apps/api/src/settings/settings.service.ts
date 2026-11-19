@@ -20,6 +20,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { MailQueueService, EmailLogsFilterDto } from '../mail/mail-queue.service.js';
 import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
+import { WebhookSandboxFeedService } from '../integrations/discord/webhook-sandbox-feed.service.js';
 import type { SlaService } from '../sla/sla.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
@@ -27,12 +28,22 @@ import {
   isDemoModeEnabled,
   isDemoSandboxEnforced,
   enforceDemoTicketFifoCap,
+  getDemoMaxTotalTickets,
   DEMO_BASELINE_TICKET_TITLES,
   DEMO_BASELINE_KB_SLUGS,
   DEMO_BASELINE_BANNER_TITLE,
   getDemoSweepTtlMs,
 } from '../common/utils/demo.util.js';
+import { formatNetworkError } from '../common/utils/error.util.js';
 import { isS3Configured } from '../common/utils/env.util.js';
+import {
+  DEMO_ADVISORY_LOCK_ID,
+  DEMO_DEFAULT_MAIL_TRANSPORTS,
+  DEMO_RESET_COOLDOWN_MS,
+  DEMO_SEED_TIMEOUT_MS,
+} from '../constants/sandbox.constants.js';
+import { DEFAULT_SYSTEM_SETTINGS, SINGLETON_RECORD_ID } from '../constants/system.constants.js';
+import { randomUUID } from 'node:crypto';
 import {
   UpdateOperationalSettingsDto,
   TestEmailDto,
@@ -88,31 +99,7 @@ export interface SanitizedOperationalSettings {
   createdAt: string;
 }
 
-const DEFAULT_SETTINGS = {
-  id: 'singleton',
-  maxActiveTicketsPerAgent: 5,
-  autoAssignEnabled: true,
-  offHoursSlaDeferralEnabled: true,
-  autoEscalateOnBreachEnabled: true,
-  discordEnabled: false,
-  discordWebhookUrl: null,
-  discordChannelId: null,
-  discordRedactPii: false,
-  turnstileEnabled: false,
-  turnstileSiteKey: null,
-  turnstileSecretKey: null,
-  smtpEnabled: true,
-  smtpHost: null,
-  smtpPort: 587,
-  smtpUser: null,
-  smtpPass: null,
-  smtpFrom: null,
-  emailProvider: 'smtp',
-  sendgridApiKey: null,
-  sendgridVerifyTemplateId: null,
-  sendgridResetTemplateId: null,
-  sendgridInviteTemplateId: null,
-};
+const DEFAULT_SETTINGS = DEFAULT_SYSTEM_SETTINGS;
 
 const execFileAsync = promisify(execFile);
 
@@ -134,6 +121,7 @@ export class SettingsService {
     @Optional() private readonly realtimeService?: RealtimeService,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() @Inject('SLA_SERVICE') private readonly slaServiceOverride?: SlaService,
+    @Optional() private readonly webhookSandboxFeed?: WebhookSandboxFeedService,
   ) {}
 
   private async resolveSlaService(): Promise<SlaService | undefined> {
@@ -156,7 +144,7 @@ export class SettingsService {
    */
   async getRawSettings() {
     const row = await this.prisma.systemSettings.upsert({
-      where: { id: 'singleton' },
+      where: { id: SINGLETON_RECORD_ID },
       update: {},
       create: DEFAULT_SETTINGS,
     });
@@ -170,16 +158,28 @@ export class SettingsService {
     turnstileEnabled: boolean;
     turnstileSiteKey: string | null;
     uploadsEnabled: boolean;
+    demoModeEnabled: boolean;
   }> {
-    const raw = await this.getRawSettings();
-    const siteKey =
-      raw.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY || null;
+    const demoModeEnabled = isDemoModeEnabled();
+    try {
+      const raw = await this.getRawSettings();
+      const siteKey =
+        raw.turnstileSiteKey || process.env.TURNSTILE_SITE_KEY || null;
 
-    return {
-      turnstileEnabled: Boolean(raw.turnstileEnabled && siteKey),
-      turnstileSiteKey: siteKey,
-      uploadsEnabled: isS3Configured(),
-    };
+      return {
+        turnstileEnabled: Boolean(raw.turnstileEnabled && siteKey),
+        turnstileSiteKey: siteKey,
+        uploadsEnabled: isS3Configured(),
+        demoModeEnabled,
+      };
+    } catch {
+      return {
+        turnstileEnabled: false,
+        turnstileSiteKey: null,
+        uploadsEnabled: isS3Configured(),
+        demoModeEnabled,
+      };
+    }
   }
 
   /**
@@ -256,9 +256,9 @@ export class SettingsService {
         : Boolean(raw.discordWebhookUrl || process.env.DISCORD_WEBHOOK_URL),
       discordChannelId: demoSandbox ? null : (raw.discordChannelId ?? null),
       discordRedactPii: raw.discordRedactPii,
-      turnstileEnabled: raw.turnstileEnabled,
-      turnstileSiteKey: effectiveSiteKey,
-      hasTurnstileSecretKey: Boolean(effectiveSecretKey),
+      turnstileEnabled: demoSandbox ? false : raw.turnstileEnabled,
+      turnstileSiteKey: demoSandbox ? null : effectiveSiteKey,
+      hasTurnstileSecretKey: demoSandbox ? false : Boolean(effectiveSecretKey),
       smtpEnabled: demoSandbox ? false : (raw.smtpEnabled ?? true),
       smtpHost: demoSandbox
         ? 'smtp.demo-sandbox.local'
@@ -418,19 +418,19 @@ export class SettingsService {
     if (dto.autoEscalateOnBreachEnabled !== undefined) {
       updateData.autoEscalateOnBreachEnabled = dto.autoEscalateOnBreachEnabled;
     }
+    if (dto.discordRedactPii !== undefined) {
+      updateData.discordRedactPii = dto.discordRedactPii;
+    }
 
     if (!demoSandbox) {
       if (dto.discordEnabled !== undefined) {
         updateData.discordEnabled = dto.discordEnabled;
       }
-      if (dto.discordWebhookUrl !== undefined && dto.discordWebhookUrl !== '') {
+      if (typeof dto.discordWebhookUrl === 'string' && dto.discordWebhookUrl.trim().length > 0) {
         updateData.discordWebhookUrl = dto.discordWebhookUrl;
       }
       if (dto.discordChannelId !== undefined) {
         updateData.discordChannelId = dto.discordChannelId;
-      }
-      if (dto.discordRedactPii !== undefined) {
-        updateData.discordRedactPii = dto.discordRedactPii;
       }
 
       const effectiveDiscordEnabled =
@@ -488,14 +488,17 @@ export class SettingsService {
       if (dto.turnstileSiteKey !== undefined) {
         updateData.turnstileSiteKey = dto.turnstileSiteKey;
       }
-      // Write-only preservation: only update secret if explicitly supplied
-      if (dto.turnstileSecretKey !== undefined && dto.turnstileSecretKey !== '') {
+      // Write-only preservation: only update secret if a non-empty string is explicitly supplied
+      if (typeof dto.turnstileSecretKey === 'string' && dto.turnstileSecretKey.trim().length > 0) {
         updateData.turnstileSecretKey = dto.turnstileSecretKey;
       }
       if (dto.smtpEnabled !== undefined) {
         updateData.smtpEnabled = dto.smtpEnabled;
       }
       if (dto.smtpHost !== undefined) {
+        if (typeof dto.smtpHost === 'string' && dto.smtpHost.trim().length > 0) {
+          await this.mailService.assertSafeSmtpHost(dto.smtpHost.trim());
+        }
         updateData.smtpHost = dto.smtpHost;
       }
       if (dto.smtpPort !== undefined) {
@@ -505,7 +508,7 @@ export class SettingsService {
         updateData.smtpUser = dto.smtpUser;
       }
       // Write-only preservation: only update password if explicitly supplied
-      if (dto.smtpPass !== undefined && dto.smtpPass !== '') {
+      if (typeof dto.smtpPass === 'string' && dto.smtpPass.trim().length > 0) {
         updateData.smtpPass = dto.smtpPass;
       }
       if (dto.smtpFrom !== undefined) {
@@ -515,7 +518,7 @@ export class SettingsService {
         updateData.emailProvider = 'smtp'; // SendGrid Web API selector is coming soon
       }
       // Write-only preservation: only update SendGrid API key if explicitly supplied
-      if (dto.sendgridApiKey !== undefined && dto.sendgridApiKey !== '') {
+      if (typeof dto.sendgridApiKey === 'string' && dto.sendgridApiKey.trim().length > 0) {
         updateData.sendgridApiKey = dto.sendgridApiKey;
       }
       if (dto.sendgridVerifyTemplateId !== undefined) {
@@ -611,21 +614,85 @@ export class SettingsService {
   async sendTestEmail(
     dto: TestEmailDto,
     actor: { email: string },
-  ): Promise<{ message: string; transport: string; recipient: string; templateType: string }> {
+  ): Promise<{
+    message: string;
+    transport: string;
+    recipient: string;
+    templateType: string;
+    mode: 'live' | 'sandbox';
+    logId?: string | null;
+  }> {
+    const targetEmail = dto.toEmail || actor.email;
+    const templateType = (dto.templateType || 'TEST_DELIVERY') as EmailTemplateKey;
+
     if (isDemoSandboxEnforced()) {
-      throw new ForbiddenException(
-        'External test dispatches are disabled in public Demo Mode.',
-      );
+      const rawSettings = await this.getRawSettings();
+      const emailTemplates = (rawSettings.emailTemplates as Record<string, any> | null) || null;
+      const rendered = EnterpriseEmailBuilder.render({
+        templateKey: templateType,
+        config: emailTemplates?.[templateType],
+        variables: {
+          appName: 'TicketSupport',
+          timestamp: new Date().toUTCString(),
+          smtpHost: 'smtp.demo-sandbox.local',
+          smtpPort: 587,
+          actorEmail: actor.email,
+          actorName: actor.email.split('@')[0],
+          triggeredBy: actor.email,
+          ticketId: 'DEMO-TEST',
+          ticketTitle: 'Sandbox Integration Verification',
+          ticketUrl: `${this.mailService.getFrontendUrl()}/admin`,
+          portalUrl: `${this.mailService.getFrontendUrl()}/portal`,
+          fullName: actor.email.split('@')[0],
+          code: '482910',
+          inviteCode: 'SANDBOX-INVITE',
+          invitedBy: actor.email,
+        },
+      });
+
+      const messageId = `<sandbox-${randomUUID()}@ticketsupport.local>`;
+      const createdLog = await this.prisma.emailDeliveryLog.create({
+        data: {
+          recipientEmail: targetEmail,
+          templateKey: templateType,
+          subject: rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
+          status: 'SENT',
+          isRetryable: false,
+          transport: DEMO_DEFAULT_MAIL_TRANSPORTS.SANDBOX,
+          messageId,
+          attemptsMade: 1,
+          maxAttempts: 1,
+          sentAt: new Date(),
+        },
+      });
+
+      this.realtimeService?.emit({
+        type: 'EMAIL_DELIVERY_UPDATED',
+        recipientRoles: ['ADMIN'],
+        payload: {
+          logId: createdLog.id,
+          status: 'SENT',
+          recipientEmail: targetEmail,
+        },
+      });
+
+      return {
+        message: `Sandbox email (${templateType}) rendered to Outbox for ${targetEmail}.`,
+        transport: DEMO_DEFAULT_MAIL_TRANSPORTS.SANDBOX,
+        recipient: targetEmail,
+        templateType,
+        mode: 'sandbox',
+        logId: createdLog.id,
+      };
     }
 
-    const targetEmail = dto.toEmail || actor.email;
-    const templateType = dto.templateType || 'TEST_DELIVERY';
     const result = await this.mailService.sendTestEmail(targetEmail, actor.email, templateType);
 
-    // Self-healing: on verified test email, replay failed retryable queue
     if (this.mailQueueService) {
       this.mailQueueService.replayFailedDeliveries('TEST_EMAIL_VERIFIED').catch((err) => {
-        this.logger.warn(`Failed to replay queue on test email success: ${err?.message}`);
+        this.logger.warn(`Failed to replay queue on test email success: ${formatNetworkError(err)}`);
       });
     }
 
@@ -634,6 +701,8 @@ export class SettingsService {
       transport: result.transport,
       recipient: targetEmail,
       templateType,
+      mode: 'live',
+      logId: null,
     };
   }
 
@@ -641,15 +710,18 @@ export class SettingsService {
     dto: TestDiscordDto,
     _actor: { email: string },
   ): Promise<TestDiscordResponseDto> {
-    if (isDemoSandboxEnforced()) {
-      throw new ForbiddenException(
-        'External test dispatches are disabled in public Demo Mode.',
-      );
-    }
-
     if (!this.discordService) {
       throw new BadRequestException('Discord integration service is not available');
     }
+
+    if (isDemoSandboxEnforced()) {
+      const result = await this.discordService.sendTestWebhook();
+      return {
+        ...result,
+        mode: 'sandbox',
+      };
+    }
+
     const targetUrl =
       dto.webhookUrl?.trim() ||
       (await this.getSettings()).discordWebhookUrl ||
@@ -658,7 +730,56 @@ export class SettingsService {
     if (!targetUrl) {
       throw new BadRequestException('Discord Webhook URL is required to run a test.');
     }
-    return this.discordService.sendTestWebhook(targetUrl, dto.channelId);
+    const result = await this.discordService.sendTestWebhook(targetUrl, dto.channelId);
+    return {
+      ...result,
+      mode: 'live',
+    };
+  }
+
+  async getEmailLogDetail(logId: string) {
+    if (!this.mailQueueService) {
+      throw new BadRequestException('Email outbox service is not available');
+    }
+    const log = await this.mailQueueService.getDeliveryLogById(logId);
+    return {
+      id: log.id,
+      jobId: log.jobId ?? null,
+      ticketId: log.ticketId ?? null,
+      recipientEmail: log.recipientEmail,
+      templateKey: log.templateKey,
+      subject: log.subject,
+      html: log.html ?? null,
+      text: log.text ?? null,
+      status: log.status,
+      isRetryable: Boolean(log.isRetryable),
+      transport: log.transport ?? null,
+      messageId: log.messageId ?? null,
+      attemptsMade: log.attemptsMade ?? 0,
+      maxAttempts: log.maxAttempts ?? 5,
+      lastError: log.lastError ?? null,
+      sentAt: log.sentAt instanceof Date ? log.sentAt.toISOString() : (log.sentAt ?? null),
+      createdAt:
+        log.createdAt instanceof Date
+          ? log.createdAt.toISOString()
+          : String(log.createdAt || new Date().toISOString()),
+      updatedAt:
+        log.updatedAt instanceof Date
+          ? log.updatedAt.toISOString()
+          : String(log.updatedAt || new Date().toISOString()),
+    };
+  }
+
+  async getDiscordSandboxFeed() {
+    const raw = await this.getRawSettings().catch(() => null);
+    const entries = this.webhookSandboxFeed
+      ? await this.webhookSandboxFeed.listEntries()
+      : [];
+    return {
+      demoModeEnabled: isDemoModeEnabled(),
+      redactPii: Boolean(raw?.discordRedactPii),
+      entries,
+    };
   }
 
   async listEmailLogs(filter: EmailLogsFilterDto) {
@@ -802,6 +923,7 @@ export class SettingsService {
 
     return {
       demoModeEnabled: isDemoModeEnabled(),
+      maxDemoTickets: getDemoMaxTotalTickets(),
       generatedAt: new Date().toISOString(),
       mailQueue: {
         enabled: queueHealth.redisConnected,
@@ -1115,35 +1237,26 @@ export class SettingsService {
       throw new BadRequestException('Showcase reset is currently unavailable.');
     }
 
-    let acquiredLock = false;
-    if (typeof (this.prisma as any)?.$queryRawUnsafe === 'function') {
-      const lockRes: any = await (this.prisma as any).$queryRawUnsafe(
-        'SELECT pg_try_advisory_lock(849201)',
+    const runReset = () =>
+      execFileAsync('node', [scriptPath, '--reset-visitors'], {
+        env: process.env,
+        timeout: DEMO_SEED_TIMEOUT_MS,
+      });
+
+    if (typeof this.prisma.withAdvisoryLock === 'function') {
+      const { acquired } = await this.prisma.withAdvisoryLock(
+        DEMO_ADVISORY_LOCK_ID,
+        runReset,
       );
-      const acquired =
-        Array.isArray(lockRes) &&
-        lockRes.length > 0 &&
-        Boolean(lockRes[0]?.pg_try_advisory_lock ?? Object.values(lockRes[0] || {})[0]);
       if (!acquired) {
         throw new BadRequestException(
           'A showcase baseline reset is currently running on another instance.',
         );
       }
-      acquiredLock = true;
+      return;
     }
 
-    try {
-      await execFileAsync('node', [scriptPath, '--reset-visitors'], {
-        env: process.env,
-        timeout: 60_000,
-      });
-    } finally {
-      if (acquiredLock && typeof (this.prisma as any)?.$queryRawUnsafe === 'function') {
-        await (this.prisma as any)
-          .$queryRawUnsafe('SELECT pg_advisory_unlock(849201)')
-          .catch(() => {});
-      }
-    }
+    await runReset();
   }
 
   private broadcastDemoResetEvents(reason: 'DEMO_RESET' | 'DEMO_SWEEP'): void {
@@ -1181,8 +1294,8 @@ export class SettingsService {
     }
 
     const now = Date.now();
-    if (now - this.lastDemoResetAt < 5_000) {
-      const remaining = Math.ceil((5_000 - (now - this.lastDemoResetAt)) / 1000);
+    if (now - this.lastDemoResetAt < DEMO_RESET_COOLDOWN_MS) {
+      const remaining = Math.ceil((DEMO_RESET_COOLDOWN_MS - (now - this.lastDemoResetAt)) / 1000);
       throw new BadRequestException(
         `Showcase reset cooldown active. Please wait ${remaining}s before resetting again.`,
       );
@@ -1191,6 +1304,7 @@ export class SettingsService {
     this.isResettingDemo = true;
     try {
       await this.executeSeedResetScript();
+      await this.webhookSandboxFeed?.clear();
       this.lastDemoResetAt = Date.now();
 
       this.broadcastDemoResetEvents('DEMO_RESET');

@@ -232,7 +232,7 @@ export function useHealthControllerGetLivenessSuspense<TData = Awaited<ReturnTyp
 
 
 /**
- * @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies
+ * @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies
  */
 export const healthControllerGetReadiness = (
 
@@ -278,7 +278,7 @@ export type HealthControllerGetReadinessQueryResult = NonNullable<Awaited<Return
 export type HealthControllerGetReadinessQueryError = void
 
 
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadiness<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -289,7 +289,7 @@ export function useHealthControllerGetReadiness<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadiness<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -300,12 +300,12 @@ export function useHealthControllerGetReadiness<TData = Awaited<ReturnType<typeo
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadiness<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadiness<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
@@ -318,7 +318,7 @@ export function useHealthControllerGetReadiness<TData = Awaited<ReturnType<typeo
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export const prefetchHealthControllerGetReadinessQuery = async <TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
  queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 
@@ -343,7 +343,7 @@ export const invalidateHealthControllerGetReadiness = async (
   return queryClient;
 }
 
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export const useSetHealthControllerGetReadinessQueryData = () => {
   const queryClient = useQueryClient();
   return (updater: Awaited<ReturnType<typeof healthControllerGetReadiness>> | undefined | ((old: Awaited<ReturnType<typeof healthControllerGetReadiness>> | undefined) => Awaited<ReturnType<typeof healthControllerGetReadiness>> | undefined), $exactMatch: boolean = true) => {
@@ -351,7 +351,7 @@ export const useSetHealthControllerGetReadinessQueryData = () => {
   };
 }
 
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export const useGetHealthControllerGetReadinessQueryData = () => {
   const queryClient = useQueryClient();
   return () =>
@@ -381,22 +381,22 @@ export type HealthControllerGetReadinessSuspenseQueryResult = NonNullable<Awaite
 export type HealthControllerGetReadinessSuspenseQueryError = void
 
 
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadinessSuspense<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadinessSuspense<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadinessSuspense<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Readiness probe checking PostgreSQL, Redis, and Storage dependencies */
+/** @summary Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies */
 export function useHealthControllerGetReadinessSuspense<TData = Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError = void>(
   options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof healthControllerGetReadiness>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient

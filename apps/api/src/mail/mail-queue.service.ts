@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -11,6 +11,16 @@ import {
 } from './templates/email-template.types.js';
 import { EnterpriseEmailBuilder } from './templates/enterprise-email-builder.js';
 import { getSystemActorEmail } from '../common/utils/actor.util.js';
+import { createThrottledErrorNotifier, formatNetworkError } from '../common/utils/error.util.js';
+import {
+  DEBOUNCED_TICKET_TEMPLATES,
+  MAIL_QUEUE_CONFIG,
+  MAIL_QUEUE_JOB_NAME,
+  MAIL_QUEUE_PRODUCER_TIMEOUT_MS,
+  QUEUE_NAMES,
+} from '../constants/queues.constants.js';
+
+export { DEBOUNCED_TICKET_TEMPLATES };
 
 export interface EnqueueEmailParams {
   recipientEmail: string;
@@ -28,25 +38,76 @@ export interface EmailLogsFilterDto {
   search?: string;
 }
 
-export const DEBOUNCED_TICKET_TEMPLATES = new Set<EmailTemplateKey>([
-  'TICKET_ASSIGNED',
-  'TICKET_STATUS_CHANGED',
-  'TICKET_NOTE_POSTED',
-  'TICKET_FOLLOW_UP_REQUESTED',
-  'TICKET_CUSTOMER_AMENDED',
-]);
-
 @Injectable()
-export class MailQueueService {
+export class MailQueueService implements OnModuleInit {
   private readonly logger = new Logger(MailQueueService.name);
+  private readonly logQueueErrorThrottled = createThrottledErrorNotifier(
+    (msg) => this.logger.warn(msg),
+    30_000,
+  );
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: MailService,
-    @Optional() @InjectQueue('email-delivery') private readonly emailQueue?: Queue,
+    @Optional() @InjectQueue(QUEUE_NAMES.EMAIL_DELIVERY) private readonly emailQueue?: Queue,
     @Optional() private readonly realtimeService?: RealtimeService,
     @Optional() private readonly auditService?: AuditService,
   ) {}
+
+  onModuleInit(): void {
+    if (this.emailQueue && typeof this.emailQueue.on === 'function') {
+      this.emailQueue.on('error', (err) => {
+        this.logQueueErrorThrottled(
+          'email-queue-error',
+          `Email delivery queue unavailable (${formatNetworkError(err)}); direct fallback active.`,
+        );
+      });
+    }
+  }
+
+  private async isQueueBrokerReady(): Promise<boolean> {
+    if (!this.emailQueue) return false;
+    if (typeof this.emailQueue.waitUntilReady !== 'function') {
+      return true;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const readyPromise = this.emailQueue.waitUntilReady().then(() => true);
+      const timeoutPromise = new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), 300);
+      });
+      return await Promise.race([readyPromise, timeoutPromise]);
+    } catch {
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  private async addJobWithTimeout(
+    jobName: string,
+    data: { logId: string },
+    opts: Record<string, unknown>,
+  ): Promise<{ id?: string | number } | null> {
+    if (!this.emailQueue || !(await this.isQueueBrokerReady())) {
+      return null;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('BullMQ email enqueue timeout')),
+          MAIL_QUEUE_PRODUCER_TIMEOUT_MS,
+        );
+      });
+      return await Promise.race([
+        this.emailQueue.add(jobName, data, opts),
+        timeoutPromise,
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
 
   /**
    * Classifies email errors into transient (soft bounce / retryable) vs permanent (hard bounce / non-retryable)
@@ -262,41 +323,43 @@ export class MailQueueService {
               ? `ticket-email:${params.ticketId}:${params.recipientEmail}:${params.templateKey}`
               : undefined;
 
-          const job = await this.emailQueue.add(
-            'send-email',
+          const job = await this.addJobWithTimeout(
+            MAIL_QUEUE_JOB_NAME,
             { logId: log.id },
             {
               ...(deduplicationId
                 ? {
-                    delay: 45000,
+                    delay: MAIL_QUEUE_CONFIG.DEBOUNCE_WINDOW_MS,
                     deduplication: {
                       id: deduplicationId,
-                      ttl: 45000,
+                      ttl: MAIL_QUEUE_CONFIG.DEBOUNCE_WINDOW_MS,
                       extend: true,
                       replace: true,
                     },
                   }
                 : {}),
-              attempts: 5,
+              attempts: MAIL_QUEUE_CONFIG.MAX_ATTEMPTS,
               backoff: {
                 type: 'exponential',
-                delay: 3000,
+                delay: MAIL_QUEUE_CONFIG.BACKOFF_BASE_MS,
               },
               removeOnComplete: { age: 3600, count: 100 },
               removeOnFail: { age: 86400, count: 500 },
             },
           );
 
-          if (job?.id) {
-            await this.prisma.emailDeliveryLog.update({
-              where: { id: log.id },
-              data: { jobId: String(job.id) },
-            });
+          if (job) {
+            if (job.id) {
+              await this.prisma.emailDeliveryLog.update({
+                where: { id: log.id },
+                data: { jobId: String(job.id) },
+              });
+            }
+            return log;
           }
-          return log;
-        } catch (queueErr: any) {
+        } catch (queueErr) {
           this.logger.warn(
-            `Failed to enqueue email to BullMQ Redis queue: ${queueErr?.message}. Falling back to direct dispatch.`,
+            `Failed to enqueue email to BullMQ Redis queue (${formatNetworkError(queueErr)}). Falling back to direct dispatch.`,
           );
         }
       }
@@ -560,21 +623,25 @@ export class MailQueueService {
 
       if (this.emailQueue) {
         try {
-          const job = await this.emailQueue.add(
-            'send-email',
+          const job = await this.addJobWithTimeout(
+            MAIL_QUEUE_JOB_NAME,
             { logId: item.id },
             {
-              attempts: 5,
-              backoff: { type: 'exponential', delay: 3000 },
+              attempts: MAIL_QUEUE_CONFIG.MAX_ATTEMPTS,
+              backoff: { type: 'exponential', delay: MAIL_QUEUE_CONFIG.BACKOFF_BASE_MS },
               removeOnComplete: 100,
               removeOnFail: 250,
             },
           );
-          if (job?.id) {
-            await this.prisma.emailDeliveryLog.update({
-              where: { id: item.id },
-              data: { jobId: String(job.id) },
-            });
+          if (job) {
+            if (job.id) {
+              await this.prisma.emailDeliveryLog.update({
+                where: { id: item.id },
+                data: { jobId: String(job.id) },
+              });
+            }
+          } else {
+            await this.processDirectly(item.id);
           }
         } catch {
           await this.processDirectly(item.id);
@@ -617,21 +684,25 @@ export class MailQueueService {
 
     if (this.emailQueue) {
       try {
-        const job = await this.emailQueue.add(
-          'send-email',
+        const job = await this.addJobWithTimeout(
+          MAIL_QUEUE_JOB_NAME,
           { logId: updated.id },
           {
-            attempts: 5,
-            backoff: { type: 'exponential', delay: 3000 },
+            attempts: MAIL_QUEUE_CONFIG.MAX_ATTEMPTS,
+            backoff: { type: 'exponential', delay: MAIL_QUEUE_CONFIG.BACKOFF_BASE_MS },
             removeOnComplete: 100,
             removeOnFail: 250,
           },
         );
-        if (job?.id) {
-          await this.prisma.emailDeliveryLog.update({
-            where: { id: updated.id },
-            data: { jobId: String(job.id) },
-          });
+        if (job) {
+          if (job.id) {
+            await this.prisma.emailDeliveryLog.update({
+              where: { id: updated.id },
+              data: { jobId: String(job.id) },
+            });
+          }
+        } else {
+          await this.processDirectly(updated.id);
         }
       } catch {
         await this.processDirectly(updated.id);
@@ -723,6 +794,19 @@ export class MailQueueService {
       limit,
       offset,
     };
+  }
+
+  /**
+   * Returns a single email delivery record including full rendered HTML and text body.
+   */
+  async getDeliveryLogById(logId: string) {
+    const log = await this.prisma.emailDeliveryLog.findUnique({
+      where: { id: logId },
+    });
+    if (!log) {
+      throw new NotFoundException(`Email delivery record ${logId} not found`);
+    }
+    return this.mapDeliveryLogItem(log);
   }
 
   /**

@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcrypt';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 import { readFileSync, existsSync } from 'fs';
@@ -493,6 +493,8 @@ async function main() {
         autoAssignEnabled: true,
         offHoursSlaDeferralEnabled: true,
         autoEscalateOnBreachEnabled: true,
+        discordRedactPii: false,
+        emailTemplates: Prisma.JsonNull,
       },
       create: {
         id: 'singleton',
@@ -500,6 +502,7 @@ async function main() {
         autoAssignEnabled: true,
         offHoursSlaDeferralEnabled: true,
         autoEscalateOnBreachEnabled: true,
+        discordRedactPii: false,
       },
     });
     console.log('✓ Visitor Reset: Cleared non-canonical users, invites & staged registrations');
@@ -522,6 +525,12 @@ async function main() {
   const demoUserIds = Array.from(usersByEmail.values()).map((u) => u.id);
 
   // 2. Seed Philippines Business Calendar
+  if (resetVisitors) {
+    await prisma.slaPolicy.deleteMany({});
+    await prisma.businessCalendar.deleteMany({
+      where: { name: 'Philippines Standard' },
+    });
+  }
   let phCalendar = await prisma.businessCalendar.findFirst({
     where: { name: 'Philippines Standard' },
   });

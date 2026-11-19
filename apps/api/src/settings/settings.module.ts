@@ -13,7 +13,6 @@ import { DiscordIntegrationModule } from '../integrations/discord/discord-integr
     AuditModule,
     MailModule,
     RealtimeModule,
-    RealtimeModule,
     forwardRef(() => DiscordIntegrationModule),
   ],
   controllers: [SettingsController],

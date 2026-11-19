@@ -12,6 +12,7 @@ import type { SystemTelemetryResponseDtoSlaWindow } from './systemTelemetryRespo
 
 export interface SystemTelemetryResponseDto {
   demoModeEnabled: boolean;
+  maxDemoTickets: number;
   generatedAt: string;
   mailQueue: SystemTelemetryResponseDtoMailQueue;
   realtime: SystemTelemetryResponseDtoRealtime;

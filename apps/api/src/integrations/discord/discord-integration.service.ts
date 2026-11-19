@@ -1,10 +1,22 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit, Optional, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../database/prisma.service.js';
 import { maskEmail, maskName } from '../../common/interceptors/pii-logging.interceptor.js';
 import { decryptSettingSecret } from '../../settings/settings-crypto.util.js';
+import { SettingsService } from '../../settings/settings.service.js';
+import { RealtimeService } from '../../realtime/realtime.service.js';
+import { WebhookSandboxFeedService } from './webhook-sandbox-feed.service.js';
+import { isDemoSandboxEnforced } from '../../common/utils/demo.util.js';
+import { createThrottledErrorNotifier, formatNetworkError } from '../../common/utils/error.util.js';
+import {
+  DISCORD_PRIORITY_COLORS,
+  DISCORD_QUEUE_CONFIG,
+  DISCORD_WEBHOOK_URL_REGEX,
+  QUEUE_NAMES,
+} from '../../constants/queues.constants.js';
+import { SINGLETON_RECORD_ID } from '../../constants/system.constants.js';
 
 export interface DiscordTicketContext {
   id: string;
@@ -85,18 +97,23 @@ export class DiscordThreadInvalidError extends Error {
   }
 }
 
-const SUPPRESS_NOTIFICATIONS_FLAG = 1 << 12; // 4096
-const DISCORD_COMMENT_DEBOUNCE_MS = 10_000;
-const DISCORD_UPDATE_DEBOUNCE_MS = 5_000;
-const DISCORD_MAX_BUNDLED_MESSAGES = 5;
+const SUPPRESS_NOTIFICATIONS_FLAG = DISCORD_QUEUE_CONFIG.SUPPRESS_NOTIFICATIONS_FLAG;
+const DISCORD_COMMENT_DEBOUNCE_MS = DISCORD_QUEUE_CONFIG.COMMENT_DEBOUNCE_MS;
+const DISCORD_UPDATE_DEBOUNCE_MS = DISCORD_QUEUE_CONFIG.UPDATE_DEBOUNCE_MS;
+const DISCORD_MAX_BUNDLED_MESSAGES = DISCORD_QUEUE_CONFIG.MAX_BUNDLED_MESSAGES;
 
 @Injectable()
-export class DiscordIntegrationService {
+export class DiscordIntegrationService implements OnModuleInit {
   private readonly logger = new Logger(DiscordIntegrationService.name);
+  private readonly logQueueErrorThrottled = createThrottledErrorNotifier(
+    (msg) => this.logger.warn(msg),
+    30_000,
+  );
 
   constructor(
     private readonly configService: ConfigService,
     @Optional()
+    @Inject(forwardRef(() => SettingsService))
     private readonly settingsService?: {
       getSettings: () => Promise<{
         discordEnabled: boolean;
@@ -105,8 +122,55 @@ export class DiscordIntegrationService {
       }>;
     },
     @Optional() private readonly prisma?: PrismaService,
-    @Optional() @InjectQueue('discord-delivery') private readonly discordQueue?: Queue,
+    @Optional() @InjectQueue(QUEUE_NAMES.DISCORD_DELIVERY) private readonly discordQueue?: Queue,
+    @Optional() private readonly webhookSandboxFeed?: WebhookSandboxFeedService,
+    @Optional() private readonly realtimeService?: RealtimeService,
   ) {}
+
+  onModuleInit(): void {
+    if (this.discordQueue && typeof this.discordQueue.on === 'function') {
+      this.discordQueue.on('error', (err) => {
+        this.logQueueErrorThrottled(
+          'discord-queue-error',
+          `Discord delivery queue unavailable (${formatNetworkError(err)}); direct fallback active.`,
+        );
+      });
+    }
+  }
+
+  private async isQueueBrokerReady(): Promise<boolean> {
+    if (!this.discordQueue) return false;
+    if (typeof this.discordQueue.waitUntilReady !== 'function') {
+      return true;
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const readyPromise = this.discordQueue.waitUntilReady().then(() => true);
+      const timeoutPromise = new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), 300);
+      });
+      return await Promise.race([readyPromise, timeoutPromise]);
+    } catch {
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  private async withQueueTimeout<T>(work: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('BullMQ discord queue timeout')),
+          DISCORD_QUEUE_CONFIG.PRODUCER_TIMEOUT_MS,
+        );
+      });
+      return await Promise.race([work, timeoutPromise]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
 
   private getFrontendUrl(): string {
     const url =
@@ -129,6 +193,27 @@ export class DiscordIntegrationService {
   }
 
   async getActiveConfig() {
+    if (isDemoSandboxEnforced()) {
+      let redactPii = false;
+      if (this.settingsService) {
+        const settings = await this.settingsService.getSettings().catch(() => null);
+        redactPii = Boolean(settings?.discordRedactPii);
+      } else if (this.prisma?.systemSettings?.findUnique) {
+        const row = await this.prisma.systemSettings
+          .findUnique({
+            where: { id: SINGLETON_RECORD_ID },
+            select: { discordRedactPii: true },
+          })
+          .catch(() => null);
+        redactPii = Boolean(row?.discordRedactPii);
+      }
+      return {
+        enabled: true,
+        webhookUrl: 'https://discord.com/api/webhooks/000000000000000000/sandbox-virtual-feed',
+        redactPii,
+      };
+    }
+
     if (this.settingsService) {
       const settings = await this.settingsService.getSettings();
       const webhookUrl =
@@ -144,7 +229,7 @@ export class DiscordIntegrationService {
     if (this.prisma?.systemSettings?.findUnique) {
       const settings = await this.prisma.systemSettings
         .findUnique({
-          where: { id: 'singleton' },
+          where: { id: SINGLETON_RECORD_ID },
           select: {
             discordEnabled: true,
             discordWebhookUrl: true,
@@ -206,17 +291,7 @@ export class DiscordIntegrationService {
   }
 
   private getPriorityColor(priority: string): number {
-    switch (priority) {
-      case 'URGENT':
-        return 0xef4444;
-      case 'HIGH':
-        return 0xf97316;
-      case 'MEDIUM':
-        return 0x3b82f6;
-      case 'LOW':
-      default:
-        return 0x6b7280;
-    }
+    return DISCORD_PRIORITY_COLORS[priority] ?? DISCORD_PRIORITY_COLORS.LOW;
   }
 
   private isRoutinePriority(priority: string): boolean {
@@ -236,13 +311,11 @@ export class DiscordIntegrationService {
     webhookName?: string | null;
     reason?: string;
   }> {
-    if (
-      !webhookUrl.startsWith('https://discord.com/api/webhooks/') &&
-      !webhookUrl.startsWith('https://discordapp.com/api/webhooks/')
-    ) {
+    if (!DISCORD_WEBHOOK_URL_REGEX.test(webhookUrl.trim())) {
       return {
         valid: false,
-        reason: 'Discord webhook URL must start with https://discord.com/api/webhooks/',
+        reason:
+          'Discord webhook URL must match https://discord.com/api/webhooks/<id>/<token>',
       };
     }
 
@@ -259,7 +332,7 @@ export class DiscordIntegrationService {
       const res = await fetch(webhookUrl, {
         method: 'GET',
         headers: { 'User-Agent': 'TicketSupport-Webhook/1.0' },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(DISCORD_QUEUE_CONFIG.VERIFY_TIMEOUT_MS),
       });
 
       if (!res.ok) {
@@ -319,12 +392,70 @@ export class DiscordIntegrationService {
     webhookName?: string | null;
   }> {
     const config = await this.getActiveConfig();
+    const frontendUrl = this.getFrontendUrl();
+
+    if (isDemoSandboxEnforced()) {
+      const requesterDisplay = `${this.sanitizeText('Jane Customer', config.redactPii, true)} (${this.sanitizeEmail('customer@ticketsupport.local', config.redactPii)})`;
+      const sampleDescription = this.sanitizeText(
+        'Test alert generated for customer@ticketsupport.local — verifies Forum thread routing, embed fields, and live PII redaction.',
+        config.redactPii,
+      );
+      const result = await this.sendWebhookPayload(
+        config.webhookUrl || 'https://discord.com/api/webhooks/000000000000000000/sandbox-virtual-feed',
+        {
+          username: 'TicketSupport System',
+          thread_name: 'TicketSupport Webhook Sandbox Test',
+          allowed_mentions: { parse: [] },
+          embeds: [
+            {
+              title: 'TicketSupport Discord Integration Test',
+              description: sampleDescription,
+              color: 0x10b981,
+              fields: [
+                { name: 'Requester', value: requesterDisplay, inline: false },
+                {
+                  name: 'PII Redaction',
+                  value: config.redactPii ? 'Enabled (masked)' : 'Disabled (cleartext)',
+                  inline: true,
+                },
+                {
+                  name: 'Portal Link',
+                  value: `[Open Admin Console](${frontendUrl}/admin)`,
+                  inline: true,
+                },
+              ],
+              footer: { text: 'TicketSupport Virtual Webhook Feed' },
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        },
+        null,
+        { eventKind: 'test-alert' },
+      );
+
+      return {
+        success: true,
+        message: 'Simulated Discord alert recorded in the Virtual Webhook Feed.',
+        mocked: true,
+        channelId: result?.channel_id || 'sandbox-general',
+        webhookName: 'Virtual Webhook Sandbox',
+      };
+    }
+
     const targetUrl = overrideWebhookUrl?.trim() || config.webhookUrl;
 
     if (!targetUrl) {
       return {
         success: false,
         message: 'No Discord webhook URL is configured.',
+        mocked: false,
+      };
+    }
+
+    if (!DISCORD_WEBHOOK_URL_REGEX.test(targetUrl)) {
+      return {
+        success: false,
+        message: 'Discord webhook URL must match https://discord.com/api/webhooks/<id>/<token>',
         mocked: false,
       };
     }
@@ -346,7 +477,6 @@ export class DiscordIntegrationService {
       verifiedChannelId = validation.channelId ?? null;
     }
 
-    const frontendUrl = this.getFrontendUrl();
     const result = await this.sendWebhookPayload(
       targetUrl,
       {
@@ -410,12 +540,45 @@ export class DiscordIntegrationService {
     webhookUrl: string,
     payload: Record<string, unknown>,
     threadId?: string | null,
-    options?: { throwOnRateLimit?: boolean; throwOnThreadInvalid?: boolean },
+    options?: {
+      throwOnRateLimit?: boolean;
+      throwOnThreadInvalid?: boolean;
+      ticketId?: string | null;
+      eventKind?: string;
+    },
   ): Promise<any> {
     const safePayload: Record<string, unknown> = {
       allowed_mentions: { parse: [] },
       ...payload,
     };
+
+    if (isDemoSandboxEnforced()) {
+      const config = await this.getActiveConfig();
+      const entry = this.webhookSandboxFeed
+        ? await this.webhookSandboxFeed.recordPayload({
+            payload: safePayload,
+            ticketId: options?.ticketId ?? null,
+            threadId,
+            eventKind: options?.eventKind || 'ticket-event',
+            redactPii: config.redactPii,
+          })
+        : null;
+
+      if (entry && this.realtimeService) {
+        this.realtimeService.emit({
+          type: 'DISCORD_SANDBOX_UPDATED',
+          recipientRoles: ['ADMIN'],
+          payload: { entry },
+        });
+      }
+
+      return {
+        id: entry?.id || `sandbox-msg-${Date.now()}`,
+        channel_id: entry?.threadId || threadId || `sandbox-thread-${Date.now()}`,
+        __mocked: true,
+        __sandboxed: true,
+      };
+    }
 
     if (this.isMockMode(webhookUrl)) {
       this.logger.log(
@@ -430,6 +593,11 @@ export class DiscordIntegrationService {
         channel_id: threadId || `mock-thread-${Date.now()}`,
         __mocked: true,
       };
+    }
+
+    if (!DISCORD_WEBHOOK_URL_REGEX.test(webhookUrl.trim())) {
+      this.logger.warn('Rejected invalid Discord webhook URL format prior to dispatch.');
+      return null;
     }
 
     const urlObj = new URL(webhookUrl);
@@ -526,11 +694,11 @@ export class DiscordIntegrationService {
   }
 
   private async enqueueOrDeliver(jobPayload: DiscordJobPayload, ticketId: string): Promise<void> {
-    if (this.discordQueue) {
+    if (this.discordQueue && (await this.isQueueBrokerReady())) {
       try {
         const baseOpts = {
-          attempts: 5,
-          backoff: { type: 'exponential' as const, delay: 2000 },
+          attempts: DISCORD_QUEUE_CONFIG.MAX_ATTEMPTS,
+          backoff: { type: 'exponential' as const, delay: DISCORD_QUEUE_CONFIG.BACKOFF_BASE_MS },
           removeOnComplete: { age: 3600, count: 200 },
           removeOnFail: { age: 86400, count: 500 },
         };
@@ -560,9 +728,9 @@ export class DiscordIntegrationService {
           };
 
           if (typeof this.discordQueue.getJob === 'function') {
-            const existingJob = await this.discordQueue.getJob(dedupKey);
+            const existingJob = await this.withQueueTimeout(this.discordQueue.getJob(dedupKey));
             const state = existingJob && typeof existingJob.getState === 'function'
-              ? await existingJob.getState()
+              ? await this.withQueueTimeout(existingJob.getState())
               : null;
 
             if (existingJob && (state === 'delayed' || state === 'waiting')) {
@@ -585,43 +753,49 @@ export class DiscordIntegrationService {
                 totalCount: (prevData.totalCount ?? prevMessages.length) + 1,
               };
               if (typeof existingJob.remove === 'function') {
-                await existingJob.remove();
+                await this.withQueueTimeout(existingJob.remove());
               }
             }
           }
 
-          await this.discordQueue.add(mergedPayload.kind, mergedPayload, {
-            ...baseOpts,
-            jobId: dedupKey,
-            delay: DISCORD_COMMENT_DEBOUNCE_MS,
-          });
+          await this.withQueueTimeout(
+            this.discordQueue.add(mergedPayload.kind, mergedPayload, {
+              ...baseOpts,
+              jobId: dedupKey,
+              delay: DISCORD_COMMENT_DEBOUNCE_MS,
+            }),
+          );
           return;
         }
 
         if (jobPayload.kind === 'ticket-status' || jobPayload.kind === 'ticket-assigned') {
           const dedupKey = `discord-${jobPayload.kind}-${ticketId}`;
           if (typeof this.discordQueue.getJob === 'function') {
-            const existingJob = await this.discordQueue.getJob(dedupKey);
+            const existingJob = await this.withQueueTimeout(this.discordQueue.getJob(dedupKey));
             const state = existingJob && typeof existingJob.getState === 'function'
-              ? await existingJob.getState()
+              ? await this.withQueueTimeout(existingJob.getState())
               : null;
             if (existingJob && (state === 'delayed' || state === 'waiting') && typeof existingJob.remove === 'function') {
-              await existingJob.remove();
+              await this.withQueueTimeout(existingJob.remove());
             }
           }
 
-          await this.discordQueue.add(jobPayload.kind, jobPayload, {
-            ...baseOpts,
-            jobId: dedupKey,
-            delay: DISCORD_UPDATE_DEBOUNCE_MS,
-          });
+          await this.withQueueTimeout(
+            this.discordQueue.add(jobPayload.kind, jobPayload, {
+              ...baseOpts,
+              jobId: dedupKey,
+              delay: DISCORD_UPDATE_DEBOUNCE_MS,
+            }),
+          );
           return;
         }
 
-        await this.discordQueue.add(jobPayload.kind, jobPayload, baseOpts);
+        await this.withQueueTimeout(this.discordQueue.add(jobPayload.kind, jobPayload, baseOpts));
         return;
-      } catch (err: any) {
-        this.logger.warn(`Failed to enqueue Discord job (${ticketId}): ${err?.message}. Running directly.`);
+      } catch (err) {
+        this.logger.warn(
+          `Failed to enqueue Discord job (${ticketId}): ${formatNetworkError(err)}. Running directly.`,
+        );
       }
     }
     await this.processJob(jobPayload, { throwOnRateLimit: false });
@@ -780,6 +954,8 @@ export class DiscordIntegrationService {
       const res = await this.sendWebhookPayload(config.webhookUrl, buildPayload(threadId), threadId, {
         ...options,
         throwOnThreadInvalid: Boolean(threadId),
+        ticketId: ticket.id,
+        eventKind: 'ticket-update',
       });
       if (!threadId) {
         await persistThreadIfCreated(res);
@@ -799,7 +975,7 @@ export class DiscordIntegrationService {
           config.webhookUrl,
           buildPayload(null),
           null,
-          options,
+          { ...options, ticketId: ticket.id, eventKind: 'ticket-update' },
         );
         await persistThreadIfCreated(repostRes);
         return;
@@ -879,7 +1055,7 @@ export class DiscordIntegrationService {
       config.webhookUrl,
       payload,
       ticket.discordThreadId,
-      options,
+      { ...options, ticketId: ticket.id, eventKind: 'ticket-created' },
     );
 
     if (result && result.channel_id && !result.__flatFallback) {
