@@ -1,5 +1,12 @@
 import axios from 'axios';
 import { StatusCodes, ReasonPhrases, getReasonPhrase } from 'http-status-codes';
+import {
+  INTERNAL_TRACE_PATTERN,
+  RETRYABLE_HTTP_STATUSES,
+  STATUS_DICTIONARY,
+} from '@constants/network.constants';
+
+export { STATUS_DICTIONARY };
 
 export interface NormalizedApiError {
   status: number;
@@ -12,34 +19,6 @@ export interface NormalizedApiError {
   backoffMs?: number;
   fieldErrors?: Array<{ field: string; message: string }>;
 }
-
-export const STATUS_DICTIONARY: Record<number, string> = {
-  [StatusCodes.BAD_REQUEST]: `${ReasonPhrases.BAD_REQUEST}: Invalid request parameters.`,
-  [StatusCodes.UNAUTHORIZED]: `${ReasonPhrases.UNAUTHORIZED}: Authentication required.`,
-  [StatusCodes.FORBIDDEN]: `${ReasonPhrases.FORBIDDEN}: Insufficient permissions.`,
-  [StatusCodes.NOT_FOUND]: `${ReasonPhrases.NOT_FOUND}: Resource does not exist.`,
-  [StatusCodes.REQUEST_TIMEOUT]: `${ReasonPhrases.REQUEST_TIMEOUT}: Operation timed out.`,
-  [StatusCodes.CONFLICT]: `${ReasonPhrases.CONFLICT}: Resource conflict.`,
-  [StatusCodes.REQUEST_TOO_LONG]: `${ReasonPhrases.REQUEST_TOO_LONG}: Payload exceeds size limit.`,
-  [StatusCodes.UNPROCESSABLE_ENTITY]: `${ReasonPhrases.UNPROCESSABLE_ENTITY}: Validation failed.`,
-  [StatusCodes.TOO_MANY_REQUESTS]: `${ReasonPhrases.TOO_MANY_REQUESTS}: Rate limit exceeded.`,
-  [StatusCodes.INTERNAL_SERVER_ERROR]: `${ReasonPhrases.INTERNAL_SERVER_ERROR}.`,
-  [StatusCodes.BAD_GATEWAY]: `${ReasonPhrases.BAD_GATEWAY}: Upstream error.`,
-  [StatusCodes.SERVICE_UNAVAILABLE]: `${ReasonPhrases.SERVICE_UNAVAILABLE}: Service temporarily unavailable.`,
-  [StatusCodes.GATEWAY_TIMEOUT]: `${ReasonPhrases.GATEWAY_TIMEOUT}: Gateway timed out.`,
-};
-
-const INTERNAL_TRACE_PATTERN =
-  /(prisma|select\s+|insert\s+|update\s+|delete\s+|econnrefused|redis|postgres|stack|at\s+[a-z0-9_.]+\s*\(|<html|<!doctype)/i;
-
-const RETRYABLE_STATUS_SET = new Set<number>([
-  StatusCodes.REQUEST_TIMEOUT,
-  StatusCodes.TOO_MANY_REQUESTS,
-  StatusCodes.INTERNAL_SERVER_ERROR,
-  StatusCodes.BAD_GATEWAY,
-  StatusCodes.SERVICE_UNAVAILABLE,
-  StatusCodes.GATEWAY_TIMEOUT,
-]);
 
 /**
  * Strips potentially leaked SQL/stack/HTML fragments and falls back to RFC standard text.
@@ -128,7 +107,7 @@ export function parseClientError(
         ? `HTTP_${status}`
         : 'NETWORK_ERROR';
 
-  const retryable = status === 0 || RETRYABLE_STATUS_SET.has(status);
+  const retryable = status === 0 || RETRYABLE_HTTP_STATUSES.has(status);
 
   return {
     status,

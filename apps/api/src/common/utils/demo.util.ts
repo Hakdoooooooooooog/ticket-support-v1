@@ -1,3 +1,18 @@
+import {
+  DEMO_BASELINE_BANNER_TITLE,
+  DEMO_BASELINE_KB_SLUGS,
+  DEMO_BASELINE_TICKET_COUNT,
+  DEMO_BASELINE_TICKET_TITLES,
+  DEMO_MAX_CUSTOM_TICKETS_DEFAULT,
+  DEMO_SWEEP_TTL_MINUTES_DEFAULT,
+} from '../../constants/sandbox.constants.js';
+
+export {
+  DEMO_BASELINE_BANNER_TITLE,
+  DEMO_BASELINE_KB_SLUGS,
+  DEMO_BASELINE_TICKET_TITLES,
+};
+
 /**
  * Returns true when interactive demo login and simulation endpoints are permitted.
  */
@@ -19,43 +34,11 @@ export function isDemoSandboxEnforced(): boolean {
 export function getDemoMaxTotalTickets(): number {
   const customCap = Number(process.env.DEMO_MAX_CUSTOM_TICKETS);
   const resolvedCustomCap =
-    Number.isFinite(customCap) && customCap > 0 ? Math.floor(customCap) : 25;
-  return 15 + resolvedCustomCap;
+    Number.isFinite(customCap) && customCap > 0
+      ? Math.floor(customCap)
+      : DEMO_MAX_CUSTOM_TICKETS_DEFAULT;
+  return DEMO_BASELINE_TICKET_COUNT + resolvedCustomCap;
 }
-
-export const DEMO_BASELINE_TICKET_TITLES: readonly string[] = [
-  'Production SSO SAML Assertion Failing (HTTP 401) for EU Workspace',
-  'VPN Gateway Disconnects Every 10 Minutes on macOS Sequoia',
-  'Webhook HMAC SHA-256 Signature Verification Timeout on Payment Events',
-  'Duplicate Enterprise Seat Charge on November Tax Invoice',
-  'Unable to Sign In After Replacing My Mobile Phone (2FA Lockout)',
-  'Need PO Number Added to Annual Enterprise Renewal Quote',
-  'Docker WSL2 Container OOM Crash During Prisma Schema Build',
-  'Requesting Guest Wi-Fi Voucher Pass for Visiting Auditor on Thursday',
-  'Download VAT-Compliant PDF Receipts for Q3 Team Subscriptions',
-  'Provision GitHub Copilot & Figma Editor Seats for Design Onboarding',
-  'Rotate MinIO S3 Vault Encryption Keys & Verify Object Checksums',
-  'Fix Dual Monitor Flicker on Dell Thunderbolt USB-C Dock',
-  'Investigate Redis Rate-Limiter Burst Threshold on Auth Endpoints',
-  'Outlook Shared Mailbox Permissions Not Updating for Support Alias',
-  'PostgreSQL Connection Pool Saturation Alert on Staging Read Replica',
-];
-
-export const DEMO_BASELINE_KB_SLUGS: readonly string[] = [
-  'vpn-connection-gateway-troubleshooting',
-  'sso-2fa-reset-authentication-guide',
-  'email-sync-outlook-client-connection-errors',
-  'docker-desktop-memory-allocation-wsl-troubleshooting',
-  'external-monitor-and-usb-c-docking-station-setup',
-  'invoice-and-billing-receipt-retrieval-guide',
-  'software-license-and-saas-tool-provisioning',
-  'account-role-permissions-and-access-escalation',
-  'office-guest-wifi-pass-and-network-policy',
-  'it-hardware-refresh-and-equipment-return-policy',
-];
-
-export const DEMO_BASELINE_BANNER_TITLE =
-  'Elevated latency on EU-West Webhook Delivery Cluster';
 
 /**
  * Returns the TTL window (in milliseconds) after which visitor-generated demo
@@ -66,7 +49,7 @@ export function getDemoSweepTtlMs(): number {
   const minutes =
     Number.isFinite(configuredMinutes) && configuredMinutes > 0
       ? Math.floor(configuredMinutes)
-      : 30;
+      : DEMO_SWEEP_TTL_MINUTES_DEFAULT;
   return minutes * 60_000;
 }
 
