@@ -7,7 +7,7 @@
 #   - NEXT_PUBLIC_API_URL=/api-proxy (or direct https://ticketsupport-api.onrender.com)
 #   - NEXT_PUBLIC_WS_URL=https://ticketsupport-api.onrender.com
 #   - NEXT_PUBLIC_ATTACHMENT_KEY=<64-char hex or matching API key>
-#   - NEXT_PUBLIC_HIDE_DEMO_MODE=false
+#   (Demo UI visibility is controlled automatically at runtime by the API's DEMO_MODE setting.)
 # ==============================================================================
 
 [build]
