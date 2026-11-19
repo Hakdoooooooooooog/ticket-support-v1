@@ -34,19 +34,22 @@ export const DISPOSABLE_EMAIL_DOMAINS = new Set([
 /**
  * Standard normalized email schema (trimmed, lowercase, RFC-compliant, non-disposable).
  */
-export const emailSchema = z.preprocess(
-  (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val),
-  z
-    .email({ message: 'Must be a valid email address' })
-    .refine(
-      (email) => {
-        if (email.endsWith('@ticketsupport.local')) return true;
-        const domain = email.split('@')[1]?.toLowerCase() || '';
-        return !DISPOSABLE_EMAIL_DOMAINS.has(domain);
-      },
-      { message: 'Disposable or temporary email addresses are not permitted' },
-    ),
-);
+export const emailSchema = z
+  .preprocess(
+    (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val),
+    z
+      .email({ message: 'Must be a valid email address' })
+      .meta({ example: 'user@example.com' })
+      .refine(
+        (email) => {
+          if (email.endsWith('@ticketsupport.local')) return true;
+          const domain = email.split('@')[1]?.toLowerCase() || '';
+          return !DISPOSABLE_EMAIL_DOMAINS.has(domain);
+        },
+        { message: 'Disposable or temporary email addresses are not permitted' },
+      ),
+  )
+  .meta({ example: 'user@example.com' });
 
 /**
  * Helper to build trimmed string schemas with custom length constraints.
