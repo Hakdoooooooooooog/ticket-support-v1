@@ -109,7 +109,6 @@ describe('env.util', () => {
       REDIS_URL: 'rediss://:pass@redis.internal:6379',
       JWT_SECRET: 'a'.repeat(32),
       SETTINGS_ENCRYPTION_KEY: 'b'.repeat(32),
-      NEXT_PUBLIC_ATTACHMENT_KEY: 'c'.repeat(32),
       FRONTEND_URL: 'https://ticketsupport.netlify.app',
       S3_ENDPOINT: 'https://s3.us-east-1.amazonaws.com',
       S3_ACCESS_KEY: 'AKIAIOSFODNN7EXAMPLE',

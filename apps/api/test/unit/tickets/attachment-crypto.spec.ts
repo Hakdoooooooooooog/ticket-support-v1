@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import {
   sealAttachmentBuffer,
   unsealAttachmentBuffer,
   deriveScopedObjectKey,
+  tryDecryptLegacyJsonAttachment,
 } from '../../../src/tickets/attachment-crypto.util.js';
 
 describe('attachment-crypto HKDF server sealing (v2)', () => {
@@ -49,9 +51,27 @@ describe('attachment-crypto HKDF server sealing (v2)', () => {
     expect(() => unsealAttachmentBuffer(tampered, storageKey)).toThrow();
   });
 
-  it('passes legacy non-TSENC2 buffers through untouched', () => {
+  it('passes legacy non-TSENC2 buffers through untouched and decrypts legacy JSON blobs server-side', () => {
     const legacyJson = Buffer.from(JSON.stringify({ ciphertext: 'abc', iv: 'def' }), 'utf8');
     const result = unsealAttachmentBuffer(legacyJson, 'attachments/legacy.json');
     expect(result.equals(legacyJson)).toBe(true);
+
+    const key = createHash('sha256')
+      .update(process.env.SETTINGS_ENCRYPTION_KEY!, 'utf8')
+      .digest();
+    const iv = randomBytes(12);
+    const sampleDataUrl = 'data:image/webp;base64,UklGRiIAAABXRUJQ';
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const enc = Buffer.concat([cipher.update(sampleDataUrl, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    const blob = Buffer.from(
+      JSON.stringify({
+        ciphertext: Buffer.concat([enc, tag]).toString('base64'),
+        iv: iv.toString('base64'),
+      }),
+      'utf8',
+    );
+    const decrypted = tryDecryptLegacyJsonAttachment(blob);
+    expect(decrypted?.toString('utf8')).toBe(sampleDataUrl);
   });
 });

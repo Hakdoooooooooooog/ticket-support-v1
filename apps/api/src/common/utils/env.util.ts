@@ -21,7 +21,18 @@ export const backendEnvSchema = z.object({
     }),
   JWT_SECRET: z.string().min(32),
   SETTINGS_ENCRYPTION_KEY: z.string().min(32),
-  NEXT_PUBLIC_ATTACHMENT_KEY: z.string().min(32),
+  ATTACHMENT_MASTER_KEY: z
+    .string()
+    .optional()
+    .refine((v) => !v?.trim() || v.trim().length >= 32, {
+      message: 'ATTACHMENT_MASTER_KEY must be at least 32 characters when set',
+    }),
+  ATTACHMENT_ENCRYPTION_KEY: z
+    .string()
+    .optional()
+    .refine((v) => !v?.trim() || v.trim().length >= 32, {
+      message: 'ATTACHMENT_ENCRYPTION_KEY must be at least 32 characters when set',
+    }),
   FRONTEND_URL: z.string().url(),
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY: z.string().optional(),

@@ -533,7 +533,10 @@ describe('TicketSupport API (e2e)', () => {
         .expect(200);
 
       // 2. Customer amends ticket with encrypted attachment
-      const secret = process.env.NEXT_PUBLIC_ATTACHMENT_KEY || 'default-test-key-32-chars-long!!';
+      const secret =
+        process.env.ATTACHMENT_ENCRYPTION_KEY ||
+        process.env.SETTINGS_ENCRYPTION_KEY ||
+        'default-test-key-32-chars-long!!';
       const key = createHash('sha256').update(secret, 'utf8').digest();
       const iv = randomBytes(12);
       const sampleDataUrl = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';

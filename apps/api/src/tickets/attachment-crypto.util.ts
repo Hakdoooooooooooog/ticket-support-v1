@@ -32,20 +32,49 @@ export interface OnDemandAttachmentResponse {
   storageType?: 'BASE64' | 'S3';
   downloadUrl?: string;
   storageKey?: string;
+  dataUrl?: string;
   encrypted?: {
     ciphertext: string;
     iv: string;
   };
 }
 
+function getCandidateSecretKeys(): string[] {
+  const candidates = [
+    process.env.ATTACHMENT_ENCRYPTION_KEY?.trim(),
+    process.env.ATTACHMENT_MASTER_KEY?.trim(),
+    process.env.SETTINGS_ENCRYPTION_KEY?.trim(),
+    process.env.NEXT_PUBLIC_ATTACHMENT_KEY?.trim(),
+  ].filter((v): v is string => Boolean(v && v.length > 0));
+  return Array.from(new Set(candidates));
+}
+
 function deriveAes256Key(): Buffer {
-  const secret =
-    process.env.ATTACHMENT_ENCRYPTION_KEY?.trim() ||
-    process.env.NEXT_PUBLIC_ATTACHMENT_KEY?.trim();
-  if (!secret) {
+  const [primary] = getCandidateSecretKeys();
+  if (!primary) {
     throw new Error('Missing attachment key configuration');
   }
-  return createHash('sha256').update(secret, 'utf8').digest();
+  return createHash('sha256').update(primary, 'utf8').digest();
+}
+
+function decryptWithCandidateKeys(iv: Buffer, encryptedData: Buffer, authTag: Buffer): Buffer {
+  const candidates = getCandidateSecretKeys();
+  if (candidates.length === 0) {
+    throw new Error('Missing attachment key configuration');
+  }
+
+  let lastError: unknown;
+  for (const secret of candidates) {
+    try {
+      const key = createHash('sha256').update(secret, 'utf8').digest();
+      const decipher = createDecipheriv('aes-256-gcm', key, iv);
+      decipher.setAuthTag(authTag);
+      return Buffer.concat([decipher.update(encryptedData), decipher.final()]);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Unable to decrypt attachment payload');
 }
 
 function deriveServerMasterKey(): Buffer {
@@ -116,7 +145,6 @@ export function decryptAndCompressAttachment(
   input: EncryptedAttachmentInput,
 ): CompressedAttachmentRecord {
   try {
-    const key = deriveAes256Key();
     const iv = Buffer.from(input.iv, 'base64');
     const combined = Buffer.from(input.ciphertext, 'base64');
 
@@ -126,14 +154,7 @@ export function decryptAndCompressAttachment(
 
     const authTag = combined.subarray(combined.byteLength - 16);
     const encryptedData = combined.subarray(0, combined.byteLength - 16);
-
-    const decipher = createDecipheriv('aes-256-gcm', key, iv);
-    decipher.setAuthTag(authTag);
-
-    const decryptedBuffer = Buffer.concat([
-      decipher.update(encryptedData),
-      decipher.final(),
-    ]);
+    const decryptedBuffer = decryptWithCandidateKeys(iv, encryptedData, authTag);
 
     const compressedBuffer = brotliCompressSync(decryptedBuffer, {
       params: {
@@ -175,4 +196,45 @@ export function decompressAndEncryptAttachment(
     iv: iv.toString('base64'),
     decompressedSize: decompressedBuffer.byteLength,
   };
+}
+
+/**
+ * Decompresses an inline Brotli-compressed attachment on the server for direct TLS delivery.
+ */
+export function decompressPlainAttachment(compressedBase64: string): {
+  dataUrl: string;
+  decompressedSize: number;
+} {
+  const compressedBuffer = Buffer.from(compressedBase64, 'base64');
+  const decompressedBuffer = brotliDecompressSync(compressedBuffer);
+  return {
+    dataUrl: decompressedBuffer.toString('utf8'),
+    decompressedSize: decompressedBuffer.byteLength,
+  };
+}
+
+/**
+ * Unwraps legacy v1 S3 JSON blobs (`{ ciphertext, iv }`) on the server so deprecated
+ * client keys are no longer required in browser bundles.
+ */
+export function tryDecryptLegacyJsonAttachment(rawBuffer: Buffer): Buffer | null {
+  try {
+    const parsed = JSON.parse(rawBuffer.toString('utf8')) as {
+      ciphertext?: string;
+      iv?: string;
+    };
+    if (!parsed?.ciphertext || !parsed?.iv) {
+      return null;
+    }
+    const iv = Buffer.from(parsed.iv, 'base64');
+    const combined = Buffer.from(parsed.ciphertext, 'base64');
+    if (iv.byteLength !== 12 || combined.byteLength <= 16) {
+      return null;
+    }
+    const authTag = combined.subarray(combined.byteLength - 16);
+    const encryptedData = combined.subarray(0, combined.byteLength - 16);
+    return decryptWithCandidateKeys(iv, encryptedData, authTag);
+  } catch {
+    return null;
+  }
 }

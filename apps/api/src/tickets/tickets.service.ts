@@ -17,7 +17,7 @@ import {
 } from './dto/index.js';
 import { TicketMapper } from './mappers/ticket.mapper.js';
 import {
-  decompressAndEncryptAttachment,
+  decompressPlainAttachment,
   OnDemandAttachmentResponse,
 } from './attachment-crypto.util.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -1951,7 +1951,7 @@ export class TicketsService implements OnModuleInit {
       throw new NotFoundException(`Attachment data not available`);
     }
 
-    const { ciphertext, iv, decompressedSize } = decompressAndEncryptAttachment(
+    const { dataUrl, decompressedSize } = decompressPlainAttachment(
       source.attachmentCompressed,
     );
 
@@ -1961,10 +1961,7 @@ export class TicketsService implements OnModuleInit {
       fileName: source.attachmentName || 'attachment.webp',
       mimeType: source.attachmentMimeType || 'image/webp',
       originalSize: source.attachmentOriginalSize || decompressedSize,
-      encrypted: {
-        ciphertext,
-        iv,
-      },
+      dataUrl,
     };
   }
 
@@ -2050,7 +2047,7 @@ export class TicketsService implements OnModuleInit {
       throw new NotFoundException(`Comment attachment payload not available`);
     }
 
-    const { ciphertext, iv, decompressedSize } = decompressAndEncryptAttachment(
+    const { dataUrl, decompressedSize } = decompressPlainAttachment(
       comment.attachmentCompressed,
     );
 
@@ -2060,10 +2057,7 @@ export class TicketsService implements OnModuleInit {
       fileName: comment.attachmentName || 'attachment.webp',
       mimeType: comment.attachmentMimeType || 'image/webp',
       originalSize: comment.attachmentOriginalSize || decompressedSize,
-      encrypted: {
-        ciphertext,
-        iv,
-      },
+      dataUrl,
     };
   }
 
