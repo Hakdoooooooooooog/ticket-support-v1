@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ThemeToggle } from "@components/theme-toggle";
 import { AuthCard, type AuthMode } from "@components/auth/auth-card";
+import { DemoAccountsBar, type DevSeedAccountOption } from "@components/auth/demo-accounts-bar";
 import { LoginForm, type LoginFormValues } from "@components/auth/login-form";
 import type { RegisterFormValues, VerifiedInviteInfo } from "@components/auth/register-form";
 import {
@@ -85,8 +86,14 @@ function AuthContainer() {
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
-  const [password] = useState("");
+  const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+
+  const handleSelectDevAccount = useCallback((devEmail: string, devPass: string) => {
+    setEmail(devEmail);
+    setPassword(devPass);
+    setError(null);
+  }, []);
   const [inviteCode, setInviteCode] = useState(urlInviteCode);
   const [showInviteInput, setShowInviteInput] = useState(
     Boolean(urlInviteCode),
@@ -378,7 +385,21 @@ function AuthContainer() {
                     onTurnstileError={() =>
                       setError("Bot verification widget could not load. Please retry.")
                     }
-                  />
+                  >
+                    {!showDemoUi && (
+                      <DemoAccountsBar
+                        onSelectAccount={handleSelectDevAccount}
+                        devAccounts={
+                          (
+                            securityConfig as
+                              | { devAccounts?: ReadonlyArray<DevSeedAccountOption> }
+                              | undefined
+                          )?.devAccounts
+                        }
+                        disabled={isSubmitting}
+                      />
+                    )}
+                  </LoginForm>
                 </m.div>
               ) : mode === "register" ? (
                 <m.div

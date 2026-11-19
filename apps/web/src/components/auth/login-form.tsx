@@ -90,13 +90,9 @@ export function LoginForm({
     }
   }, [turnstileResetKey]);
 
-  const watchedEmail = watch("email") || "";
-  const isDemoAccount =
-    watchedEmail.toLowerCase().trim().endsWith("@ticketsupport.local");
-
   const isFormLocked = isDemoMode || isSubmitting;
   const requiresTurnstile = Boolean(
-    !isDemoMode && !isDemoAccount && turnstileEnabled && turnstileSiteKey,
+    !isDemoMode && turnstileEnabled && turnstileSiteKey,
   );
   const missingTurnstileToken = requiresTurnstile && cfToken === null;
 

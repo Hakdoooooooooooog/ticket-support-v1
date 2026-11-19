@@ -67,6 +67,8 @@ export * from './resendVerificationDto';
 export * from './resetPasswordDto';
 export * from './securityActionResponseDto';
 export * from './securityConfigResponseDto';
+export * from './securityConfigResponseDtoDevAccountsItem';
+export * from './securityConfigResponseDtoDevAccountsItemRole';
 export * from './settingsControllerGetEmailLogsParams';
 export * from './simulateDemoEventDto';
 export * from './simulateDemoEventDtoType';

@@ -81,10 +81,7 @@ export function ForgotPasswordForm({
     },
   });
 
-  const watchedEmail = formStep1.watch('email') || '';
-  const isDemoUser = watchedEmail.toLowerCase().trim().endsWith('@ticketsupport.local');
-
-  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey && !isDemoUser);
+  const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey);
 
   useEffect(() => {
     if (step !== 2 || countdown <= 0) return;
@@ -95,7 +92,7 @@ export function ForgotPasswordForm({
   }, [step, countdown]);
 
   const onStep1Submit = async (values: ForgotPasswordStep1Values) => {
-    if (requiresTurnstile && !cfToken && !isDemoUser) {
+    if (requiresTurnstile && !cfToken) {
       setErrorMessage('Please complete the security bot verification.');
       return;
     }

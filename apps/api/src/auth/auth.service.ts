@@ -359,7 +359,7 @@ export class AuthService implements OnModuleInit {
 
   /**
    * Cryptographically verifies Cloudflare Turnstile bot challenges when active.
-   * Demo accounts are strictly exempt.
+   * Demo accounts are exempt when running in demo mode or when no challenge token is supplied.
    */
   async verifyTurnstileToken(
     token?: string,
@@ -367,7 +367,7 @@ export class AuthService implements OnModuleInit {
     clientIp?: string,
     expectedAction?: 'login' | 'register' | 'forgot-password',
   ): Promise<void> {
-    if (this.isDemoAccount(email)) {
+    if (this.isDemoAccount(email) && (!token || isDemoModeEnabled())) {
       return;
     }
 
@@ -398,28 +398,31 @@ export class AuthService implements OnModuleInit {
     }
 
     if (!token || !token.trim()) {
-      throw new BadRequestException('Bot verification token is required.');
+      throw new BadRequestException('Bot verification challenge is required.');
     }
 
     const trimmedToken = token.trim();
+    const isCloudflareDummyToken = trimmedToken === 'XXXX.DUMMY.TOKEN.XXXX';
     const tokenHash = createHash('sha256').update(trimmedToken).digest('hex');
 
     const now = Date.now();
     for (const [hash, exp] of this.consumedTurnstileTokens) {
       if (exp <= now) this.consumedTurnstileTokens.delete(hash);
     }
-    if (this.consumedTurnstileTokens.has(tokenHash)) {
+    if (!isCloudflareDummyToken && this.consumedTurnstileTokens.has(tokenHash)) {
       throw new BadRequestException(
-        'Bot challenge token has already been spent. Please complete the security check again.',
+        'Bot challenge has already been spent. Please complete the security check again.',
       );
     }
 
     // Reserve token before network call so concurrent duplicates cannot both verify
-    if (this.consumedTurnstileTokens.size >= TURNSTILE_REPLAY_CACHE_MAX) {
-      const oldestKey = this.consumedTurnstileTokens.keys().next().value;
-      if (oldestKey) this.consumedTurnstileTokens.delete(oldestKey);
+    if (!isCloudflareDummyToken) {
+      if (this.consumedTurnstileTokens.size >= TURNSTILE_REPLAY_CACHE_MAX) {
+        const oldestKey = this.consumedTurnstileTokens.keys().next().value;
+        if (oldestKey) this.consumedTurnstileTokens.delete(oldestKey);
+      }
+      this.consumedTurnstileTokens.set(tokenHash, now + TURNSTILE_TOKEN_TTL_MS);
     }
-    this.consumedTurnstileTokens.set(tokenHash, now + TURNSTILE_TOKEN_TTL_MS);
 
     try {
       const searchParams = new URLSearchParams({
@@ -617,7 +620,20 @@ export class AuthService implements OnModuleInit {
   }
 
   async getSecurityConfig(): Promise<SecurityConfigResponseDto> {
-    return this.settingsService.getPublicSecurityConfig();
+    const config = await this.settingsService.getPublicSecurityConfig();
+    if (process.env.NODE_ENV === 'development') {
+      const devAccounts = this.loadLocalSeedAccounts().map((account) => ({
+        email: account.email,
+        fullName: account.fullName,
+        role: account.role,
+        password: account.password,
+      }));
+      return {
+        ...config,
+        ...(devAccounts.length > 0 ? { devAccounts } : {}),
+      };
+    }
+    return config;
   }
 
   async register(

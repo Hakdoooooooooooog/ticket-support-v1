@@ -20,7 +20,13 @@ describe('Demo Sandbox & Resilience UI Contracts', () => {
     );
     expect(forgotSrc).toContain('turnstileRef.current?.reset()');
     expect(forgotSrc).toContain('handleResendOtp');
-    expect(forgotSrc).toContain('isDemoUser');
+    expect(forgotSrc).toContain('const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey)');
+
+    const loginSrc = readFileSync(
+      resolve(__dirname, '../src/components/auth/login-form.tsx'),
+      'utf8',
+    );
+    expect(loginSrc).toContain('!isDemoMode && turnstileEnabled && turnstileSiteKey');
 
     const registerSrc = readFileSync(
       resolve(__dirname, '../src/components/auth/register-form.tsx'),
@@ -28,6 +34,7 @@ describe('Demo Sandbox & Resilience UI Contracts', () => {
     );
     expect(registerSrc).toContain('onSwitchToLogin');
     expect(registerSrc).toContain('turnstileRef.current?.reset()');
+    expect(registerSrc).toContain('!isDemoMode && turnstileEnabled && turnstileSiteKey');
   });
 
   it('wires DraftGuideModal to real KB create and update API mutations', () => {
