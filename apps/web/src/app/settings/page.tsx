@@ -34,7 +34,7 @@ export default function SettingsPage() {
     user,
     isSessionVerified,
     isVerifyingSession,
-    isSwitchingPersona,
+    isSigningOut,
     ensureSessionVerified,
     clearSession,
   } = useAuthStore();
@@ -54,8 +54,8 @@ export default function SettingsPage() {
   });
   const updatePrefsMutation = useUpdateUserNotificationPreferences();
 
-  const handleSignOut = async () => {
-    await clearSession();
+  const handleSignOut = () => {
+    void clearSession();
     router.replace('/');
   };
 
@@ -104,12 +104,11 @@ export default function SettingsPage() {
     }
   };
 
-  if (
-    !user?.fullName ||
-    isVerifyingSession ||
-    !isSessionVerified ||
-    isSwitchingPersona
-  ) {
+  if (isSigningOut) {
+    return null;
+  }
+
+  if (!user?.fullName || isVerifyingSession || !isSessionVerified) {
     return <ContextualLoader context="portal-auth" />;
   }
 

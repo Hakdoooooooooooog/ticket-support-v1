@@ -154,10 +154,12 @@ export function useSwitchDemoPersona() {
   const [isCoolingDown, setIsCoolingDown] = useState(false);
   const [isWakingCloud, setIsWakingCloud] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const switchResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (!useAuthStore.getState().isSessionVerified) {
+      return;
+    }
     if (!useAuthStore.getState().isSessionVerified) {
       return;
     }
@@ -168,11 +170,8 @@ export function useSwitchDemoPersona() {
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
-      if (switchResetTimerRef.current) {
-        clearTimeout(switchResetTimerRef.current);
-        useAuthStore.getState().setSwitchingPersona(false);
-      }
       if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+      useAuthStore.getState().setSwitchingPersona(false);
     };
   }, []);
 
@@ -207,10 +206,6 @@ export function useSwitchDemoPersona() {
       setIsWakingCloud(false);
 
       if (timerRef.current) clearTimeout(timerRef.current);
-      if (switchResetTimerRef.current) {
-        clearTimeout(switchResetTimerRef.current);
-        switchResetTimerRef.current = null;
-      }
       timerRef.current = setTimeout(() => {
         setIsWakingCloud(true);
       }, DEMO_COLD_START_NOTICE_MS);
@@ -247,26 +242,16 @@ export function useSwitchDemoPersona() {
 
         if (currentPathname === targetPath) {
           router.replace(targetPath);
-          if (typeof window !== "undefined") {
-            window.requestAnimationFrame(() => {
-              useAuthStore.getState().setSwitchingPersona(false);
-            });
-          } else {
-            useAuthStore.getState().setSwitchingPersona(false);
-          }
         } else {
-          if (typeof window !== "undefined") {
-            window.requestAnimationFrame(() => {
-              router.push(targetPath);
-              router.refresh();
-            });
-          } else {
-            router.push(targetPath);
-          }
-          switchResetTimerRef.current = setTimeout(() => {
+          router.push(targetPath);
+        }
+
+        if (typeof window !== "undefined") {
+          window.requestAnimationFrame(() => {
             useAuthStore.getState().setSwitchingPersona(false);
-            switchResetTimerRef.current = null;
-          }, 600);
+          });
+        } else {
+          useAuthStore.getState().setSwitchingPersona(false);
         }
 
         return sanitized;

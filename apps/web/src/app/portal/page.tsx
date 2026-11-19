@@ -56,7 +56,7 @@ export default function CustomerPortalPage() {
     user,
     isSessionVerified,
     isVerifyingSession,
-    isSwitchingPersona,
+    isSigningOut,
     ensureSessionVerified,
     clearSession,
   } = useAuthStore();
@@ -135,18 +135,17 @@ export default function CustomerPortalPage() {
     });
   }, [isSessionVerified, user, ensureSessionVerified, router]);
 
-  const handleSignOut = async () => {
-    await clearSession();
+  const handleSignOut = () => {
+    void clearSession();
     clearTickets();
     router.replace("/");
   };
 
-  if (
-    !user?.fullName ||
-    isVerifyingSession ||
-    !isSessionVerified ||
-    isSwitchingPersona
-  ) {
+  if (isSigningOut) {
+    return null;
+  }
+
+  if (!user?.fullName || isVerifyingSession || !isSessionVerified) {
     return (
       <ContextualLoader
         context={

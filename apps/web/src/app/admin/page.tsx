@@ -200,6 +200,7 @@ function AdminDashboardContent() {
     isSessionVerified,
     isVerifyingSession,
     isSwitchingPersona,
+    isSigningOut,
     ensureSessionVerified,
     clearSession,
   } = useAuthStore();
@@ -959,8 +960,8 @@ function AdminDashboardContent() {
     }
   };
 
-  const handleSignOut = async () => {
-    await clearSession();
+  const handleSignOut = () => {
+    void clearSession();
     clearTickets();
     router.replace("/");
   };
@@ -1211,11 +1212,14 @@ function AdminDashboardContent() {
     ? paginatedAllTickets.totalPages
     : Math.max(1, Math.ceil(displayedTickets.length / queueLimit));
 
+  if (isSigningOut) {
+    return null;
+  }
+
   if (
     !user?.fullName ||
     isVerifyingSession ||
     !isSessionVerified ||
-    isSwitchingPersona ||
     (user.role !== "ADMIN" && user.role !== "AGENT") ||
     (user.role === "AGENT" && AGENT_RESTRICTED_SECTIONS.has(activeSection))
   ) {

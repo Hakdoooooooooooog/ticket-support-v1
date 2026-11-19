@@ -32,8 +32,13 @@ export default function NotificationsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { status: realtimeStatus } = useRealtimeEvents();
-  const { user, isSessionVerified, clearSession, ensureSessionVerified } =
-    useAuthStore();
+  const {
+    user,
+    isSessionVerified,
+    isSigningOut,
+    clearSession,
+    ensureSessionVerified,
+  } = useAuthStore();
   const { highlightTicket } = useTicketsStore();
 
   const [activeFilter, setActiveFilter] = useState<"ALL" | "UNREAD">("ALL");
@@ -138,8 +143,8 @@ export default function NotificationsPage() {
     }
   };
 
-  const handleSignOut = async () => {
-    await clearSession();
+  const handleSignOut = () => {
+    void clearSession();
     router.replace("/");
   };
 
@@ -149,6 +154,10 @@ export default function NotificationsPage() {
     user?.role === "ADMIN" || user?.role === "AGENT"
       ? "Back to Admin Console"
       : "Back to Portal";
+
+  if (isSigningOut) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-spruce-50 dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50">
@@ -197,7 +206,11 @@ export default function NotificationsPage() {
 
           {isLoading ? (
             <div className="space-y-3">
-              <ContextualLoader context="portal-auth" />
+              <ContextualLoader
+                context="customer-tickets"
+                count={4}
+                label="Loading notifications..."
+              />
             </div>
           ) : paginatedNotifications.length === 0 ? (
             <div className="p-12 text-center rounded-xl border border-spruce-200 bg-white dark:border-spruce-800 dark:bg-spruce-900/40 space-y-3">
