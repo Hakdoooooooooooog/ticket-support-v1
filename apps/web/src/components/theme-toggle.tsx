@@ -44,7 +44,12 @@ export function ThemeToggle({
   // Initialize and attach listener for real-time `prefers-color-scheme` updates
   useEffect(() => {
     setMounted(true);
-    const stored = localStorage.getItem("ts_theme") as ThemeMode | null;
+    let stored: ThemeMode | null = null;
+    try {
+      stored = localStorage.getItem("ts_theme") as ThemeMode | null;
+    } catch {
+      stored = null;
+    }
     const initialMode: ThemeMode =
       stored === "light" || stored === "dark" || stored === "system"
         ? stored
@@ -55,9 +60,12 @@ export function ThemeToggle({
 
     const mql = window.matchMedia("(prefers-color-scheme: dark)");
     const handleSystemChange = () => {
-      const currentStored = localStorage.getItem(
-        "ts_theme",
-      ) as ThemeMode | null;
+      let currentStored: ThemeMode | null = null;
+      try {
+        currentStored = localStorage.getItem("ts_theme") as ThemeMode | null;
+      } catch {
+        currentStored = null;
+      }
       if (!currentStored || currentStored === "system") {
         applyTheme("system");
       }
@@ -92,10 +100,14 @@ export function ThemeToggle({
   const selectMode = (newMode: ThemeMode) => {
     setMode(newMode);
     setIsOpen(false);
-    if (newMode === "system") {
-      localStorage.removeItem("ts_theme");
-    } else {
-      localStorage.setItem("ts_theme", newMode);
+    try {
+      if (newMode === "system") {
+        localStorage.removeItem("ts_theme");
+      } else {
+        localStorage.setItem("ts_theme", newMode);
+      }
+    } catch {
+      // Ignore storage failures in restricted browsing modes
     }
     applyTheme(newMode);
   };

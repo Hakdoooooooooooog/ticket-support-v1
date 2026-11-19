@@ -27,19 +27,15 @@ import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { PaginationBar } from "@ui/pagination-bar";
 import { DraftGuideModal } from "@components/portal/draft-guide-modal";
 import { Lock, ShieldAlert } from "lucide-react";
-import { isDemoModeUiVisible } from "@lib/demo-showcase";
-
-const DEMO_BASELINE_KB_TITLES = new Set([
-  "Resolving VPN Disconnects and DNS Gateway Errors",
-  "How to Request Elevated Database Access for Staging",
-]);
+import { DEMO_BASELINE_KB_SLUGS } from "@constants/sandbox.constants";
+import { useSandboxMode } from "@lib/demo-showcase";
 
 interface AdminKnowledgeBaseProps {
   user: AuthUser | null;
 }
 
 export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
-  const isDemoMode = isDemoModeUiVisible();
+  const { isSandboxEnabled: isDemoMode } = useSandboxMode();
   const queryClient = useQueryClient();
 
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -529,83 +525,90 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
                 {/* Staff / Admin Actions */}
                 <div className="flex items-center gap-1.5 shrink-0 self-start md:self-center">
-                  {(isAdmin ||
-                    (user?.role === "AGENT" &&
-                      art.authorId === user?.id &&
-                      status !== "PUBLISHED")) && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditComposer(art)}
-                      className="h-8 text-xs"
-                    >
-                      Edit
-                    </Button>
-                  )}
-
-                  {isAdmin && (
+                  {isDemoMode && DEMO_BASELINE_KB_SLUGS.has(art.slug) ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-spruce-500 dark:text-spruce-400 px-2 py-1">
+                      <Lock className="size-3" />
+                      <span>Baseline guide</span>
+                    </span>
+                  ) : (
                     <>
-                      {status !== "PUBLISHED" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={publishMutation.isPending}
-                          onClick={() => publishMutation.mutate(art.id)}
-                          className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
-                        >
-                          Publish
-                        </Button>
-                      )}
-
-                      {status === "PUBLISHED" && (
+                      {(isAdmin ||
+                        (user?.role === "AGENT" &&
+                          art.authorId === user?.id &&
+                          status !== "PUBLISHED")) && (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={archiveMutation.isPending}
-                          onClick={() => archiveMutation.mutate(art.id)}
-                          className="h-8 text-xs text-amber-700 hover:bg-amber-50 dark:text-amber-400"
+                          onClick={() => openEditComposer(art)}
+                          className="h-8 text-xs"
                         >
-                          Archive
+                          Edit
                         </Button>
                       )}
 
-                      {!DEMO_BASELINE_KB_TITLES.has(art.title) && (
-                        deleteConfirmId === art.id ? (
-                          <div className="flex items-center gap-1">
+                      {isAdmin && (
+                        <>
+                          {status !== "PUBLISHED" && (
                             <Button
                               type="button"
-                              variant="destructive"
                               size="sm"
-                              disabled={deleteMutation.isPending}
-                              onClick={() => deleteMutation.mutate(art.id)}
-                              className="h-8 text-xs px-2"
+                              disabled={publishMutation.isPending}
+                              onClick={() => publishMutation.mutate(art.id)}
+                              className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
                             >
-                              Confirm
+                              Publish
                             </Button>
+                          )}
+
+                          {status === "PUBLISHED" && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={archiveMutation.isPending}
+                              onClick={() => archiveMutation.mutate(art.id)}
+                              className="h-8 text-xs text-amber-700 hover:bg-amber-50 dark:text-amber-400"
+                            >
+                              Archive
+                            </Button>
+                          )}
+
+                          {deleteConfirmId === art.id ? (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                disabled={deleteMutation.isPending}
+                                onClick={() => deleteMutation.mutate(art.id)}
+                                className="h-8 text-xs px-2"
+                              >
+                                Confirm
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDeleteConfirmId(null)}
+                                className="h-8 text-xs px-1.5"
+                              >
+                                ✕
+                              </Button>
+                            </div>
+                          ) : (
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={() => setDeleteConfirmId(null)}
-                              className="h-8 text-xs px-1.5"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => setDeleteConfirmId(art.id)}
+                              className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
                             >
-                              ✕
+                              Delete
                             </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={deleteMutation.isPending}
-                            onClick={() => setDeleteConfirmId(art.id)}
-                            className="h-8 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
-                          >
-                            Delete
-                          </Button>
-                        )
+                          )}
+                        </>
                       )}
                     </>
                   )}

@@ -72,7 +72,7 @@ export const TEMPLATE_METADATA: Record<EmailTemplateKey, TemplateMetadata> = {
     variables: [
       { name: 'appName', description: 'Application display name', sample: 'TicketSupport' },
       { name: 'triggeredBy', description: 'Administrator email who ran the test', sample: 'admin@company.com' },
-      { name: 'timestamp', description: 'Current UTC timestamp', sample: new Date().toUTCString() },
+      { name: 'timestamp', description: 'Current UTC timestamp', sample: 'Thu, 19 Nov 2026 12:00:00 GMT' },
       { name: 'smtpHost', description: 'Configured SMTP Host', sample: 'smtp.mailgun.org' },
       { name: 'smtpPort', description: 'Configured SMTP Port', sample: '587' },
     ],

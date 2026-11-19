@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -19,9 +20,16 @@ import {
 import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
 import { NotificationCenter } from '@components/notification-center';
-import { QuickActionsModal } from '@components/navigation/quick-actions-modal';
 import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
 import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
+
+const QuickActionsModal = dynamic(
+  () =>
+    import('@components/navigation/quick-actions-modal').then(
+      (m) => m.QuickActionsModal,
+    ),
+  { ssr: false },
+);
 
 export interface AppHeaderProps {
   user: AuthUser | null;
@@ -147,43 +155,34 @@ export function AppHeader({
 
           {titleBadge && (
             <div className="hidden md:flex items-center gap-2.5">
-              <div className="h-4 w-px bg-spruce-200 dark:bg-spruce-800" />
-              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full ts-tag-outline shrink-0">
+              <span aria-hidden="true" className="text-spruce-300 dark:text-spruce-700">
+                /
+              </span>
+              <span className="text-xs font-medium text-spruce-600 dark:text-spruce-400 shrink-0">
                 {titleBadge}
               </span>
             </div>
           )}
 
-          {/* Realtime Live Dot */}
+          {/* Realtime Status Dot */}
           <div className="flex items-center gap-1.5 pl-1 shrink-0">
-            <span className="relative flex h-2 w-2">
-              <span
-                className={cn(
-                  'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75',
-                  realtimeStatus === 'connected'
-                    ? 'bg-spruce-400'
-                    : realtimeStatus === 'connecting'
-                      ? 'bg-amber-400'
-                      : 'bg-rose-400',
-                )}
-              />
-              <span
-                className={cn(
-                  'relative inline-flex rounded-full h-2 w-2',
-                  realtimeStatus === 'connected'
-                    ? 'bg-spruce-500'
-                    : realtimeStatus === 'connecting'
-                      ? 'bg-amber-500'
-                      : 'bg-rose-500',
-                )}
-              />
-            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'inline-flex rounded-full h-2 w-2',
+                realtimeStatus === 'connected'
+                  ? 'bg-spruce-500'
+                  : realtimeStatus === 'connecting'
+                    ? 'bg-amber-500'
+                    : 'bg-rose-500',
+              )}
+            />
             <span
               suppressHydrationWarning
               className="hidden xl:inline text-[11px] font-medium text-spruce-500 dark:text-spruce-400"
             >
               {realtimeStatus === 'connected'
-                ? 'Live connected'
+                ? 'Live'
                 : realtimeStatus === 'connecting'
                   ? 'Connecting...'
                   : 'Offline'}

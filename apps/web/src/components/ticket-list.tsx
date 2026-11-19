@@ -106,7 +106,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
       },
       staleTime: 60 * 1000,
       placeholderData: (previousData) => previousData,
-      refetchInterval: 15000,
     });
 
   useEffect(() => {

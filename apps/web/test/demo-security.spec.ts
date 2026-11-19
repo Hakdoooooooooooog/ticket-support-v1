@@ -134,8 +134,8 @@ describe('Demo Accounts Showcase Security Guard', () => {
       resolve(__dirname, '../src/components/admin/admin-incident-banners.tsx'),
       'utf8',
     );
-    expect(bannersSrc).toContain('isDemoModeUiVisible');
-    expect(bannersSrc).toContain('Elevated latency on EU-West Webhook Delivery Cluster');
+    expect(bannersSrc).toContain('useSandboxMode');
+    expect(bannersSrc).toContain('DEMO_BASELINE_BANNER_TITLE');
     expect(bannersSrc).not.toContain('confirm(');
     expect(bannersSrc).not.toContain('alert(');
 
@@ -152,7 +152,7 @@ describe('Demo Accounts Showcase Security Guard', () => {
       resolve(__dirname, '../src/components/admin/admin-knowledge-base.tsx'),
       'utf8',
     );
-    expect(kbSrc).toContain('DEMO_BASELINE_KB_TITLES');
+    expect(kbSrc).toContain('DEMO_BASELINE_KB_SLUGS');
     expect(kbSrc).not.toContain('confirm(');
     expect(kbSrc).not.toContain('alert(');
   });

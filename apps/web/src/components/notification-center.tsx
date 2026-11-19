@@ -56,7 +56,6 @@ export function NotificationCenter({
     },
     staleTime: 0,
     refetchOnMount: "always",
-    refetchInterval: 30000,
   });
 
   // When user clicks the bell icon, immediately fetch latest notifications

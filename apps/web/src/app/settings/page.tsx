@@ -12,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AppHeader } from '@components/navigation/app-header';
+import { ConnectivityBar } from '@components/navigation/connectivity-bar';
 import { ContextualLoader } from '@ui/contextual-loader';
 import { useAuthStore } from '@store/auth.store';
 import { useRealtimeEvents } from '@hooks/use-realtime-events';
@@ -212,6 +213,7 @@ export default function SettingsPage() {
         backLink={backLink}
         showAdminSwitch={isStaff}
       />
+      <ConnectivityBar realtimeStatus={realtimeStatus} />
 
       <main className="flex-1 py-6 sm:py-10 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
         <div className="max-w-4xl mx-auto space-y-6">

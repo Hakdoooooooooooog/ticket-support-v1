@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { TicketForm } from "@components/forms/ticket-form";
@@ -13,12 +14,26 @@ import { usePortalStore } from "@store/portal.store";
 import { useRealtimeEvents } from "@hooks/use-realtime-events";
 import { useMounted } from "@hooks/use-mounted";
 import { PortalQuickStats } from "@components/portal/portal-quick-stats";
-import { PortalKnowledgeBase } from "@components/portal/portal-knowledge-base";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { ConnectivityBar } from "@components/navigation/connectivity-bar";
 import { useWorkspaceSync } from "@hooks/use-workspace-sync";
-import { QuickReportDrawer } from "@components/tickets/quick-report-drawer";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+
+const PortalKnowledgeBase = dynamic(
+  () =>
+    import("@components/portal/portal-knowledge-base").then(
+      (m) => m.PortalKnowledgeBase,
+    ),
+  { ssr: false },
+);
+
+const QuickReportDrawer = dynamic(
+  () =>
+    import("@components/tickets/quick-report-drawer").then(
+      (m) => m.QuickReportDrawer,
+    ),
+  { ssr: false },
+);
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, BookOpen, Layers, AlertCircle, RefreshCw } from "lucide-react";
@@ -257,15 +272,12 @@ export default function CustomerPortalPage() {
                 }`}
               >
                 <span>Tickets & requests</span>
-                <kbd className="hidden sm:inline font-mono text-[10px] px-1.5 py-0.2 rounded bg-spruce-100 dark:bg-spruce-800 text-spruce-600 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                  1
-                </kbd>
                 {activeTicketsCount > 0 && (
                   <span
                     suppressHydrationWarning
-                    className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-spruce-200 text-spruce-900 dark:bg-spruce-800 dark:text-spruce-200"
+                    className="text-xs font-medium text-spruce-500 dark:text-spruce-400"
                   >
-                    {activeTicketsCount} active
+                    ({activeTicketsCount})
                   </span>
                 )}
                 {activeTab === "tickets" && (
@@ -288,12 +300,6 @@ export default function CustomerPortalPage() {
               >
                 <span>Knowledge base</span>
                 <span className="hidden xs:inline">&amp; FAQs</span>
-                <kbd className="hidden sm:inline font-mono text-[10px] px-1.5 py-0.2 rounded bg-spruce-100 dark:bg-spruce-800 text-spruce-600 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
-                  2
-                </kbd>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-spruce-100 text-spruce-700 dark:bg-spruce-800 dark:text-spruce-300">
-                  10 guides
-                </span>
                 {activeTab === "knowledge-base" && (
                   <motion.div
                     layoutId="portal-tab-indicator"
@@ -307,25 +313,6 @@ export default function CustomerPortalPage() {
 
           {activeTab === "tickets" && (
             <div className="space-y-6">
-              <div className="bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800 border-l-4 border-l-spruce-600 dark:border-l-spruce-400 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                <div className="space-y-0.5">
-                  <p className="text-xs sm:text-sm font-bold text-spruce-950 dark:text-white">
-                    Need an immediate resolution without waiting for an
-                    engineer?
-                  </p>
-                  <p className="text-xs text-spruce-600 dark:text-spruce-300">
-                    Self-service fixes are available for VPN gateway timeouts,
-                    SSO 2FA locks, Outlook sync, and billing receipts.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("knowledge-base")}
-                  className="w-full sm:w-auto text-center shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-spruce-50 hover:bg-spruce-100 dark:bg-spruce-800 dark:hover:bg-spruce-700 text-spruce-900 dark:text-spruce-100 transition-colors cursor-pointer"
-                >
-                  Explore knowledge base &rarr;
-                </button>
-              </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
                 <div className="order-2 lg:order-1 lg:col-span-5">

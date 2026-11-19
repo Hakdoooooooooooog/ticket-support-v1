@@ -19,8 +19,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
-import { Badge } from '@ui/badge';
 import { Button } from '@ui/button';
+import { DEMO_MAX_TOTAL_TICKETS_FALLBACK } from '@constants/sandbox.constants';
 import { AdminAuditLogs } from './admin-audit-logs';
 import { EmailDeliveryOutbox } from './email-delivery-outbox';
 import {
@@ -54,7 +54,6 @@ export function AdminSystemLogs({
     refetch: refetchTelemetry,
   } = useSystemTelemetryQuery({
     enabled: activeTab === 'system',
-    refetchInterval: 10000,
   });
   const simulateMutation = useSimulateDemoEventMutation();
 
@@ -89,7 +88,8 @@ export function AdminSystemLogs({
   const realtime = telemetry?.realtime;
   const slaWindow = telemetry?.slaWindow;
   const database = telemetry?.database;
-  const maxDemoTickets = 40;
+  const maxDemoTickets =
+    telemetry?.maxDemoTickets ?? DEMO_MAX_TOTAL_TICKETS_FALLBACK;
   const ticketCount = database?.tickets ?? 0;
   const fifoUsagePct = Math.min(100, Math.round((ticketCount / maxDemoTickets) * 100));
 
@@ -135,9 +135,6 @@ export function AdminSystemLogs({
           >
             <Activity className="size-4 text-spruce-600 dark:text-spruce-300" />
             <span>Worker &amp; Event Stream</span>
-            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              Live
-            </span>
           </button>
         </nav>
       </div>
@@ -169,21 +166,14 @@ export function AdminSystemLogs({
                   </CardTitle>
                   <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
                     {telemetry?.generatedAt
-                      ? `Last refreshed ${new Date(telemetry.generatedAt).toLocaleTimeString()} · Auto-polling every 10s`
-                      : 'Polling BullMQ, Socket.IO Gateway, Manila SLA Calendar & PostgreSQL...'}
+                      ? `Last refreshed ${new Date(telemetry.generatedAt).toLocaleTimeString()}`
+                      : 'Fetching worker, SLA calendar, and queue telemetry...'}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className={`text-[11px] ${
-                      telemetry?.demoModeEnabled
-                        ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-300'
-                        : ''
-                    }`}
-                  >
-                    {telemetry?.demoModeEnabled ? 'Demo Sandbox Active' : 'Production Mode'}
-                  </Badge>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-medium text-spruce-600 dark:text-spruce-300">
+                    {telemetry?.demoModeEnabled ? 'Sandbox Mode' : 'Production Mode'}
+                  </span>
                   <Button
                     type="button"
                     size="sm"
@@ -208,12 +198,12 @@ export function AdminSystemLogs({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Card 1: BullMQ Background Queue */}
+                  {/* Card 1: Background Mail Queue */}
                   <div className="p-4 rounded-xl border border-spruce-200/80 dark:border-spruce-800 bg-spruce-50/60 dark:bg-spruce-950/40 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-spruce-800 dark:text-spruce-200">
                         <Server className="size-4 text-spruce-600 dark:text-spruce-400" />
-                        <h3 className="text-xs font-bold">BullMQ Mail Queue</h3>
+                        <h3 className="text-xs font-bold">Background Mail Queue</h3>
                       </div>
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
@@ -223,7 +213,7 @@ export function AdminSystemLogs({
                         }`}
                       >
                         <CheckCircle2 className="size-3.5" />
-                        {mailQueue?.enabled ? `Queue: ${mailQueue.queueName}` : 'Console Fallback'}
+                        {mailQueue?.enabled ? 'Worker Active' : 'Direct / Sandbox'}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center">
@@ -254,16 +244,16 @@ export function AdminSystemLogs({
                     </div>
                   </div>
 
-                  {/* Card 2: Socket.IO WebSocket Gateway */}
+                  {/* Card 2: Realtime WebSocket Gateway */}
                   <div className="p-4 rounded-xl border border-spruce-200/80 dark:border-spruce-800 bg-spruce-50/60 dark:bg-spruce-950/40 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-spruce-800 dark:text-spruce-200">
                         <Layers className="size-4 text-spruce-600 dark:text-spruce-400" />
-                        <h3 className="text-xs font-bold">WebSocket Gateway Stream</h3>
+                        <h3 className="text-xs font-bold">Realtime Event Stream</h3>
                       </div>
                       <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
                         <CheckCircle2 className="size-3.5" />
-                        Socket.IO Connected
+                        Connected
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-center">

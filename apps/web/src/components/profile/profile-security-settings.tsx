@@ -165,6 +165,7 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
   };
 
   const onVerifyEmailSubmit = async (values: VerifyEmailChangeValues) => {
+    if (verifyEmailMutation.isPending) return;
     setEmailErrorMessage(null);
     try {
       const res = await verifyEmailMutation.mutateAsync({
@@ -283,6 +284,7 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
   };
 
   const onVerifyPasswordSubmit = async (values: VerifyPasswordChangeValues) => {
+    if (verifyPasswordMutation.isPending) return;
     setPasswordErrorMessage(null);
     try {
       const res = await verifyPasswordMutation.mutateAsync({

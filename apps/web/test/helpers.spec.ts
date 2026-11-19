@@ -164,17 +164,17 @@ describe('Web Helpers & Domain Functions', () => {
       const sla = computeTicketSlaStatus(ticket);
       expect(sla.isResolved).toBe(true);
       expect(sla.isBreached).toBe(false);
-      expect(sla.label).toBe('SLA Met (2h target)');
+      expect(sla.label).toBe('SLA Met (4h target)');
     });
 
-    it('detects SLA breach on urgent tickets exceeding 2 hours', () => {
+    it('detects SLA breach on urgent tickets exceeding 4 hours', () => {
       const ticket: Ticket = {
         id: 't-2',
         title: 'Urgent ticket',
         description: 'desc',
         status: 'OPEN',
         priority: 'URGENT',
-        createdAt: new Date(Date.now() - 3 * 3600 * 1000).toISOString(), // 3 hours ago
+        createdAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(), // 5 hours ago
         updatedAt: new Date().toISOString(),
       };
 

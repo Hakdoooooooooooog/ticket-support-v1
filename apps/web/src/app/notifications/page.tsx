@@ -7,7 +7,7 @@ import {
   notificationsControllerGetMyNotificationsPaginated,
   notificationsControllerMarkRead,
   notificationsControllerMarkAllRead,
-} from "@api";
+} from "@api/endpoints/notifications/notifications";
 import { AppNotification } from "@lib/helpers";
 import { APP_VERSION } from "@lib/constants";
 import { ContextualLoader } from "@ui/contextual-loader";
@@ -19,6 +19,7 @@ import {
 import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { useDebounce } from "@hooks/use-debounce";
 import { AppHeader } from "@components/navigation/app-header";
+import { ConnectivityBar } from "@components/navigation/connectivity-bar";
 import { NotificationHeader } from "@components/notifications/notification-header";
 import { NotificationFilters } from "@components/notifications/notification-filters";
 import { NotificationItem } from "@components/notifications/notification-item";
@@ -93,7 +94,6 @@ export default function NotificationsPage() {
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
-    refetchInterval: 15000,
   });
 
   const markReadMutation = useMutation({
@@ -168,6 +168,7 @@ export default function NotificationsPage() {
         showAdminSwitch={false}
         backLink={{ href: backUrl, label: backLabel }}
       />
+      <ConnectivityBar realtimeStatus={realtimeStatus} />
 
       <main className="flex-1 py-8 pb-24 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto space-y-6">

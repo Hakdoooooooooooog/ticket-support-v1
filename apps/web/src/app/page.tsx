@@ -1,32 +1,22 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ThemeToggle } from "@components/theme-toggle";
 import { AuthCard, type AuthMode } from "@components/auth/auth-card";
 import { LoginForm, type LoginFormValues } from "@components/auth/login-form";
+import type { RegisterFormValues, VerifiedInviteInfo } from "@components/auth/register-form";
 import {
-  RegisterForm,
-  type RegisterFormValues,
-  VerifiedInviteInfo,
-} from "@components/auth/register-form";
-import { VerifyEmailForm } from "@components/auth/verify-email-form";
-import { ForgotPasswordForm } from "@components/auth/forgot-password-form";
-import { DemoAccountsBar } from "@components/auth/demo-accounts-bar";
-import { LandingShowcasePanel } from "@components/demo/landing-showcase-panel";
-import {
-  isDemoModeUiVisible,
-  useApiColdStartWarmup,
+  useSandboxMode,
+  useSecurityConfig,
 } from "@lib/demo-showcase";
 import {
   authControllerVerifyInvite,
   authControllerLogin,
   authControllerRegister,
-  useGetAuthControllerGetSecurityConfigQueryData,
 } from "../api/endpoints/authentication/authentication";
-import { useQuery } from "@tanstack/react-query";
-import { customInstance } from "../lib/custom-instance";
-import { APP_VERSION } from "@lib/constants";
+import { APP_VERSION } from "@constants/env.constants";
 import {
   verifyPassportSession,
   sanitizeAuthUser,
@@ -35,28 +25,67 @@ import {
   AuthUser,
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
-import { useState, useCallback, useEffect, type SubmitEvent, Suspense } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useState, useCallback, useEffect, Suspense } from "react";
+import { AnimatePresence, m } from "framer-motion";
+import { AlertCircle, RefreshCw } from "lucide-react";
+
+const RegisterForm = dynamic(
+  () => import("@components/auth/register-form").then((mod) => mod.RegisterForm),
+  { ssr: false },
+);
+
+const VerifyEmailForm = dynamic(
+  () => import("@components/auth/verify-email-form").then((mod) => mod.VerifyEmailForm),
+  { ssr: false },
+);
+
+const ForgotPasswordForm = dynamic(
+  () =>
+    import("@components/auth/forgot-password-form").then(
+      (mod) => mod.ForgotPasswordForm,
+    ),
+  { ssr: false },
+);
+
+const LandingShowcasePanel = dynamic(
+  () =>
+    import("@components/demo/landing-showcase-panel").then(
+      (mod) => mod.LandingShowcasePanel,
+    ),
+  { ssr: false },
+);
+
+function resolveSafeRedirectPath(rawRedirect: string | null): string | null {
+  if (!rawRedirect) return null;
+  const trimmed = rawRedirect.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+    return null;
+  }
+  return trimmed;
+}
 
 function AuthContainer() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlInviteCode =
     searchParams.get("invite") || searchParams.get("inviteCode") || "";
-  const showDemoUi = isDemoModeUiVisible();
-  useApiColdStartWarmup(showDemoUi);
+  const safeRedirectPath = resolveSafeRedirectPath(searchParams.get("redirect"));
+
+  const { isSandboxEnabled: showDemoUi } = useSandboxMode();
+  const { data: securityConfig } = useSecurityConfig(true);
 
   const {
     user: storedUser,
     isSessionVerified,
     isVerifyingSession,
+    sessionCheckError,
     setSession,
     ensureSessionVerified,
   } = useAuthStore();
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [password] = useState("");
   const [fullName, setFullName] = useState("");
   const [inviteCode, setInviteCode] = useState(urlInviteCode);
   const [showInviteInput, setShowInviteInput] = useState(
@@ -67,25 +96,22 @@ function AuthContainer() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [cfToken, setCfToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [verificationEmail, setVerificationEmail] = useState("");
   const [retryAfterSeconds, setRetryAfterSeconds] = useState(60);
 
-  // Fetch public bot security configuration
-  const { data: securityConfig } = useQuery({
-    queryKey: ['/auth/security-config'],
-    queryFn: () =>
-      customInstance<{ turnstileEnabled: boolean; turnstileSiteKey: string | null }>({
-        url: '/auth/security-config',
-        method: 'GET',
-      }),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const redirectByUserRole = useCallback(
+  const redirectPostAuth = useCallback(
     (user: AuthUser) => {
+      if (safeRedirectPath) {
+        const isAdminOnlyTarget = safeRedirectPath.startsWith("/admin");
+        if (!isAdminOnlyTarget || user.role === "ADMIN" || user.role === "AGENT") {
+          router.replace(safeRedirectPath);
+          return;
+        }
+      }
       router.replace(getWorkspacePathForRole(user.role));
     },
-    [router],
+    [router, safeRedirectPath],
   );
 
   useEffect(() => {
@@ -94,20 +120,20 @@ function AuthContainer() {
     }
 
     if (isSessionVerified && storedUser) {
-      redirectByUserRole(storedUser);
+      redirectPostAuth(storedUser);
       return;
     }
 
     ensureSessionVerified().then((verifiedUser) => {
       if (verifiedUser) {
-        redirectByUserRole(verifiedUser);
+        redirectPostAuth(verifiedUser);
       }
     });
   }, [
     isSessionVerified,
     storedUser,
     ensureSessionVerified,
-    redirectByUserRole,
+    redirectPostAuth,
   ]);
 
   useEffect(() => {
@@ -152,11 +178,18 @@ function AuthContainer() {
     return (
       <ContextualLoader
         context="auth-session"
-        label="Signing You In"
-        sublabel="Checking your account and opening your workspace..."
+        label="Checking session"
+        sublabel="Connecting to TicketSupport..."
       />
     );
   }
+
+  const handleModeChange = (newMode: AuthMode) => {
+    setMode(newMode);
+    setError(null);
+    setCfToken(null);
+    setTurnstileResetKey((k) => k + 1);
+  };
 
   const handleLoginSubmit = async (values: LoginFormValues) => {
     if (showDemoUi) return;
@@ -179,9 +212,12 @@ function AuthContainer() {
       }
 
       const { accessToken, user } = res;
-      const verified = (user ? sanitizeAuthUser(user) : null) || (await verifyPassportSession(accessToken)) || user;
+      const verified =
+        (user ? sanitizeAuthUser(user) : null) ||
+        (await verifyPassportSession(accessToken)) ||
+        user;
       setSession({ accessToken, user: verified });
-      redirectByUserRole(verified);
+      redirectPostAuth(verified);
     } catch (err: unknown) {
       setError(
         extractApiErrorMessage(
@@ -190,6 +226,7 @@ function AuthContainer() {
         ),
       );
       setCfToken(null);
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -228,53 +265,37 @@ function AuthContainer() {
       }
 
       const { accessToken, user } = res;
-      const verified = (user ? sanitizeAuthUser(user) : null) || (await verifyPassportSession(accessToken)) || user;
+      const verified =
+        (user ? sanitizeAuthUser(user) : null) ||
+        (await verifyPassportSession(accessToken)) ||
+        user;
       setSession({ accessToken, user: verified });
-      redirectByUserRole(verified);
+      redirectPostAuth(verified);
     } catch (err: unknown) {
       setError(
         extractApiErrorMessage(
           err,
-          "Authentication failed. Check your credentials.",
+          "Registration failed. Please verify your details.",
         ),
       );
       setCfToken(null);
+      setTurnstileResetKey((k) => k + 1);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSelectDevAccount = (devEmail: string, devPass: string) => {
-    setEmail(devEmail);
-    setPassword(devPass);
-    setError(null);
-    setCfToken(null);
-  };
-
   return (
     <main className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-spruce-50 dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50 relative overflow-x-clip">
-      {/* Ambient Top Aurora Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-40 -z-10 transform-gpu overflow-hidden blur-3xl sm:-top-80"
-      >
-        <div
-          style={{
-            clipPath:
-              "polygon(74.1% 44.1%, 100% 61.6%, 97.5% 26.9%, 85.5% 0.1%, 80.7% 2%, 72.5% 32.5%, 60.2% 62.4%, 52.4% 68.1%, 47.5% 58.3%, 45.2% 34.5%, 27.5% 76.7%, 0.1% 64.9%, 17.9% 100%, 27.6% 76.8%, 76.1% 97.7%, 74.1% 44.1%)",
-          }}
-          className="relative left-[calc(50%-11rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 rotate-[30deg] bg-gradient-to-tr from-spruce-400/20 to-spruce-600/30 opacity-40 sm:left-[calc(50%-30rem)] sm:w-[72.1875rem]"
-        />
-      </div>
-
       <div className="absolute top-4 right-4 z-10">
         <ThemeToggle />
       </div>
+
       <div
         className={
           showDemoUi
             ? "max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center relative z-10"
-            : "max-w-md w-full mx-auto space-y-7 relative z-10"
+            : "max-w-md w-full mx-auto space-y-6 relative z-10"
         }
       >
         {showDemoUi && (
@@ -287,16 +308,12 @@ function AuthContainer() {
           className={
             showDemoUi
               ? "lg:col-span-5 max-w-md w-full mx-auto space-y-5"
-              : "space-y-7"
+              : "space-y-6"
           }
         >
           {!showDemoUi && (
-            <div className="text-center space-y-3">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-spruce-800 dark:text-spruce-300 bg-spruce-100 dark:bg-spruce-900/90 rounded-full border border-spruce-200 dark:border-spruce-700/80 shadow-sm backdrop-blur-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-spruce-500 dark:spruce-400 animate-pulse" />
-                <span>Support desk</span>
-              </div>
-              <h1 className="text-4xl font-extrabold tracking-tight text-spruce-950 dark:text-white drop-shadow-sm">
+            <div className="text-center space-y-2">
+              <h1 className="text-3xl font-bold tracking-tight text-spruce-950 dark:text-white">
                 TicketSupport
               </h1>
               <p className="text-sm text-spruce-600 dark:text-spruce-300/90 max-w-sm mx-auto">
@@ -305,123 +322,153 @@ function AuthContainer() {
             </div>
           )}
 
-        <AuthCard
-          mode={mode}
-          onModeChange={(newMode) => {
-            setMode(newMode);
-            setError(null);
-          }}
-          isStaffInvite={inviteInfo?.valid}
-          staffRole={inviteInfo?.role}
-          isDemoMode={showDemoUi}
-        >
-          <AnimatePresence mode="wait">
-            {mode === "login" ? (
-              <motion.div
-                key="mode-login"
-                initial={{ opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 12 }}
-                transition={{ duration: 0.2 }}
+          {sessionCheckError && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/50 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <AlertCircle className="size-4 shrink-0" />
+                {sessionCheckError}
+              </span>
+              <button
+                type="button"
+                onClick={() => void ensureSessionVerified()}
+                className="inline-flex items-center gap-1 font-semibold underline shrink-0 cursor-pointer"
               >
-                <LoginForm
-                  initialEmail={email}
-                  initialPassword={password}
-                  error={error}
-                  isSubmitting={isSubmitting}
-                  isDemoMode={showDemoUi}
-                  onSubmit={handleLoginSubmit}
-                  onForgotPassword={
-                    showDemoUi ? undefined : () => setMode("forgot-password")
-                  }
-                  turnstileEnabled={securityConfig?.turnstileEnabled}
-                  turnstileSiteKey={securityConfig?.turnstileSiteKey}
-                  onTurnstileVerify={(token) => setCfToken(token)}
-                  onTurnstileExpire={() => setCfToken(null)}
-                >
-                  {!showDemoUi && (
-                    <DemoAccountsBar
-                      onSelectAccount={handleSelectDevAccount}
-                      disabled={isSubmitting}
-                    />
-                  )}
-                </LoginForm>
-              </motion.div>
-            ) : mode === "register" ? (
-              <motion.div
-                key="mode-register"
-                initial={{ opacity: 0, x: 12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -12 }}
-                transition={{ duration: 0.2 }}
-              >
-                <RegisterForm
-                  initialFullName={fullName}
-                  initialEmail={email}
-                  initialPassword={password}
-                  initialInviteCode={inviteCode}
-                  showInviteInput={showInviteInput}
-                  setShowInviteInput={setShowInviteInput}
-                  inviteInfo={inviteInfo}
-                  setInviteInfo={setInviteInfo}
-                  isVerifyingInvite={isVerifyingInvite}
-                  onVerifyInvite={verifyCode}
-                  error={error}
-                  isSubmitting={isSubmitting}
-                  isDemoMode={showDemoUi}
-                  onSubmit={handleRegisterSubmit}
-                  turnstileEnabled={securityConfig?.turnstileEnabled}
-                  turnstileSiteKey={securityConfig?.turnstileSiteKey}
-                  onTurnstileVerify={(token) => setCfToken(token)}
-                  onTurnstileExpire={() => setCfToken(null)}
-                />
-              </motion.div>
-            ) : mode === "verify-email" ? (
-              <motion.div
-                key="mode-verify-email"
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.2 }}
-                className="p-6 pt-2"
-              >
-                <VerifyEmailForm
-                  email={verificationEmail || email}
-                  initialRetryAfter={retryAfterSeconds}
-                  onSuccess={() => {
-                    const verifiedUser = useAuthStore.getState().user;
-                    if (verifiedUser) {
-                      redirectByUserRole(verifiedUser);
-                    } else {
-                      setMode("login");
-                    }
-                  }}
-                  onBackToLogin={() => setMode("login")}
-                  onEditRegistration={() => setMode("register")}
-                />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="mode-forgot-password"
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.2 }}
-                className="p-6 pt-2"
-              >
-                <ForgotPasswordForm
-                  onBackToLogin={() => setMode("login")}
-                  turnstileEnabled={securityConfig?.turnstileEnabled}
-                  turnstileSiteKey={securityConfig?.turnstileSiteKey}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </AuthCard>
+                <RefreshCw className="size-3" />
+                Retry
+              </button>
+            </div>
+          )}
 
-        <p className="text-center font-mono text-[11px] text-spruce-500/80 dark:text-spruce-400/60 pt-2">
-          TicketSupport · {APP_VERSION}
-        </p>
+          <AuthCard
+            mode={mode}
+            onModeChange={handleModeChange}
+            isStaffInvite={inviteInfo?.valid}
+            staffRole={inviteInfo?.role}
+            isDemoMode={showDemoUi}
+          >
+            <AnimatePresence mode="wait">
+              {mode === "login" ? (
+                <m.div
+                  key="mode-login"
+                  initial={{ opacity: 0, x: -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 12 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <LoginForm
+                    initialEmail={email}
+                    initialPassword={password}
+                    error={error}
+                    isSubmitting={isSubmitting}
+                    isDemoMode={showDemoUi}
+                    onSubmit={handleLoginSubmit}
+                    onForgotPassword={
+                      showDemoUi ? undefined : () => handleModeChange("forgot-password")
+                    }
+                    turnstileEnabled={Boolean(securityConfig?.turnstileEnabled)}
+                    turnstileSiteKey={
+                      typeof securityConfig?.turnstileSiteKey === "string"
+                        ? securityConfig.turnstileSiteKey
+                        : null
+                    }
+                    cfToken={cfToken}
+                    turnstileResetKey={turnstileResetKey}
+                    onTurnstileVerify={(token) => setCfToken(token)}
+                    onTurnstileExpire={() => setCfToken(null)}
+                    onTurnstileError={() =>
+                      setError("Bot verification widget could not load. Please retry.")
+                    }
+                  />
+                </m.div>
+              ) : mode === "register" ? (
+                <m.div
+                  key="mode-register"
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <RegisterForm
+                    initialFullName={fullName}
+                    initialEmail={email}
+                    initialPassword={password}
+                    initialInviteCode={inviteCode}
+                    showInviteInput={showInviteInput}
+                    setShowInviteInput={setShowInviteInput}
+                    inviteInfo={inviteInfo}
+                    setInviteInfo={setInviteInfo}
+                    isVerifyingInvite={isVerifyingInvite}
+                    onVerifyInvite={verifyCode}
+                    error={error}
+                    isSubmitting={isSubmitting}
+                    isDemoMode={showDemoUi}
+                    onSubmit={handleRegisterSubmit}
+                    onSwitchToLogin={() => handleModeChange("login")}
+                    turnstileEnabled={Boolean(securityConfig?.turnstileEnabled)}
+                    turnstileSiteKey={
+                      typeof securityConfig?.turnstileSiteKey === "string"
+                        ? securityConfig.turnstileSiteKey
+                        : null
+                    }
+                    cfToken={cfToken}
+                    turnstileResetKey={turnstileResetKey}
+                    onTurnstileVerify={(token) => setCfToken(token)}
+                    onTurnstileExpire={() => setCfToken(null)}
+                    onTurnstileError={() =>
+                      setError("Bot verification widget could not load. Please retry.")
+                    }
+                  />
+                </m.div>
+              ) : mode === "verify-email" ? (
+                <m.div
+                  key="mode-verify-email"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.2 }}
+                  className="p-6 pt-2"
+                >
+                  <VerifyEmailForm
+                    email={verificationEmail || email}
+                    initialRetryAfter={retryAfterSeconds}
+                    onSuccess={() => {
+                      const verifiedUser = useAuthStore.getState().user;
+                      if (verifiedUser) {
+                        redirectPostAuth(verifiedUser);
+                      } else {
+                        handleModeChange("login");
+                      }
+                    }}
+                    onBackToLogin={() => handleModeChange("login")}
+                    onEditRegistration={() => handleModeChange("register")}
+                  />
+                </m.div>
+              ) : (
+                <m.div
+                  key="mode-forgot-password"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.2 }}
+                  className="p-6 pt-2"
+                >
+                  <ForgotPasswordForm
+                    onBackToLogin={() => handleModeChange("login")}
+                    turnstileEnabled={Boolean(securityConfig?.turnstileEnabled)}
+                    turnstileSiteKey={
+                      typeof securityConfig?.turnstileSiteKey === "string"
+                        ? securityConfig.turnstileSiteKey
+                        : null
+                    }
+                  />
+                </m.div>
+              )}
+            </AnimatePresence>
+          </AuthCard>
+
+          <p className="text-center font-mono text-[11px] text-spruce-500/80 dark:text-spruce-400/60 pt-2">
+            TicketSupport · {APP_VERSION}
+          </p>
         </div>
       </div>
     </main>
@@ -434,7 +481,7 @@ export default function AuthRootPage() {
       fallback={
         <ContextualLoader
           context="auth-session"
-          label="Loading Authentication"
+          label="Loading"
           sublabel="Please wait..."
         />
       }

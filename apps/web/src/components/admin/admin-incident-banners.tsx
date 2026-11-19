@@ -20,7 +20,8 @@ import {
   Lock,
   ShieldAlert,
 } from "lucide-react";
-import { isDemoModeUiVisible } from "@lib/demo-showcase";
+import { DEMO_BASELINE_BANNER_TITLE } from "@constants/sandbox.constants";
+import { useSandboxMode } from "@lib/demo-showcase";
 import {
   incidentBannersControllerFindPaginated,
   incidentBannersControllerCreate,
@@ -56,11 +57,14 @@ export interface AdminIncidentBanner {
 }
 
 export function AdminIncidentBanners() {
-  const isDemoMode = isDemoModeUiVisible();
+  const { isSandboxEnabled: isDemoMode } = useSandboxMode();
   const [banners, setBanners] = useState<AdminIncidentBanner[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingBannerIds, setPendingBannerIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
@@ -173,19 +177,30 @@ export function AdminIncidentBanners() {
   };
 
   const handleToggleActive = async (banner: AdminIncidentBanner) => {
+    if (pendingBannerIds.has(banner.id)) return;
+    setPendingBannerIds((prev) => new Set(prev).add(banner.id));
     try {
       await incidentBannersControllerUpdate(banner.id, {
         isActive: !banner.isActive,
       });
       await fetchBanners();
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message || "Failed to update banner status",
-      );
+      const msg =
+        err?.response?.data?.message || "Failed to update banner status";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setPendingBannerIds((prev) => {
+        const next = new Set(prev);
+        next.delete(banner.id);
+        return next;
+      });
     }
   };
 
   const handleDelete = async (id: string) => {
+    if (pendingBannerIds.has(id)) return;
+    setPendingBannerIds((prev) => new Set(prev).add(id));
     try {
       await incidentBannersControllerDelete(id);
       await fetchBanners();
@@ -196,6 +211,12 @@ export function AdminIncidentBanners() {
       setError(msg);
       toast.error(msg);
       setDeleteConfirmId(null);
+    } finally {
+      setPendingBannerIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -522,48 +543,59 @@ export function AdminIncidentBanners() {
                   </div>
 
                   <div className="flex items-center gap-2 self-start shrink-0">
-                    <Button
-                      variant={banner.isActive ? "outline" : "default"}
-                      size="sm"
-                      onClick={() => handleToggleActive(banner)}
-                      className="text-xs h-8 gap-1.5"
-                    >
-                      <Power className="size-3.5" />
-                      {banner.isActive ? "Pause" : "Broadcast"}
-                    </Button>
-                    {banner.title !==
-                      "Elevated latency on EU-West Webhook Delivery Cluster" &&
-                      (deleteConfirmId === banner.id ? (
-                        <div className="flex items-center gap-1">
+                    {isDemoMode &&
+                    banner.title === DEMO_BASELINE_BANNER_TITLE ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-spruce-500 dark:text-spruce-400 px-2 py-1">
+                        <Lock className="size-3" />
+                        <span>Baseline broadcast</span>
+                      </span>
+                    ) : (
+                      <>
+                        <Button
+                          variant={banner.isActive ? "outline" : "default"}
+                          size="sm"
+                          disabled={pendingBannerIds.has(banner.id)}
+                          onClick={() => handleToggleActive(banner)}
+                          className="text-xs h-8 gap-1.5"
+                        >
+                          <Power className="size-3.5" />
+                          {banner.isActive ? "Pause" : "Broadcast"}
+                        </Button>
+                        {deleteConfirmId === banner.id ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              disabled={pendingBannerIds.has(banner.id)}
+                              onClick={() => handleDelete(banner.id)}
+                              className="text-xs h-8 px-2"
+                            >
+                              Confirm
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeleteConfirmId(null)}
+                              className="text-xs h-8 px-1.5"
+                            >
+                              ✕
+                            </Button>
+                          </div>
+                        ) : (
                           <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => handleDelete(banner.id)}
-                            className="text-xs h-8 px-2"
-                          >
-                            Confirm
-                          </Button>
-                          <Button
-                            type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => setDeleteConfirmId(null)}
-                            className="text-xs h-8 px-1.5"
+                            disabled={pendingBannerIds.has(banner.id)}
+                            onClick={() => setDeleteConfirmId(banner.id)}
+                            className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                           >
-                            ✕
+                            <Trash2 className="size-3.5" />
                           </Button>
-                        </div>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteConfirmId(banner.id)}
-                          className="text-xs h-8 text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      ))}
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

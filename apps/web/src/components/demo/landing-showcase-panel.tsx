@@ -71,25 +71,24 @@ export function LandingShowcasePanel() {
       className="space-y-6 text-left"
     >
       {/* Compact Header */}
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {isWakingCloud ? (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-amber-800 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-950/60 rounded-full border border-amber-300/70 dark:border-amber-800">
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
             <Loader2 className="size-3 animate-spin" />
-            Waking up demo backend...
-          </span>
+            Connecting to demo workspace...
+          </p>
         ) : (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-100/90 dark:bg-emerald-950/80 rounded-full border border-emerald-300/80 dark:border-emerald-800">
-            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Interactive Demo
-          </span>
+          <p className="text-xs font-semibold uppercase tracking-wider text-spruce-600 dark:text-spruce-400">
+            Interactive Sandbox
+          </p>
         )}
 
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-spruce-950 dark:text-white leading-tight">
-          Experience TicketSupport from every seat
+          TicketSupport Workspace Demo
         </h1>
         <p className="text-sm text-spruce-600 dark:text-spruce-300 max-w-lg leading-relaxed">
-          Pick any role below to jump straight into a pre-seeded workspace with
-          live SLA tracking, queues, and notifications.
+          Select a role below to open the pre-seeded workspace and test ticket
+          routing, SLA tracking, and integration sandboxes.
         </p>
       </div>
 
@@ -106,9 +105,7 @@ export function LandingShowcasePanel() {
               className="group flex flex-col justify-between gap-2.5 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white/90 dark:bg-spruce-900/75 p-3.5 text-left transition-all hover:border-spruce-400 dark:hover:border-spruce-600 hover:shadow-sm disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2 w-full">
-                <span
-                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${persona.accentClass}`}
-                >
+                <span className="inline-flex items-center rounded border border-spruce-200/90 dark:border-spruce-700 bg-spruce-50 dark:bg-spruce-800/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-spruce-700 dark:text-spruce-300">
                   {persona.roleLabel}
                 </span>
                 {isSwitchingThis ? (
@@ -119,7 +116,7 @@ export function LandingShowcasePanel() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-sm font-bold text-spruce-950 dark:text-white">
-                  Launch as {persona.name}
+                  {persona.name}
                 </p>
                 <p className="text-xs text-spruce-600 dark:text-spruce-400 line-clamp-1">
                   {persona.tagline}

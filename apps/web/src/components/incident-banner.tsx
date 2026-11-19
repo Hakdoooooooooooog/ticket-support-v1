@@ -52,7 +52,6 @@ export function GlobalIncidentBanner() {
       }
     },
     staleTime: 30_000,
-    refetchInterval: 60_000,
   });
 
   const activeVisibleBanners = banners.filter(

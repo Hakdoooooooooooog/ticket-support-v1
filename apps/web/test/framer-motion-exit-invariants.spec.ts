@@ -127,13 +127,13 @@ describe('Framer Motion Exit Animation Invariants', () => {
     expect(ticketForm).toContain('exit={{');
   });
 
-  it('verifies auth & feedback components (Toaster, TurnstileWidget, VerifyEmailForm, ForgotPasswordForm, AdminOperationalSettings) use AnimatePresence with exit animations', () => {
+  it('verifies auth & feedback components (Toaster via Sonner, TurnstileWidget, VerifyEmailForm, ForgotPasswordForm, AdminOperationalSettings) render animated exit transitions', () => {
     const toaster = fs.readFileSync(
       path.join(componentsDir, 'ui/toaster.tsx'),
       'utf-8',
     );
-    expect(toaster).toContain('AnimatePresence');
-    expect(toaster).toContain('exit={{');
+    expect(toaster).toContain("from 'sonner'");
+    expect(toaster).toContain('position="bottom-center"');
 
     const turnstileWidget = fs.readFileSync(
       path.join(componentsDir, 'auth/turnstile-widget.tsx'),

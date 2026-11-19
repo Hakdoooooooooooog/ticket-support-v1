@@ -1,3 +1,5 @@
+import { useState, useEffect, type ChangeEvent, type SubmitEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -15,8 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { KnowledgeArticle } from "@lib/knowledge-base";
-import { ChangeEvent, type SubmitEvent, useState, useEffect } from "react";
+import {
+  KnowledgeArticle,
+  createKnowledgeArticle,
+  updateKnowledgeArticle,
+} from "@lib/knowledge-base";
+import { extractApiErrorMessage } from "@lib/helpers";
+import { toast } from "@store/toast.store";
 
 export interface Article {
   id?: string;
@@ -45,6 +52,8 @@ export function DraftGuideModal({
   isAdmin = false,
   onSuccess,
 }: DraftGuideModalProps) {
+  const queryClient = useQueryClient();
+
   // Form State
   const [title, setTitle] = useState("");
   const [department, setDepartment] = useState<"TECHNICAL_SUPPORT" | "GENERAL">(
@@ -58,9 +67,12 @@ export function DraftGuideModal({
   const [steps, setSteps] = useState<string[]>([""]);
   const [keywordsInput, setKeywordsInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Sync state whenever editingArticle opens or changes
   useEffect(() => {
+    setSubmitError(null);
+    setBodyMode("write");
     if (editingArticle) {
       setTitle(editingArticle.title ?? "");
       setDepartment(editingArticle.department ?? "TECHNICAL_SUPPORT");
@@ -95,14 +107,58 @@ export function DraftGuideModal({
   // Submit Handler
   const handleSave = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    const trimmedTitle = title.trim();
+    const trimmedSummary = summary.trim();
+    if (!trimmedTitle || !trimmedSummary) {
+      setSubmitError("Title and deflection summary are required.");
+      return;
+    }
+
+    const parsedTags = tagsInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const parsedKeywords = keywordsInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const parsedSteps = steps.map((s) => s.trim()).filter(Boolean);
+
+    const payload = {
+      title: trimmedTitle,
+      department,
+      category: category.trim() || undefined,
+      tags: parsedTags.length > 0 ? parsedTags : undefined,
+      summary: trimmedSummary,
+      body: body.trim() || undefined,
+      steps: parsedSteps.length > 0 ? parsedSteps : undefined,
+      keywords: parsedKeywords.length > 0 ? parsedKeywords : undefined,
+    };
+
     setIsSubmitting(true);
+    setSubmitError(null);
     try {
-      // Call your API / mutation here (e.g. trpc, react-query, or fetch)
-      // await saveGuideMutation({ title, department, ... })
+      if (editingArticle?.id) {
+        await updateKnowledgeArticle(editingArticle.id, payload);
+        toast.success(`Updated knowledge guide "${trimmedTitle}".`);
+      } else {
+        await createKnowledgeArticle(payload);
+        toast.success(`Created draft guide "${trimmedTitle}".`);
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["kb-admin-articles"] }),
+        queryClient.invalidateQueries({ queryKey: ["kb-stats"] }),
+        queryClient.invalidateQueries({ queryKey: ["kb-articles"] }),
+      ]);
       onSuccess?.();
       onClose();
     } catch (err) {
-      console.error("Failed to save draft:", err);
+      const msg = extractApiErrorMessage(err, "Failed to save knowledge guide.");
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -142,6 +198,14 @@ export function DraftGuideModal({
           className="flex flex-col flex-1 overflow-hidden"
         >
           <ModalBody className="p-4 sm:p-6 space-y-4 overflow-y-auto [overflow-y:overlay]">
+            {submitError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+              >
+                {submitError}
+              </div>
+            )}
             {/* Row 1: Title & Department */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-2 space-y-1.5">
