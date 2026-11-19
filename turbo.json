@@ -4,16 +4,16 @@
   "globalDependencies": [".env"],
   "globalEnv": [
     "NEXT_PUBLIC_API_URL",
-    "NEXT_PUBLIC_ATTACHMENT_KEY",
     "NODE_ENV"
   ],
   "globalPassThroughEnv": [
     "NEXT_PUBLIC_API_URL",
-    "NEXT_PUBLIC_ATTACHMENT_KEY",
     "NODE_ENV",
     "PORT",
     "JWT_SECRET",
     "SETTINGS_ENCRYPTION_KEY",
+    "ATTACHMENT_MASTER_KEY",
+    "ATTACHMENT_ENCRYPTION_KEY",
     "DATABASE_URL",
     "S3_ENDPOINT",
     "REDIS_URL"

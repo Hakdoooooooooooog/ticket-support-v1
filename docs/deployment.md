@@ -90,7 +90,6 @@ Only two `NODE_ENV` values are supported (`development` and `production`). Demo 
 | `REDIS_URL` | `redis://` or `rediss://` URI | BullMQ mail/Discord queue, cache, WebSocket adapter, and rate limiter store |
 | `JWT_SECRET` | Minimum 32 characters | JWT access/refresh signing secret |
 | `SETTINGS_ENCRYPTION_KEY` | Minimum 32 characters | AES-256-GCM encryption key for SMTP/SendGrid/Discord/Turnstile secrets at rest (and HKDF fallback for v2 attachments) |
-| `NEXT_PUBLIC_ATTACHMENT_KEY` | Minimum 32 characters (must match web) | Shared AES-256-GCM transit secret for client attachment payloads |
 | `FRONTEND_URL` | Full `https://` or `http://` origin | CORS allowlist fallback, CSRF origin check, email links |
 | `DEMO_MODE` | Optional (`true` / `false`, default `false`) | Single runtime toggle controlling API sandbox guardrails and frontend showcase UI |
 | `CORS_ORIGIN` | Optional comma-separated origins | Override when multiple frontend origins are needed |
@@ -110,7 +109,6 @@ External integration credentials (**SMTP**, **SendGrid**, **Discord Webhook**, a
 | `NODE_ENV` | `development` or `production` | Build/runtime mode |
 | `NEXT_PUBLIC_API_URL` | `/api-proxy` (Netlify) or full `https://` URL | REST API base URL |
 | `NEXT_PUBLIC_WS_URL` | Full `https://` Render URL (required when using `/api-proxy`) | Direct WSS origin for Socket.IO `/realtime` |
-| `NEXT_PUBLIC_ATTACHMENT_KEY` | Minimum 32 characters (must match API) | Client-side AES-256-GCM attachment encryption |
 
 Never place `JWT_SECRET`, `DATABASE_URL`, `REDIS_URL`, `SETTINGS_ENCRYPTION_KEY`, `ATTACHMENT_MASTER_KEY`, or `S3_SECRET_KEY` on Netlify.
 
@@ -140,7 +138,6 @@ If you leave all five `S3_*` variables unset, the API and UI start normally with
 ### Step 3: Set Secret & Sync Env Vars in `ticketsupport-api`
 Open `ticketsupport-api` > **Environment** in the Render Dashboard and fill in all `sync: false` variables:
 - `FRONTEND_URL`: `https://<your-site>.netlify.app` (no trailing slash)
-- `NEXT_PUBLIC_ATTACHMENT_KEY`: Generate a strong secret (`openssl rand -hex 32`)
 - `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`: From Step 1
 - `DEMO_MODE`: `"false"` for real production, or `"true"` for public portfolio showcase (automatically controls both API guardrails and frontend Demo UI—when `"true"`, external SMTP/SendGrid/Discord/Turnstile credentials are locked and deliveries route to the built-in Email & Discord Webhook sandboxes)
 - `DEMO_MAX_CUSTOM_TICKETS` / `DEMO_SWEEP_TTL_MINUTES`: Optional showcase FIFO cap (default `25`) and stale record sweeper TTL in minutes (default `30`)
@@ -176,9 +173,8 @@ Routing REST traffic through `/api-proxy/*` makes auth cookies first-party (`Sam
 Under **Site configuration** > **Environment variables** (scoped to Builds + Functions):
 - `NEXT_PUBLIC_API_URL`: `/api-proxy`
 - `NEXT_PUBLIC_WS_URL`: `https://<your-render-service>.onrender.com`
-- `NEXT_PUBLIC_ATTACHMENT_KEY`: Exact same 32+ character key configured on Render
 
-No separate frontend demo flag is required—Netlify reads `demoModeEnabled` at runtime from `GET /api-proxy/auth/security-config`. Trigger a deploy cleanly from Netlify.
+No separate frontend demo flag or shared client attachment secret is required—Netlify reads `demoModeEnabled` at runtime from `GET /api-proxy/auth/security-config`, and attachments are sealed/unsealed server-side (`POST /tickets/attachments/upload-sealed` and `GET /tickets/attachments/unseal`). Trigger a deploy cleanly from Netlify.
 
 ### Step 4: Post-Deployment Verification Checklist
 1. Open `https://<your-site>.netlify.app` and check DevTools **Network** & **Console**:

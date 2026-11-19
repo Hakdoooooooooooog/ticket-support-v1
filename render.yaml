@@ -44,9 +44,6 @@ services:
         generateValue: true
       - key: SETTINGS_ENCRYPTION_KEY
         generateValue: true
-      # Must match Netlify's NEXT_PUBLIC_ATTACHMENT_KEY so client AES-256-GCM attachments decrypt cleanly
-      - key: NEXT_PUBLIC_ATTACHMENT_KEY
-        sync: false
       - key: FRONTEND_URL
         sync: false
       - key: S3_ENDPOINT

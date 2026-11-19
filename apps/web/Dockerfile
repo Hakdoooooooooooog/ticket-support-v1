@@ -24,10 +24,8 @@ ENV NODE_ENV=production
 # Public build-time environment variable declarations (no hardcoded credential defaults)
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_WS_URL
-ARG NEXT_PUBLIC_ATTACHMENT_KEY
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
-ENV NEXT_PUBLIC_ATTACHMENT_KEY=$NEXT_PUBLIC_ATTACHMENT_KEY
 
 RUN npm run build --workspace=web
 
