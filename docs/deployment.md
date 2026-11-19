@@ -135,12 +135,12 @@ If you leave all five `S3_*` variables unset, the API and UI start normally with
    - `ticketsupport-api` (Node.js Web Service running migrations, seeding, and `dist/main`)
 4. Click **Apply**.
 
-### Step 3: Set Secret & Sync Env Vars in `ticketsupport-api`
-Open `ticketsupport-api` > **Environment** in the Render Dashboard and fill in all `sync: false` variables:
+### Step 3: Review Blueprint Prompt & Optional Environment Overrides in `ticketsupport-api`
+When applying the Blueprint, Render prompts for **`FRONTEND_URL`** (`sync: false`) and auto-generates `JWT_SECRET`, `SETTINGS_ENCRYPTION_KEY`, and `ATTACHMENT_MASTER_KEY`:
 - `FRONTEND_URL`: `https://<your-site>.netlify.app` (no trailing slash)
-- `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`: From Step 1
+- Optional `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`: Default to `""` (uploads disabled); fill all five in `ticketsupport-api` > **Environment** whenever connecting Cloudflare R2 or S3 (Step 1)
 - `DEMO_MODE`: `"false"` for real production, or `"true"` for public portfolio showcase (automatically controls both API guardrails and frontend Demo UI—when `"true"`, external SMTP/SendGrid/Discord/Turnstile credentials are locked and deliveries route to the built-in Email & Discord Webhook sandboxes)
-- `DEMO_MAX_CUSTOM_TICKETS` / `DEMO_SWEEP_TTL_MINUTES`: Optional showcase FIFO cap (default `25`) and stale record sweeper TTL in minutes (default `30`)
+- `DEMO_MAX_CUSTOM_TICKETS` / `DEMO_SWEEP_TTL_MINUTES`: Showcase FIFO cap (default `25`) and stale record sweeper TTL in minutes (default `30`)
 - `COOKIE_SAME_SITE`: `"lax"` (when using Netlify's `/api-proxy/*` rewrite; set `"none"` only if calling Render directly without `/api-proxy`)
 - `COOKIE_SECURE`: `"true"`
 - Optional outbound email & bot defense (`DEMO_MODE="false"`): Configure SMTP/SendGrid, Discord webhook URL, and production Cloudflare Turnstile keys (`0x4AAAAAAA...`, not Cloudflare's `1x...` test keys) in **Admin > Operational Settings** (encrypted at rest in PostgreSQL via `SETTINGS_ENCRYPTION_KEY`) or via env fallback (`SENDGRID_API_KEY`, `DISCORD_WEBHOOK_URL`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Note that Render free tier blocks outbound SMTP ports 465/587, so use HTTPS Web API integrations like SendGrid when hosting on Render free tier.

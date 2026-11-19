@@ -44,18 +44,21 @@ services:
         generateValue: true
       - key: SETTINGS_ENCRYPTION_KEY
         generateValue: true
+      - key: ATTACHMENT_MASTER_KEY
+        generateValue: true
       - key: FRONTEND_URL
         sync: false
+      # Optional all-or-nothing S3/R2 storage group; leave empty to disable uploads or fill in Render Environment
       - key: S3_ENDPOINT
-        sync: false
+        value: ""
       - key: S3_ACCESS_KEY
-        sync: false
+        value: ""
       - key: S3_SECRET_KEY
-        sync: false
+        value: ""
       - key: S3_BUCKET_NAME
-        sync: false
+        value: ""
       - key: S3_REGION
-        sync: false
+        value: ""
       - key: COOKIE_SAME_SITE
         value: lax
       - key: COOKIE_SECURE
@@ -64,6 +67,8 @@ services:
         value: "true"
       - key: DEMO_MAX_CUSTOM_TICKETS
         value: "25"
+      - key: DEMO_SWEEP_TTL_MINUTES
+        value: "30"
       # Render free services restrict outbound SMTP ports (465/587). Keep SMTP_HOST
       # and SENDGRID_API_KEY blank for safe demo console + EmailDeliveryLog simulation,
       # or configure a SendGrid Web API v3 key over HTTPS port 443.
