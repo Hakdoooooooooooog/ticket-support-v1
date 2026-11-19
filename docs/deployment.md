@@ -135,12 +135,12 @@ If you leave all five `S3_*` variables unset, the API and UI start normally with
    - `ticketsupport-api` (Node.js Web Service running migrations, seeding, and `dist/main`)
 4. Click **Apply**.
 
-### Step 3: Set Secret & Sync Env Vars in `ticketsupport-api`
-Open `ticketsupport-api` > **Environment** in the Render Dashboard and fill in all `sync: false` variables:
+### Step 3: Review Blueprint Prompt & Optional Environment Overrides in `ticketsupport-api`
+When applying the Blueprint, Render prompts for **`FRONTEND_URL`** (`sync: false`) and auto-generates `JWT_SECRET`, `SETTINGS_ENCRYPTION_KEY`, and `ATTACHMENT_MASTER_KEY`:
 - `FRONTEND_URL`: `https://<your-site>.netlify.app` (no trailing slash)
-- `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`: From Step 1
+- Optional `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`: Default to `""` (uploads disabled); fill all five in `ticketsupport-api` > **Environment** whenever connecting Cloudflare R2 or S3 (Step 1)
 - `DEMO_MODE`: `"false"` for real production, or `"true"` for public portfolio showcase (automatically controls both API guardrails and frontend Demo UI—when `"true"`, external SMTP/SendGrid/Discord/Turnstile credentials are locked and deliveries route to the built-in Email & Discord Webhook sandboxes)
-- `DEMO_MAX_CUSTOM_TICKETS` / `DEMO_SWEEP_TTL_MINUTES`: Optional showcase FIFO cap (default `25`) and stale record sweeper TTL in minutes (default `30`)
+- `DEMO_MAX_CUSTOM_TICKETS` / `DEMO_SWEEP_TTL_MINUTES`: Showcase FIFO cap (default `25`) and stale record sweeper TTL in minutes (default `30`)
 - `COOKIE_SAME_SITE`: `"lax"` (when using Netlify's `/api-proxy/*` rewrite; set `"none"` only if calling Render directly without `/api-proxy`)
 - `COOKIE_SECURE`: `"true"`
 - Optional outbound email & bot defense (`DEMO_MODE="false"`): Configure SMTP/SendGrid, Discord webhook URL, and production Cloudflare Turnstile keys (`0x4AAAAAAA...`, not Cloudflare's `1x...` test keys) in **Admin > Operational Settings** (encrypted at rest in PostgreSQL via `SETTINGS_ENCRYPTION_KEY`) or via env fallback (`SENDGRID_API_KEY`, `DISCORD_WEBHOOK_URL`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Note that Render free tier blocks outbound SMTP ports 465/587, so use HTTPS Web API integrations like SendGrid when hosting on Render free tier.
@@ -177,7 +177,10 @@ Under **Site configuration** > **Environment variables** (scoped to Builds + Fun
 No separate frontend demo flag or shared client attachment secret is required—Netlify reads `demoModeEnabled` at runtime from `GET /api-proxy/auth/security-config`, and attachments are sealed/unsealed server-side (`POST /tickets/attachments/upload-sealed` and `GET /tickets/attachments/unseal`). Trigger a deploy cleanly from Netlify.
 
 ### Step 4: Post-Deployment Verification Checklist
-1. Open `https://<your-site>.netlify.app` and check DevTools **Network** & **Console**:
+1. Check live service health probes directly:
+   - **Backend API**: `GET https://<your-render-service>.onrender.com/health/ready` (returns `200 OK` when PostgreSQL/Redis are up; `/health/live` for process liveness)
+   - **Frontend Web**: `GET https://<your-site>.netlify.app/api/health` (returns `200 OK` with `status: "ok"`)
+2. Open `https://<your-site>.netlify.app` and check DevTools **Network** & **Console**:
    - Confirm `X-Frame-Options: DENY` and `Content-Security-Policy` headers are present on document responses.
    - Sign in (or switch demo persona if `DEMO_MODE=true`), then perform a hard reload (`Ctrl+Shift+R`).
    - Confirm `/api-proxy/auth/refresh` returns `200 OK` via the `HttpOnly` cookie and zero 401 errors appear.
@@ -194,7 +197,7 @@ No separate frontend demo flag or shared client attachment secret is required—
 
 Workflow: `.github/workflows/cd.yml`
 
-- **Release Tags**: Pushing a tag matching `v*.*.*` (`git tag v1.0.0 && git push origin v1.0.0`) builds/pushes GHCR Docker images and triggers `RENDER_DEPLOY_HOOK_URL` and `NETLIFY_DEPLOY_HOOK_URL`.
+- **Release Tags**: Pushing a tag matching `v*.*.*` (`git tag v1.0.0 && git push origin v1.0.0`) builds/pushes GHCR Docker images, triggers `RENDER_DEPLOY_HOOK_URL` and `NETLIFY_DEPLOY_HOOK_URL`, and polls optional GitHub repository variables `API_HEALTH_URL` (`.../health/ready`) and `WEB_HEALTH_URL` (`.../api/health`) to confirm deployed service health.
 - **Manual Trigger**: Run via GitHub **Actions** > **CD** (`workflow_dispatch`).
 
 ---

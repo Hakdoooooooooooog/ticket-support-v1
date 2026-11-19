@@ -21,6 +21,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
+import { DemoModeGuard } from '../common/guards/demo-mode.guard.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { ZodSerializerInterceptor } from '../common/interceptors/zod-serializer.interceptor.js';
@@ -126,6 +127,7 @@ export class SettingsController {
 
   @Get('operational/discord-sandbox')
   @Roles('ADMIN')
+  @UseGuards(DemoModeGuard)
   @ApiOperation({ summary: 'Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only)' })
   @ApiResponse({
     status: 200,
@@ -133,6 +135,7 @@ export class SettingsController {
     type: DiscordSandboxResponseDto,
   })
   @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({ status: 404, description: 'Not found when DEMO_MODE=false (production)' })
   getDiscordSandboxFeed() {
     return this.settingsService.getDiscordSandboxFeed();
   }
@@ -250,6 +253,7 @@ export class SettingsController {
 
   @Post('operational/simulate')
   @Roles('ADMIN', 'AGENT')
+  @UseGuards(DemoModeGuard)
   @Throttle({ default: { limit: 15, ttl: 60000 } })
   @UsePipes(new ZodValidationPipe(simulateDemoEventSchema))
   @Serialize(simulateDemoEventResponseSchema)
@@ -261,7 +265,8 @@ export class SettingsController {
     description: 'Demo event simulated',
     type: SimulateDemoEventResponseDto,
   })
-  @ApiResponse({ status: 403, description: 'Forbidden when DEMO_MODE=false' })
+  @ApiResponse({ status: 403, description: 'Forbidden when DEMO_MODE=false (non-production)' })
+  @ApiResponse({ status: 404, description: 'Not found when DEMO_MODE=false (production)' })
   simulateDemoEvent(
     @Body() dto: SimulateDemoEventDto,
     @Req() req: AuthenticatedRequest,

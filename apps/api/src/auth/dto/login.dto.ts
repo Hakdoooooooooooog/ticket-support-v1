@@ -18,7 +18,9 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export class LoginDto extends createZodDto(loginSchema) {}
 
 export const demoLoginSchema = z.object({
-  email: emailSchema.describe('Authorized demo persona email address'),
+  email: emailSchema
+    .describe('Authorized demo persona email address')
+    .meta({ example: 'admin@ticketsupport.local' }),
 });
 
 export type DemoLoginInput = z.infer<typeof demoLoginSchema>;
