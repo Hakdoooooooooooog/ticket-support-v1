@@ -58,3 +58,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# Antigravity local backups
+.agents/backup_*/
