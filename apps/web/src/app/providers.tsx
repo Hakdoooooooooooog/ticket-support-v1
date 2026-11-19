@@ -6,7 +6,7 @@ import { LazyMotion, domAnimation } from "framer-motion";
 import { useEffect, type ReactNode } from "react";
 import { getQueryClient } from "@lib/query-client";
 import { useConnectivityStore } from "@lib/http-transport";
-import { isDemoModeUiVisible } from "@lib/demo-showcase";
+import { useSandboxMode } from "@lib/demo-showcase";
 import { Toaster } from "@/components/ui/toaster";
 
 const DemoShowcaseDock = dynamic(
@@ -16,6 +16,11 @@ const DemoShowcaseDock = dynamic(
     ),
   { ssr: false },
 );
+
+function SandboxDockGate() {
+  const { isSandboxEnabled } = useSandboxMode();
+  return isSandboxEnabled ? <DemoShowcaseDock /> : null;
+}
 
 const ReactQueryDevtools =
   process.env.NODE_ENV === "development"
@@ -30,7 +35,6 @@ const ReactQueryDevtools =
 
 export function Providers({ children }: { children: ReactNode }) {
   const queryClient = getQueryClient();
-  const showDemoDock = isDemoModeUiVisible();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -50,7 +54,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={domAnimation}>
         {children}
-        {showDemoDock && <DemoShowcaseDock />}
+        <SandboxDockGate />
         <Toaster />
       </LazyMotion>
       <ReactQueryDevtools initialIsOpen={false} />

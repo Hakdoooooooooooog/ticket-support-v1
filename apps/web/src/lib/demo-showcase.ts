@@ -29,10 +29,6 @@ import { toast } from "@store/toast.store";
 export { DEMO_ACTION_COOLDOWN_MS, DEMO_PERSONAS, DEMO_POST_RESPONSE_SETTLE_MS };
 export type { DemoPersonaMeta, SandboxChecklistItem };
 
-export function isDemoModeUiVisible(): boolean {
-  return process.env.NEXT_PUBLIC_HIDE_DEMO_MODE !== "true";
-}
-
 /**
  * Shared TanStack Query hook for GET /auth/security-config so landing forms and
  * workspace shells deduplicate security & sandbox mode configuration fetches.
@@ -48,28 +44,27 @@ export function useSecurityConfig(enabled = true) {
 }
 
 /**
- * Resolves whether interactive sandbox mode is active by syncing with the backend
- * security config while respecting the static NEXT_PUBLIC_HIDE_DEMO_MODE build toggle.
+ * Resolves whether interactive sandbox mode is active from the backend
+ * security config (`DEMO_MODE`), failing closed (`false`) until confirmed.
  */
 export function useSandboxMode(): {
   isSandboxEnabled: boolean;
   isLoading: boolean;
 } {
-  const staticVisible = isDemoModeUiVisible();
   const { data, isLoading, isError } = useSecurityConfig(true);
   const backendEnabled = (data as { demoModeEnabled?: boolean } | undefined)
     ?.demoModeEnabled;
 
   if (typeof backendEnabled === "boolean") {
     return {
-      isSandboxEnabled: staticVisible && backendEnabled,
+      isSandboxEnabled: backendEnabled,
       isLoading: false,
     };
   }
 
   return {
-    isSandboxEnabled: isError ? false : staticVisible,
-    isLoading,
+    isSandboxEnabled: false,
+    isLoading: !isError && isLoading,
   };
 }
 
@@ -145,7 +140,7 @@ export function resetDemoActionLockForTests(): void {
  * so sleeping cloud instances wake up without firing duplicate requests.
  */
 export function useApiColdStartWarmup(enabled = true) {
-  useSecurityConfig(enabled && isDemoModeUiVisible());
+  useSecurityConfig(enabled);
 }
 
 /**

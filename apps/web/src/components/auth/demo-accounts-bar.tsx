@@ -4,7 +4,6 @@ import { Loader2, Sparkles, Terminal } from "lucide-react";
 import { Button } from "@ui/button";
 import {
   DEMO_PERSONAS,
-  isDemoModeUiVisible,
   useSwitchDemoPersona,
 } from "@lib/demo-showcase";
 
@@ -18,6 +17,7 @@ export interface DevSeedAccountOption {
 interface DemoAccountsBarProps {
   onSelectAccount?: (email: string, pass: string) => void;
   devAccounts?: ReadonlyArray<DevSeedAccountOption>;
+  isDemoMode?: boolean;
   disabled?: boolean;
 }
 
@@ -28,10 +28,11 @@ interface DemoAccountsBarProps {
 export function DemoAccountsBar({
   onSelectAccount,
   devAccounts,
+  isDemoMode = false,
   disabled,
 }: DemoAccountsBarProps) {
   const hasDevAccounts = Boolean(devAccounts && devAccounts.length > 0);
-  if (!isDemoModeUiVisible() && !hasDevAccounts) {
+  if (!isDemoMode && !hasDevAccounts) {
     return null;
   }
 

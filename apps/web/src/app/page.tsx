@@ -388,6 +388,7 @@ function AuthContainer() {
                   >
                     {!showDemoUi && (
                       <DemoAccountsBar
+                        isDemoMode={showDemoUi}
                         onSelectAccount={handleSelectDevAccount}
                         devAccounts={
                           (
