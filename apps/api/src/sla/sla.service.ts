@@ -26,27 +26,17 @@ import {
   AddHolidayDto,
 } from './dto/sla.dto.js';
 import { Department, TicketPriority, TicketStatus } from '@prisma/client';
+import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
+import { formatNetworkError } from '../common/utils/error.util.js';
+import {
+  DEFAULT_BUSINESS_CALENDAR,
+  DEFAULT_SLA_POLICIES,
+  OFFICIAL_2026_PH_HOLIDAYS,
+  SLA_DEFAULT_WARN_PERCENT,
+  SLA_SWEEP_BATCH_SIZE,
+} from '../constants/sla.constants.js';
 
-export const OFFICIAL_2026_PH_HOLIDAYS = [
-  { date: '2026-01-01', name: "New Year's Day" },
-  { date: '2026-02-17', name: 'Chinese New Year' },
-  { date: '2026-04-02', name: 'Maundy Thursday' },
-  { date: '2026-04-03', name: 'Good Friday' },
-  { date: '2026-04-04', name: 'Black Saturday' },
-  { date: '2026-04-09', name: 'Araw ng Kagitingan' },
-  { date: '2026-05-01', name: 'Labor Day' },
-  { date: '2026-06-12', name: 'Independence Day' },
-  { date: '2026-08-21', name: 'Ninoy Aquino Day' },
-  { date: '2026-08-31', name: 'National Heroes Day' },
-  { date: '2026-11-01', name: "All Saints' Day" },
-  { date: '2026-11-02', name: "All Saints' Day Eve" },
-  { date: '2026-11-30', name: 'Bonifacio Day' },
-  { date: '2026-12-08', name: 'Feast of the Immaculate Conception' },
-  { date: '2026-12-24', name: 'Christmas Eve' },
-  { date: '2026-12-25', name: 'Christmas Day' },
-  { date: '2026-12-30', name: 'Rizal Day' },
-  { date: '2026-12-31', name: 'Last Day of the Year' },
-];
+export { OFFICIAL_2026_PH_HOLIDAYS };
 
 @Injectable()
 export class SlaService implements OnModuleInit {
@@ -60,99 +50,66 @@ export class SlaService implements OnModuleInit {
     @Optional() private readonly realtimeService?: RealtimeService,
     @Optional() private readonly settingsService?: SettingsService,
     @Optional() private readonly discordService?: DiscordIntegrationService,
+    @Optional() private readonly startupTaskRegistry?: StartupTaskRegistry,
   ) {}
 
   async onModuleInit() {
+    if (this.startupTaskRegistry) {
+      this.startupTaskRegistry.register('sla-defaults', () => this.ensureSlaDefaults());
+      return;
+    }
     await this.seedDefaultsIfMissing();
+  }
+
+  private async ensureSlaDefaults(): Promise<void> {
+    if (typeof this.prisma?.businessCalendar?.findFirst !== 'function') return;
+
+    let phCalendar = await this.prisma.businessCalendar.findFirst({
+      where: { name: DEFAULT_BUSINESS_CALENDAR.NAME },
+    });
+
+    if (!phCalendar) {
+      phCalendar = await this.prisma.businessCalendar.create({
+        data: {
+          name: DEFAULT_BUSINESS_CALENDAR.NAME,
+          timezone: DEFAULT_BUSINESS_CALENDAR.TIMEZONE,
+          isDefault: true,
+          workingWindows: {
+            create: DEFAULT_BUSINESS_CALENDAR.WEEKDAYS.flatMap((weekday) => [
+              { weekday, ...DEFAULT_BUSINESS_CALENDAR.MORNING_WINDOW },
+              { weekday, ...DEFAULT_BUSINESS_CALENDAR.AFTERNOON_WINDOW },
+            ]),
+          },
+          holidays: {
+            create: OFFICIAL_2026_PH_HOLIDAYS.map((h) => ({
+              date: h.date,
+              name: h.name,
+            })),
+          },
+        },
+      });
+      this.logger.log('Seeded default Philippines Standard business calendar with 2026 holidays');
+    }
+
+    const existingPoliciesCount = await this.prisma.slaPolicy.count();
+    if (existingPoliciesCount === 0) {
+      await this.prisma.slaPolicy.createMany({
+        data: DEFAULT_SLA_POLICIES.map((policy) => ({
+          ...policy,
+          calendarId: policy.is24x7 ? null : phCalendar.id,
+        })),
+      });
+      this.logger.log('Seeded default SLA policies for URGENT, HIGH, MEDIUM, LOW priorities');
+    }
   }
 
   async seedDefaultsIfMissing() {
     if (typeof this.prisma?.businessCalendar?.findFirst !== 'function') return;
 
     try {
-      // 1. Ensure Philippines Standard Calendar exists
-      let phCalendar = await this.prisma.businessCalendar.findFirst({
-        where: { name: 'Philippines Standard' },
-      });
-
-      if (!phCalendar) {
-        phCalendar = await this.prisma.businessCalendar.create({
-          data: {
-            name: 'Philippines Standard',
-            timezone: 'Asia/Manila',
-            isDefault: true,
-            workingWindows: {
-              create: [1, 2, 3, 4, 5].flatMap((weekday) => [
-                { weekday, startMinute: 480, endMinute: 720 },
-                { weekday, startMinute: 780, endMinute: 1020 },
-              ]),
-            },
-            holidays: {
-              create: OFFICIAL_2026_PH_HOLIDAYS.map((h) => ({
-                date: h.date,
-                name: h.name,
-              })),
-            },
-          },
-        });
-        this.logger.log('Seeded default Philippines Standard business calendar with 2026 holidays');
-      }
-
-      // 2. Ensure Default SLA Policies exist
-      const existingPoliciesCount = await this.prisma.slaPolicy.count();
-      if (existingPoliciesCount === 0) {
-        await this.prisma.slaPolicy.createMany({
-          data: [
-            {
-              name: 'Urgent Priority (24/7)',
-              priority: TicketPriority.URGENT,
-              department: null,
-              firstResponseMinutes: 30,
-              resolutionMinutes: 240, // 4 hours
-              warnAtPercent: 75,
-              is24x7: true,
-              enabled: true,
-              calendarId: null,
-            },
-            {
-              name: 'High Priority (Business Hours)',
-              priority: TicketPriority.HIGH,
-              department: null,
-              firstResponseMinutes: 120, // 2 hours
-              resolutionMinutes: 480, // 8 business hours
-              warnAtPercent: 75,
-              is24x7: false,
-              enabled: true,
-              calendarId: phCalendar.id,
-            },
-            {
-              name: 'Medium Priority (Business Hours)',
-              priority: TicketPriority.MEDIUM,
-              department: null,
-              firstResponseMinutes: 480, // 8 business hours
-              resolutionMinutes: 1440, // 24 business hours (3 days)
-              warnAtPercent: 75,
-              is24x7: false,
-              enabled: true,
-              calendarId: phCalendar.id,
-            },
-            {
-              name: 'Low Priority (Business Hours)',
-              priority: TicketPriority.LOW,
-              department: null,
-              firstResponseMinutes: 1440, // 24 business hours
-              resolutionMinutes: 4320, // 72 business hours
-              warnAtPercent: 75,
-              is24x7: false,
-              enabled: true,
-              calendarId: phCalendar.id,
-            },
-          ],
-        });
-        this.logger.log('Seeded default SLA policies for URGENT, HIGH, MEDIUM, LOW priorities');
-      }
+      await this.ensureSlaDefaults();
     } catch (err) {
-      this.logger.warn(`Failed to seed SLA defaults: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Failed to seed SLA defaults: ${formatNetworkError(err)}`);
     }
   }
 
@@ -411,7 +368,7 @@ export class SlaService implements OnModuleInit {
         include: {
           assignee: true,
         },
-        take: 200,
+        take: SLA_SWEEP_BATCH_SIZE,
       });
 
       if (activeTickets.length === 0) return;
@@ -419,9 +376,10 @@ export class SlaService implements OnModuleInit {
       const now = new Date();
 
       for (const ticket of activeTickets) {
-        // Fetch policy warn threshold
-        const policy = await this.findPolicyForTicket(ticket.priority, ticket.department);
-        const warnPercent = (policy?.warnAtPercent || 75) / 100;
+        try {
+          // Fetch policy warn threshold
+          const policy = await this.findPolicyForTicket(ticket.priority, ticket.department);
+          const warnPercent = (policy?.warnAtPercent || SLA_DEFAULT_WARN_PERCENT) / 100;
 
         // 1. First Response SLA
         if (ticket.firstResponseDueAt && !ticket.firstRespondedAt) {
@@ -565,9 +523,14 @@ export class SlaService implements OnModuleInit {
             }
           }
         }
+        } catch (ticketErr) {
+          this.logger.warn(
+            `SLA evaluation skipped for ticket ${ticket.id}: ${formatNetworkError(ticketErr)}`,
+          );
+        }
       }
     } catch (err) {
-      this.logger.error(`Error during SLA sweep: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Error during SLA sweep: ${formatNetworkError(err)}`);
     } finally {
       this.isSweeping = false;
     }

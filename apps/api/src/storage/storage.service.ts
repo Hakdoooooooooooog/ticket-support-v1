@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  OnModuleDestroy,
   OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -17,9 +18,11 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { resolveCorsOrigins } from '../common/utils/env.util.js';
+import { formatNetworkError } from '../common/utils/error.util.js';
+import { STORAGE_DEFAULTS } from '../constants/system.constants.js';
 
 @Injectable()
-export class StorageService implements OnModuleInit {
+export class StorageService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(StorageService.name);
   private s3Client: S3Client | null = null;
   private bucketName: string;
@@ -37,6 +40,14 @@ export class StorageService implements OnModuleInit {
 
   async onModuleInit() {
     await this.initS3Client();
+  }
+
+  onModuleDestroy() {
+    if (this.s3Client) {
+      this.s3Client.destroy();
+      this.s3Client = null;
+    }
+    this.isConfigured = false;
   }
 
   private async initS3Client(): Promise<void> {
@@ -91,11 +102,25 @@ export class StorageService implements OnModuleInit {
     return Boolean(endpoint && region && accessKeyId && secretAccessKey && bucketName);
   }
 
+  private async ensureClientReady(): Promise<S3Client> {
+    if (!this.isEnabled()) {
+      throw new ServiceUnavailableException('Attachment uploads are currently disabled.');
+    }
+    if (!this.isConfigured || !this.s3Client) {
+      await this.initS3Client();
+    }
+    if (!this.isConfigured || !this.s3Client) {
+      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
+    }
+    return this.s3Client;
+  }
+
   private async doInitS3Client(): Promise<void> {
     const { endpoint, region, accessKeyId, secretAccessKey, bucketName } =
       this.getResolvedConfig();
 
     if (!endpoint || !region || !accessKeyId || !secretAccessKey || !bucketName) {
+      this.s3Client?.destroy();
       this.s3Client = null;
       this.isConfigured = false;
       this.logger.warn(
@@ -108,24 +133,31 @@ export class StorageService implements OnModuleInit {
     const forcePathStyle =
       (this.config.get<string>('S3_FORCE_PATH_STYLE') || process.env.S3_FORCE_PATH_STYLE) !== 'false';
 
-    try {
-      this.s3Client = new S3Client({
-        region,
-        endpoint: endpoint || undefined,
-        forcePathStyle,
-        credentials: {
-          accessKeyId,
-          secretAccessKey,
-        },
-      });
+    const candidateClient = new S3Client({
+      region,
+      endpoint: endpoint || undefined,
+      forcePathStyle,
+      maxAttempts: 2,
+      credentials: {
+        accessKeyId,
+        secretAccessKey,
+      },
+    });
 
-      // Ensure bucket exists and has CORS for direct web browser uploads
+    try {
+      this.s3Client = candidateClient;
       await this.ensureBucket();
       await this.configureCors();
       this.isConfigured = true;
-      this.logger.log(`S3 Storage configured successfully: bucket="${this.bucketName}" region="${region}" endpoint="${endpoint}"`);
-    } catch (err: any) {
-      this.logger.warn(`Failed to connect to S3 storage on initialization (${err.message}). Will retry on demand.`);
+      this.logger.log(
+        `S3 Storage configured successfully: bucket="${this.bucketName}" region="${region}" endpoint="${endpoint}"`,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `S3 storage unavailable during initialization (${formatNetworkError(err)}). Will retry on demand.`,
+      );
+      candidateClient.destroy();
+      this.s3Client = null;
       this.isConfigured = false;
     }
   }
@@ -133,12 +165,17 @@ export class StorageService implements OnModuleInit {
   private async ensureBucket(): Promise<void> {
     if (!this.s3Client) return;
     try {
-      await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucketName }));
+      await this.s3Client.send(
+        new HeadBucketCommand({ Bucket: this.bucketName }),
+        { abortSignal: AbortSignal.timeout(STORAGE_DEFAULTS.REQUEST_TIMEOUT_MS) },
+      );
     } catch (err: any) {
-      // 404 or NotFound -> bucket does not exist, create it
-      if (err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404) {
+      if (err?.name === 'NotFound' || err?.$metadata?.httpStatusCode === 404) {
         this.logger.log(`Bucket "${this.bucketName}" not found. Creating it...`);
-        await this.s3Client.send(new CreateBucketCommand({ Bucket: this.bucketName }));
+        await this.s3Client.send(
+          new CreateBucketCommand({ Bucket: this.bucketName }),
+          { abortSignal: AbortSignal.timeout(STORAGE_DEFAULTS.REQUEST_TIMEOUT_MS) },
+        );
         this.logger.log(`Bucket "${this.bucketName}" created.`);
       } else {
         throw err;
@@ -160,15 +197,18 @@ export class StorageService implements OnModuleInit {
                 AllowedMethods: ['GET', 'PUT', 'HEAD'],
                 AllowedOrigins: allowedOrigins,
                 ExposeHeaders: ['ETag'],
-                MaxAgeSeconds: 3600,
+                MaxAgeSeconds: STORAGE_DEFAULTS.CORS_MAX_AGE_SECONDS,
               },
             ],
           },
         }),
+        { abortSignal: AbortSignal.timeout(STORAGE_DEFAULTS.REQUEST_TIMEOUT_MS) },
       );
       this.logger.log(`CORS configured for bucket "${this.bucketName}".`);
-    } catch (err: any) {
-      this.logger.warn(`Could not set CORS on bucket "${this.bucketName}": ${err.message}`);
+    } catch (err) {
+      this.logger.warn(
+        `Could not set CORS on bucket "${this.bucketName}": ${formatNetworkError(err)}`,
+      );
     }
   }
 
@@ -183,20 +223,10 @@ export class StorageService implements OnModuleInit {
   async generatePresignedUploadUrl(
     fileName: string,
     mimeType = 'application/octet-stream',
-    prefix = 'attachments',
-    expiresIn = 900,
+    prefix = STORAGE_DEFAULTS.KEY_PREFIX,
+    expiresIn = STORAGE_DEFAULTS.PRESIGN_EXPIRES_SECONDS,
   ): Promise<{ uploadUrl: string; storageKey: string; bucket: string; expiresIn: number }> {
-    if (!this.isEnabled()) {
-      throw new ServiceUnavailableException(
-        'Attachment uploads are currently disabled.',
-      );
-    }
-    if (!this.s3Client) {
-      await this.initS3Client();
-    }
-    if (!this.s3Client) {
-      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
-    }
+    const client = await this.ensureClientReady();
 
     const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageKey = `${prefix}/${Date.now()}-${randomUUID()}-${sanitizedName}`;
@@ -207,7 +237,7 @@ export class StorageService implements OnModuleInit {
       ContentType: mimeType,
     });
 
-    const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn });
+    const uploadUrl = await getSignedUrl(client, command, { expiresIn });
 
     return {
       uploadUrl,
@@ -219,26 +249,16 @@ export class StorageService implements OnModuleInit {
 
   async generatePresignedDownloadUrl(
     storageKey: string,
-    expiresIn = 900,
+    expiresIn = STORAGE_DEFAULTS.PRESIGN_EXPIRES_SECONDS,
   ): Promise<{ downloadUrl: string; expiresIn: number }> {
-    if (!this.isEnabled()) {
-      throw new ServiceUnavailableException(
-        'Attachment uploads are currently disabled.',
-      );
-    }
-    if (!this.s3Client) {
-      await this.initS3Client();
-    }
-    if (!this.s3Client) {
-      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
-    }
+    const client = await this.ensureClientReady();
 
     const command = new GetObjectCommand({
       Bucket: this.bucketName,
       Key: storageKey,
     });
 
-    const downloadUrl = await getSignedUrl(this.s3Client, command, { expiresIn });
+    const downloadUrl = await getSignedUrl(client, command, { expiresIn });
 
     return {
       downloadUrl,
@@ -251,25 +271,16 @@ export class StorageService implements OnModuleInit {
     buffer: Buffer,
     mimeType = 'application/octet-stream',
   ): Promise<{ storageKey: string; bucket: string }> {
-    if (!this.isEnabled()) {
-      throw new ServiceUnavailableException(
-        'Attachment uploads are currently disabled.',
-      );
-    }
-    if (!this.s3Client) {
-      await this.initS3Client();
-    }
-    if (!this.s3Client) {
-      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
-    }
+    const client = await this.ensureClientReady();
 
-    await this.s3Client.send(
+    await client.send(
       new PutObjectCommand({
         Bucket: this.bucketName,
         Key: storageKey,
         Body: buffer,
         ContentType: mimeType,
       }),
+      { abortSignal: AbortSignal.timeout(STORAGE_DEFAULTS.REQUEST_TIMEOUT_MS) },
     );
 
     return {
@@ -281,23 +292,14 @@ export class StorageService implements OnModuleInit {
   async getObjectStream(
     storageKey: string,
   ): Promise<{ stream: Readable; contentType: string; contentLength?: number }> {
-    if (!this.isEnabled()) {
-      throw new ServiceUnavailableException(
-        'Attachment uploads are currently disabled.',
-      );
-    }
-    if (!this.s3Client) {
-      await this.initS3Client();
-    }
-    if (!this.s3Client) {
-      throw new ServiceUnavailableException('Attachment storage is currently unavailable.');
-    }
+    const client = await this.ensureClientReady();
 
-    const response = await this.s3Client.send(
+    const response = await client.send(
       new GetObjectCommand({
         Bucket: this.bucketName,
         Key: storageKey,
       }),
+      { abortSignal: AbortSignal.timeout(STORAGE_DEFAULTS.REQUEST_TIMEOUT_MS) },
     );
 
     return {

@@ -1,5 +1,11 @@
+import { Logger, OnModuleDestroy } from '@nestjs/common';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { Redis } from 'ioredis';
+import {
+  THROTTLE_KEY_PREFIXES,
+  THROTTLE_MEMORY_PRUNE_THRESHOLD,
+} from '../../constants/cache.constants.js';
+import { createThrottledErrorNotifier, formatNetworkError } from '../utils/error.util.js';
 
 export interface ThrottlerStorageRecord {
   totalHits: number;
@@ -8,7 +14,12 @@ export interface ThrottlerStorageRecord {
   timeToBlockExpire: number;
 }
 
-export class RedisThrottlerStorage implements ThrottlerStorage {
+export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy {
+  private readonly logger = new Logger(RedisThrottlerStorage.name);
+  private readonly logThrottled = createThrottledErrorNotifier(
+    (msg) => this.logger.warn(msg),
+    30_000,
+  );
   private redis: Redis | null = null;
   private isConnected = false;
   private memoryFallback = new Map<
@@ -23,12 +34,24 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
           lazyConnect: true,
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
+          connectTimeout: 2_500,
+          retryStrategy: (times: number) => Math.min(times * 1_000, 15_000),
         });
-        this.redis.on('connect', () => {
+        this.redis.on('ready', () => {
           this.isConnected = true;
         });
-        this.redis.on('error', () => {
+        this.redis.on('close', () => {
           this.isConnected = false;
+        });
+        this.redis.on('end', () => {
+          this.isConnected = false;
+        });
+        this.redis.on('error', (err) => {
+          this.isConnected = false;
+          this.logThrottled(
+            'throttler-redis',
+            `Rate-limiter Redis unavailable (${formatNetworkError(err)}); using in-memory fallback.`,
+          );
         });
         this.redis.connect().catch(() => {
           this.isConnected = false;
@@ -42,6 +65,29 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     }
   }
 
+  async onModuleDestroy(): Promise<void> {
+    const client = this.redis;
+    this.redis = null;
+    this.isConnected = false;
+    if (!client || typeof client.quit !== 'function') return;
+
+    try {
+      if (client.status === 'ready') {
+        await client.quit();
+        return;
+      }
+    } catch {
+      // Fall through to hard disconnect
+    }
+    try {
+      if (typeof client.disconnect === 'function') {
+        client.disconnect(false);
+      }
+    } catch {
+      // Ignore already closed
+    }
+  }
+
   async increment(
     key: string,
     ttl: number,
@@ -51,8 +97,8 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
   ): Promise<ThrottlerStorageRecord> {
     if (this.redis && this.isConnected) {
       try {
-        const redisKey = `throttle:${throttlerName}:${key}`;
-        const blockKey = `throttle:block:${throttlerName}:${key}`;
+        const redisKey = `${THROTTLE_KEY_PREFIXES.COUNTER}${throttlerName}:${key}`;
+        const blockKey = `${THROTTLE_KEY_PREFIXES.BLOCK}${throttlerName}:${key}`;
 
         const blockTtl = await this.redis.pttl(blockKey);
         if (blockTtl > 0) {
@@ -117,9 +163,10 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     const now = Date.now();
 
     // Prevent unbounded memory fallback growth by periodically pruning expired entries
-    if (this.memoryFallback.size > 1000) {
+    if (this.memoryFallback.size > THROTTLE_MEMORY_PRUNE_THRESHOLD) {
       for (const [mKey, mVal] of this.memoryFallback.entries()) {
-        const isEntryExpired = mVal.expiresAt <= now && (!mVal.blockExpiresAt || mVal.blockExpiresAt <= now);
+        const isEntryExpired =
+          mVal.expiresAt <= now && (!mVal.blockExpiresAt || mVal.blockExpiresAt <= now);
         if (isEntryExpired) {
           this.memoryFallback.delete(mKey);
         }

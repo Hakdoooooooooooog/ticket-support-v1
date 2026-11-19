@@ -3,6 +3,8 @@ import { ThrottlerGuard, ThrottlerOptions, ThrottlerStorage } from '@nestjs/thro
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { verifyJwtToken } from '../../auth/strategies/jwt.strategy.js';
+import { THROTTLE_DEFAULTS, THROTTLE_HEADERS, THROTTLE_NAMES } from '../../constants/cache.constants.js';
+import { isDemoModeEnabled } from '../utils/demo.util.js';
 
 export interface ThrottlerRequestUser {
   id: string;
@@ -32,16 +34,13 @@ export class AppThrottlerGuard extends ThrottlerGuard {
       [context.getHandler(), context.getClass()],
     );
 
-    // 1. If this is an auth_* throttler, only run if the route explicitly declared it
     if (throttler.name && throttler.name.startsWith('auth_')) {
       if (!routeThrottles || !routeThrottles[throttler.name]) {
         return true;
       }
     }
 
-    // 2. If this is the 'default' throttler, skip it on routes that declare specialized auth_* throttlers
-    // so general site IP traffic does not exhaust login/register quotas and vice-versa.
-    if (throttler.name === 'default' && routeThrottles) {
+    if (throttler.name === THROTTLE_NAMES.DEFAULT && routeThrottles) {
       const hasActionThrottler = Object.keys(routeThrottles).some((key) => key.startsWith('auth_'));
       if (hasActionThrottler) {
         return true;
@@ -55,23 +54,23 @@ export class AppThrottlerGuard extends ThrottlerGuard {
    * Resolves the verified user from the Bearer token or existing request object.
    * Caches on req._throttlerJwtUser to verify the token at most once per request.
    */
-  protected resolveAuthenticatedUser(req: Request & { _throttlerJwtUser?: ThrottlerRequestUser | null }): ThrottlerRequestUser | null {
+  protected resolveAuthenticatedUser(
+    req: Request & { _throttlerJwtUser?: ThrottlerRequestUser | null },
+  ): ThrottlerRequestUser | null {
     if (req._throttlerJwtUser !== undefined) {
       return req._throttlerJwtUser;
     }
 
-    // 1. Check if passport / guard already populated req.user
-    const user = (req as any).user;
+    const user = (req as { user?: { id?: string; sub?: string; email?: string; role?: 'ADMIN' | 'AGENT' | 'CUSTOMER' } }).user;
     if (user && (user.id || user.sub)) {
       req._throttlerJwtUser = {
-        id: user.id || user.sub,
+        id: (user.id || user.sub)!,
         email: user.email || '',
         role: user.role || 'CUSTOMER',
       };
       return req._throttlerJwtUser;
     }
 
-    // 2. Decode & verify Authorization: Bearer <token>
     const rawHeader = req.headers?.authorization;
     let token: string | undefined;
 
@@ -104,10 +103,8 @@ export class AppThrottlerGuard extends ThrottlerGuard {
 
   /**
    * Generates a collision-resistant tracker key.
-   * For auth_* throttlers: ip:<handlerName>:<clientIp>
-   * For default throttler:
-   *   - Authenticated: user:<userId>
-   *   - Unauthenticated: ip:<clientIp>
+   * In demo mode, authenticated requests include client IP so concurrent visitors
+   * sharing one persona cannot exhaust each other's rate-limit buckets.
    */
   resolveTrackerKey(
     context: ExecutionContext,
@@ -121,51 +118,50 @@ export class AppThrottlerGuard extends ThrottlerGuard {
       return `ip:${handlerName}:${clientIp}`;
     }
 
-    const authUser = this.resolveAuthenticatedUser(req as any);
+    const authUser = this.resolveAuthenticatedUser(req as Request & { _throttlerJwtUser?: ThrottlerRequestUser | null });
     if (authUser && authUser.id) {
-      return `user:${authUser.id}`;
+      return isDemoModeEnabled() ? `user:${authUser.id}:${clientIp}` : `user:${authUser.id}`;
     }
 
     return `ip:${clientIp}`;
   }
 
   /**
-   * Computes the effective request limit.
-   * Authenticated users receive a generous limit (default 600 req/60s).
-   * Unauthenticated traffic is bounded by the default 120 req/60s limit.
+   * Computes the effective request limit, honoring route-level @Throttle limits
+   * and optional environment overrides.
    */
   resolveEffectiveLimit(
-    context: ExecutionContext,
+    _context: ExecutionContext,
     throttler: { name?: string; limit?: number },
     req: Request,
   ): number {
-    if (throttler.name === 'default') {
-      const authUser = this.resolveAuthenticatedUser(req as any);
+    if (throttler.name === THROTTLE_NAMES.DEFAULT) {
+      const authUser = this.resolveAuthenticatedUser(req as Request & { _throttlerJwtUser?: ThrottlerRequestUser | null });
       if (authUser) {
         const configuredAuthLimit = Number(process.env.THROTTLE_AUTH_USER_LIMIT);
-        return !isNaN(configuredAuthLimit) && configuredAuthLimit > 0
+        return !Number.isNaN(configuredAuthLimit) && configuredAuthLimit > 0
           ? configuredAuthLimit
-          : 600;
+          : THROTTLE_DEFAULTS.DEFAULT_AUTHENTICATED_LIMIT;
       }
 
       const configuredAnonLimit = Number(process.env.THROTTLE_DEFAULT_LIMIT);
-      return !isNaN(configuredAnonLimit) && configuredAnonLimit > 0
+      return !Number.isNaN(configuredAnonLimit) && configuredAnonLimit > 0
         ? configuredAnonLimit
-        : (throttler.limit || 120);
+        : (throttler.limit || THROTTLE_DEFAULTS.DEFAULT_ANONYMOUS_LIMIT);
     }
 
-    if (throttler.name === 'auth_login') {
+    if (throttler.name === THROTTLE_NAMES.AUTH_LOGIN) {
       const configuredLoginLimit = Number(process.env.THROTTLE_AUTH_LOGIN_LIMIT);
-      return !isNaN(configuredLoginLimit) && configuredLoginLimit > 0
+      return !Number.isNaN(configuredLoginLimit) && configuredLoginLimit > 0
         ? configuredLoginLimit
-        : Math.max(throttler.limit || 60, 60);
+        : (throttler.limit || THROTTLE_DEFAULTS.AUTH_LOGIN_LIMIT);
     }
 
-    if (throttler.name === 'auth_register') {
+    if (throttler.name === THROTTLE_NAMES.AUTH_REGISTER) {
       const configuredRegisterLimit = Number(process.env.THROTTLE_AUTH_REGISTER_LIMIT);
-      return !isNaN(configuredRegisterLimit) && configuredRegisterLimit > 0
+      return !Number.isNaN(configuredRegisterLimit) && configuredRegisterLimit > 0
         ? configuredRegisterLimit
-        : Math.max(throttler.limit || 30, 30);
+        : (throttler.limit || THROTTLE_DEFAULTS.AUTH_REGISTER_LIMIT);
     }
 
     return throttler.limit || 100;
@@ -177,7 +173,6 @@ export class AppThrottlerGuard extends ThrottlerGuard {
   async handleRequest(requestProps: any): Promise<boolean> {
     const { context, limit, ttl, throttler, blockDuration } = requestProps;
 
-    // Skip auth_* throttlers on non-auth routes
     if (this.shouldSkipThrottler(context, throttler)) {
       return true;
     }
@@ -185,6 +180,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     const req = context.switchToHttp().getRequest();
     const tracker = this.resolveTrackerKey(context, throttler, req);
     const effectiveLimit = this.resolveEffectiveLimit(context, { ...throttler, limit }, req);
+    const throttlerName = throttler.name || THROTTLE_NAMES.DEFAULT;
 
     const { totalHits, timeToExpire, isBlocked, timeToBlockExpire } =
       await this.storageService.increment(
@@ -192,25 +188,25 @@ export class AppThrottlerGuard extends ThrottlerGuard {
         ttl,
         effectiveLimit,
         blockDuration || 0,
-        throttler.name || 'default',
+        throttlerName,
       );
 
     const res = context.switchToHttp().getResponse();
     if (res && typeof res.header === 'function') {
-      res.header(`X-RateLimit-Limit-${throttler.name || 'default'}`, effectiveLimit);
+      res.header(`${THROTTLE_HEADERS.LIMIT}-${throttlerName}`, effectiveLimit);
       res.header(
-        `X-RateLimit-Remaining-${throttler.name || 'default'}`,
+        `${THROTTLE_HEADERS.REMAINING}-${throttlerName}`,
         Math.max(0, effectiveLimit - totalHits),
       );
       res.header(
-        `X-RateLimit-Reset-${throttler.name || 'default'}`,
+        `${THROTTLE_HEADERS.RESET}-${throttlerName}`,
         timeToBlockExpire || timeToExpire,
       );
     }
 
     if (isBlocked || totalHits > effectiveLimit) {
       this.appLogger.warn(
-        `Rate limit exceeded for [${throttler.name || 'default'}]: tracker=${tracker} hits=${totalHits} limit=${effectiveLimit}`,
+        `Rate limit exceeded for [${throttlerName}]: tracker=${tracker} hits=${totalHits} limit=${effectiveLimit}`,
       );
       await this.throwThrottlingException(context, {
         limit: effectiveLimit,

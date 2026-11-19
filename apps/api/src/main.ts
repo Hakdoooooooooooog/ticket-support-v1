@@ -15,16 +15,10 @@ import { ZodValidationPipe } from './common/pipes/zod-validation.pipe.js';
 import { PiiRedactingLoggingInterceptor } from './common/interceptors/pii-logging.interceptor.js';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { RedisIoAdapter } from './realtime/redis-io.adapter.js';
+import { formatNetworkError } from './common/utils/error.util.js';
 
 async function bootstrap() {
   const env = validateBackendEnv();
-
-  const settingsEncryptionKey = process.env.SETTINGS_ENCRYPTION_KEY?.trim();
-  if (!settingsEncryptionKey || settingsEncryptionKey.length < 32) {
-    throw new Error(
-      'SETTINGS_ENCRYPTION_KEY environment variable is required and must be at least 32 characters',
-    );
-  }
 
   const app = await NestFactory.create(AppModule, new ExpressAdapter() as any);
   app.enableShutdownHooks();
@@ -107,4 +101,7 @@ async function bootstrap() {
     console.log(`OpenAPI JSON spec: http://localhost:${port}/api-json`);
   }
 }
-void bootstrap();
+bootstrap().catch((err) => {
+  console.error(`Backend API failed to start: ${formatNetworkError(err)}`);
+  process.exit(1);
+});

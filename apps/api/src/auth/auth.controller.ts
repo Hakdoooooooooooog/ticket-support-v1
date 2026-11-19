@@ -556,11 +556,21 @@ export class AuthController {
   })
   @ApiResponse({ status: 400, description: 'Invalid or expired verification code' })
   @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
-  verifyEmailChange(
+  async verifyEmailChange(
     @Body() dto: VerifyEmailChangeDto,
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.verifyEmailChange(req.user!.id, dto);
+    const result = await this.authService.verifyEmailChange(req.user!.id, dto);
+    if (result.refreshToken) {
+      this.setRefreshTokenCookie(res, result.refreshToken);
+    }
+    return {
+      message: result.message,
+      user: result.user,
+      accessToken: result.accessToken,
+      requiresVerification: result.requiresVerification,
+    };
   }
 
   @Delete('email/change-request')
@@ -607,10 +617,20 @@ export class AuthController {
   })
   @ApiResponse({ status: 400, description: 'Invalid or expired verification code' })
   @ApiResponse({ status: 403, description: 'Forbidden for demonstration accounts' })
-  verifyPasswordChange(
+  async verifyPasswordChange(
     @Body() dto: VerifyPasswordChangeDto,
     @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.verifyPasswordChange(req.user!.id, dto);
+    const result = await this.authService.verifyPasswordChange(req.user!.id, dto);
+    if (result.refreshToken) {
+      this.setRefreshTokenCookie(res, result.refreshToken);
+    }
+    return {
+      message: result.message,
+      user: result.user,
+      accessToken: result.accessToken,
+      requiresVerification: result.requiresVerification,
+    };
   }
 }

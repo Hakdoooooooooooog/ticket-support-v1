@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import {
@@ -16,61 +17,76 @@ import {
   buildPaginatedResult,
   normalizePaginationParams,
 } from '../common/pagination/pagination.util.js';
-import { INITIAL_KNOWLEDGE_ARTICLES } from './knowledge-base.data.js';
+import { INITIAL_KNOWLEDGE_ARTICLES } from '../constants/knowledge-base.constants.js';
 import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
+import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
 
 @Injectable()
 export class KnowledgeBaseService implements OnModuleInit {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly startupTaskRegistry?: StartupTaskRegistry,
+  ) {}
 
   async onModuleInit() {
+    if (typeof this.prisma?.knowledgeArticle?.count !== 'function') {
+      return;
+    }
+    if (this.startupTaskRegistry) {
+      this.startupTaskRegistry.register('knowledge-base-seed', () => this.seedArticlesIfEmpty());
+      return;
+    }
     try {
-      if (typeof this.prisma?.knowledgeArticle?.count !== 'function') {
-        return;
-      }
-      const count = await this.prisma.knowledgeArticle.count();
-      if (count === 0) {
-        let systemAuthor = await this.prisma.user.findFirst({
-          where: { role: 'ADMIN' },
-        });
-
-        if (!systemAuthor) {
-          systemAuthor = await this.prisma.user.create({
-            data: {
-              email: 'system.kb@ticketsupport.local',
-              fullName: 'Knowledge Base System',
-              passwordHash: '$2a$10$eO0...disabled...',
-              role: 'ADMIN',
-            },
-          });
-        }
-
-        await Promise.all(
-          INITIAL_KNOWLEDGE_ARTICLES.map((initial) =>
-            this.prisma.knowledgeArticle.create({
-              data: {
-                slug: initial.slug,
-                title: initial.title,
-                summary: initial.summary,
-                body: initial.summary,
-                steps: initial.steps || [],
-                department: initial.department,
-                tags: initial.tags || [],
-                keywords: initial.keywords || [],
-                status: 'PUBLISHED',
-                authorId: systemAuthor.id,
-                publishedById: systemAuthor.id,
-                publishedAt: new Date(),
-                helpfulCount: initial.helpfulCount || 0,
-                unhelpfulCount: initial.unhelpfulCount || 0,
-                deflectionCount: initial.deflectionCount || 0,
-              },
-            }),
-          ),
-        );
-      }
+      await this.seedArticlesIfEmpty();
     } catch {
       // Non-blocking in test / migration environments
+    }
+  }
+
+  private async seedArticlesIfEmpty(): Promise<void> {
+    if (typeof this.prisma?.knowledgeArticle?.count !== 'function') {
+      return;
+    }
+    const count = await this.prisma.knowledgeArticle.count();
+    if (count === 0) {
+      let systemAuthor = await this.prisma.user.findFirst({
+        where: { role: 'ADMIN' },
+      });
+
+      if (!systemAuthor) {
+        systemAuthor = await this.prisma.user.create({
+          data: {
+            email: 'system.kb@ticketsupport.local',
+            fullName: 'Knowledge Base System',
+            passwordHash: '$2a$10$eO0...disabled...',
+            role: 'ADMIN',
+          },
+        });
+      }
+
+      await Promise.all(
+        INITIAL_KNOWLEDGE_ARTICLES.map((initial) =>
+          this.prisma.knowledgeArticle.create({
+            data: {
+              slug: initial.slug,
+              title: initial.title,
+              summary: initial.summary,
+              body: initial.summary,
+              steps: initial.steps || [],
+              department: initial.department,
+              tags: initial.tags || [],
+              keywords: initial.keywords || [],
+              status: 'PUBLISHED',
+              authorId: systemAuthor.id,
+              publishedById: systemAuthor.id,
+              publishedAt: new Date(),
+              helpfulCount: initial.helpfulCount || 0,
+              unhelpfulCount: initial.unhelpfulCount || 0,
+              deflectionCount: initial.deflectionCount || 0,
+            },
+          }),
+        ),
+      );
     }
   }
 
@@ -354,6 +370,15 @@ export class KnowledgeBaseService implements OnModuleInit {
       throw new NotFoundException(`Knowledge base article '${id}' not found.`);
     }
 
+    if (
+      isDemoSandboxEnforced() &&
+      INITIAL_KNOWLEDGE_ARTICLES.some((a) => a.slug === existing.slug)
+    ) {
+      throw new ForbiddenException(
+        'Baseline showcase knowledge base articles cannot have their publication status modified in Demo Mode.',
+      );
+    }
+
     const updated = await this.prisma.knowledgeArticle.update({
       where: { id },
       data: {
@@ -374,6 +399,15 @@ export class KnowledgeBaseService implements OnModuleInit {
     const existing = await this.prisma.knowledgeArticle.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Knowledge base article '${id}' not found.`);
+    }
+
+    if (
+      isDemoSandboxEnforced() &&
+      INITIAL_KNOWLEDGE_ARTICLES.some((a) => a.slug === existing.slug)
+    ) {
+      throw new ForbiddenException(
+        'Baseline showcase knowledge base articles cannot be archived in Demo Mode.',
+      );
     }
 
     const updated = await this.prisma.knowledgeArticle.update({

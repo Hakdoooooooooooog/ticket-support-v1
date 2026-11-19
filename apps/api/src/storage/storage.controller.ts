@@ -142,6 +142,23 @@ export class StorageController {
         res.setHeader('Content-Length', contentLength.toString());
       }
       res.setHeader('Cache-Control', 'private, max-age=3600');
+
+      const cleanupStream = () => {
+        if (!stream.destroyed) {
+          stream.destroy();
+        }
+      };
+
+      res.on('close', cleanupStream);
+      stream.on('error', () => {
+        cleanupStream();
+        if (!res.headersSent) {
+          res.status(502).json({ message: 'Failed to stream file from storage' });
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      });
+
       stream.pipe(res);
     } catch {
       throw new BadRequestException('Failed to retrieve file from storage');

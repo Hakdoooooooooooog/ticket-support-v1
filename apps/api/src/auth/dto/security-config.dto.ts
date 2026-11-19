@@ -12,6 +12,11 @@ export const securityConfigResponseSchema = z.object({
     .optional()
     .default(false)
     .describe('Whether S3 object storage is configured for attachment uploads'),
+  demoModeEnabled: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe('Whether interactive demo sandbox mode is enabled on the backend'),
 });
 
 export type SecurityConfigResponse = z.infer<typeof securityConfigResponseSchema>;

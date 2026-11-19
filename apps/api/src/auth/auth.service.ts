@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   BadRequestException,
   NotFoundException,
+  ServiceUnavailableException,
   OnModuleInit,
   Logger,
   Optional,
@@ -52,6 +53,22 @@ import {
 import { AuthMapper } from './mappers/auth.mapper.js';
 import { getJwtSecret, verifyJwtToken as verifyJwtTokenUtil } from './strategies/jwt.strategy.js';
 import { isDemoModeEnabled, isDemoSandboxEnforced } from '../common/utils/demo.util.js';
+import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
+import { formatNetworkError } from '../common/utils/error.util.js';
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  BCRYPT_SALT_ROUNDS,
+  OTP_COOLDOWN_SECONDS,
+  OTP_TTL_MINUTES,
+  REFRESH_ROTATION_GRACE_MS,
+  REFRESH_TOKEN_PREFIX,
+  REFRESH_TOKEN_TTL_MS,
+  TURNSTILE_REPLAY_CACHE_MAX,
+  TURNSTILE_TIMEOUT_MS,
+  TURNSTILE_TOKEN_TTL_MS,
+  TURNSTILE_VERIFY_URL,
+} from '../constants/auth.constants.js';
+import { CANONICAL_DEMO_EMAILS } from '../constants/sandbox.constants.js';
 
 interface SeedAccountConfig {
   email: string;
@@ -61,23 +78,13 @@ interface SeedAccountConfig {
   specialties?: string[];
 }
 
-const OTP_COOLDOWN_SECONDS = 60;
-const OTP_TTL_MINUTES = 15;
-
-export const CANONICAL_DEMO_EMAILS: ReadonlySet<string> = new Set([
-  'admin@ticketsupport.local',
-  'agent@ticketsupport.local',
-  'marco@ticketsupport.local',
-  'elena@ticketsupport.local',
-  'priya@ticketsupport.local',
-  'customer@ticketsupport.local',
-  'david@ticketsupport.local',
-]);
+export { CANONICAL_DEMO_EMAILS };
 
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
   private dummyPasswordHash?: string;
+  private cachedSeedAccounts: SeedAccountConfig[] | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -85,6 +92,7 @@ export class AuthService implements OnModuleInit {
     private readonly settingsService: SettingsService,
     private readonly auditService: AuditService,
     @Optional() private readonly mailQueueService?: MailQueueService,
+    @Optional() private readonly startupTaskRegistry?: StartupTaskRegistry,
   ) {}
 
   private async dispatchEmail(params: {
@@ -133,16 +141,29 @@ export class AuthService implements OnModuleInit {
       return;
     }
 
+    if (this.startupTaskRegistry) {
+      this.startupTaskRegistry.register('auth-seed-accounts', () => this.seedLocalAccounts());
+      return;
+    }
+
+    try {
+      await this.seedLocalAccounts();
+    } catch (err) {
+      this.logger.warn(`Local seed initialization skipped: ${formatNetworkError(err)}`);
+    }
+  }
+
+  private async seedLocalAccounts(): Promise<void> {
     const seedAccounts = this.loadLocalSeedAccounts();
     if (seedAccounts.length === 0) {
       return;
     }
 
-    await this.runTransaction(async (tx) => {
-      for (const account of seedAccounts) {
+    // Hash CPU-bound passwords before opening the database transaction to avoid P2028 timeouts
+    const preparedAccounts = await Promise.all(
+      seedAccounts.map(async (account) => {
         const normalizedEmail = account.email.toLowerCase().trim();
         const passwordHash = await this.hashPassword(account.password);
-
         const defaultSpecialties =
           account.specialties ||
           (account.role === 'AGENT'
@@ -152,9 +173,26 @@ export class AuthService implements OnModuleInit {
               : []);
         const defaultDepartment =
           account.role === 'AGENT' || account.role === 'ADMIN'
-            ? 'TECHNICAL_SUPPORT'
+            ? ('TECHNICAL_SUPPORT' as const)
             : undefined;
+        return {
+          account,
+          normalizedEmail,
+          passwordHash,
+          defaultSpecialties,
+          defaultDepartment,
+        };
+      }),
+    );
 
+    await this.runTransaction(async (tx) => {
+      for (const {
+        account,
+        normalizedEmail,
+        passwordHash,
+        defaultSpecialties,
+        defaultDepartment,
+      } of preparedAccounts) {
         if (typeof tx.user.upsert === 'function') {
           await tx.user.upsert({
             where: { email: normalizedEmail },
@@ -236,6 +274,10 @@ export class AuthService implements OnModuleInit {
    * `seed.local.json` file so dummy credentials are never committed to version control.
    */
   loadLocalSeedAccounts(): SeedAccountConfig[] {
+    if (this.cachedSeedAccounts && process.env.NODE_ENV !== 'test') {
+      return this.cachedSeedAccounts;
+    }
+
     const accounts: SeedAccountConfig[] = [];
 
     const candidatePaths = [
@@ -264,6 +306,7 @@ export class AuthService implements OnModuleInit {
               }
             }
           }
+          this.cachedSeedAccounts = accounts;
           return accounts;
         }
       } catch {
@@ -308,6 +351,7 @@ export class AuthService implements OnModuleInit {
       });
     }
 
+    this.cachedSeedAccounts = accounts;
     return accounts;
   }
 
@@ -327,11 +371,18 @@ export class AuthService implements OnModuleInit {
       return;
     }
 
-    let settings: any = null;
+    let settings: { turnstileEnabled?: boolean; turnstileSecretKey?: string | null } | null = null;
     try {
       settings = await this.settingsService.getRawSettings();
-    } catch {
-      return;
+    } catch (err) {
+      const envSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
+      if (!envSecret) {
+        return;
+      }
+      this.logger.warn(
+        `Settings store unavailable during Turnstile check (${formatNetworkError(err)}); failing closed via env fallback.`,
+      );
+      settings = { turnstileEnabled: true, turnstileSecretKey: envSecret };
     }
 
     const isEnabled = Boolean(settings?.turnstileEnabled);
@@ -353,7 +404,6 @@ export class AuthService implements OnModuleInit {
     const trimmedToken = token.trim();
     const tokenHash = createHash('sha256').update(trimmedToken).digest('hex');
 
-    // Anti-replay guard: prevent rapid concurrent replay of the same token
     const now = Date.now();
     for (const [hash, exp] of this.consumedTurnstileTokens) {
       if (exp <= now) this.consumedTurnstileTokens.delete(hash);
@@ -363,6 +413,13 @@ export class AuthService implements OnModuleInit {
         'Bot challenge token has already been spent. Please complete the security check again.',
       );
     }
+
+    // Reserve token before network call so concurrent duplicates cannot both verify
+    if (this.consumedTurnstileTokens.size >= TURNSTILE_REPLAY_CACHE_MAX) {
+      const oldestKey = this.consumedTurnstileTokens.keys().next().value;
+      if (oldestKey) this.consumedTurnstileTokens.delete(oldestKey);
+    }
+    this.consumedTurnstileTokens.set(tokenHash, now + TURNSTILE_TOKEN_TTL_MS);
 
     try {
       const searchParams = new URLSearchParams({
@@ -374,15 +431,19 @@ export class AuthService implements OnModuleInit {
         searchParams.append('remoteip', clientIp);
       }
 
-      const response = await fetch(
-        'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: searchParams,
-          signal: AbortSignal.timeout(5000),
-        },
-      );
+      const response = await fetch(TURNSTILE_VERIFY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: searchParams,
+        signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
+      });
+
+      if (response.ok === false) {
+        this.consumedTurnstileTokens.delete(tokenHash);
+        throw new ServiceUnavailableException(
+          'Bot verification service is temporarily unavailable. Please try again.',
+        );
+      }
 
       const data = (await response.json()) as {
         success?: boolean;
@@ -398,7 +459,6 @@ export class AuthService implements OnModuleInit {
         );
       }
 
-      // Context action validation
       if (data.action && expectedAction && data.action !== expectedAction) {
         this.logger.warn(`Turnstile action mismatch: expected ${expectedAction}, got ${data.action}`);
         throw new BadRequestException(
@@ -406,21 +466,23 @@ export class AuthService implements OnModuleInit {
         );
       }
 
-      // Challenge age check (token must be completed within 5 minutes)
       if (data.challenge_ts) {
-        const challengeAgeMs = Math.abs(now - new Date(data.challenge_ts).getTime());
-        if (challengeAgeMs > 5 * 60 * 1000) {
+        const parsedChallengeTime = new Date(data.challenge_ts).getTime();
+        if (
+          Number.isNaN(parsedChallengeTime) ||
+          Math.abs(now - parsedChallengeTime) > TURNSTILE_TOKEN_TTL_MS
+        ) {
           throw new BadRequestException(
             'Bot challenge verification has expired. Please complete the security check again.',
           );
         }
       }
-
-      // Mark token consumed in local cache for 5 minutes
-      this.consumedTurnstileTokens.set(tokenHash, now + 5 * 60 * 1000);
-    } catch (err: any) {
-      if (err instanceof BadRequestException) throw err;
-      this.logger.error(`Failed to verify Turnstile challenge: ${err.message}`);
+    } catch (err) {
+      if (err instanceof BadRequestException || err instanceof ServiceUnavailableException) {
+        throw err;
+      }
+      this.consumedTurnstileTokens.delete(tokenHash);
+      this.logger.error(`Failed to verify Turnstile challenge: ${formatNetworkError(err)}`);
       throw new BadRequestException(
         'Bot challenge verification failed. Please try again.',
       );
@@ -2094,6 +2156,11 @@ export class AuthService implements OnModuleInit {
     inviteId: string,
     actor?: { id: string; role: string; email: string },
   ) {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Staff invitation actions are disabled in Demo Mode.',
+      );
+    }
     if (!actor || actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can resend staff invitations');
     }
@@ -2214,6 +2281,11 @@ export class AuthService implements OnModuleInit {
    * Revokes an existing invitation by ID.
    */
   async revokeInvite(inviteId: string, actor?: { id: string; role: string; email: string }) {
+    if (isDemoSandboxEnforced()) {
+      throw new ForbiddenException(
+        'Staff invitation actions are disabled in Demo Mode.',
+      );
+    }
     if (actor && actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can revoke staff invitations');
     }
@@ -2371,9 +2443,9 @@ export class AuthService implements OnModuleInit {
     familyId?: string,
     tx?: any,
   ): Promise<{ rawToken: string; tokenRecord: any }> {
-    const rawToken = `rt_${randomBytes(32).toString('hex')}`;
+    const rawToken = `${REFRESH_TOKEN_PREFIX}${randomBytes(32).toString('hex')}`;
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
     const resolvedFamilyId = familyId || randomUUID();
     const client = tx || this.prisma;
 
@@ -2411,80 +2483,79 @@ export class AuthService implements OnModuleInit {
 
     const tokenHash = createHash('sha256').update(rawRefreshToken.trim()).digest('hex');
 
-    const tokenRecord = await this.prisma.refreshToken.findUnique({
-      where: { tokenHash },
-      include: { user: true },
-    });
+    return this.runInTx(async (tx) => {
+      const tokenRecord = await tx.refreshToken.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
 
-    if (!tokenRecord) {
-      throw new UnauthorizedException('Invalid or expired refresh token');
-    }
-
-    const now = new Date();
-    if (tokenRecord.revokedAt !== null) {
-      // Concurrency Grace Window: If this token was rotated very recently (< 10 seconds)
-      // by a near-simultaneous concurrent refresh request (e.g. page mount burst), and has a valid replacement,
-      // return a valid session for the replacement token rather than falsely revoking the family.
-      const elapsedSinceRevoke = now.getTime() - new Date(tokenRecord.revokedAt).getTime();
-      if (tokenRecord.replacedById && elapsedSinceRevoke <= 10_000) {
-        const replacement = await this.prisma.refreshToken.findUnique({
-          where: { id: tokenRecord.replacedById },
-          include: { user: true },
-        });
-
-        if (replacement && replacement.revokedAt === null && new Date(replacement.expiresAt) > now) {
-          const sanitizedReplacementUser = AuthMapper.toUserResponseDto(replacement.user);
-          const accessToken = this.generateAuthToken(
-            sanitizedReplacementUser.id,
-            sanitizedReplacementUser.email,
-            sanitizedReplacementUser.role,
-          );
-
-          return {
-            accessToken,
-            user: sanitizedReplacementUser,
-            refreshToken: '', // Empty: do not overwrite active replacement cookie
-          };
-        }
+      if (!tokenRecord) {
+        throw new UnauthorizedException('Invalid or expired refresh token');
       }
 
-      await this.prisma.refreshToken.updateMany({
-        where: { familyId: tokenRecord.familyId },
-        data: { revokedAt: now },
-      });
-      throw new UnauthorizedException('Session compromised. Please sign in again.');
-    }
+      const now = new Date();
+      if (tokenRecord.revokedAt !== null) {
+        const elapsedSinceRevoke = now.getTime() - new Date(tokenRecord.revokedAt).getTime();
+        if (tokenRecord.replacedById && elapsedSinceRevoke <= REFRESH_ROTATION_GRACE_MS) {
+          const replacement = await tx.refreshToken.findUnique({
+            where: { id: tokenRecord.replacedById },
+            include: { user: true },
+          });
 
-    if (tokenRecord.expiresAt < now) {
-      await this.prisma.refreshToken.update({
+          if (replacement && replacement.revokedAt === null && new Date(replacement.expiresAt) > now) {
+            const sanitizedReplacementUser = AuthMapper.toUserResponseDto(replacement.user);
+            const accessToken = this.generateAuthToken(
+              sanitizedReplacementUser.id,
+              sanitizedReplacementUser.email,
+              sanitizedReplacementUser.role,
+            );
+
+            return {
+              accessToken,
+              user: sanitizedReplacementUser,
+              refreshToken: '',
+            };
+          }
+        }
+
+        await tx.refreshToken.updateMany({
+          where: { familyId: tokenRecord.familyId },
+          data: { revokedAt: now },
+        });
+        throw new UnauthorizedException('Session compromised. Please sign in again.');
+      }
+
+      if (tokenRecord.expiresAt < now) {
+        await tx.refreshToken.update({
+          where: { id: tokenRecord.id },
+          data: { revokedAt: now },
+        });
+        throw new UnauthorizedException('Refresh token has expired. Please sign in again.');
+      }
+
+      const next = await this.generateRefreshToken(tokenRecord.userId, tokenRecord.familyId, tx);
+
+      await tx.refreshToken.update({
         where: { id: tokenRecord.id },
-        data: { revokedAt: now },
+        data: {
+          revokedAt: now,
+          replacedById: next.tokenRecord.id,
+        },
       });
-      throw new UnauthorizedException('Refresh token has expired. Please sign in again.');
-    }
 
-    const next = await this.generateRefreshToken(tokenRecord.userId, tokenRecord.familyId);
+      const sanitizedUser = AuthMapper.toUserResponseDto(tokenRecord.user);
+      const accessToken = this.generateAuthToken(
+        sanitizedUser.id,
+        sanitizedUser.email,
+        sanitizedUser.role,
+      );
 
-    await this.prisma.refreshToken.update({
-      where: { id: tokenRecord.id },
-      data: {
-        revokedAt: now,
-        replacedById: next.tokenRecord.id,
-      },
+      return {
+        accessToken,
+        user: sanitizedUser,
+        refreshToken: next.rawToken,
+      };
     });
-
-    const sanitizedUser = AuthMapper.toUserResponseDto(tokenRecord.user);
-    const accessToken = this.generateAuthToken(
-      sanitizedUser.id,
-      sanitizedUser.email,
-      sanitizedUser.role,
-    );
-
-    return {
-      accessToken,
-      user: sanitizedUser,
-      refreshToken: next.rawToken,
-    };
   }
 
   async logout(rawRefreshToken?: string): Promise<{ message: string }> {
@@ -2561,7 +2632,7 @@ export class AuthService implements OnModuleInit {
   }
 
   protected async hashPassword(password: string): Promise<string> {
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(BCRYPT_SALT_ROUNDS);
     return bcrypt.hash(password, salt);
   }
 
@@ -2578,7 +2649,7 @@ export class AuthService implements OnModuleInit {
       'base64url',
     );
     const now = Math.floor(Date.now() / 1000);
-    const accessTokenTtlSeconds = 15 * 60; // 15 minutes
+    const accessTokenTtlSeconds = ACCESS_TOKEN_TTL_SECONDS;
     const payload = Buffer.from(
       JSON.stringify({
         sub: userId,

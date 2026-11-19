@@ -29,8 +29,20 @@ import { SettingsService } from '../settings/settings.service.js';
 import { DiscordIntegrationService } from '../integrations/discord/discord-integration.service.js';
 import { MailQueueService } from '../mail/mail-queue.service.js';
 import { getAdminActorEmail, getDefaultUserActorEmail } from '../common/utils/actor.util.js';
-import { enforceDemoTicketFifoCap } from '../common/utils/demo.util.js';
+import {
+  DEMO_BASELINE_TICKET_TITLES,
+  enforceDemoTicketFifoCap,
+  isDemoSandboxEnforced,
+} from '../common/utils/demo.util.js';
 import { isS3Configured } from '../common/utils/env.util.js';
+import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
+import {
+  ACTIVE_TICKET_STATUSES,
+  COMMENT_PREFIXES,
+  DEFAULT_MAX_ACTIVE_TICKETS_PER_AGENT,
+  SPECIALTY_PATTERNS,
+  URGENCY_CRITICAL_KEYWORDS,
+} from '../constants/tickets.constants.js';
 
 export interface TicketActorContext {
   id: string;
@@ -70,6 +82,7 @@ export class TicketsService implements OnModuleInit {
     @Optional() private readonly settingsService?: SettingsService,
     @Optional() private readonly discordService?: DiscordIntegrationService,
     @Optional() private readonly mailQueueService?: MailQueueService,
+    @Optional() private readonly startupTaskRegistry?: StartupTaskRegistry,
   ) {}
 
   /**
@@ -84,8 +97,29 @@ export class TicketsService implements OnModuleInit {
     ) {
       return;
     }
-
+    if (this.startupTaskRegistry) {
+      this.startupTaskRegistry.register('legacy-attachment-migration', () =>
+        this.migrateLegacyAttachments(),
+      );
+      return;
+    }
     try {
+      await this.migrateLegacyAttachments();
+    } catch {
+      // Ignore if schema migration is not yet pushed in unit test environment
+    }
+  }
+
+  private async migrateLegacyAttachments(): Promise<void> {
+    if (
+      typeof this.prisma?.ticket?.findMany !== 'function' ||
+      typeof this.prisma?.comment?.update !== 'function'
+    ) {
+      return;
+    }
+
+    const batchSize = 50;
+    while (true) {
       const ticketsWithAttachments = await this.prisma.ticket.findMany({
         where: {
           attachmentCompressed: { not: null },
@@ -95,17 +129,24 @@ export class TicketsService implements OnModuleInit {
             orderBy: { createdAt: 'desc' },
           },
         },
+        take: batchSize,
       });
 
+      if (ticketsWithAttachments.length === 0) {
+        break;
+      }
+
+      let migratedInBatch = 0;
       for (const t of ticketsWithAttachments) {
         const targetComment = t.comments.find(
           (c) =>
             !c.attachmentCompressed &&
-            (c.content.startsWith('[CUSTOMER AMENDMENT]') ||
-              c.content.startsWith('[FOLLOW-UP')),
+            (c.content.startsWith(COMMENT_PREFIXES.CUSTOMER_AMENDMENT) ||
+              c.content.startsWith(COMMENT_PREFIXES.FOLLOW_UP)),
         );
 
         if (targetComment) {
+          migratedInBatch += 1;
           await this.runTransaction(async (tx) => {
             await tx.comment.update({
               where: { id: targetComment.id },
@@ -130,8 +171,10 @@ export class TicketsService implements OnModuleInit {
           });
         }
       }
-    } catch {
-      // Ignore if schema migration is not yet pushed in unit test environment
+
+      if (ticketsWithAttachments.length < batchSize || migratedInBatch === 0) {
+        break;
+      }
     }
   }
 
@@ -304,23 +347,8 @@ export class TicketsService implements OnModuleInit {
 
   detectUrgency(title: string, description: string): { isUrgent: boolean; reason: string | null } {
     const text = `${title} ${description}`.toLowerCase();
-    const criticalKeywords = [
-      'production down',
-      'outage',
-      'crash',
-      'security breach',
-      'data loss',
-      'sev-1',
-      'sev1',
-      'p1',
-      'system offline',
-      'emergency',
-      'critical bug',
-      'database down',
-      'urgent',
-    ];
 
-    for (const kw of criticalKeywords) {
+    for (const kw of URGENCY_CRITICAL_KEYWORDS) {
       if (text.includes(kw)) {
         return {
           isUrgent: true,
@@ -334,20 +362,10 @@ export class TicketsService implements OnModuleInit {
 
   detectSpecialty(title: string, description: string): string | null {
     const text = `${title} ${description}`.toLowerCase();
-    if (/\b(network|dns|vpn|firewall|connectivity|latency|wifi|router|ip address|packet loss|ssl cert)\b/i.test(text)) {
-      return 'NETWORK';
-    }
-    if (/\b(auth|login|sso|mfa|password|saml|jwt|token|account lockout|permission|unauthorized|2fa)\b/i.test(text)) {
-      return 'IDENTITY';
-    }
-    if (/\b(billing|invoice|payment|charge|refund|credit card|pricing|subscription|receipt|stripe)\b/i.test(text)) {
-      return 'BILLING';
-    }
-    if (/\b(laptop|monitor|printer|keyboard|mouse|headset|hardware|dock|macbook|workstation)\b/i.test(text)) {
-      return 'HARDWARE';
-    }
-    if (/\b(bug|crash|deploy|api|database|postgres|frontend|backend|500 error|exception|unhandled|null pointer)\b/i.test(text)) {
-      return 'SOFTWARE';
+    for (const { specialty, pattern } of SPECIALTY_PATTERNS) {
+      if (pattern.test(text)) {
+        return specialty;
+      }
     }
     return null;
   }
@@ -370,7 +388,7 @@ export class TicketsService implements OnModuleInit {
     }
 
     try {
-      let maxActiveTickets = 5;
+      let maxActiveTickets = DEFAULT_MAX_ACTIVE_TICKETS_PER_AGENT;
       let autoAssignEnabled = true;
 
       if (this.settingsService) {
@@ -387,7 +405,7 @@ export class TicketsService implements OnModuleInit {
         return null;
       }
 
-      const activeStatuses = ['OPEN', 'IN_PROGRESS', 'NEEDS_INFO'];
+      const activeStatuses = [...ACTIVE_TICKET_STATUSES];
 
       const pickLeastLoaded = (candidates: any[]) => {
         if (!candidates || candidates.length === 0) return null;
@@ -1720,7 +1738,7 @@ export class TicketsService implements OnModuleInit {
     dto: CreateCsatDto,
     actor?: TicketActorContext,
   ): Promise<TicketResponseDto> {
-    return this.runTransaction(async (tx) => {
+    const commitResult = await this.runTransaction(async (tx) => {
       const existingTicket = await tx.ticket.findUnique({
         where: { id },
         include: this.standardTicketInclude,
@@ -1730,14 +1748,12 @@ export class TicketsService implements OnModuleInit {
         throw new NotFoundException(`Ticket with ID "${id}" not found`);
       }
 
-      // Enforce strict separation: Support staff can NEVER submit CSAT feedback
       if (actor && actor.role !== 'CUSTOMER') {
         throw new ForbiddenException(
           'Support engineers and administrators are not permitted to submit satisfaction ratings. CSAT feedback is strictly reserved for the customer.',
         );
       }
 
-      // If the ticket was submitted by a registered customer, only that customer can rate it
       const ticketCreatorId = (existingTicket as { creatorId?: string | null }).creatorId;
       if (ticketCreatorId) {
         if (!actor || actor.role !== 'CUSTOMER' || actor.id !== ticketCreatorId) {
@@ -1793,68 +1809,75 @@ export class TicketsService implements OnModuleInit {
         include: this.standardTicketInclude,
       });
 
-      const assigneeId = (existingTicket as { assigneeId?: string | null }).assigneeId;
-      const customerName =
-        (existingTicket as any).creator?.fullName || 'Customer';
-      if (this.notificationsService) {
-        const ratingTitle = `Customer Rated Ticket (${dto.rating}/5)`;
-        const ratingMessage = dto.comment
-          ? `${customerName} submitted a ${dto.rating}/5 rating: "${dto.comment.trim().slice(0, 100)}"`
-          : `${customerName} rated ticket "${(existingTicket as any).title?.slice(0, 30) || id}" with ${dto.rating} out of 5 stars.`;
+      return { existingTicket, updated, shouldAutoClose };
+    });
 
-        if (assigneeId) {
-          await this.notificationsService.createNotification({
+    const { existingTicket, updated, shouldAutoClose } = commitResult;
+    const assigneeId = (existingTicket as { assigneeId?: string | null }).assigneeId;
+    const customerName = (existingTicket as any).creator?.fullName || 'Customer';
+
+    if (this.notificationsService) {
+      const ratingTitle = `Customer Rated Ticket (${dto.rating}/5)`;
+      const ratingMessage = dto.comment
+        ? `${customerName} submitted a ${dto.rating}/5 rating: "${dto.comment.trim().slice(0, 100)}"`
+        : `${customerName} rated ticket "${(existingTicket as any).title?.slice(0, 30) || id}" with ${dto.rating} out of 5 stars.`;
+
+      if (assigneeId) {
+        await Promise.resolve(
+          this.notificationsService.createNotification({
             userId: assigneeId,
             ticketId: id,
             type: 'TICKET_STATUS_CHANGED',
             title: ratingTitle,
             message: ratingMessage,
             actorName: customerName,
-          });
-        } else {
-          await this.notificationsService.notifyAdmins({
+          }),
+        ).catch(() => undefined);
+      } else {
+        await Promise.resolve(
+          this.notificationsService.notifyAdmins({
             ticketId: id,
             title: ratingTitle,
             message: ratingMessage,
             effectiveType: 'TICKET_STATUS_CHANGED',
             excludeUserIds: actor?.id ? [actor.id] : [],
             actorName: customerName,
-          });
-        }
+          }),
+        ).catch(() => undefined);
       }
+    }
 
-      if (this.realtimeService) {
+    if (this.realtimeService) {
+      this.realtimeService.emit({
+        type: 'CSAT_SUBMITTED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        payload: {
+          id,
+          ticketId: id,
+          rating: dto.rating,
+          comment: dto.comment,
+          creatorId: (existingTicket as any).creatorId,
+          status: updated.status,
+        },
+      });
+
+      if (shouldAutoClose) {
+        const creatorId = (existingTicket as any).creatorId;
         this.realtimeService.emit({
-          type: 'CSAT_SUBMITTED',
+          type: 'TICKET_UPDATED',
           recipientRoles: ['ADMIN', 'AGENT'],
+          recipientUserIds: creatorId ? [creatorId] : [],
           payload: {
             id,
             ticketId: id,
-            rating: dto.rating,
-            comment: dto.comment,
-            creatorId: (existingTicket as any).creatorId,
-            status: updated.status,
+            status: 'CLOSED',
+            updatedBy: actor?.id,
           },
         });
-
-        if (shouldAutoClose) {
-          const creatorId = (existingTicket as any).creatorId;
-          this.realtimeService.emit({
-            type: 'TICKET_UPDATED',
-            recipientRoles: ['ADMIN', 'AGENT'],
-            recipientUserIds: creatorId ? [creatorId] : [],
-            payload: {
-              id,
-              ticketId: id,
-              status: 'CLOSED',
-              updatedBy: actor?.id,
-            },
-          });
-        }
       }
+    }
 
-      return this.presentTicket(updated, actor);
-    });
+    return this.presentTicket(updated, actor);
   }
 
   async getAttachment(
@@ -2049,7 +2072,7 @@ export class TicketsService implements OnModuleInit {
       throw new ForbiddenException('Only administrators are permitted to delete tickets');
     }
 
-    await this.runTransaction(async (tx) => {
+    const deletedTicket = await this.runTransaction(async (tx) => {
       const existingTicket = await tx.ticket.findUnique({
         where: { id },
         include: this.standardTicketInclude,
@@ -2057,6 +2080,15 @@ export class TicketsService implements OnModuleInit {
 
       if (!existingTicket) {
         throw new NotFoundException(`Ticket with ID "${id}" not found`);
+      }
+
+      if (
+        isDemoSandboxEnforced() &&
+        DEMO_BASELINE_TICKET_TITLES.includes((existingTicket as { title?: string }).title || '')
+      ) {
+        throw new ForbiddenException(
+          'Baseline showcase tickets cannot be deleted in Demo Mode.',
+        );
       }
 
       if (this.auditService) {
@@ -2080,20 +2112,22 @@ export class TicketsService implements OnModuleInit {
         where: { id },
       });
 
-      if (this.realtimeService) {
-        const creatorId = (existingTicket as any).creatorId;
-        this.realtimeService.emit({
-          type: 'TICKET_DELETED',
-          recipientRoles: ['ADMIN', 'AGENT'],
-          recipientUserIds: creatorId ? [creatorId] : [],
-          payload: {
-            id,
-            ticketId: id,
-            deletedBy: actor?.id,
-          },
-        });
-      }
+      return existingTicket;
     });
+
+    if (this.realtimeService) {
+      const creatorId = (deletedTicket as any).creatorId;
+      this.realtimeService.emit({
+        type: 'TICKET_DELETED',
+        recipientRoles: ['ADMIN', 'AGENT'],
+        recipientUserIds: creatorId ? [creatorId] : [],
+        payload: {
+          id,
+          ticketId: id,
+          deletedBy: actor?.id,
+        },
+      });
+    }
   }
 
   /**

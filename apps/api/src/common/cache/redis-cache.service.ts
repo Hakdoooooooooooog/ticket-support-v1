@@ -1,10 +1,17 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
+import { createThrottledErrorNotifier, formatNetworkError } from '../utils/error.util.js';
+
+const CACHE_PING_TIMEOUT_MS = 1_500;
 
 @Injectable()
 export class RedisCacheService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisCacheService.name);
+  private readonly logThrottled = createThrottledErrorNotifier(
+    (msg: string) => this.logger.warn(msg),
+    30_000,
+  );
   private redis: Redis | null = null;
   private isReady = false;
 
@@ -16,6 +23,8 @@ export class RedisCacheService implements OnModuleDestroy {
           lazyConnect: true,
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
+          connectTimeout: 2_500,
+          retryStrategy: (times: number) => Math.min(times * 1_000, 15_000),
         });
         this.redis.on('ready', () => {
           this.isReady = true;
@@ -23,8 +32,15 @@ export class RedisCacheService implements OnModuleDestroy {
         this.redis.on('close', () => {
           this.isReady = false;
         });
-        this.redis.on('error', () => {
+        this.redis.on('end', () => {
           this.isReady = false;
+        });
+        this.redis.on('error', (err) => {
+          this.isReady = false;
+          this.logThrottled(
+            'cache-redis',
+            `Redis cache unavailable (${formatNetworkError(err)}); serving fail-open.`,
+          );
         });
         this.redis.connect().catch(() => {
           this.isReady = false;
@@ -75,6 +91,35 @@ export class RedisCacheService implements OnModuleDestroy {
   }
 
   /**
+   * Returns raw cached string value or null when unavailable.
+   */
+  async getRaw(cacheKey: string): Promise<string | null> {
+    if (!this.redis || !this.isReady) {
+      return null;
+    }
+    try {
+      return await this.redis.get(cacheKey);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Stores raw string value with TTL when Redis is connected.
+   */
+  async setRaw(cacheKey: string, value: string, ttlSeconds: number): Promise<boolean> {
+    if (!this.redis || !this.isReady) {
+      return false;
+    }
+    try {
+      await this.redis.set(cacheKey, value, 'EX', ttlSeconds);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Non-blocking cache eviction across one or more keys.
    */
   async evict(keys: string[]): Promise<void> {
@@ -85,24 +130,44 @@ export class RedisCacheService implements OnModuleDestroy {
   }
 
   /**
-   * Checks Redis responsiveness for readiness probes.
+   * Checks Redis responsiveness for readiness probes within a bounded timeout.
    */
-  async ping(): Promise<boolean> {
+  async ping(timeoutMs = CACHE_PING_TIMEOUT_MS): Promise<boolean> {
     if (!this.redis || !this.isReady) {
       return false;
     }
+    let timer: ReturnType<typeof setTimeout> | null = null;
     try {
-      const pong = await this.redis.ping();
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Redis ping timeout')), timeoutMs);
+      });
+      const pong = await Promise.race([this.redis.ping(), timeoutPromise]);
       return pong === 'PONG';
     } catch {
       return false;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.redis) {
-      await this.redis.quit().catch(() => undefined);
-      this.isReady = false;
+    const client = this.redis;
+    this.redis = null;
+    this.isReady = false;
+    if (!client) return;
+
+    try {
+      if (client.status === 'ready') {
+        await client.quit();
+        return;
+      }
+    } catch {
+      // Fall through to hard disconnect when offline
+    }
+    try {
+      client.disconnect(false);
+    } catch {
+      // Ignore already closed
     }
   }
 }
