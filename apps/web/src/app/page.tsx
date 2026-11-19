@@ -122,7 +122,8 @@ function AuthContainer() {
   );
 
   useEffect(() => {
-    if (useAuthStore.getState().isSigningOut) {
+    const { isSigningOut, isSwitchingPersona } = useAuthStore.getState();
+    if (isSigningOut || isSwitchingPersona) {
       return;
     }
 

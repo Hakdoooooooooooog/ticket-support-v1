@@ -35,6 +35,19 @@ export function proxy(request: NextRequest) {
   if (isProtectedPath && canReadRefreshCookieAtEdge) {
     const hasRefreshToken = request.cookies.has('rt');
     if (!hasRefreshToken) {
+      const isPrefetch =
+        request.headers.get('next-router-prefetch') === '1' ||
+        Boolean(request.headers.get('next-router-segment-prefetch')) ||
+        request.headers.get('purpose') === 'prefetch' ||
+        Boolean(request.headers.get('sec-purpose')?.includes('prefetch'));
+
+      if (isPrefetch) {
+        return new NextResponse(null, {
+          status: 401,
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
+
       const loginUrl = new URL('/', request.url);
       loginUrl.searchParams.set('redirect', `${pathname}${search}`);
       return NextResponse.redirect(loginUrl);

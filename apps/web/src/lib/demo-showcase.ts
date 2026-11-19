@@ -158,6 +158,9 @@ export function useSwitchDemoPersona() {
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (!useAuthStore.getState().isSessionVerified) {
+      return;
+    }
     router.prefetch("/portal");
     router.prefetch("/admin");
   }, [router]);
@@ -255,6 +258,7 @@ export function useSwitchDemoPersona() {
           if (typeof window !== "undefined") {
             window.requestAnimationFrame(() => {
               router.push(targetPath);
+              router.refresh();
             });
           } else {
             router.push(targetPath);
