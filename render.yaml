@@ -24,7 +24,7 @@ services:
     runtime: node
     plan: free
     healthCheckPath: /health/ready
-    buildCommand: npm ci && npm run db:generate --workspace=api && npm run build --workspace=api
+    buildCommand: npm ci --include=dev && npm run db:generate --workspace=api && npm run build --workspace=api
     startCommand: npm run db:migrate --workspace=api && npm run db:seed --workspace=api && npm run start:prod --workspace=api
     envVars:
       - key: NODE_ENV

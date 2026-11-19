@@ -160,6 +160,9 @@ export function useSwitchDemoPersona() {
     if (!useAuthStore.getState().isSessionVerified) {
       return;
     }
+    if (!useAuthStore.getState().isSessionVerified) {
+      return;
+    }
     router.prefetch("/portal");
     router.prefetch("/admin");
   }, [router]);
