@@ -1,10 +1,13 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { API_BASE_URL } from './constants';
+import { API_BASE_URL } from '@constants/env.constants';
+import { AUTH_EXCLUDED_REFRESH_PATHS, HTTP_TIMEOUTS } from '@constants/network.constants';
 import { sanitizePayload } from './helpers';
+import { useConnectivityStore } from './http-transport';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
+  timeout: HTTP_TIMEOUTS.REQUEST_MS,
 });
 
 let tokenGetter: (() => string | null) | null = null;
@@ -47,10 +50,13 @@ export async function refreshSessionSingleFlight(): Promise<{ accessToken: strin
       }>(
         `${API_BASE_URL}/auth/refresh`,
         {},
-        { withCredentials: true },
+        {
+          withCredentials: true,
+          timeout: HTTP_TIMEOUTS.REQUEST_MS,
+        },
       );
 
-      const data = refreshRes.data;
+      const data = refreshRes.data ? sanitizePayload(refreshRes.data) : refreshRes.data;
       if (sessionSetter && data?.accessToken) {
         sessionSetter({
           accessToken: data.accessToken,
@@ -66,18 +72,10 @@ export async function refreshSessionSingleFlight(): Promise<{ accessToken: strin
   return refreshPromise;
 }
 
-/**
- * Registers a runtime token provider (e.g. from the in-memory auth store)
- * to avoid storing or reading tokens in plaintext from client web storage.
- */
 export function registerAuthTokenGetter(getter: () => string | null): void {
   tokenGetter = getter;
 }
 
-/**
- * Registers auth session handler callbacks to update Zustand store
- * when token rotation occurs or when refresh fails permanently.
- */
 export function registerAuthSessionHandler(
   setter: (session: { accessToken: string; user?: any }) => void,
   onFailure?: () => void,
@@ -88,9 +86,15 @@ export function registerAuthSessionHandler(
   }
 }
 
-// Request Interceptor: Attaches JWT Bearer token and sanitizes all outbound inputs
+type TimedAxiosConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean;
+  _startedAt?: number;
+};
+
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    (config as TimedAxiosConfig)._startedAt = Date.now();
+
     if (!config.headers.Authorization && tokenGetter) {
       const activeToken = tokenGetter();
       if (activeToken) {
@@ -110,9 +114,16 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
-// Response Interceptor: Sanitizes inbound data and transparently rotates expired tokens on 401
 apiClient.interceptors.response.use(
   (response) => {
+    const startedAt = (response.config as TimedAxiosConfig)?._startedAt;
+    if (startedAt) {
+      const elapsed = Date.now() - startedAt;
+      useConnectivityStore
+        .getState()
+        .setDegradedLatency(elapsed >= HTTP_TIMEOUTS.SLOW_RESPONSE_WARN_MS);
+    }
+
     if (
       response.config.responseType === 'blob' ||
       response.config.responseType === 'arraybuffer' ||
@@ -126,28 +137,36 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
-    // 1. Short-circuit immediately on aborted or cancelled requests
     if (axios.isCancel(error) || error.code === 'ERR_CANCELED' || (error.config as any)?.signal?.aborted) {
       return Promise.reject(error);
     }
 
-    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    const originalRequest = error.config as TimedAxiosConfig | undefined;
 
     if (!originalRequest) {
       return Promise.reject(error);
     }
 
     const url = originalRequest.url || '';
-    const isAuthEndpoint =
-      url.includes('/auth/login') ||
-      url.includes('/auth/register') ||
-      url.includes('/auth/refresh') ||
-      url.includes('/auth/logout');
+    const isAuthEndpoint = AUTH_EXCLUDED_REFRESH_PATHS.some((path) => url.includes(path));
 
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       if (isRefreshing) {
         return new Promise<string>((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
+          const entry = { resolve, reject };
+          failedQueue.push(entry);
+
+          const signal = originalRequest.signal as AbortSignal | undefined;
+          if (signal && typeof signal.addEventListener === 'function') {
+            signal.addEventListener(
+              'abort',
+              () => {
+                failedQueue = failedQueue.filter((item) => item !== entry);
+                reject(new axios.CanceledError('Request aborted while waiting for token refresh'));
+              },
+              { once: true },
+            );
+          }
         })
           .then((token) => {
             if (originalRequest.signal?.aborted) {
@@ -180,7 +199,9 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshErr) {
         processQueue(refreshErr, null);
-        if (authFailureHandler) {
+        // Only invalidate session on explicit 401/403 from refresh, not transient network outages
+        const refreshStatus = (refreshErr as AxiosError)?.response?.status;
+        if (authFailureHandler && (refreshStatus === 401 || refreshStatus === 403 || !refreshStatus ? refreshStatus === 401 || refreshStatus === 403 : false)) {
           authFailureHandler();
         }
         return Promise.reject(refreshErr);

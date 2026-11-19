@@ -3,8 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { authControllerDemoLogin } from "@api/endpoints/authentication/authentication";
-import { customInstance } from "@lib/custom-instance";
+import {
+  authControllerDemoLogin,
+  useAuthControllerGetSecurityConfig,
+} from "@api/endpoints/authentication/authentication";
+import {
+  DEMO_ACTION_COOLDOWN_MS,
+  DEMO_COLD_START_NOTICE_MS,
+  DEMO_PERSONAS,
+  DEMO_POST_RESPONSE_SETTLE_MS,
+  type DemoPersonaMeta,
+  type SandboxChecklistItem,
+} from "@constants/sandbox.constants";
+import { STORAGE_KEYS } from "@constants/admin.constants";
+import { DOM_EVENTS } from "@constants/network.constants";
 import {
   extractApiErrorMessage,
   getWorkspacePathForRole,
@@ -14,87 +26,94 @@ import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
 import { toast } from "@store/toast.store";
 
-export interface DemoPersonaMeta {
-  email: string;
-  name: string;
-  shortLabel: string;
-  roleLabel: string;
-  role: "CUSTOMER" | "AGENT" | "ADMIN";
-  category: "portal" | "operations";
-  tagline: string;
-  accentClass: string;
-}
-
-export const DEMO_PERSONAS: DemoPersonaMeta[] = [
-  {
-    email: "customer@ticketsupport.local",
-    name: "Jane Doe",
-    shortLabel: "Jane (Customer)",
-    roleLabel: "Customer Portal",
-    role: "CUSTOMER",
-    category: "portal",
-    tagline: "Submit requests, browse instant guides & rate resolved tickets",
-    accentClass:
-      "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800",
-  },
-  {
-    email: "agent@ticketsupport.local",
-    name: "Sam Chen",
-    shortLabel: "Sam (Support Agent)",
-    roleLabel: "Support Specialist",
-    role: "AGENT",
-    category: "operations",
-    tagline: "Triage incidents, post internal notes & use slash templates",
-    accentClass:
-      "bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800",
-  },
-  {
-    email: "elena@ticketsupport.local",
-    name: "Elena Rostova",
-    shortLabel: "Elena (Billing Agent)",
-    roleLabel: "Billing & Account Agent",
-    role: "AGENT",
-    category: "portal",
-    tagline: "Handle billing inquiries, quotes & customer follow-ups",
-    accentClass:
-      "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800",
-  },
-  {
-    email: "admin@ticketsupport.local",
-    name: "Alex Rivera",
-    shortLabel: "Alex (Admin)",
-    roleLabel: "Operations Admin",
-    role: "ADMIN",
-    category: "operations",
-    tagline: "Manage SLA policies, CSAT reports, audit logs & system queues",
-    accentClass:
-      "bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/70 dark:text-purple-300 dark:border-purple-800",
-  },
-];
+export { DEMO_ACTION_COOLDOWN_MS, DEMO_PERSONAS, DEMO_POST_RESPONSE_SETTLE_MS };
+export type { DemoPersonaMeta, SandboxChecklistItem };
 
 export function isDemoModeUiVisible(): boolean {
   return process.env.NEXT_PUBLIC_HIDE_DEMO_MODE !== "true";
 }
 
-export const DEMO_ACTION_COOLDOWN_MS = 800;
-export const DEMO_POST_RESPONSE_SETTLE_MS = 400;
+/**
+ * Shared TanStack Query hook for GET /auth/security-config so landing forms and
+ * workspace shells deduplicate security & sandbox mode configuration fetches.
+ */
+export function useSecurityConfig(enabled = true) {
+  return useAuthControllerGetSecurityConfig({
+    query: {
+      enabled,
+      staleTime: 5 * 60 * 1000,
+      retry: 1,
+    },
+  });
+}
+
+/**
+ * Resolves whether interactive sandbox mode is active by syncing with the backend
+ * security config while respecting the static NEXT_PUBLIC_HIDE_DEMO_MODE build toggle.
+ */
+export function useSandboxMode(): {
+  isSandboxEnabled: boolean;
+  isLoading: boolean;
+} {
+  const staticVisible = isDemoModeUiVisible();
+  const { data, isLoading, isError } = useSecurityConfig(true);
+  const backendEnabled = (data as { demoModeEnabled?: boolean } | undefined)
+    ?.demoModeEnabled;
+
+  if (typeof backendEnabled === "boolean") {
+    return {
+      isSandboxEnabled: staticVisible && backendEnabled,
+      isLoading: false,
+    };
+  }
+
+  return {
+    isSandboxEnabled: isError ? false : staticVisible,
+    isLoading,
+  };
+}
+
+export function readCompletedChecklistSteps(): Set<SandboxChecklistItem["id"]> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEYS.SANDBOX_CHECKLIST);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function recordSandboxChecklistStep(
+  stepId: SandboxChecklistItem["id"],
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const completed = readCompletedChecklistSteps();
+    if (!completed.has(stepId)) {
+      completed.add(stepId);
+      window.sessionStorage.setItem(
+        STORAGE_KEYS.SANDBOX_CHECKLIST,
+        JSON.stringify(Array.from(completed)),
+      );
+      window.dispatchEvent(
+        new CustomEvent(DOM_EVENTS.SANDBOX_STEP_COMPLETED, { detail: { stepId } }),
+      );
+    }
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
 
 let demoActionInFlight = false;
 let demoActionLockStartedAt = 0;
 let demoActionCooldownUntil = 0;
 
-/**
- * Returns true if any demo role-switch or simulation action is currently
- * running or within its post-action debounce/cooldown window.
- */
 export function isDemoActionCoolingDown(now = Date.now()): boolean {
   return demoActionInFlight || now < demoActionCooldownUntil;
 }
 
-/**
- * Synchronously acquires the shared demo action lock before dispatching an API
- * call so rapid double-clicks or back-to-back button presses cannot overlap.
- */
 export function tryAcquireDemoActionLock(now = Date.now()): boolean {
   if (isDemoActionCoolingDown(now)) {
     return false;
@@ -104,10 +123,6 @@ export function tryAcquireDemoActionLock(now = Date.now()): boolean {
   return true;
 }
 
-/**
- * Releases the in-flight lock and enforces the remaining cooldown / post-response
- * settle delay, returning the remaining milliseconds buttons should stay locked.
- */
 export function releaseDemoActionLock(now = Date.now()): number {
   demoActionInFlight = false;
   const elapsed = Math.max(0, now - demoActionLockStartedAt);
@@ -125,25 +140,16 @@ export function resetDemoActionLockForTests(): void {
   demoActionCooldownUntil = 0;
 }
 
-let warmupDispatched = false;
-
 /**
- * Fires a lightweight non-blocking ping on initial landing load so sleeping
- * Render free-tier containers wake up before the evaluator clicks a demo role.
+ * Subscribes to GET /auth/security-config via shared TanStack Query cache
+ * so sleeping cloud instances wake up without firing duplicate requests.
  */
 export function useApiColdStartWarmup(enabled = true) {
-  useEffect(() => {
-    if (!enabled || warmupDispatched || !isDemoModeUiVisible()) return;
-    warmupDispatched = true;
-    customInstance({ url: "/auth/security-config", method: "GET" }).catch(
-      () => {},
-    );
-  }, [enabled]);
+  useSecurityConfig(enabled && isDemoModeUiVisible());
 }
 
 /**
  * Shared 1-click passwordless persona switcher calling POST /auth/demo-login.
- * Surfaces a helpful cold-start indicator if the cloud backend takes >2.5s.
  */
 export function useSwitchDemoPersona() {
   const router = useRouter();
@@ -164,7 +170,10 @@ export function useSwitchDemoPersona() {
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
-      if (switchResetTimerRef.current) clearTimeout(switchResetTimerRef.current);
+      if (switchResetTimerRef.current) {
+        clearTimeout(switchResetTimerRef.current);
+        useAuthStore.getState().setSwitchingPersona(false);
+      }
       if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
     };
   }, []);
@@ -206,7 +215,7 @@ export function useSwitchDemoPersona() {
       }
       timerRef.current = setTimeout(() => {
         setIsWakingCloud(true);
-      }, 2500);
+      }, DEMO_COLD_START_NOTICE_MS);
 
       try {
         const res = (await authControllerDemoLogin({ email })) as any;
@@ -230,6 +239,7 @@ export function useSwitchDemoPersona() {
           user: sanitized,
         });
 
+        recordSandboxChecklistStep("switch-persona");
         toast.success(`Signed in as ${sanitized.fullName}`);
 
         const targetPath =

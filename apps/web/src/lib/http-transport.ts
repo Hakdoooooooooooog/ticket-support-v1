@@ -3,6 +3,10 @@ import { isCancelledError } from '@tanstack/react-query';
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
 import { create } from 'zustand';
 import { STATUS_DICTIONARY } from './status-dictionary';
+import {
+  HTTP_TIMEOUTS,
+  RETRYABLE_HTTP_STATUSES,
+} from '@constants/network.constants';
 
 export interface ConnectivityState {
   isOnline: boolean;
@@ -18,7 +22,8 @@ export interface ConnectivityState {
 }
 
 export const useConnectivityStore = create<ConnectivityState>((set) => ({
-  isOnline: typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean' ? navigator.onLine : true,
+  // Default true during SSR/initial render to avoid hydration mismatches; synced on mount
+  isOnline: true,
   isDegradedLatency: false,
   isRealtimeActive: false,
   lastStatus: null,
@@ -44,14 +49,8 @@ export const useConnectivityStore = create<ConnectivityState>((set) => ({
     }),
 }));
 
-const RETRYABLE_TRANSPORT_STATUSES = new Set<number>([
-  StatusCodes.REQUEST_TIMEOUT,
-  StatusCodes.TOO_MANY_REQUESTS,
-  StatusCodes.INTERNAL_SERVER_ERROR,
-  StatusCodes.BAD_GATEWAY,
-  StatusCodes.SERVICE_UNAVAILABLE,
-  StatusCodes.GATEWAY_TIMEOUT,
-]);
+const RETRYABLE_TRANSPORT_STATUSES = RETRYABLE_HTTP_STATUSES;
+void HTTP_TIMEOUTS;
 
 export class TransportError extends Error {
   public readonly status: number;

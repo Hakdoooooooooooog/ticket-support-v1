@@ -132,6 +132,7 @@ const nextConfig: NextConfig = {
   env: rootPublicEnv,
   experimental: {
     agentUpgrade: "security",
+    optimizePackageImports: ["lucide-react", "framer-motion"],
   },
   cacheComponents: true,
   partialPrefetching: true,

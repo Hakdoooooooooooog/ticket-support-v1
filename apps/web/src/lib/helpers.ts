@@ -1,7 +1,9 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import type { Ticket } from '@components/ticket-list';
-import { UPLOADS_DISABLED_MESSAGE } from './constants';
+import { UPLOADS_DISABLED_MESSAGE } from '@constants/env.constants';
+import { RAW_OPAQUE_FIELDS, STORAGE_KEYS } from '@constants/admin.constants';
+import { SLA_TARGET_HOURS_BY_PRIORITY } from '@constants/tickets.constants';
 import {
   storageControllerPresignUpload,
   storageControllerUploadFallback,
@@ -30,27 +32,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const RAW_OPAQUE_FIELDS = new Set([
-  'password',
-  'passwordHash',
-  'ciphertext',
-  'iv',
-  'accessToken',
-  'attachmentCompressed',
-  'html',
-  'rawHtml',
-  'emailHtml',
-  'smtpFrom',
-  'smtpPass',
-  'sendgridApiKey',
-  'turnstileSecretKey',
-  'body',
-]);
-
-/**
- * Sanitizes a user or API string by stripping control characters, <script>/<style> blocks,
- * HTML tags, dangerous URI schemes, and inline DOM event handlers.
- */
 export function sanitizeText(value: string, fieldKey?: string): string {
   if (fieldKey && RAW_OPAQUE_FIELDS.has(fieldKey)) {
     return value;
@@ -163,16 +144,14 @@ export function getUserDisplayName(user?: Partial<AuthUser> | null, fallback: st
       : fallback;
 }
 
-const LEGACY_AUTH_STORAGE_KEY = 'ts_auth_s';
-
 export function clearStoredSession(): void {
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
-    window.sessionStorage.removeItem('ts_auth');
-    window.sessionStorage.removeItem('ts_admin');
-    window.sessionStorage.removeItem('ts_tickets');
-    window.localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    window.sessionStorage.removeItem(STORAGE_KEYS.LEGACY_AUTH);
+    window.sessionStorage.removeItem(STORAGE_KEYS.AUTH_STORE);
+    window.sessionStorage.removeItem(STORAGE_KEYS.ADMIN_STORE);
+    window.sessionStorage.removeItem(STORAGE_KEYS.TICKETS_STORE);
+    window.localStorage.removeItem(STORAGE_KEYS.LEGACY_AUTH);
   } catch {
     // Ignore storage clear errors
   }
@@ -188,7 +167,11 @@ export async function verifyPassportSession(
       },
     })) as any;
     return sanitizeAuthUser(res);
-  } catch {
+  } catch (err: any) {
+    const status = err?.response?.status ?? err?.status;
+    if (!status || status >= 500) {
+      throw err;
+    }
     return null;
   }
 }
@@ -206,7 +189,11 @@ export async function refreshPassportSession(): Promise<AuthSession | null> {
       }
     }
     return null;
-  } catch {
+  } catch (err: any) {
+    const status = err?.response?.status ?? err?.status;
+    if (!status || status >= 500) {
+      throw err;
+    }
     return null;
   }
 }
@@ -556,13 +543,7 @@ export interface TicketSlaStatus {
 }
 
 export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
-  const slaHoursByPriority: Record<Ticket['priority'], number> = {
-    URGENT: 2,
-    HIGH: 8,
-    MEDIUM: 24,
-    LOW: 72,
-  };
-  const targetHours = slaHoursByPriority[ticket.priority] ?? 24;
+  const targetHours = SLA_TARGET_HOURS_BY_PRIORITY[ticket.priority] ?? 24;
 
   if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') {
     return {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState, ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -10,7 +11,12 @@ import { Input } from "@ui/input";
 import { Label } from "@ui/label";
 import { Button } from "@ui/button";
 import { AnimatePresence, motion } from "framer-motion";
-import { TurnstileWidget } from "./turnstile-widget";
+import type { TurnstileWidgetHandle } from "./turnstile-widget";
+
+const TurnstileWidget = dynamic(
+  () => import("./turnstile-widget").then((mod) => mod.TurnstileWidget),
+  { ssr: false },
+);
 
 export const loginFormSchema = z.object({
   email: z.email({ message: "Must be a valid email address" }),
@@ -29,8 +35,11 @@ export interface LoginFormProps {
   onForgotPassword?: () => void;
   turnstileSiteKey?: string | null;
   turnstileEnabled?: boolean;
+  cfToken?: string | null;
+  turnstileResetKey?: number;
   onTurnstileVerify?: (token: string) => void;
   onTurnstileExpire?: () => void;
+  onTurnstileError?: () => void;
   children?: ReactNode;
 }
 
@@ -44,11 +53,15 @@ export function LoginForm({
   onForgotPassword,
   turnstileSiteKey,
   turnstileEnabled = false,
+  cfToken,
+  turnstileResetKey = 0,
   onTurnstileVerify,
   onTurnstileExpire,
+  onTurnstileError,
   children,
 }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const {
     register,
     handleSubmit,
@@ -71,18 +84,26 @@ export function LoginForm({
     setValue("password", initialPassword);
   }, [initialPassword, setValue]);
 
+  useEffect(() => {
+    if (turnstileResetKey > 0) {
+      turnstileRef.current?.reset();
+    }
+  }, [turnstileResetKey]);
+
   const watchedEmail = watch("email") || "";
   const isDemoAccount =
-    watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
-    watchedEmail.toLowerCase().includes("demo");
+    watchedEmail.toLowerCase().trim().endsWith("@ticketsupport.local");
 
   const isFormLocked = isDemoMode || isSubmitting;
-  const requiresTurnstile = Boolean(!isDemoMode && turnstileEnabled && turnstileSiteKey);
+  const requiresTurnstile = Boolean(
+    !isDemoMode && !isDemoAccount && turnstileEnabled && turnstileSiteKey,
+  );
+  const missingTurnstileToken = requiresTurnstile && cfToken === null;
 
   return (
     <form
       onSubmit={handleSubmit((values) => {
-        if (!isDemoMode) {
+        if (!isDemoMode && !missingTurnstileToken) {
           onSubmit(values);
         }
       })}
@@ -164,13 +185,18 @@ export function LoginForm({
         {requiresTurnstile && turnstileSiteKey ? (
           <div className="pt-1">
             <TurnstileWidget
+              ref={turnstileRef}
               siteKey={turnstileSiteKey}
               action="login"
               onVerify={(token) => {
-                if (onTurnstileVerify) onTurnstileVerify(token);
+                onTurnstileVerify?.(token);
               }}
               onExpire={() => {
-                if (onTurnstileExpire) onTurnstileExpire();
+                onTurnstileExpire?.();
+              }}
+              onError={() => {
+                onTurnstileExpire?.();
+                onTurnstileError?.();
               }}
             />
           </div>
@@ -180,7 +206,11 @@ export function LoginForm({
 
       <CardFooter className="flex flex-col gap-4">
         <fieldset disabled={isFormLocked} className="w-full disabled:opacity-65">
-          <Button type="submit" className="w-full h-11" disabled={isFormLocked}>
+          <Button
+            type="submit"
+            className="w-full h-11"
+            disabled={isFormLocked || missingTurnstileToken}
+          >
             {isSubmitting ? (
               <div className="flex items-center justify-center gap-2">
                 <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-orbit" />
