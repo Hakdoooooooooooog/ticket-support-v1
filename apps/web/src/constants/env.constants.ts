@@ -23,12 +23,6 @@ export const API_BASE_URL = requirePublicEnv(
   process.env.NEXT_PUBLIC_API_URL,
 );
 
-export const ATTACHMENT_ENCRYPTION_KEY = requirePublicEnv(
-  'NEXT_PUBLIC_ATTACHMENT_KEY',
-  process.env.NEXT_PUBLIC_ATTACHMENT_KEY,
-  32,
-);
-
 export function getWsBaseUrl(): string {
   const explicitWs = process.env.NEXT_PUBLIC_WS_URL?.trim();
   if (explicitWs) {

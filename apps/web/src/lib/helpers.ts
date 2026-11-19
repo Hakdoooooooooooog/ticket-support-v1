@@ -5,9 +5,8 @@ import { UPLOADS_DISABLED_MESSAGE } from '@constants/env.constants';
 import { RAW_OPAQUE_FIELDS, STORAGE_KEYS } from '@constants/admin.constants';
 import { SLA_TARGET_HOURS_BY_PRIORITY } from '@constants/tickets.constants';
 import {
-  storageControllerPresignUpload,
-  storageControllerUploadFallback,
-  storageControllerStreamAttachment,
+  storageControllerUploadSealed,
+  storageControllerUnsealAttachment,
 } from '../api/endpoints/storage/storage';
 import {
   authControllerGetProfile,
@@ -15,7 +14,6 @@ import {
 } from '../api/endpoints/authentication/authentication';
 import { refreshSessionSingleFlight } from './api-client';
 import { parseClientError } from './status-dictionary';
-import { requestResource } from './http-transport';
 import {
   ticketsControllerGetAttachment,
   ticketsControllerGetCommentAttachment,
@@ -663,11 +661,6 @@ export interface DecryptedAttachmentResult {
   dataUrl: string;
 }
 
-function getAttachmentKey(): string {
-  const secret = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
-  return secret?.trim() || '';
-}
-
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunkSize = 0x8000;
@@ -675,36 +668,6 @@ function bytesToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
   return window.btoa(binary);
-}
-
-function base64ToBytes(base64: string): Uint8Array {
-  const binary = window.atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-async function deriveBrowserAesKey(): Promise<CryptoKey> {
-  const secret = getAttachmentKey();
-  if (!secret) {
-    throw new Error(
-      'NEXT_PUBLIC_ATTACHMENT_KEY environment variable is required and not configured',
-    );
-  }
-  const encoder = new TextEncoder();
-  const keyMaterial = await window.crypto.subtle.digest(
-    'SHA-256',
-    encoder.encode(secret),
-  );
-  return window.crypto.subtle.importKey(
-    'raw',
-    keyMaterial,
-    { name: 'AES-GCM' },
-    false,
-    ['encrypt', 'decrypt'],
-  );
 }
 
 /**
@@ -761,75 +724,34 @@ async function compressImageToDataUrl(
 }
 
 /**
- * Compresses a user-selected image on the client, encrypts the resulting payload
- * using AES-256-GCM, and uploads directly to MinIO/S3 via a pre-signed URL.
- * Automatically falls back to API streaming proxy upload or inline payload if direct S3 is blocked.
+ * Downscales and compresses an image file on an offscreen HTML5 canvas (WebP/JPEG),
+ * then streams it over TLS to `POST /tickets/attachments/upload-sealed` for
+ * server-only per-object HKDF-SHA256 AES-256-GCM sealing (`TSENC2`).
  */
 export async function compressAndEncryptImageFile(
   file: File,
 ): Promise<EncryptedAttachmentPayload> {
   const { dataUrl, mimeType } = await compressImageToDataUrl(file);
-  const key = await deriveBrowserAesKey();
-  const iv = window.crypto.getRandomValues(new Uint8Array(12));
-  const plainBytes = new TextEncoder().encode(dataUrl);
+  const commaIdx = dataUrl.indexOf(',');
+  const base64Payload =
+    commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : window.btoa(dataUrl);
 
-  const encryptedBuffer = await window.crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv },
-    key,
-    plainBytes,
-  );
-
-  const ciphertext = bytesToBase64(new Uint8Array(encryptedBuffer));
-  const ivBase64 = bytesToBase64(iv);
-  const payloadString = JSON.stringify({ ciphertext, iv: ivBase64 });
-
-  // 1. Attempt S3/MinIO direct pre-signed upload
   try {
-    const presignRes = (await storageControllerPresignUpload({
-      fileName: file.name,
-      mimeType: 'application/json',
-      fileSize: payloadString.length,
-    })) as any;
-
-    const { uploadUrl, storageKey, bucket } = presignRes;
-
-    await requestResource<string>(uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: payloadString,
-      responseFormat: 'text',
-      ttlMs: 25_000,
-    });
-
-    return {
-      storageType: 'S3',
-      storageKey,
-      bucket,
+    const sealedRes = (await storageControllerUploadSealed({
       fileName: file.name,
       mimeType,
-      originalSize: file.size,
-      compressedSize: payloadString.length,
-    };
-  } catch {
-    // S3 direct connection blocked by network or CORS, attempt API fallback
-  }
-
-  // 2. Fallback: API proxy upload
-  try {
-    const fallbackRes = (await storageControllerUploadFallback({
-      fileName: file.name,
-      mimeType: 'application/json',
-      data: window.btoa(payloadString),
+      data: base64Payload,
     })) as any;
 
     return {
       storageType: 'S3',
-      storageKey: fallbackRes.storageKey,
-      bucket: fallbackRes.bucket,
+      storageKey: sealedRes.storageKey,
+      bucket: sealedRes.bucket,
       fileName: file.name,
       mimeType,
       originalSize: file.size,
-      compressedSize: payloadString.length,
+      compressedSize:
+        sealedRes.fileSize ?? Math.ceil((base64Payload.length * 3) / 4),
     };
   } catch (err: any) {
     const status = err?.response?.status;
@@ -846,76 +768,62 @@ async function resolveAndDecryptAttachment(
   errorContext: string,
   signal?: AbortSignal,
 ): Promise<DecryptedAttachmentResult> {
-  let encrypted = res.encrypted;
-
-  if (res.storageType === 'S3') {
-    let payloadText: string | null = null;
-    if (res.downloadUrl) {
-      try {
-        payloadText = await requestResource<string>(res.downloadUrl, {
-          signal,
-          responseFormat: 'text',
-          ttlMs: 15_000,
-        });
-      } catch {
-        if (signal?.aborted) {
-          throw new DOMException('Aborted', 'AbortError');
-        }
-        payloadText = null;
-      }
-    }
-
-    if (!payloadText && res.storageKey) {
-      try {
-        const streamRes = (await storageControllerStreamAttachment(
-          { key: res.storageKey },
-          { responseType: 'text' as any, signal },
-        )) as any;
-        payloadText = typeof streamRes === 'string' ? streamRes : JSON.stringify(streamRes);
-      } catch {
-        if (signal?.aborted) {
-          throw new DOMException('Aborted', 'AbortError');
-        }
-        payloadText = null;
-      }
-    }
-
-    if (payloadText) {
-      try {
-        encrypted = JSON.parse(payloadText);
-      } catch {
-        // payloadText might already be JSON
-      }
-    }
-  }
-
-  if (!encrypted?.ciphertext || !encrypted?.iv) {
-    throw new Error(`Unable to decrypt ${errorContext}`);
-  }
-
   const { fileName, mimeType, originalSize } = res;
-  const key = await deriveBrowserAesKey();
-  const iv = base64ToBytes(encrypted.iv);
-  const cipherBytes = base64ToBytes(encrypted.ciphertext);
 
-  const decryptedBuffer = await window.crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv as BufferSource },
-    key,
-    cipherBytes as BufferSource,
-  );
-
-  const dataUrl = new TextDecoder().decode(decryptedBuffer);
-  if (!isSafeImageDataUrl(dataUrl)) {
-    throw new Error(`Decrypted ${errorContext} contains an invalid or unsafe media format`);
+  if (typeof res?.dataUrl === 'string') {
+    if (!isSafeImageDataUrl(res.dataUrl)) {
+      throw new Error(`Unsealed ${errorContext} contains an invalid or unsafe media format`);
+    }
+    return {
+      ticketId,
+      fileName,
+      mimeType,
+      originalSize,
+      dataUrl: res.dataUrl,
+    };
   }
 
-  return {
-    ticketId,
-    fileName,
-    mimeType,
-    originalSize,
-    dataUrl,
-  };
+  if (res?.storageType === 'S3' && res?.storageKey) {
+    try {
+      const buffer = (await storageControllerUnsealAttachment(
+        { key: res.storageKey },
+        { responseType: 'arraybuffer' as any, signal },
+        signal,
+      )) as unknown as ArrayBuffer;
+
+      const bytes = new Uint8Array(buffer);
+      let dataUrl: string;
+      const decodedPrefix = new TextDecoder().decode(bytes.subarray(0, 11));
+      if (decodedPrefix.startsWith('data:image/')) {
+        dataUrl = new TextDecoder().decode(bytes);
+      } else {
+        const safeMime =
+          typeof mimeType === 'string' && mimeType.startsWith('image/')
+            ? mimeType
+            : 'image/webp';
+        dataUrl = `data:${safeMime};base64,${bytesToBase64(bytes)}`;
+      }
+
+      if (!isSafeImageDataUrl(dataUrl)) {
+        throw new Error(`Unsealed ${errorContext} contains an invalid or unsafe media format`);
+      }
+
+      return {
+        ticketId,
+        fileName,
+        mimeType,
+        originalSize,
+        dataUrl,
+      };
+    } catch (err: any) {
+      if (signal?.aborted || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      throw new Error(`Unable to retrieve ${errorContext}`);
+    }
+  }
+
+  throw new Error(`Unable to retrieve ${errorContext}`);
 }
 
 /**

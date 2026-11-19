@@ -3,7 +3,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 describe('Web Mandatory Environment Constants', () => {
   const origApiUrl = process.env.NEXT_PUBLIC_API_URL;
   const origWsUrl = process.env.NEXT_PUBLIC_WS_URL;
-  const origAttachmentKey = process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
 
   afterEach(() => {
     vi.resetModules();
@@ -12,9 +11,6 @@ describe('Web Mandatory Environment Constants', () => {
 
     if (origWsUrl === undefined) delete process.env.NEXT_PUBLIC_WS_URL;
     else process.env.NEXT_PUBLIC_WS_URL = origWsUrl;
-
-    if (origAttachmentKey === undefined) delete process.env.NEXT_PUBLIC_ATTACHMENT_KEY;
-    else process.env.NEXT_PUBLIC_ATTACHMENT_KEY = origAttachmentKey;
   });
 
   it('throws and logs an error when NEXT_PUBLIC_API_URL is missing', async () => {
@@ -22,17 +18,6 @@ describe('Web Mandatory Environment Constants', () => {
     delete process.env.NEXT_PUBLIC_API_URL;
     try {
       await expect(import('../src/lib/constants')).rejects.toThrow(/NEXT_PUBLIC_API_URL/);
-      expect(errorSpy).toHaveBeenCalled();
-    } finally {
-      errorSpy.mockRestore();
-    }
-  });
-
-  it('throws and logs an error when NEXT_PUBLIC_ATTACHMENT_KEY is shorter than 32 chars', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    process.env.NEXT_PUBLIC_ATTACHMENT_KEY = 'too-short';
-    try {
-      await expect(import('../src/lib/constants')).rejects.toThrow(/NEXT_PUBLIC_ATTACHMENT_KEY/);
       expect(errorSpy).toHaveBeenCalled();
     } finally {
       errorSpy.mockRestore();

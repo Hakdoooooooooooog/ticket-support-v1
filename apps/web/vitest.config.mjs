@@ -11,9 +11,6 @@ export default defineConfig({
     env: {
       NODE_ENV: 'development',
       NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001',
-      NEXT_PUBLIC_ATTACHMENT_KEY:
-        process.env.NEXT_PUBLIC_ATTACHMENT_KEY ||
-        'test-attachment-key-at-least-32-characters-long-123',
       S3_ENDPOINT: process.env.S3_ENDPOINT || 'http://localhost:9000',
     },
   },

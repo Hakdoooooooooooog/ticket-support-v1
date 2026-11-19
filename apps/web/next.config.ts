@@ -7,10 +7,6 @@ const frontendEnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "production"]),
     NEXT_PUBLIC_API_URL: z.string().trim().min(1, "NEXT_PUBLIC_API_URL is required"),
-    NEXT_PUBLIC_ATTACHMENT_KEY: z
-      .string()
-      .trim()
-      .min(32, "NEXT_PUBLIC_ATTACHMENT_KEY must be at least 32 characters"),
     NEXT_PUBLIC_WS_URL: z.string().trim().optional(),
   })
   .superRefine((data, ctx) => {
@@ -118,8 +114,6 @@ const rootPublicEnv = loadMonorepoRootEnv();
 validateFrontendEnv({
   NODE_ENV: process.env.NODE_ENV,
   NEXT_PUBLIC_API_URL: rootPublicEnv.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_URL,
-  NEXT_PUBLIC_ATTACHMENT_KEY:
-    rootPublicEnv.NEXT_PUBLIC_ATTACHMENT_KEY ?? process.env.NEXT_PUBLIC_ATTACHMENT_KEY,
   NEXT_PUBLIC_WS_URL: rootPublicEnv.NEXT_PUBLIC_WS_URL ?? process.env.NEXT_PUBLIC_WS_URL,
 });
 
