@@ -25,6 +25,7 @@ export interface AuthState {
   isVerifyingSession: boolean;
   isSwitchingPersona: boolean;
   isSigningOut: boolean;
+  hasSignedOut: boolean;
   sessionCheckError: string | null;
 
   setSession: (session: AuthSession) => void;
@@ -45,6 +46,7 @@ export const useAuthStore = create<AuthState>()(
       isVerifyingSession: false,
       isSwitchingPersona: false,
       isSigningOut: false,
+      hasSignedOut: false,
       sessionCheckError: null,
 
       setSwitchingPersona: (switching: boolean) => {
@@ -67,11 +69,13 @@ export const useAuthStore = create<AuthState>()(
           isSessionVerified: true,
           isVerifyingSession: false,
           isSigningOut: false,
+          hasSignedOut: false,
           sessionCheckError: null,
         });
       },
 
       clearSession: async () => {
+        inFlightVerification = null;
         set({
           user: null,
           accessToken: null,
@@ -79,6 +83,7 @@ export const useAuthStore = create<AuthState>()(
           isVerifyingSession: false,
           isSwitchingPersona: false,
           isSigningOut: true,
+          hasSignedOut: true,
           sessionCheckError: null,
         });
 
@@ -113,7 +118,10 @@ export const useAuthStore = create<AuthState>()(
         }
 
         const state = get();
-        if (state.isSigningOut) {
+        if (state.isSigningOut || state.hasSignedOut) {
+          if (state.isVerifyingSession) {
+            set({ isVerifyingSession: false });
+          }
           return null;
         }
 

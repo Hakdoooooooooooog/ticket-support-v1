@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ContextualLoader } from "@ui/contextual-loader";
 import { ThemeToggle } from "@components/theme-toggle";
 import { AuthCard, type AuthMode } from "@components/auth/auth-card";
 import { DemoAccountsBar, type DevSeedAccountOption } from "@components/auth/demo-accounts-bar";
@@ -78,7 +77,6 @@ function AuthContainer() {
   const {
     user: storedUser,
     isSessionVerified,
-    isVerifyingSession,
     sessionCheckError,
     setSession,
     ensureSessionVerified,
@@ -122,8 +120,9 @@ function AuthContainer() {
   );
 
   useEffect(() => {
-    const { isSigningOut, isSwitchingPersona } = useAuthStore.getState();
-    if (isSigningOut || isSwitchingPersona) {
+    const { isSigningOut, isSwitchingPersona, hasSignedOut } =
+      useAuthStore.getState();
+    if (isSigningOut || isSwitchingPersona || hasSignedOut) {
       return;
     }
 
@@ -181,16 +180,6 @@ function AuthContainer() {
       }
     }
   };
-
-  if (isVerifyingSession && !storedUser) {
-    return (
-      <ContextualLoader
-        context="auth-session"
-        label="Checking session"
-        sublabel="Connecting to TicketSupport..."
-      />
-    );
-  }
 
   const handleModeChange = (newMode: AuthMode) => {
     setMode(newMode);
@@ -502,10 +491,9 @@ export default function AuthRootPage() {
   return (
     <Suspense
       fallback={
-        <ContextualLoader
-          context="auth-session"
-          label="Loading"
-          sublabel="Please wait..."
+        <main
+          className="min-h-screen bg-spruce-50 dark:bg-spruce-950"
+          aria-busy="true"
         />
       }
     >

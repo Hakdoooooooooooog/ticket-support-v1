@@ -460,6 +460,58 @@ describe('Web State Management Stores (Zustand)', () => {
         expect(logoutSpy).toHaveBeenCalledTimes(1);
         expect(useAuthStore.getState().user).toBeNull();
         expect(useAuthStore.getState().isSigningOut).toBe(false);
+        expect(useAuthStore.getState().hasSignedOut).toBe(true);
+      } finally {
+        logoutSpy.mockRestore();
+        refreshSpy.mockRestore();
+        disconnectSpy.mockRestore();
+      }
+    });
+
+    it('skips redundant post-logout ensureSessionVerified refresh until a new session is established', async () => {
+      const logoutSpy = vi
+        .spyOn(helpers, 'logoutPassportSession')
+        .mockResolvedValue(undefined);
+      const refreshSpy = vi
+        .spyOn(helpers, 'refreshPassportSession')
+        .mockResolvedValue(null);
+      const disconnectSpy = vi
+        .spyOn(socketModule, 'disconnectRealtimeSocket')
+        .mockImplementation(() => {});
+
+      try {
+        const store = useAuthStore.getState();
+        store.setSession({
+          accessToken: 'active-token',
+          user: {
+            id: 'admin-1',
+            email: 'admin@test.local',
+            fullName: 'Admin User',
+            role: 'ADMIN' as const,
+          },
+        });
+        expect(useAuthStore.getState().hasSignedOut).toBe(false);
+
+        await store.clearSession();
+        expect(useAuthStore.getState().hasSignedOut).toBe(true);
+
+        const postLogoutResult = await useAuthStore
+          .getState()
+          .ensureSessionVerified();
+        expect(postLogoutResult).toBeNull();
+        expect(refreshSpy).not.toHaveBeenCalled();
+
+        // Logging back in clears hasSignedOut
+        useAuthStore.getState().setSession({
+          accessToken: 'new-token',
+          user: {
+            id: 'admin-1',
+            email: 'admin@test.local',
+            fullName: 'Admin User',
+            role: 'ADMIN' as const,
+          },
+        });
+        expect(useAuthStore.getState().hasSignedOut).toBe(false);
       } finally {
         logoutSpy.mockRestore();
         refreshSpy.mockRestore();

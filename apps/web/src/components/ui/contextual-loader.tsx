@@ -68,7 +68,7 @@ export function ContextualLoader({
 
 /**
  * 1. AUTHENTICATION & PASSPORT JWT SESSION LOADER
- * Displays an orbital cryptographic shield animation with role-specific status steps.
+ * Displays a calm, minimal session verification indicator for direct deep-link loads.
  */
 function AuthSessionLoader({
   variant,
@@ -89,92 +89,30 @@ function AuthSessionLoader({
       : 'Signing In';
 
   const defaultSub = isAdmin
-    ? 'Checking account permissions and loading the ticket queue...'
+    ? 'Preparing service desk workspace...'
     : isPortal
-      ? 'Loading your account and recent support requests...'
-      : 'Checking your session and loading your workspace...';
-
-  const accentRing = isAdmin
-    ? 'border-spruce-400/50 border-t-spruce-300'
-    : isPortal
-      ? 'border-emerald-500/50 border-t-emerald-400'
-      : 'border-spruce-400/50 border-t-spruce-300';
-
-  const badgeTone = isAdmin
-    ? 'bg-spruce-500/15 text-spruce-300 border-spruce-500/30'
-    : isPortal
-      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-      : 'bg-spruce-500/15 text-spruce-300 border-spruce-500/30';
+      ? 'Loading your support workspace...'
+      : 'Verifying your session...';
 
   return (
     <main
       role="status"
       aria-live="polite"
       data-testid={`loader-${variant}`}
-      className="min-h-screen flex flex-col items-center justify-center px-4 py-12"
+      className="min-h-screen flex flex-col items-center justify-center bg-spruce-50 dark:bg-spruce-950 px-4 py-12"
     >
-      <div className="max-w-md w-full rounded-2xl border border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-900/95 p-8 shadow-xl backdrop-blur text-center space-y-6">
-        {/* Orbital Cryptographic Shield */}
-        <div className="relative mx-auto h-20 w-20 flex items-center justify-center">
-          <div
-            className={`absolute inset-0 rounded-full border-2 ${accentRing} animate-orbit`}
-          />
-          <div className="absolute inset-2 rounded-full border border-dashed border-spruce-300 dark:border-spruce-700 animate-pulse" />
-          <div className="relative h-10 w-10 rounded-xl bg-spruce-100 dark:bg-spruce-950 flex items-center justify-center shadow-inner">
-            <svg
-              className="h-5 w-5 text-spruce-700 dark:text-spruce-200 animate-pulse"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"
-              />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M9 12l2 2 4-4"
-              />
-            </svg>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider border ${badgeTone}`}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-current animate-ping" />
-            {isAdmin
-              ? 'Admin Console'
-              : isPortal
-                ? 'Customer Portal'
-                : 'Account Session'}
-          </span>
-          <h2 className="text-lg font-bold tracking-tight text-spruce-950 dark:text-white">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <div
+          aria-hidden="true"
+          className="h-8 w-8 rounded-full border-2 border-spruce-300 dark:border-spruce-700 border-t-spruce-700 dark:border-t-emerald-400 animate-spin"
+        />
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-spruce-900 dark:text-spruce-100">
             {label || defaultTitle}
-          </h2>
-          <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed">
+          </p>
+          <p className="text-xs text-spruce-500 dark:text-spruce-400">
             {sublabel || defaultSub}
           </p>
-        </div>
-
-        {/* Step Progress Indicators */}
-        <div className="grid grid-cols-3 gap-2 pt-2 text-[11px] font-medium text-spruce-600 dark:text-spruce-300">
-          <div className="p-2 rounded-lg bg-spruce-50 dark:bg-spruce-950/80 border border-spruce-200/70 dark:border-spruce-800 flex flex-col items-center gap-1">
-            <span className="h-1.5 w-8 rounded-full bg-spruce-400 animate-pulse" />
-            <span>1. Account</span>
-          </div>
-          <div className="p-2 rounded-lg bg-spruce-50 dark:bg-spruce-950/80 border border-spruce-200/70 dark:border-spruce-800 flex flex-col items-center gap-1">
-            <span className="h-1.5 w-8 rounded-full bg-spruce-500 animate-pulse" />
-            <span>2. Access</span>
-          </div>
-          <div className="p-2 rounded-lg bg-spruce-50 dark:bg-spruce-950/80 border border-spruce-200/70 dark:border-spruce-800 flex flex-col items-center gap-1">
-            <span className="h-1.5 w-8 rounded-full bg-emerald-500 animate-pulse" />
-            <span>3. Workspace</span>
-          </div>
         </div>
       </div>
     </main>
