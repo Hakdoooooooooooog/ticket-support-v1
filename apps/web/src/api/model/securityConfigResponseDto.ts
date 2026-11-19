@@ -5,6 +5,7 @@
  * Full REST API documentation for TicketSupport platform
  * OpenAPI spec version: 1.0
  */
+import type { SecurityConfigResponseDtoDevAccountsItem } from './securityConfigResponseDtoDevAccountsItem';
 
 export interface SecurityConfigResponseDto {
   /** Whether Cloudflare Turnstile bot protection is active */
@@ -13,4 +14,8 @@ export interface SecurityConfigResponseDto {
   turnstileSiteKey: unknown;
   /** Whether S3 object storage is configured for attachment uploads */
   uploadsEnabled?: boolean;
+  /** Whether interactive demo sandbox mode is enabled on the backend */
+  demoModeEnabled?: boolean;
+  /** Local development seed accounts for quick fill when running in local development */
+  devAccounts?: SecurityConfigResponseDtoDevAccountsItem[];
 }

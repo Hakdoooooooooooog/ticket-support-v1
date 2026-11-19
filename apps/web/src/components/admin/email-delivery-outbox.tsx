@@ -14,12 +14,14 @@ import {
   Send,
   Loader2,
   Clock,
+  Eye,
 } from 'lucide-react';
 import {
   useEmailDeliveryLogs,
   useRetryAllFailedEmails,
   useRetrySingleEmail,
 } from '@lib/email-delivery-api';
+import { EmailPreviewDialog } from './email-preview-dialog';
 import { toast } from '@store/toast.store';
 import { formatRelativeTime } from '@lib/helpers';
 import {
@@ -44,6 +46,7 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
     COLLECTION_PAGE_SIZE_OPTIONS,
   );
   const [isHighlighted, setIsHighlighted] = useState<boolean>(false);
+  const [previewLogId, setPreviewLogId] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,7 +152,7 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
               <span>Outbound Email Queue &amp; Delivery Outbox</span>
             </CardTitle>
             <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
-              BullMQ resilient queue tracking, automated retry schedules, and delivery logs.
+              Background email queue tracking, automated retry schedules, and previewable delivery logs.
             </p>
           </div>
 
@@ -430,18 +433,30 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
                           )}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          {(isFailed || isRetrying) && (
+                          <div className="inline-flex items-center justify-end gap-1">
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
-                              disabled={retrySingleMutation.isPending}
-                              onClick={() => handleRetrySingle(log.id)}
-                              className="h-6 text-[11px] px-2 text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white"
+                              onClick={() => setPreviewLogId(log.id)}
+                              className="h-6 text-[11px] px-2 text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white gap-1 cursor-pointer"
                             >
-                              Retry
+                              <Eye className="size-3" />
+                              <span>Preview</span>
                             </Button>
-                          )}
+                            {(isFailed || isRetrying) && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={retrySingleMutation.isPending}
+                                onClick={() => handleRetrySingle(log.id)}
+                                className="h-6 text-[11px] px-2 text-spruce-600 dark:text-spruce-400 hover:text-spruce-950 dark:hover:text-white cursor-pointer"
+                              >
+                                Retry
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -452,6 +467,10 @@ export function EmailDeliveryOutbox({ isActive = true }: EmailDeliveryOutboxProp
           </div>
         </div>
       </CardContent>
+      <EmailPreviewDialog
+        logId={previewLogId}
+        onClose={() => setPreviewLogId(null)}
+      />
     </Card>
   );
 }

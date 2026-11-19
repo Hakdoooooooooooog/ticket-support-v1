@@ -112,15 +112,17 @@ export class IncidentBannersService {
   async update(id: string, dto: UpdateIncidentBannerDto) {
     const existing = await this.findOne(id);
 
-    if (
-      isDemoSandboxEnforced() &&
-      existing.title === DEMO_BASELINE_BANNER_TITLE &&
-      dto.title &&
-      dto.title !== DEMO_BASELINE_BANNER_TITLE
-    ) {
-      throw new ForbiddenException(
-        'Cannot rename baseline demo incident banner in Demo Sandbox Mode.',
-      );
+    if (isDemoSandboxEnforced() && existing.title === DEMO_BASELINE_BANNER_TITLE) {
+      const mutatesProtectedFields =
+        (dto.title !== undefined && dto.title !== DEMO_BASELINE_BANNER_TITLE) ||
+        dto.isActive === false ||
+        (dto.message !== undefined && dto.message !== existing.message) ||
+        (dto.severity !== undefined && dto.severity !== existing.severity);
+      if (mutatesProtectedFields) {
+        throw new ForbiddenException(
+          'Baseline demo incident banner cannot be modified or deactivated in Demo Sandbox Mode.',
+        );
+      }
     }
 
     const banner = await this.prisma.incidentBanner.update({

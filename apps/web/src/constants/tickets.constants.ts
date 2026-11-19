@@ -1,0 +1,15 @@
+export const SLA_TARGET_HOURS_BY_PRIORITY: Record<
+  'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT',
+  number
+> = {
+  URGENT: 4,
+  HIGH: 8,
+  MEDIUM: 24,
+  LOW: 72,
+};
+
+export const COMMENT_PREFIXES = {
+  FOLLOW_UP: '[FOLLOW-UP REQUESTED]',
+  AMENDMENT: '[CUSTOMER AMENDMENT]',
+  CANCELLED: '[CUSTOMER CANCELLED]',
+} as const;

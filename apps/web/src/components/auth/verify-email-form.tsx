@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -41,6 +41,7 @@ export function VerifyEmailForm({
   const [countdown, setCountdown] = useState(initialRetryAfter);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const setSession = useAuthStore((state) => state.setSession);
 
@@ -78,6 +79,8 @@ export function VerifyEmailForm({
   }, [countdown]);
 
   const onValidSubmit = async (values: VerifyEmailFormValues) => {
+    if (submittingRef.current || verifyEmailMutation.isPending) return;
+    submittingRef.current = true;
     setErrorMessage(null);
 
     try {
@@ -103,6 +106,8 @@ export function VerifyEmailForm({
         'Invalid or expired verification code. Please check your code or request a new one.';
       setErrorMessage(msg);
       toast.error(msg);
+    } finally {
+      submittingRef.current = false;
     }
   };
 

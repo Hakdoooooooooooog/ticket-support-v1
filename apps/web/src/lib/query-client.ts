@@ -7,15 +7,11 @@ import {
   resolveBackoffMs,
   useConnectivityStore,
 } from './http-transport';
-
-const RETRYABLE_QUERY_STATUSES = new Set<number>([
-  StatusCodes.REQUEST_TIMEOUT,
-  StatusCodes.TOO_MANY_REQUESTS,
-  StatusCodes.INTERNAL_SERVER_ERROR,
-  StatusCodes.BAD_GATEWAY,
-  StatusCodes.SERVICE_UNAVAILABLE,
-  StatusCodes.GATEWAY_TIMEOUT,
-]);
+import {
+  HTTP_TIMEOUTS,
+  QUERY_CLIENT_DEFAULTS,
+  RETRYABLE_HTTP_STATUSES,
+} from '@constants/network.constants';
 
 function getHttpStatus(error: unknown): number | undefined {
   const err = error as Record<string, any>;
@@ -26,8 +22,8 @@ export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 60 * 1000,
-        gcTime: 10 * 60 * 1000,
+        staleTime: QUERY_CLIENT_DEFAULTS.STALE_TIME_MS,
+        gcTime: QUERY_CLIENT_DEFAULTS.GC_TIME_MS,
         refetchOnWindowFocus: false,
         networkMode: 'online',
         // Disable REST polling while Socket.IO realtime stream is connected;
@@ -35,13 +31,13 @@ export function makeQueryClient() {
         refetchInterval: () => {
           const { isRealtimeActive, isOnline } = useConnectivityStore.getState();
           if (!isOnline || isRealtimeActive) return false;
-          return 20 * 1000;
+          return QUERY_CLIENT_DEFAULTS.FALLBACK_POLL_MS;
         },
         retry: (failureCount, error) => {
           if (isCanceledRequest(error)) return false;
           const status = getHttpStatus(error);
           if (status && status >= StatusCodes.BAD_REQUEST && status < StatusCodes.INTERNAL_SERVER_ERROR) {
-            if (!RETRYABLE_QUERY_STATUSES.has(status)) return false;
+            if (!RETRYABLE_HTTP_STATUSES.has(status)) return false;
           }
           return failureCount < 2;
         },
@@ -53,8 +49,7 @@ export function makeQueryClient() {
             useConnectivityStore.getState().setCooldown(headerDelay);
             return headerDelay;
           }
-          // Exponential backoff with full jitter: random(0, min(30s, 1000 * 2^attempt))
-          const ceiling = Math.min(30_000, 1000 * 2 ** attemptIndex);
+          const ceiling = Math.min(HTTP_TIMEOUTS.QUERY_BACKOFF_CEILING_MS, 1000 * 2 ** attemptIndex);
           return Math.floor(Math.random() * ceiling);
         },
       },

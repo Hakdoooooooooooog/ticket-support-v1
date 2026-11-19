@@ -5,6 +5,12 @@ import { RealtimeService } from '../realtime/realtime.service.js';
 import { MailQueueService } from '../mail/mail-queue.service.js';
 import { EmailTemplateKey } from '../mail/templates/email-template.types.js';
 import { decryptSettingSecret } from '../settings/settings-crypto.util.js';
+import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
+import {
+  COALESCIBLE_NOTIFICATION_TYPES,
+  NOTIFICATION_COALESCE_WINDOW_MS,
+} from '../constants/tickets.constants.js';
+import { SINGLETON_RECORD_ID } from '../constants/system.constants.js';
 import {
   NotificationResponseDto,
   NotificationListResponseDto,
@@ -36,16 +42,6 @@ export interface CreateNotificationParams {
   slaDeadline?: string | Date | null;
   suppressEmail?: boolean;
 }
-
-const COALESCIBLE_NOTIFICATION_TYPES = new Set<CreateNotificationParams['type']>([
-  'TICKET_ASSIGNED',
-  'TICKET_STATUS_CHANGED',
-  'TICKET_NOTE_POSTED',
-  'TICKET_FOLLOW_UP_REQUESTED',
-  'TICKET_CUSTOMER_AMENDED',
-]);
-
-const NOTIFICATION_COALESCE_WINDOW_MS = 2 * 60 * 1000;
 
 function formatCoalescedNotificationTitle(
   type: CreateNotificationParams['type'],
@@ -334,15 +330,17 @@ export class NotificationsService {
           },
         }),
         this.prisma.systemSettings?.findUnique({
-          where: { id: 'singleton' },
+          where: { id: SINGLETON_RECORD_ID },
           select: { discordEnabled: true, discordWebhookUrl: true },
         }) ?? Promise.resolve(null),
       ]);
 
-      const discordActive = Boolean(
-        settings?.discordEnabled &&
-          (decryptSettingSecret(settings.discordWebhookUrl) || process.env.DISCORD_WEBHOOK_URL),
-      );
+      const discordActive =
+        !isDemoSandboxEnforced() &&
+        Boolean(
+          settings?.discordEnabled &&
+            (decryptSettingSecret(settings.discordWebhookUrl) || process.env.DISCORD_WEBHOOK_URL),
+        );
 
       const frontendUrl =
         this.configService?.get<string>('FRONTEND_URL') ||

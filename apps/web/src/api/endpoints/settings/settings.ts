@@ -31,6 +31,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DiscordSandboxResponseDto,
+  EmailDeliveryLogDetailResponseDto,
   OperationalSettingsResponseDto,
   PreviewEmailDto,
   PreviewEmailResponseDto,
@@ -41,6 +43,7 @@ import type {
   TestDiscordDto,
   TestDiscordResponseDto,
   TestEmailDto,
+  TestEmailResponseDto,
   UpdateOperationalSettingsDto
 } from '../../model';
 
@@ -315,7 +318,7 @@ export const useSettingsControllerUpdateOperationalSettings = <TError = void,
       return useMutation(getSettingsControllerUpdateOperationalSettingsMutationOptions(options), queryClient);
     }
     /**
- * @summary Send a test email to verify SMTP configuration (Admin only)
+ * @summary Send a test email (or record sandbox preview in demo mode) (Admin only)
  */
 export const settingsControllerSendTestEmail = (
     testEmailDto: TestEmailDto,
@@ -323,7 +326,7 @@ export const settingsControllerSendTestEmail = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<TestEmailResponseDto>(
       {url: `/settings/operational/test-email`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: testEmailDto, signal
@@ -368,7 +371,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SettingsControllerSendTestEmailMutationError = void
     export type SettingsControllerSendTestEmailMutationVariables = {data: TestEmailDto}
 
-    /** @summary Send a test email to verify SMTP configuration (Admin only) */
+    /** @summary Send a test email (or record sandbox preview in demo mode) (Admin only) */
 export const useSettingsControllerSendTestEmail = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settingsControllerSendTestEmail>>, TError,SettingsControllerSendTestEmailMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -380,6 +383,189 @@ export const useSettingsControllerSendTestEmail = <TError = void,
       return useMutation(getSettingsControllerSendTestEmailMutationOptions(options), queryClient);
     }
     /**
+ * @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only)
+ */
+export const settingsControllerGetDiscordSandboxFeed = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<DiscordSandboxResponseDto>(
+      {url: `/settings/operational/discord-sandbox`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerGetDiscordSandboxFeedQueryKey = () => {
+    return [
+    `/settings/operational/discord-sandbox`
+    ] as const;
+    }
+
+
+export const getSettingsControllerGetDiscordSandboxFeedQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetDiscordSandboxFeedQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>> = ({ signal }) => settingsControllerGetDiscordSandboxFeed(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SettingsControllerGetDiscordSandboxFeedQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>>
+export type SettingsControllerGetDiscordSandboxFeedQueryError = void
+
+
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeed<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeed<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeed<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeed<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetDiscordSandboxFeedQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export const prefetchSettingsControllerGetDiscordSandboxFeedQuery = async <TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+ queryClient: QueryClient,  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getSettingsControllerGetDiscordSandboxFeedQueryOptions(options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useSettingsControllerGetDiscordSandboxFeed} query
+ */
+export const invalidateSettingsControllerGetDiscordSandboxFeed = async (
+ queryClient: QueryClient,  options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getSettingsControllerGetDiscordSandboxFeedQueryKey() }, options);
+
+  return queryClient;
+}
+
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export const useSetSettingsControllerGetDiscordSandboxFeedQueryData = () => {
+  const queryClient = useQueryClient();
+  return (updater: Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>> | undefined | ((old: Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>> | undefined) => Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>>({ exact: $exactMatch, queryKey: getSettingsControllerGetDiscordSandboxFeedQueryKey() }, updater);
+  };
+}
+
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export const useGetSettingsControllerGetDiscordSandboxFeedQueryData = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>>(getSettingsControllerGetDiscordSandboxFeedQueryKey());
+}
+
+
+export const getSettingsControllerGetDiscordSandboxFeedSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetDiscordSandboxFeedQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>> = ({ signal }) => settingsControllerGetDiscordSandboxFeed(requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type SettingsControllerGetDiscordSandboxFeedSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>>
+export type SettingsControllerGetDiscordSandboxFeedSuspenseQueryError = void
+
+
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeedSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeedSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeedSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only) */
+export function useSettingsControllerGetDiscordSandboxFeedSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError = void>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetDiscordSandboxFeed>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetDiscordSandboxFeedSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
  * @summary Send a test message to verify Discord webhook configuration (Admin only)
  */
 export const settingsControllerSendTestDiscord = (
@@ -682,6 +868,189 @@ export function useSettingsControllerGetEmailLogsSuspense<TData = Awaited<Return
  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getSettingsControllerGetEmailLogsSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary Get full rendered email delivery log payload for preview (Admin only)
+ */
+export const settingsControllerGetEmailLogDetail = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<EmailDeliveryLogDetailResponseDto>(
+      {url: `/settings/operational/email-logs/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getSettingsControllerGetEmailLogDetailQueryKey = (id: string,) => {
+    return [
+    `/settings/operational/email-logs/${id}`
+    ] as const;
+    }
+
+
+export const getSettingsControllerGetEmailLogDetailQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetEmailLogDetailQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>> = ({ signal }) => settingsControllerGetEmailLogDetail(id, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SettingsControllerGetEmailLogDetailQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>>
+export type SettingsControllerGetEmailLogDetailQueryError = void
+
+
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetail<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetail<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>,
+          TError,
+          Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetail<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetail<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetEmailLogDetailQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export const prefetchSettingsControllerGetEmailLogDetailQuery = async <TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ queryClient: QueryClient, id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+
+  ): Promise<QueryClient> => {
+
+  const queryOptions = getSettingsControllerGetEmailLogDetailQueryOptions(id,options)
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+}
+
+/**
+ * @summary Invalidates the {@link useSettingsControllerGetEmailLogDetail} query
+ */
+export const invalidateSettingsControllerGetEmailLogDetail = async (
+ queryClient: QueryClient, id: string, options?: InvalidateOptions
+  ): Promise<QueryClient> => {
+
+  await queryClient.invalidateQueries({ queryKey: getSettingsControllerGetEmailLogDetailQueryKey(id) }, options);
+
+  return queryClient;
+}
+
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export const useSetSettingsControllerGetEmailLogDetailQueryData = () => {
+  const queryClient = useQueryClient();
+  return (id: string,updater: Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>> | undefined | ((old: Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>> | undefined) => Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>> | undefined), $exactMatch: boolean = true) => {
+    queryClient.setQueriesData<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>>({ exact: $exactMatch, queryKey: getSettingsControllerGetEmailLogDetailQueryKey(id) }, updater);
+  };
+}
+
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export const useGetSettingsControllerGetEmailLogDetailQueryData = () => {
+  const queryClient = useQueryClient();
+  return (id: string,) =>
+    queryClient.getQueryData<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>>(getSettingsControllerGetEmailLogDetailQueryKey(id));
+}
+
+
+export const getSettingsControllerGetEmailLogDetailSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSettingsControllerGetEmailLogDetailQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>> = ({ signal }) => settingsControllerGetEmailLogDetail(id, requestOptions, signal);
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type SettingsControllerGetEmailLogDetailSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>>
+export type SettingsControllerGetEmailLogDetailSuspenseQueryError = void
+
+
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetailSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetailSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetailSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get full rendered email delivery log payload for preview (Admin only) */
+export function useSettingsControllerGetEmailLogDetailSuspense<TData = Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError = void>(
+ id: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof settingsControllerGetEmailLogDetail>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSettingsControllerGetEmailLogDetailSuspenseQueryOptions(id,options)
 
   const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

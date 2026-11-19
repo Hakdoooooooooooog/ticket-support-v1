@@ -10,9 +10,9 @@ import {
   refreshPassportSession,
   logoutPassportSession,
   sanitizeAuthUser,
+  extractApiErrorMessage,
 } from '@lib/helpers';
 import { resetAllClientState } from '@lib/session-cleanup';
-import { disconnectRealtimeSocket } from '@lib/socket';
 import {
   registerAuthTokenGetter,
   registerAuthSessionHandler,
@@ -25,6 +25,7 @@ export interface AuthState {
   isVerifyingSession: boolean;
   isSwitchingPersona: boolean;
   isSigningOut: boolean;
+  sessionCheckError: string | null;
 
   setSession: (session: AuthSession) => void;
   clearSession: () => Promise<void>;
@@ -44,6 +45,7 @@ export const useAuthStore = create<AuthState>()(
       isVerifyingSession: false,
       isSwitchingPersona: false,
       isSigningOut: false,
+      sessionCheckError: null,
 
       setSwitchingPersona: (switching: boolean) => {
         set({ isSwitchingPersona: switching });
@@ -65,6 +67,7 @@ export const useAuthStore = create<AuthState>()(
           isSessionVerified: true,
           isVerifyingSession: false,
           isSigningOut: false,
+          sessionCheckError: null,
         });
       },
 
@@ -76,6 +79,7 @@ export const useAuthStore = create<AuthState>()(
           isVerifyingSession: false,
           isSwitchingPersona: false,
           isSigningOut: true,
+          sessionCheckError: null,
         });
 
         if (inFlightLogout) {
@@ -83,7 +87,12 @@ export const useAuthStore = create<AuthState>()(
         }
 
         inFlightLogout = (async () => {
-          disconnectRealtimeSocket();
+          try {
+            const socketModule = await import('@lib/socket');
+            socketModule.disconnectRealtimeSocket();
+          } catch {
+            // Ignore socket module load errors during sign-out
+          }
           resetAllClientState();
 
           try {
@@ -119,7 +128,7 @@ export const useAuthStore = create<AuthState>()(
           return inFlightVerification;
         }
 
-        set({ isVerifyingSession: true });
+        set({ isVerifyingSession: true, sessionCheckError: null });
 
         inFlightVerification = (async () => {
           try {
@@ -140,6 +149,7 @@ export const useAuthStore = create<AuthState>()(
                   accessToken: token,
                   isSessionVerified: true,
                   isVerifyingSession: false,
+                  sessionCheckError: null,
                 });
                 return sanitized;
               }
@@ -161,26 +171,29 @@ export const useAuthStore = create<AuthState>()(
                 accessToken: refreshed.accessToken,
                 isSessionVerified: true,
                 isVerifyingSession: false,
+                sessionCheckError: null,
               });
               return sanitized;
             }
 
-            // 3. Unauthenticated or session completely expired
+            // 3. Unauthenticated or session completely expired (401/403)
             clearStoredSession();
             set({
               user: null,
               accessToken: null,
               isSessionVerified: false,
               isVerifyingSession: false,
+              sessionCheckError: null,
             });
             return null;
-          } catch {
-            clearStoredSession();
+          } catch (err) {
             set({
-              user: null,
-              accessToken: null,
               isSessionVerified: false,
               isVerifyingSession: false,
+              sessionCheckError: extractApiErrorMessage(
+                err,
+                'Unable to reach workspace server. Please retry.',
+              ),
             });
             return null;
           } finally {

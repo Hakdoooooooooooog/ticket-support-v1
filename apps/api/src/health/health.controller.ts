@@ -5,17 +5,21 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../database/prisma.service.js';
 import { RedisCacheService } from '../common/cache/redis-cache.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { MailQueueService } from '../mail/mail-queue.service.js';
 
 @ApiTags('Health')
+@SkipThrottle()
 @Controller('health')
 export class HealthController {
   constructor(
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly redisCache?: RedisCacheService,
     @Optional() private readonly storageService?: StorageService,
+    @Optional() private readonly mailQueueService?: MailQueueService,
   ) {}
 
   @Get('live')
@@ -33,33 +37,54 @@ export class HealthController {
   }
 
   @Get('ready')
-  @ApiOperation({ summary: 'Readiness probe checking PostgreSQL, Redis, and Storage dependencies' })
+  @ApiOperation({ summary: 'Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies' })
   @ApiResponse({ status: 200, description: 'All required dependencies are ready' })
   @ApiResponse({ status: 503, description: 'Service Unavailable: Required dependency failed' })
   async getReadiness() {
-    const [dbCheck, redisCheck] = await Promise.allSettled([
-      this.prisma
-        ? this.prisma.$queryRaw`SELECT 1`
-        : Promise.resolve(true),
-      this.redisCache
-        ? this.redisCache.ping()
-        : Promise.resolve(false),
+    const checkDatabase = (): Promise<boolean> => {
+      if (!this.prisma) return Promise.resolve(true);
+      if (typeof this.prisma.checkReadiness === 'function') {
+        return this.prisma.checkReadiness();
+      }
+      return this.prisma.$queryRaw`SELECT 1`
+        .then(() => true)
+        .catch(() => false);
+    };
+
+    const [databaseOk, redisOk, queueHealth] = await Promise.all([
+      checkDatabase(),
+      this.redisCache ? this.redisCache.ping() : Promise.resolve(false),
+      this.mailQueueService
+        ? this.mailQueueService.getQueueHealth().catch(() => ({ redisConnected: false }))
+        : Promise.resolve(null),
     ]);
 
-    const databaseOk = dbCheck.status === 'fulfilled';
-    const redisOk = redisCheck.status === 'fulfilled' && redisCheck.value === true;
-    const storageConfigured = this.storageService?.isEnabled() ?? false;
+    const storageEnabled = this.storageService?.isEnabled() ?? false;
+    const hasReadyProbe = typeof this.storageService?.isReady === 'function';
+    const storageState = !storageEnabled
+      ? 'disabled'
+      : hasReadyProbe
+        ? this.storageService!.isReady()
+          ? 'up'
+          : 'degraded'
+        : 'configured';
 
     if (!databaseOk) {
       throw new ServiceUnavailableException('Database dependency check failed');
     }
 
+    const overallHealthy =
+      redisOk &&
+      (storageState === 'up' || storageState === 'configured' || storageState === 'disabled') &&
+      (!queueHealth || queueHealth.redisConnected);
+
     return {
-      status: redisOk ? 'ready' : 'degraded',
+      status: overallHealthy ? 'ready' : 'degraded',
       checks: {
         database: 'up',
         redis: redisOk ? 'up' : 'degraded',
-        storage: storageConfigured ? 'configured' : 'disabled',
+        storage: storageState,
+        ...(queueHealth ? { queue: queueHealth.redisConnected ? 'up' : 'degraded' } : {}),
       },
       timestamp: new Date().toISOString(),
     };

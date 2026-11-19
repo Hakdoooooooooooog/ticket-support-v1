@@ -39,7 +39,7 @@ import {
 import { useAuthStore } from '@store/auth.store';
 import { toast } from '@store/toast.store';
 import { AuthUser, sanitizeAuthUser } from '@lib/helpers';
-import { isDemoModeUiVisible, DEMO_PERSONAS } from '@lib/demo-showcase';
+import { useSandboxMode, DEMO_PERSONAS } from '@lib/demo-showcase';
 
 // Zod schemas for Profile Email Change
 const requestEmailChangeSchema = z.object({
@@ -81,8 +81,9 @@ interface ProfileSecuritySettingsProps {
 
 export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) {
   const router = useRouter();
+  const { isSandboxEnabled } = useSandboxMode();
   const isDemo =
-    isDemoModeUiVisible() ||
+    isSandboxEnabled ||
     user?.isDemo === true ||
     Boolean(user?.email?.toLowerCase().endsWith('.local')) ||
     DEMO_PERSONAS.some(
@@ -165,6 +166,7 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
   };
 
   const onVerifyEmailSubmit = async (values: VerifyEmailChangeValues) => {
+    if (verifyEmailMutation.isPending) return;
     setEmailErrorMessage(null);
     try {
       const res = await verifyEmailMutation.mutateAsync({
@@ -283,6 +285,7 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
   };
 
   const onVerifyPasswordSubmit = async (values: VerifyPasswordChangeValues) => {
+    if (verifyPasswordMutation.isPending) return;
     setPasswordErrorMessage(null);
     try {
       const res = await verifyPasswordMutation.mutateAsync({

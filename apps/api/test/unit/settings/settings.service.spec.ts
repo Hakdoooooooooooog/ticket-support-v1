@@ -840,6 +840,23 @@ describe('SettingsService', () => {
       );
     });
 
+    it('auto-upgrades legacy plaintext secret columns to AES-256-GCM ciphertext via upgradeLegacyPlaintextSecrets()', async () => {
+      (prisma.systemSettings as any).findUnique = vi.fn().mockResolvedValue({
+        ...mockSettings,
+        smtpPass: 'legacy-unencrypted-smtp-password',
+        turnstileSecretKey: encryptSettingSecret('already-encrypted-secret'),
+      });
+      vi.mocked(prisma.systemSettings.update).mockResolvedValue({} as any);
+
+      const upgraded = await service.upgradeLegacyPlaintextSecrets();
+      expect(upgraded).toBe(1);
+
+      const persistedData = vi.mocked(prisma.systemSettings.update).mock.calls[0]?.[0]?.data as Record<string, any>;
+      expect(persistedData.smtpPass).toMatch(/^enc:v1:/);
+      expect(persistedData.turnstileSecretKey).toBeUndefined();
+      expect(decryptSettingSecret(persistedData.smtpPass)).toBe('legacy-unencrypted-smtp-password');
+    });
+
     it('requires mandatory SETTINGS_ENCRYPTION_KEY (>=32 chars) with no fallback to JWT_SECRET or NEXT_PUBLIC_ATTACHMENT_KEY', () => {
       const originalKey = process.env.SETTINGS_ENCRYPTION_KEY;
       const originalJwt = process.env.JWT_SECRET;

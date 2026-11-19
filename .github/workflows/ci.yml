@@ -161,7 +161,6 @@ jobs:
       PORT: "3001"
       NODE_ENV: "development"
       MAX_PAYLOAD_SIZE: "10mb"
-      NEXT_PUBLIC_ATTACHMENT_KEY: "ci_aes_256_gcm_transit_key_for_testing_32chars!"
       S3_ENDPOINT: "http://localhost:9000"
       S3_ACCESS_KEY: "ci-test-access-key"
       S3_SECRET_KEY: "ci-test-secret-key"
@@ -217,7 +216,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_API_URL: "http://localhost:3001"
-      NEXT_PUBLIC_ATTACHMENT_KEY: "ci_aes_256_gcm_transit_key_for_testing_32chars!"
       JWT_SECRET: "ci_test_super_secret_jwt_key_must_be_over_32_characters_long_for_security"
       CI: "true"
       NEXT_SKIP_TYPECHECK: "true"
@@ -275,7 +273,6 @@ jobs:
           tags: ticketsupport-web:ci-check
           build-args: |
             NEXT_PUBLIC_API_URL=http://localhost:3001
-            NEXT_PUBLIC_ATTACHMENT_KEY=ci_aes_256_gcm_transit_key_for_testing_32chars!
 
   ci-gate:
     name: CI Pipeline Status Gate

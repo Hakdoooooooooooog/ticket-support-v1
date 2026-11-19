@@ -211,6 +211,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
         ? Math.max(0, Number(retryAfterHeader))
         : undefined;
 
+    if (res.headersSent || res.writableEnded) {
+      return;
+    }
+
     res.setHeader('X-Trace-Id', traceId);
 
     const envelope: ApiErrorEnvelope = {

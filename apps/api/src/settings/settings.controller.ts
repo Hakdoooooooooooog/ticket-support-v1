@@ -33,12 +33,15 @@ import {
   OperationalSettingsResponseDto,
   TestEmailDto,
   testEmailSchema,
+  TestEmailResponseDto,
   TestDiscordDto,
   testDiscordSchema,
   TestDiscordResponseDto,
   PreviewEmailDto,
   previewEmailSchema,
   PreviewEmailResponseDto,
+  EmailDeliveryLogDetailResponseDto,
+  DiscordSandboxResponseDto,
   SystemTelemetryResponseDto,
   systemTelemetryResponseSchema,
   SimulateDemoEventDto,
@@ -105,8 +108,12 @@ export class SettingsController {
   @Post('operational/test-email')
   @Roles('ADMIN')
   @UsePipes(new ZodValidationPipe(testEmailSchema))
-  @ApiOperation({ summary: 'Send a test email to verify SMTP configuration (Admin only)' })
-  @ApiResponse({ status: 200, description: 'Test email dispatched' })
+  @ApiOperation({ summary: 'Send a test email (or record sandbox preview in demo mode) (Admin only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Test email dispatched',
+    type: TestEmailResponseDto,
+  })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   sendTestEmail(
     @Body() dto: TestEmailDto,
@@ -115,6 +122,19 @@ export class SettingsController {
     return this.settingsService.sendTestEmail(dto, {
       email: req.user?.email || dto.actorEmail || getAdminActorEmail(),
     });
+  }
+
+  @Get('operational/discord-sandbox')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Get virtual Discord webhook feed entries for demo sandbox inspection (Admin only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Virtual webhook feed retrieved',
+    type: DiscordSandboxResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  getDiscordSandboxFeed() {
+    return this.settingsService.getDiscordSandboxFeed();
   }
 
   @Post('operational/test-discord')
@@ -179,6 +199,19 @@ export class SettingsController {
       limit: limit ? Number(limit) : 20,
       offset: offset ? Number(offset) : 0,
     });
+  }
+
+  @Get('operational/email-logs/:id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Get full rendered email delivery log payload for preview (Admin only)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Email delivery log retrieved',
+    type: EmailDeliveryLogDetailResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'Not found' })
+  getEmailLogDetail(@Param('id') id: string) {
+    return this.settingsService.getEmailLogDetail(id);
   }
 
   @Post('operational/email-logs/retry-all')

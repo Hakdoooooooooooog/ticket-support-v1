@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Sparkles,
   ChevronUp,
   ChevronDown,
   RotateCcw,
@@ -12,22 +11,29 @@ import {
   ShieldAlert,
   MailX,
   Loader2,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 import { Button } from "@ui/button";
+import { DOM_EVENTS } from "@constants/network.constants";
+import { SANDBOX_CHECKLIST_ITEMS } from "@constants/sandbox.constants";
 import {
   DEMO_PERSONAS,
-  isDemoModeUiVisible,
+  readCompletedChecklistSteps,
+  recordSandboxChecklistStep,
   releaseDemoActionLock,
   tryAcquireDemoActionLock,
   useApiColdStartWarmup,
+  useSandboxMode,
   useSwitchDemoPersona,
+  type SandboxChecklistItem,
 } from "@lib/demo-showcase";
 import { useSimulateDemoEventMutation } from "@lib/email-delivery-api";
 import { useAuthStore } from "@store/auth.store";
 import { toast } from "@store/toast.store";
 import { extractApiErrorMessage } from "@lib/helpers";
 
-type DockTab = "roles" | "simulate";
+type DockTab = "roles" | "simulate" | "checklist";
 
 function getPageHints(pathname: string): readonly string[] {
   if (pathname.startsWith("/portal")) {
@@ -54,6 +60,7 @@ export function DemoShowcaseDock() {
   const user = useAuthStore((s) => s.user);
   const { switchPersona, switchingEmail, isSwitching, isWakingCloud } =
     useSwitchDemoPersona();
+  const { isSandboxEnabled } = useSandboxMode();
   const simulateMutation = useSimulateDemoEventMutation();
 
   const [hasMounted, setHasMounted] = useState(false);
@@ -61,10 +68,24 @@ export function DemoShowcaseDock() {
   const [activeTab, setActiveTab] = useState<DockTab>("roles");
   const [runningSim, setRunningSim] = useState<string | null>(null);
   const [isSimCoolingDown, setIsSimCoolingDown] = useState(false);
+  const [completedSteps, setCompletedSteps] = useState<
+    Set<SandboxChecklistItem["id"]>
+  >(() => new Set());
   const simCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setHasMounted(true);
+    setCompletedSteps(readCompletedChecklistSteps());
+    const syncChecklist = () => {
+      setCompletedSteps(readCompletedChecklistSteps());
+    };
+    window.addEventListener(DOM_EVENTS.SANDBOX_STEP_COMPLETED, syncChecklist);
+    return () => {
+      window.removeEventListener(
+        DOM_EVENTS.SANDBOX_STEP_COMPLETED,
+        syncChecklist,
+      );
+    };
   }, []);
 
   useEffect(() => {
@@ -87,11 +108,13 @@ export function DemoShowcaseDock() {
     pathname.startsWith("/settings") ||
     pathname.startsWith("/notifications");
 
-  if (!hasMounted || !isDemoModeUiVisible() || !isWorkspaceRoute) {
+  if (!hasMounted || !isSandboxEnabled || !isWorkspaceRoute) {
     return null;
   }
 
   const isStaff = user?.role === "ADMIN" || user?.role === "AGENT";
+  const agentPersona = DEMO_PERSONAS.find((p) => p.role === "AGENT");
+  const adminPersona = DEMO_PERSONAS.find((p) => p.role === "ADMIN");
   const isDemoBusy = isSwitching || Boolean(runningSim) || isSimCoolingDown;
   const displayFirstName =
     user?.fullName?.trim()?.split(" ")[0] ||
@@ -119,6 +142,14 @@ export function DemoShowcaseDock() {
     try {
       const res = await simulateMutation.mutateAsync({ type });
       toast.success(res.message);
+
+      if (type === "AGENT_COLLISION") {
+        recordSandboxChecklistStep("agent-collision");
+      } else if (type === "SLA_SWEEP") {
+        recordSandboxChecklistStep("sla-sweep");
+      } else if (type === "RESET_DEMO") {
+        recordSandboxChecklistStep("reset-demo");
+      }
 
       if (type === "AGENT_COLLISION" && res.ticketId) {
         router.push(`/admin?tab=tickets&ticketId=${res.ticketId}`);
@@ -158,12 +189,9 @@ export function DemoShowcaseDock() {
           {/* Compact Header */}
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="size-3.5 text-amber-500 shrink-0" />
-                <span className="text-xs font-bold text-spruce-900 dark:text-white">
-                  Demo Guide
-                </span>
-              </div>
+              <span className="text-xs font-bold text-spruce-900 dark:text-white">
+                Demo Guide
+              </span>
               <p className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate mt-0.5">
                 {user
                   ? `${user.fullName || user.email || "Demo User"} (${user.role || "USER"})`
@@ -181,8 +209,8 @@ export function DemoShowcaseDock() {
           </div>
 
           {isWakingCloud && (
-            <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 font-medium animate-pulse">
-              Waking up cloud sandbox...
+            <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 font-medium">
+              Connecting to workspace backend...
             </div>
           )}
 
@@ -190,27 +218,27 @@ export function DemoShowcaseDock() {
           <div
             role="tablist"
             aria-label="Demo guide sections"
-            className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-spruce-100 dark:bg-spruce-800"
+            className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-spruce-100 dark:bg-spruce-800"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "roles"}
               onClick={() => setActiveTab("roles")}
-              className={`py-1 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`py-1 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                 activeTab === "roles"
                   ? "bg-white dark:bg-spruce-950 text-spruce-900 dark:text-white shadow-xs"
                   : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200"
               }`}
             >
-              Switch Role
+              Roles
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "simulate"}
               onClick={() => setActiveTab("simulate")}
-              className={`py-1 px-2 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`py-1 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                 activeTab === "simulate"
                   ? "bg-white dark:bg-spruce-950 text-spruce-900 dark:text-white shadow-xs"
                   : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200"
@@ -218,9 +246,63 @@ export function DemoShowcaseDock() {
             >
               Simulate
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "checklist"}
+              onClick={() => setActiveTab("checklist")}
+              className={`py-1 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                activeTab === "checklist"
+                  ? "bg-white dark:bg-spruce-950 text-spruce-900 dark:text-white shadow-xs"
+                  : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200"
+              }`}
+            >
+              Tour {completedSteps.size}/{SANDBOX_CHECKLIST_ITEMS.length}
+            </button>
           </div>
 
-          {activeTab === "roles" ? (
+          {activeTab === "checklist" ? (
+            <div className="space-y-2">
+              <ul className="space-y-1.5">
+                {SANDBOX_CHECKLIST_ITEMS.map((item) => {
+                  const done = completedSteps.has(item.id);
+                  return (
+                    <li
+                      key={item.id}
+                      className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px] leading-snug ${
+                        done
+                          ? "border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200"
+                          : "border-spruce-200/80 dark:border-spruce-800 bg-spruce-50/60 dark:bg-spruce-950/40 text-spruce-700 dark:text-spruce-300"
+                      }`}
+                    >
+                      {done ? (
+                        <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      ) : (
+                        <Circle className="size-3.5 text-spruce-400 shrink-0 mt-0.5" />
+                      )}
+                      <span className={done ? "line-through opacity-80" : ""}>
+                        {item.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {isStaff && (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      router.push("/admin?tab=settings&settingsTab=integrations");
+                    }}
+                    className="text-[11px] font-semibold text-spruce-600 dark:text-spruce-300 hover:underline cursor-pointer"
+                  >
+                    Open Integration Sandbox &rarr;
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : activeTab === "roles" ? (
             <div className="space-y-3">
               {/* 2x2 Role Picker */}
               <div className="grid grid-cols-2 gap-1.5">
@@ -388,32 +470,36 @@ export function DemoShowcaseDock() {
                 Switch to an engineer or admin role to trigger live ops events.
               </p>
               <div className="grid grid-cols-2 gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={isDemoBusy}
-                  onClick={() => {
-                    if (isDemoBusy) return;
-                    void switchPersona("agent@ticketsupport.local");
-                  }}
-                  className="h-7 text-[11px]"
-                >
-                  Sam Chen (Agent)
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={isDemoBusy}
-                  onClick={() => {
-                    if (isDemoBusy) return;
-                    void switchPersona("admin@ticketsupport.local");
-                  }}
-                  className="h-7 text-[11px]"
-                >
-                  Alex Rivera (Admin)
-                </Button>
+                {agentPersona && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isDemoBusy}
+                    onClick={() => {
+                      if (isDemoBusy) return;
+                      void switchPersona(agentPersona.email);
+                    }}
+                    className="h-7 text-[11px]"
+                  >
+                    {agentPersona.name} (Agent)
+                  </Button>
+                )}
+                {adminPersona && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isDemoBusy}
+                    onClick={() => {
+                      if (isDemoBusy) return;
+                      void switchPersona(adminPersona.email);
+                    }}
+                    className="h-7 text-[11px]"
+                  >
+                    {adminPersona.name} (Admin)
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -427,13 +513,9 @@ export function DemoShowcaseDock() {
         onClick={() => setIsOpen((prev) => !prev)}
         className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-spruce-900 dark:bg-spruce-100 text-white dark:text-spruce-950 shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-semibold cursor-pointer border border-spruce-700/40 dark:border-spruce-300"
       >
-        <Sparkles className="size-3.5 text-amber-400 dark:text-amber-600" />
-        <span>Demo Guide</span>
-        {displayFirstName && (
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/15 dark:bg-spruce-900/15">
-            {displayFirstName}
-          </span>
-        )}
+        <span>
+          {displayFirstName ? `Demo Guide · ${displayFirstName}` : "Demo Guide"}
+        </span>
         {isOpen ? (
           <ChevronDown className="size-3.5 opacity-80" />
         ) : (

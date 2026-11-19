@@ -6,6 +6,7 @@ import {
   emailTemplatesDictionarySchema,
   emailTemplateKeySchema,
 } from '../../mail/templates/email-template.types.js';
+import { DISCORD_WEBHOOK_URL_REGEX } from '../../constants/queues.constants.js';
 
 export const updateOperationalSettingsSchema = z.object({
   maxActiveTicketsPerAgent: z.number().int().min(1).max(50).optional(),
@@ -16,10 +17,8 @@ export const updateOperationalSettingsSchema = z.object({
   discordWebhookUrl: z
     .union([
       z.url().refine(
-        (url) =>
-          url.startsWith('https://discord.com/api/webhooks/') ||
-          url.startsWith('https://discordapp.com/api/webhooks/'),
-        'Discord webhook URL must start with https://discord.com/api/webhooks/',
+        (url) => DISCORD_WEBHOOK_URL_REGEX.test(url.trim()),
+        'Discord webhook URL must match https://discord.com/api/webhooks/<id>/<token>',
       ),
       z.literal(''),
       z.null(),
@@ -134,10 +133,8 @@ export const testDiscordSchema = z.object({
   webhookUrl: z
     .union([
       z.url().refine(
-        (url) =>
-          url.startsWith('https://discord.com/api/webhooks/') ||
-          url.startsWith('https://discordapp.com/api/webhooks/'),
-        'Discord webhook URL must start with https://discord.com/api/webhooks/',
+        (url) => DISCORD_WEBHOOK_URL_REGEX.test(url.trim()),
+        'Discord webhook URL must match https://discord.com/api/webhooks/<id>/<token>',
       ),
       z.literal(''),
       z.null(),
@@ -157,10 +154,77 @@ export const testDiscordSchema = z.object({
 
 export class TestDiscordDto extends createZodDto(testDiscordSchema) {}
 
+export const testEmailResponseSchema = z.object({
+  message: z.string(),
+  transport: z.string(),
+  recipient: z.string(),
+  templateType: z.string(),
+  mode: z.enum(['live', 'sandbox']).optional(),
+  logId: z.string().nullable().optional(),
+});
+
+export class TestEmailResponseDto extends createZodDto(testEmailResponseSchema) {}
+
+export const emailDeliveryLogDetailResponseSchema = z.object({
+  id: z.string(),
+  jobId: z.string().nullable().optional(),
+  ticketId: z.string().nullable().optional(),
+  recipientEmail: z.string(),
+  templateKey: z.string(),
+  subject: z.string(),
+  html: z.string().nullable().optional(),
+  text: z.string().nullable().optional(),
+  status: z.string(),
+  isRetryable: z.boolean(),
+  transport: z.string().nullable().optional(),
+  messageId: z.string().nullable().optional(),
+  attemptsMade: z.number(),
+  maxAttempts: z.number(),
+  lastError: z.string().nullable().optional(),
+  sentAt: z.string().nullable().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export class EmailDeliveryLogDetailResponseDto extends createZodDto(
+  emailDeliveryLogDetailResponseSchema,
+) {}
+
+export const webhookSandboxEntrySchema = z.object({
+  id: z.string(),
+  ticketId: z.string().nullable(),
+  threadId: z.string().nullable(),
+  threadName: z.string().nullable(),
+  eventKind: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  color: z.number().nullable(),
+  fields: z.array(
+    z.object({
+      name: z.string(),
+      value: z.string(),
+      inline: z.boolean().optional(),
+    }),
+  ),
+  footer: z.string().nullable(),
+  redactPii: z.boolean(),
+  suppressedNotifications: z.boolean(),
+  createdAt: z.string(),
+});
+
+export const discordSandboxResponseSchema = z.object({
+  demoModeEnabled: z.boolean(),
+  redactPii: z.boolean(),
+  entries: z.array(webhookSandboxEntrySchema),
+});
+
+export class DiscordSandboxResponseDto extends createZodDto(discordSandboxResponseSchema) {}
+
 export const testDiscordResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
   mocked: z.boolean().optional(),
+  mode: z.enum(['live', 'sandbox']).optional(),
   channelId: z.string().nullable().optional(),
   webhookName: z.string().nullable().optional(),
 });
@@ -204,6 +268,7 @@ export class OperationalSettingsResponseDto extends createZodDto(
 
 export const systemTelemetryResponseSchema = z.object({
   demoModeEnabled: z.boolean(),
+  maxDemoTickets: z.number(),
   generatedAt: z.string(),
   mailQueue: z.object({
     enabled: z.boolean(),

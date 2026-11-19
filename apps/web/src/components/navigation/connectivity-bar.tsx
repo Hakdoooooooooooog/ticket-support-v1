@@ -8,7 +8,7 @@ export interface ConnectivityBarProps {
   degradedModules?: string[];
   isResyncing?: boolean;
   realtimeStatus?: 'connected' | 'connecting' | 'disconnected';
-  onResync: () => void;
+  onResync?: () => void;
   onRetryModule?: (moduleKey: string) => void;
 }
 
@@ -97,18 +97,20 @@ export function ConnectivityBar({
               </Button>
             ))}
 
-          <Button
-            type="button"
-            size="sm"
-            variant="default"
-            disabled={isResyncing}
-            onClick={onResync}
-            data-testid="connectivity-reload-btn"
-            className="h-7 gap-1.5 px-3 text-[11px] cursor-pointer"
-          >
-            <RefreshCw className={`size-3.5 ${isResyncing ? 'animate-spin' : ''}`} />
-            <span>{isResyncing ? 'Reloading...' : 'Reload Data'}</span>
-          </Button>
+          {onResync && (
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              disabled={isResyncing}
+              onClick={onResync}
+              data-testid="connectivity-reload-btn"
+              className="h-7 gap-1.5 px-3 text-[11px] cursor-pointer"
+            >
+              <RefreshCw className={`size-3.5 ${isResyncing ? 'animate-spin' : ''}`} />
+              <span>{isResyncing ? 'Reloading...' : 'Reload Data'}</span>
+            </Button>
+          )}
         </div>
       </div>
     </div>

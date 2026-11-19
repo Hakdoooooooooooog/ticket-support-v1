@@ -1,5 +1,6 @@
 import { io, Socket } from 'socket.io-client';
-import { getWsBaseUrl } from './constants';
+import { getWsBaseUrl } from '@constants/env.constants';
+import { REALTIME_NAMESPACE, SOCKET_RECONNECT_CONFIG } from '@constants/network.constants';
 
 let socket: Socket | null = null;
 let currentToken: string | null = null;
@@ -20,18 +21,24 @@ export function getRealtimeSocket(token: string): Socket {
   currentToken = token;
   const origin = getWsBaseUrl();
 
-  socket = io(`${origin}/realtime`, {
+  socket = io(`${origin}${REALTIME_NAMESPACE}`, {
     auth: { token },
     transports: ['websocket', 'polling'],
     withCredentials: true,
     autoConnect: true,
     reconnection: true,
     reconnectionAttempts: Infinity,
-    reconnectionDelay: 1000,
-    reconnectionDelayMax: 10000,
+    reconnectionDelay: SOCKET_RECONNECT_CONFIG.DELAY_MS,
+    reconnectionDelayMax: SOCKET_RECONNECT_CONFIG.DELAY_MAX_MS,
   });
 
   return socket;
+}
+
+export function updateRealtimeSocketToken(nextToken: string): void {
+  if (!socket || !nextToken) return;
+  currentToken = nextToken;
+  socket.auth = { token: nextToken };
 }
 
 export function disconnectRealtimeSocket() {

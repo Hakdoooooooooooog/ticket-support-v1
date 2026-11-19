@@ -29,6 +29,8 @@ import {
 import { useAuthStore } from "@store/auth.store";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
+import { SAMPLE_TICKET_SCENARIOS } from "@constants/sandbox.constants";
+import { useSandboxMode } from "@lib/demo-showcase";
 import { useTicketsStore } from "@store/tickets.store";
 import { usePortalStore } from "@store/portal.store";
 import {
@@ -49,41 +51,7 @@ import {
   Check,
   X,
   UploadCloud,
-  Sparkles,
 } from "lucide-react";
-
-const SAMPLE_SCENARIOS: ReadonlyArray<{
-  label: string;
-  title: string;
-  description: string;
-  department: "TECHNICAL_SUPPORT" | "GENERAL";
-  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-}> = [
-  {
-    label: "Locked out after 2FA reset",
-    title: "Locked out after 2FA reset",
-    description:
-      "Switched phones this morning and my authenticator codes are rejected when signing into SSO. Need help resetting MFA.",
-    department: "TECHNICAL_SUPPORT",
-    priority: "HIGH",
-  },
-  {
-    label: "Production webhook 401 timeout",
-    title: "Production webhook 401 timeout",
-    description:
-      "Inbound billing webhooks from our gateway began returning HTTP 401 after timing out at 5000ms. API keys verified unchanged.",
-    department: "TECHNICAL_SUPPORT",
-    priority: "URGENT",
-  },
-  {
-    label: "Duplicate invoice charge",
-    title: "Duplicate invoice charge",
-    description:
-      "We see two identical monthly card charges on our latest October statement and need an updated receipt or refund credit.",
-    department: "GENERAL",
-    priority: "MEDIUM",
-  },
-];
 
 const ticketSchema = z.object({
   title: z
@@ -118,6 +86,7 @@ const PRIORITIES = [
 ] as const;
 
 export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFormProps) {
+  const { isSandboxEnabled } = useSandboxMode();
   const { uploadsEnabled } = useUploadsEnabled();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [encryptedAttachment, setEncryptedAttachment] =
@@ -127,6 +96,15 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const attachmentSeqRef = useRef<number>(0);
+  const deflectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (deflectionTimerRef.current) clearTimeout(deflectionTimerRef.current);
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+    };
+  }, []);
 
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -195,7 +173,8 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     setDeflectionNotice(
       `Resolved via "${article.title}". Ticket draft safely cleared without waiting in the queue!`,
     );
-    setTimeout(() => setDeflectionNotice(null), 8000);
+    if (deflectionTimerRef.current) clearTimeout(deflectionTimerRef.current);
+    deflectionTimerRef.current = setTimeout(() => setDeflectionNotice(null), 8000);
   };
 
   const handleDismissSuggestion = (articleId: string) => {
@@ -203,7 +182,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     setShowSuggestionSteps(false);
   };
 
-  const applySampleScenario = (scenario: (typeof SAMPLE_SCENARIOS)[number]) => {
+  const applySampleScenario = (scenario: (typeof SAMPLE_TICKET_SCENARIOS)[number]) => {
     setValue("department", scenario.department, { shouldValidate: true });
     setValue("priority", scenario.priority, { shouldValidate: true });
     setValue("title", scenario.title, { shouldValidate: true });
@@ -312,7 +291,8 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       reset();
       clearAttachment();
       queryClient.invalidateQueries({ queryKey: ["tickets"] });
-      setTimeout(() => {
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+      successTimerRef.current = setTimeout(() => {
         setSuccessMessage(null);
         if (onSuccess) onSuccess();
       }, 1200);
@@ -320,6 +300,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
   });
 
   const onSubmit = (data: TicketFormValues) => {
+    if (isEncryptingImage || createTicketMutation.isPending) return;
     createTicketMutation.mutate(data);
   };
 
@@ -383,29 +364,30 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       </AnimatePresence>
 
       {/* Sample Scenarios (Quick Demo Fill) */}
-      <div className="rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/60 dark:bg-spruce-900/40 p-2.5 space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-spruce-700 dark:text-spruce-300">
-            <Sparkles className="size-3.5 text-amber-500" />
-            Try a sample scenario
-          </span>
-          <span className="text-[10px] text-spruce-500 dark:text-spruce-400">
-            Auto-fills form &amp; triggers instant answers
-          </span>
+      {isSandboxEnabled && (
+        <div className="rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/60 dark:bg-spruce-900/40 p-2.5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-spruce-700 dark:text-spruce-300">
+              Sample scenarios
+            </span>
+            <span className="text-[10px] text-spruce-500 dark:text-spruce-400">
+              Auto-fills form &amp; triggers instant answers
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {SAMPLE_TICKET_SCENARIOS.map((scenario) => (
+              <button
+                key={scenario.label}
+                type="button"
+                onClick={() => applySampleScenario(scenario)}
+                className="inline-flex items-center rounded-lg border border-spruce-200 dark:border-spruce-700 bg-white dark:bg-spruce-950 px-2.5 py-1 text-[11px] font-medium text-spruce-800 dark:text-spruce-200 hover:border-emerald-400 hover:bg-emerald-50/70 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+              >
+                {scenario.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {SAMPLE_SCENARIOS.map((scenario) => (
-            <button
-              key={scenario.label}
-              type="button"
-              onClick={() => applySampleScenario(scenario)}
-              className="inline-flex items-center gap-1 rounded-full border border-spruce-200 dark:border-spruce-700 bg-white dark:bg-spruce-950 px-2.5 py-1 text-[11px] font-medium text-spruce-800 dark:text-spruce-200 hover:border-emerald-400 hover:bg-emerald-50/70 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50 transition-colors"
-            >
-              {scenario.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Title */}
       <div className="space-y-1.5">

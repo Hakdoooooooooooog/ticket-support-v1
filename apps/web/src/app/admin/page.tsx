@@ -11,6 +11,7 @@ import {
   ChangeEvent,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@ui/card";
@@ -59,26 +60,92 @@ import {
   AdminKpiGrid,
   AdminAgentWorkload,
   AdminTicketFilters,
-  AdminCannedResponses,
-  AdminTeamManagement,
-  AdminReports,
-  AdminKnowledgeBase,
-  AdminIncidentBanners,
-  AdminSystemLogs,
-  AdminSlaPolicies,
-  AdminOperationalSettings,
   type StaffInviteRecord,
 } from "@components/admin";
-import { TicketCard } from "@components/tickets/ticket-card";
-import { TicketDetailDrawer } from "@components/tickets/ticket-detail-drawer";
-import { TicketLightbox } from "@components/tickets/ticket-lightbox";
+
+const AdminCannedResponses = dynamic(
+  () =>
+    import("@components/admin/admin-canned-responses").then(
+      (m) => m.AdminCannedResponses,
+    ),
+  { ssr: false },
+);
+const AdminTeamManagement = dynamic(
+  () =>
+    import("@components/admin/admin-team-management").then(
+      (m) => m.AdminTeamManagement,
+    ),
+  { ssr: false },
+);
+const AdminReports = dynamic(
+  () => import("@components/admin/admin-reports").then((m) => m.AdminReports),
+  { ssr: false },
+);
+const AdminKnowledgeBase = dynamic(
+  () =>
+    import("@components/admin/admin-knowledge-base").then(
+      (m) => m.AdminKnowledgeBase,
+    ),
+  { ssr: false },
+);
+const AdminIncidentBanners = dynamic(
+  () =>
+    import("@components/admin/admin-incident-banners").then(
+      (m) => m.AdminIncidentBanners,
+    ),
+  { ssr: false },
+);
+const AdminSystemLogs = dynamic(
+  () =>
+    import("@components/admin/admin-system-logs").then(
+      (m) => m.AdminSystemLogs,
+    ),
+  { ssr: false },
+);
+const AdminSlaPolicies = dynamic(
+  () =>
+    import("@components/admin/admin-sla-policies").then(
+      (m) => m.AdminSlaPolicies,
+    ),
+  { ssr: false },
+);
+const AdminOperationalSettings = dynamic(
+  () =>
+    import("@components/admin/admin-operational-settings").then(
+      (m) => m.AdminOperationalSettings,
+    ),
+  { ssr: false },
+);
+
+const TicketDetailDrawer = dynamic(
+  () =>
+    import("@components/tickets/ticket-detail-drawer").then(
+      (m) => m.TicketDetailDrawer,
+    ),
+  { ssr: false },
+);
+const TicketLightbox = dynamic(
+  () =>
+    import("@components/tickets/ticket-lightbox").then(
+      (m) => m.TicketLightbox,
+    ),
+  { ssr: false },
+);
 import { TicketPaginationBar } from "@components/tickets/ticket-pagination-bar";
 import { usePaginatedTickets } from "@hooks/use-paginated-tickets";
 import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { ConnectivityBar } from "@components/navigation/connectivity-bar";
+import { TicketCard } from "@components/tickets/ticket-card";
 import { useWorkspaceSync } from "@hooks/use-workspace-sync";
-import { QuickActionsModal } from "@components/navigation/quick-actions-modal";
+
+const QuickActionsModal = dynamic(
+  () =>
+    import("@components/navigation/quick-actions-modal").then(
+      (m) => m.QuickActionsModal,
+    ),
+  { ssr: false },
+);
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
 import { useEmailDeliveryLogs, useRetryAllFailedEmails } from "@lib/email-delivery-api";
 import { Mail, RefreshCw, Loader2, AlertCircle } from "lucide-react";
@@ -207,7 +274,11 @@ function AdminDashboardContent() {
 
   const isAdmin = user?.role === "ADMIN";
   const { data: emailLogsData } = useEmailDeliveryLogs(undefined, {
-    enabled: isSessionVerified && isAdmin,
+    enabled:
+      isSessionVerified &&
+      isAdmin &&
+      activeSection === "AUDIT_LOGS" &&
+      systemLogsTab === "email",
   });
   const retryAllEmailsMutation = useRetryAllFailedEmails();
   const failedRetryableCount = emailLogsData?.summary?.failedRetryableCount || 0;
@@ -871,12 +942,21 @@ function AdminDashboardContent() {
     },
   });
 
-  const handleCopyInviteLink = (code: string) => {
+  const handleCopyInviteLink = async (code: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const link = `${origin}?invite=${code}`;
-    navigator.clipboard.writeText(link);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2500);
+        toast.success("Invite link copied to clipboard.");
+        return;
+      }
+      throw new Error("Clipboard unavailable");
+    } catch {
+      toast.error("Unable to copy automatically. Copy the invite link manually.");
+    }
   };
 
   const handleSignOut = async () => {
@@ -1426,18 +1506,12 @@ function AdminDashboardContent() {
                   data-testid="dashboard-last-updated"
                   className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/80 text-xs text-spruce-700 dark:text-spruce-300 tabular-nums shrink-0 whitespace-nowrap shadow-sm"
                 >
-                  <span className="relative flex h-2 w-2">
-                    <span
-                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                        isFetching ? "bg-spruce-400" : "bg-emerald-400"
-                      }`}
-                    />
-                    <span
-                      className={`relative inline-flex rounded-full h-2 w-2 ${
-                        isFetching ? "bg-spruce-500" : "bg-emerald-500"
-                      }`}
-                    />
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex rounded-full h-2 w-2 ${
+                      isFetching ? "bg-spruce-500" : "bg-emerald-500"
+                    }`}
+                  />
                   <span>
                     <span className="hidden sm:inline text-spruce-400">
                       Updated:{" "}

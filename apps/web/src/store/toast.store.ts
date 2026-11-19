@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { toast as sonnerToast } from 'sonner';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -51,17 +52,43 @@ export const useToastStore = create<ToastStoreState>((set) => ({
     }
 
     const id = `toast_${now}_${Math.random().toString(36).substring(2, 7)}`;
-    const toast: ToastItem = {
+    const resolvedDuration = newToast.duration ?? 5000;
+    const toastItem: ToastItem = {
       ...newToast,
       id,
-      duration: newToast.duration ?? 5000,
+      duration: resolvedDuration,
       createdAt: now,
     };
 
     set((state) => ({
       // Maximum 3 visible toasts at a time to prevent viewport clutter
-      toasts: [...state.toasts.slice(-(MAX_VISIBLE_TOASTS - 1)), toast],
+      toasts: [...state.toasts.slice(-(MAX_VISIBLE_TOASTS - 1)), toastItem],
     }));
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      const dispatch = sonnerToast[newToast.type];
+      const syncDismiss = () => {
+        set((state) => ({
+          toasts: state.toasts.filter((t) => t.id !== id),
+        }));
+      };
+      if (newToast.title) {
+        dispatch(newToast.title, {
+          id,
+          description: newToast.message,
+          duration: resolvedDuration,
+          onDismiss: syncDismiss,
+          onAutoClose: syncDismiss,
+        });
+      } else {
+        dispatch(newToast.message, {
+          id,
+          duration: resolvedDuration,
+          onDismiss: syncDismiss,
+          onAutoClose: syncDismiss,
+        });
+      }
+    }
 
     return id;
   },
@@ -70,10 +97,16 @@ export const useToastStore = create<ToastStoreState>((set) => ({
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
     }));
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      sonnerToast.dismiss(id);
+    }
   },
 
   clearAll: () => {
     set({ toasts: [] });
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      sonnerToast.dismiss();
+    }
   },
 }));
 

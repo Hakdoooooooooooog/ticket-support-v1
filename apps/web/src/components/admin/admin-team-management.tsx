@@ -16,7 +16,7 @@ import {
 import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
 import { Lock, ShieldAlert, UserCheck } from "lucide-react";
-import { isDemoModeUiVisible, useSwitchDemoPersona } from "@lib/demo-showcase";
+import { useSandboxMode, useSwitchDemoPersona } from "@lib/demo-showcase";
 import { useAuthStore } from "@store/auth.store";
 import {
   COLLECTION_PAGE_SIZE_OPTIONS,
@@ -101,7 +101,7 @@ export function AdminTeamManagement({
   provisionSuccessMessage,
   provisionError,
 }: AdminTeamManagementProps) {
-  const isDemoMode = isDemoModeUiVisible();
+  const { isSandboxEnabled: isDemoMode } = useSandboxMode();
   const currentUser = useAuthStore((s) => s.user);
   const { switchPersona, isSwitching, switchingEmail } = useSwitchDemoPersona();
 

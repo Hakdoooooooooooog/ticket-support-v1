@@ -5,11 +5,13 @@
  * Full REST API documentation for TicketSupport platform
  * OpenAPI spec version: 1.0
  */
+import type { TestDiscordResponseDtoMode } from './testDiscordResponseDtoMode';
 
 export interface TestDiscordResponseDto {
   success: boolean;
   message: string;
   mocked?: boolean;
+  mode?: TestDiscordResponseDtoMode;
   channelId?: unknown;
   webhookName?: unknown;
 }

@@ -72,13 +72,13 @@ Runs automatically on every pull request and push to `main`:
 Both `apps/api` and `apps/web` fail fast at startup if any required environment variable is missing or invalid—there are no fallback credentials or URLs.
 
 ### Runtime Profiles
-Only two `NODE_ENV` values are supported (`development` and `production`). Demo sandbox behavior is controlled solely via `DEMO_MODE`:
+Only two `NODE_ENV` values are supported (`development` and `production`). Demo sandbox behavior across both `apps/api` and `apps/web` is controlled solely at runtime via `DEMO_MODE` (`GET /auth/security-config` → `demoModeEnabled`):
 
 | Profile | `NODE_ENV` | `DEMO_MODE` | Behavior |
 | :--- | :--- | :--- | :--- |
-| Local Development | `development` | `false` or `true` | Swagger enabled, verbose logs, optional demo showcase |
-| Standard Production | `production` | `false` | `/auth/demo-login` and demo simulation endpoints disabled (`403`) |
-| Production Demo Showcase | `production` | `true` | Showcase persona login, FIFO ticket cap, and auto-sweeper enabled |
+| Local Development | `development` | `false` or `true` | Swagger enabled, verbose logs, optional demo showcase + local dev quick-fill |
+| Standard Production | `production` | `false` | `/auth/demo-login` and demo simulation endpoints disabled (`403`); full external SMTP/SendGrid, Discord webhooks, and Turnstile active |
+| Production Demo Showcase | `production` | `true` | Showcase persona login, Demo Dock, FIFO ticket cap (`DEMO_MAX_CUSTOM_TICKETS`), auto-sweeper, and isolated Email/Discord sandboxes enabled; external integration secrets locked |
 
 ### Backend Mandatory Variables (`apps/api`)
 
@@ -87,16 +87,20 @@ Only two `NODE_ENV` values are supported (`development` and `production`). Demo 
 | `NODE_ENV` | `development` or `production` | Runtime profile |
 | `PORT` | Integer `1..65535` | HTTP/WebSocket listen port (`10000` on Render) |
 | `DATABASE_URL` | `postgresql://` or `postgres://` URI | PostgreSQL connection string |
-| `REDIS_URL` | `redis://` or `rediss://` URI | BullMQ mail/Discord queue and rate limiter store |
+| `REDIS_URL` | `redis://` or `rediss://` URI | BullMQ mail/Discord queue, cache, WebSocket adapter, and rate limiter store |
 | `JWT_SECRET` | Minimum 32 characters | JWT access/refresh signing secret |
-| `SETTINGS_ENCRYPTION_KEY` | Minimum 32 characters | AES encryption key for SMTP/SendGrid/Discord secrets at rest |
-| `NEXT_PUBLIC_ATTACHMENT_KEY` | Minimum 32 characters (must match web) | Shared AES-256-GCM transit secret |
-| `FRONTEND_URL` | Full `https://` or `http://` origin | CORS allowlist, CSRF origin check, email links |
+| `SETTINGS_ENCRYPTION_KEY` | Minimum 32 characters | AES-256-GCM encryption key for SMTP/SendGrid/Discord/Turnstile secrets at rest (and HKDF fallback for v2 attachments) |
+| `FRONTEND_URL` | Full `https://` or `http://` origin | CORS allowlist fallback, CSRF origin check, email links |
+| `DEMO_MODE` | Optional (`true` / `false`, default `false`) | Single runtime toggle controlling API sandbox guardrails and frontend showcase UI |
+| `CORS_ORIGIN` | Optional comma-separated origins | Override when multiple frontend origins are needed |
+| `ATTACHMENT_MASTER_KEY` | Optional (falls back to `SETTINGS_ENCRYPTION_KEY`) | Dedicated server-only HKDF-SHA256 master key for per-object attachment sealing |
 | `S3_ENDPOINT` | Optional (all-or-nothing group) | S3 / R2 / MinIO endpoint (leave all `S3_*` unset to disable uploads) |
-| `S3_ACCESS_KEY` | Optional (all-or-nothing group) | Object storage access key |
-| `S3_SECRET_KEY` | Optional (all-or-nothing group) | Object storage secret key |
+| `S3_ACCESS_KEY` | Optional (or `S3_ACCESS_KEY_ID`, all-or-nothing) | Object storage access key |
+| `S3_SECRET_KEY` | Optional (or `S3_SECRET_ACCESS_KEY`, all-or-nothing) | Object storage secret key |
 | `S3_BUCKET_NAME` | Optional (all-or-nothing group) | Target S3 bucket name |
 | `S3_REGION` | Optional (all-or-nothing group) | S3 region (e.g. `auto` for Cloudflare R2, `us-east-1`) |
+
+External integration credentials (**SMTP**, **SendGrid**, **Discord Webhook**, and **Cloudflare Turnstile** Site/Secret Keys) are configured dynamically in **Admin > Operational Settings** and encrypted at rest in PostgreSQL (`system_settings`). Environment variables (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `SENDGRID_API_KEY`, `DISCORD_WEBHOOK_URL`) serve as fallback defaults when no database value is saved.
 
 ### Frontend Mandatory Variables (`apps/web`)
 
@@ -105,9 +109,8 @@ Only two `NODE_ENV` values are supported (`development` and `production`). Demo 
 | `NODE_ENV` | `development` or `production` | Build/runtime mode |
 | `NEXT_PUBLIC_API_URL` | `/api-proxy` (Netlify) or full `https://` URL | REST API base URL |
 | `NEXT_PUBLIC_WS_URL` | Full `https://` Render URL (required when using `/api-proxy`) | Direct WSS origin for Socket.IO `/realtime` |
-| `NEXT_PUBLIC_ATTACHMENT_KEY` | Minimum 32 characters (must match API) | Client-side AES-256-GCM attachment encryption |
 
-Never place `JWT_SECRET`, `DATABASE_URL`, `REDIS_URL`, `SETTINGS_ENCRYPTION_KEY`, or `S3_SECRET_KEY` on Netlify.
+Never place `JWT_SECRET`, `DATABASE_URL`, `REDIS_URL`, `SETTINGS_ENCRYPTION_KEY`, `ATTACHMENT_MASTER_KEY`, or `S3_SECRET_KEY` on Netlify.
 
 ---
 
@@ -135,12 +138,12 @@ If you leave all five `S3_*` variables unset, the API and UI start normally with
 ### Step 3: Set Secret & Sync Env Vars in `ticketsupport-api`
 Open `ticketsupport-api` > **Environment** in the Render Dashboard and fill in all `sync: false` variables:
 - `FRONTEND_URL`: `https://<your-site>.netlify.app` (no trailing slash)
-- `NEXT_PUBLIC_ATTACHMENT_KEY`: Generate a strong secret (`openssl rand -hex 32`)
 - `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`: From Step 1
-- `DEMO_MODE`: `"false"` for real production, or `"true"` for public portfolio showcase
+- `DEMO_MODE`: `"false"` for real production, or `"true"` for public portfolio showcase (automatically controls both API guardrails and frontend Demo UI—when `"true"`, external SMTP/SendGrid/Discord/Turnstile credentials are locked and deliveries route to the built-in Email & Discord Webhook sandboxes)
+- `DEMO_MAX_CUSTOM_TICKETS` / `DEMO_SWEEP_TTL_MINUTES`: Optional showcase FIFO cap (default `25`) and stale record sweeper TTL in minutes (default `30`)
 - `COOKIE_SAME_SITE`: `"lax"` (when using Netlify's `/api-proxy/*` rewrite; set `"none"` only if calling Render directly without `/api-proxy`)
 - `COOKIE_SECURE`: `"true"`
-- Optional outbound email: Set `SENDGRID_API_KEY` via Render env or configure it later in **Admin > Operational Settings** (Render free tier blocks outbound SMTP ports 465/587, so use HTTPS Web API integrations like SendGrid).
+- Optional outbound email & bot defense (`DEMO_MODE="false"`): Configure SMTP/SendGrid, Discord webhook URL, and production Cloudflare Turnstile keys (`0x4AAAAAAA...`, not Cloudflare's `1x...` test keys) in **Admin > Operational Settings** (encrypted at rest in PostgreSQL via `SETTINGS_ENCRYPTION_KEY`) or via env fallback (`SENDGRID_API_KEY`, `DISCORD_WEBHOOK_URL`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Note that Render free tier blocks outbound SMTP ports 465/587, so use HTTPS Web API integrations like SendGrid when hosting on Render free tier.
 
 ### Step 4: Copy Render Deploy Hook for CD (Optional)
 1. In Render `ticketsupport-api`, go to **Settings** > **Deploy Hook**.
@@ -170,10 +173,8 @@ Routing REST traffic through `/api-proxy/*` makes auth cookies first-party (`Sam
 Under **Site configuration** > **Environment variables** (scoped to Builds + Functions):
 - `NEXT_PUBLIC_API_URL`: `/api-proxy`
 - `NEXT_PUBLIC_WS_URL`: `https://<your-render-service>.onrender.com`
-- `NEXT_PUBLIC_ATTACHMENT_KEY`: Exact same 32+ character key configured on Render
-- `NEXT_PUBLIC_HIDE_DEMO_MODE`: `"true"` for standard production, or `"false"` if running showcase mode
 
-Trigger a deploy cleanly from Netlify.
+No separate frontend demo flag or shared client attachment secret is required—Netlify reads `demoModeEnabled` at runtime from `GET /api-proxy/auth/security-config`, and attachments are sealed/unsealed server-side (`POST /tickets/attachments/upload-sealed` and `GET /tickets/attachments/unseal`). Trigger a deploy cleanly from Netlify.
 
 ### Step 4: Post-Deployment Verification Checklist
 1. Open `https://<your-site>.netlify.app` and check DevTools **Network** & **Console**:

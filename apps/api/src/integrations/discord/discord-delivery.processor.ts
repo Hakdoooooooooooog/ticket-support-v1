@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import {
@@ -6,13 +6,27 @@ import {
   DiscordJobPayload,
   DiscordRateLimitError,
 } from './discord-integration.service.js';
+import { createThrottledErrorNotifier, formatNetworkError } from '../../common/utils/error.util.js';
+import { QUEUE_NAMES } from '../../constants/queues.constants.js';
 
-@Processor('discord-delivery', { concurrency: 1 })
+@Processor(QUEUE_NAMES.DISCORD_DELIVERY, { concurrency: 1 })
 export class DiscordDeliveryProcessor extends WorkerHost {
   private readonly logger = new Logger(DiscordDeliveryProcessor.name);
+  private readonly logWorkerErrorThrottled = createThrottledErrorNotifier(
+    (msg) => this.logger.warn(msg),
+    30_000,
+  );
 
   constructor(private readonly discordService: DiscordIntegrationService) {
     super();
+  }
+
+  @OnWorkerEvent('error')
+  onWorkerError(err: Error) {
+    this.logWorkerErrorThrottled(
+      'discord-worker-error',
+      `Discord queue worker connection error (${formatNetworkError(err)}); waiting for broker recovery.`,
+    );
   }
 
   async process(job: Job<DiscordJobPayload>, token?: string): Promise<any> {

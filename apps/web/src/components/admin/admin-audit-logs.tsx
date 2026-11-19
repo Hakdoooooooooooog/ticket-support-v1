@@ -140,9 +140,15 @@ export function AdminAuditLogs() {
 
   const handleSaveSettings = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const parsed = retentionDaysInput.trim()
-      ? parseInt(retentionDaysInput, 10)
-      : null;
+    const trimmed = retentionDaysInput.trim();
+    if (!trimmed) {
+      updateSettingsMutation.mutate(null);
+      return;
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      return;
+    }
     updateSettingsMutation.mutate(parsed);
   };
 

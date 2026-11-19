@@ -14,6 +14,14 @@ import { verifyJwtToken } from '../auth/strategies/jwt.strategy.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { RealtimeEnvelope } from './realtime.service.js';
 import { maskEmail } from '../common/interceptors/pii-logging.interceptor.js';
+import { formatNetworkError } from '../common/utils/error.util.js';
+import {
+  REALTIME_NAMESPACE,
+  REALTIME_ROOMS,
+  SIMULATED_COLLISION_TTL_SECONDS,
+  SOCKET_EVENTS,
+} from '../constants/realtime.constants.js';
+import { SIMULATED_COLLISION_PEERS } from '../constants/sandbox.constants.js';
 
 export interface TicketViewer {
   userId: string;
@@ -26,7 +34,7 @@ export interface TicketViewer {
 import { resolveCorsOrigins } from '../common/utils/env.util.js';
 
 @WebSocketGateway({
-  namespace: '/realtime',
+  namespace: REALTIME_NAMESPACE,
   cors: {
     origin: (
       origin: string | undefined,
@@ -135,56 +143,80 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         if (viewersMap.size === 0) {
           this.ticketViewers.delete(ticketId);
         }
-        this.broadcastPresence(ticketId);
+        this.safeBroadcastPresence(ticketId);
       }
     }
   }
 
-  @SubscribeMessage('ticket:view')
+  private safeBroadcastPresence(ticketId: string): void {
+    void this.broadcastPresence(ticketId).catch((err) => {
+      this.logger.warn(
+        `Failed to broadcast presence for ticket ${ticketId}: ${formatNetworkError(err)}`,
+      );
+    });
+  }
+
+  @SubscribeMessage(SOCKET_EVENTS.TICKET_VIEW)
   async handleTicketView(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { ticketId: string },
   ) {
-    const user = client.data?.user;
-    if (!user || !data?.ticketId) return;
-    if (user.role !== 'ADMIN' && user.role !== 'AGENT') return;
+    try {
+      const user = client.data?.user;
+      if (!user || !data?.ticketId) return;
+      if (user.role !== 'ADMIN' && user.role !== 'AGENT') return;
 
-    const ticketId = data.ticketId;
-    await client.join(`ticket:${ticketId}`);
+      const ticketId = data.ticketId;
+      if (typeof this.prisma?.ticket?.findUnique === 'function') {
+        const exists = await this.prisma.ticket.findUnique({
+          where: { id: ticketId },
+          select: { id: true },
+        });
+        if (!exists) return;
+      }
 
-    if (!this.ticketViewers.has(ticketId)) {
-      this.ticketViewers.set(ticketId, new Map());
+      await client.join(`${REALTIME_ROOMS.TICKET_PREFIX}${ticketId}`);
+
+      if (!this.ticketViewers.has(ticketId)) {
+        this.ticketViewers.set(ticketId, new Map());
+      }
+
+      const viewersMap = this.ticketViewers.get(ticketId)!;
+      viewersMap.set(client.id, {
+        userId: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        joinedAt: new Date().toISOString(),
+      });
+
+      await this.broadcastPresence(ticketId);
+    } catch (err) {
+      this.logger.warn(`handleTicketView failed: ${formatNetworkError(err)}`);
     }
-
-    const viewersMap = this.ticketViewers.get(ticketId)!;
-    viewersMap.set(client.id, {
-      userId: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role,
-      joinedAt: new Date().toISOString(),
-    });
-
-    await this.broadcastPresence(ticketId);
   }
 
-  @SubscribeMessage('ticket:leave')
+  @SubscribeMessage(SOCKET_EVENTS.TICKET_LEAVE)
   async handleTicketLeave(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { ticketId: string },
   ) {
-    const ticketId = data?.ticketId;
-    if (!ticketId) return;
+    try {
+      const ticketId = data?.ticketId;
+      if (!ticketId) return;
 
-    await client.leave(`ticket:${ticketId}`);
+      await client.leave(`${REALTIME_ROOMS.TICKET_PREFIX}${ticketId}`);
 
-    const viewersMap = this.ticketViewers.get(ticketId);
-    if (viewersMap && viewersMap.has(client.id)) {
-      viewersMap.delete(client.id);
-      if (viewersMap.size === 0) {
-        this.ticketViewers.delete(ticketId);
+      const viewersMap = this.ticketViewers.get(ticketId);
+      if (viewersMap && viewersMap.has(client.id)) {
+        viewersMap.delete(client.id);
+        if (viewersMap.size === 0) {
+          this.ticketViewers.delete(ticketId);
+        }
+        await this.broadcastPresence(ticketId);
       }
-      await this.broadcastPresence(ticketId);
+    } catch (err) {
+      this.logger.warn(`handleTicketLeave failed: ${formatNetworkError(err)}`);
     }
   }
 
@@ -324,22 +356,22 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       this.collisionTimers.delete(ticketId);
     }
 
-    const viewerName =
-      simulatedViewer?.fullName || 'Marco Santos (Infra Specialist)';
+    const defaultPeer = SIMULATED_COLLISION_PEERS[0];
+    const viewerName = simulatedViewer?.fullName || `${defaultPeer.name} (Infra Specialist)`;
     const syntheticSocketId = `sim-collision-${ticketId}`;
     const viewersMap = this.ticketViewers.get(ticketId) || new Map<string, TicketViewer>();
 
     viewersMap.set(syntheticSocketId, {
-      userId: simulatedViewer?.userId || 'sim-agent-marco',
-      email: simulatedViewer?.email || 'marco@ticketsupport.local',
+      userId: simulatedViewer?.userId || defaultPeer.id,
+      email: simulatedViewer?.email || defaultPeer.email,
       fullName: viewerName,
-      role: simulatedViewer?.role || 'AGENT',
+      role: simulatedViewer?.role || defaultPeer.role,
       joinedAt: new Date().toISOString(),
     });
     this.ticketViewers.set(ticketId, viewersMap);
-    this.broadcastPresence(ticketId);
+    this.safeBroadcastPresence(ticketId);
 
-    const ttlSeconds = 20;
+    const ttlSeconds = SIMULATED_COLLISION_TTL_SECONDS;
     const timer = setTimeout(() => {
       this.collisionTimers.delete(ticketId);
       const currentMap = this.ticketViewers.get(ticketId);
@@ -347,7 +379,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         if (currentMap.size === 0) {
           this.ticketViewers.delete(ticketId);
         }
-        this.broadcastPresence(ticketId);
+        this.safeBroadcastPresence(ticketId);
       }
     }, ttlSeconds * 1000);
 
@@ -389,7 +421,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     }
 
     for (const ticketId of affectedTickets) {
-      this.broadcastPresence(ticketId);
+      this.safeBroadcastPresence(ticketId);
     }
   }
 

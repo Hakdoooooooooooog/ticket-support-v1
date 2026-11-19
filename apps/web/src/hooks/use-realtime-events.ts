@@ -2,8 +2,10 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@store/auth.store';
-import { getRealtimeSocket } from '@lib/socket';
+import { getRealtimeSocket, updateRealtimeSocketToken } from '@lib/socket';
+import { refreshSessionSingleFlight } from '@lib/api-client';
 import { useConnectivityStore } from '@lib/http-transport';
+import { SOCKET_EVENTS } from '@constants/network.constants';
 import { useState, useRef, useEffect } from 'react';
 import type { Socket } from 'socket.io-client';
 
@@ -19,6 +21,7 @@ export interface RealtimeMessage {
     | 'NOTIFICATION'
     | 'EMAIL_DELIVERY_UPDATED'
     | 'INCIDENT_BANNER_CHANGED'
+    | 'DISCORD_SANDBOX_UPDATED'
     | 'HEARTBEAT';
   payload: any;
   timestamp: string;
@@ -33,12 +36,17 @@ export interface UseRealtimeEventsOptions {
   onNotification?: (payload: any) => void;
   onEmailDeliveryUpdated?: (payload: any) => void;
   onIncidentBannerChanged?: (payload: any) => void;
+  onDiscordSandboxUpdated?: (payload: any) => void;
 }
+
+let activeConsumers = 0;
+let lastConnectInvalidationAt = 0;
+let refreshingSocketToken = false;
 
 /**
  * Hook for consuming the WebSocket live event stream.
- * Automatically invalidates active TanStack queries upon server-side mutations,
- * updates real-time connectivity status, and handles reconnection automatically.
+ * Ref-counts active consumers so unmounting one listener never flips connectivity
+ * status while other workspace components remain subscribed.
  */
 export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
   const queryClient = useQueryClient();
@@ -54,18 +62,25 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
   useEffect(() => {
     if (!accessToken || typeof window === 'undefined') {
       setStatus('disconnected');
-      useConnectivityStore.getState().setRealtimeActive(false);
+      if (activeConsumers === 0) {
+        useConnectivityStore.getState().setRealtimeActive(false);
+      }
       return;
     }
 
+    activeConsumers += 1;
     setStatus('connecting');
     const socket: Socket = getRealtimeSocket(accessToken);
 
     const onConnect = () => {
       setStatus('connected');
       useConnectivityStore.getState().setRealtimeActive(true);
-      queryClient.invalidateQueries({ queryKey: ['tickets'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      const now = Date.now();
+      if (now - lastConnectInvalidationAt > 3_000) {
+        lastConnectInvalidationAt = now;
+        queryClient.invalidateQueries({ queryKey: ['tickets'] });
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      }
     };
 
     const onDisconnect = () => {
@@ -73,9 +88,25 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
       useConnectivityStore.getState().setRealtimeActive(false);
     };
 
-    const onConnectError = () => {
+    const onConnectError = (err: Error) => {
       setStatus('disconnected');
       useConnectivityStore.getState().setRealtimeActive(false);
+
+      const isAuthFailure = /jwt|token|auth|unauthorized|expired/i.test(err?.message || '');
+      if (isAuthFailure && !refreshingSocketToken) {
+        refreshingSocketToken = true;
+        void refreshSessionSingleFlight()
+          .then((res) => {
+            if (res?.accessToken) {
+              updateRealtimeSocketToken(res.accessToken);
+              socket.connect();
+            }
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            refreshingSocketToken = false;
+          });
+      }
     };
 
     const onEvent = (envelope: RealtimeMessage) => {
@@ -85,7 +116,6 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
         return;
       }
 
-      // Trigger reactive query cache invalidations
       switch (envelope.type) {
         case 'TICKET_CREATED': {
           queryClient.invalidateQueries({ queryKey: ['tickets'] });
@@ -166,6 +196,15 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
           optionsRef.current.onIncidentBannerChanged?.(envelope.payload);
           break;
         }
+
+        case 'DISCORD_SANDBOX_UPDATED': {
+          queryClient.invalidateQueries({
+            queryKey: ['/settings/operational/discord-sandbox'],
+            refetchType: 'active',
+          });
+          optionsRef.current.onDiscordSandboxUpdated?.(envelope.payload);
+          break;
+        }
       }
     };
 
@@ -177,14 +216,17 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
-    socket.on('event', onEvent);
+    socket.on(SOCKET_EVENTS.DOMAIN_EVENT, onEvent);
 
     return () => {
+      activeConsumers = Math.max(0, activeConsumers - 1);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
-      socket.off('event', onEvent);
-      useConnectivityStore.getState().setRealtimeActive(false);
+      socket.off(SOCKET_EVENTS.DOMAIN_EVENT, onEvent);
+      if (activeConsumers === 0) {
+        useConnectivityStore.getState().setRealtimeActive(false);
+      }
     };
   }, [accessToken, queryClient]);
 

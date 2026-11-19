@@ -1,19 +1,25 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Eye, EyeOff, ShieldAlert, Sparkles, ArrowRight, UserCheck } from "lucide-react";
+import { Eye, EyeOff, ShieldAlert, ArrowRight, UserCheck } from "lucide-react";
 import { CardContent, CardFooter } from "@ui/card";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
 import { Button } from "@ui/button";
 import { Badge } from "@ui/badge";
 import { AnimatePresence, motion } from "framer-motion";
-import { TurnstileWidget } from "./turnstile-widget";
-import { isDemoModeUiVisible, DEMO_PERSONAS, useSwitchDemoPersona } from "@lib/demo-showcase";
+import type { TurnstileWidgetHandle } from "./turnstile-widget";
+import { DEMO_PERSONAS, useSwitchDemoPersona } from "@lib/demo-showcase";
+
+const TurnstileWidget = dynamic(
+  () => import("./turnstile-widget").then((mod) => mod.TurnstileWidget),
+  { ssr: false },
+);
 
 export const DISPOSABLE_EMAIL_DOMAINS = new Set([
   "mailinator.com",
@@ -103,10 +109,14 @@ export interface RegisterFormProps {
   isSubmitting: boolean;
   isDemoMode?: boolean;
   onSubmit: (values: RegisterFormValues) => void;
+  onSwitchToLogin?: () => void;
   turnstileSiteKey?: string | null;
   turnstileEnabled?: boolean;
+  cfToken?: string | null;
+  turnstileResetKey?: number;
   onTurnstileVerify?: (token: string) => void;
   onTurnstileExpire?: () => void;
+  onTurnstileError?: () => void;
 }
 
 export function RegisterForm({
@@ -124,13 +134,18 @@ export function RegisterForm({
   isSubmitting,
   isDemoMode = false,
   onSubmit,
+  onSwitchToLogin,
   turnstileSiteKey,
   turnstileEnabled = false,
+  cfToken,
+  turnstileResetKey = 0,
   onTurnstileVerify,
   onTurnstileExpire,
+  onTurnstileError,
 }: RegisterFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
 
   const {
     register,
@@ -165,14 +180,19 @@ export function RegisterForm({
     setValue("inviteCode", initialInviteCode);
   }, [initialInviteCode, setValue]);
 
+  useEffect(() => {
+    if (turnstileResetKey > 0) {
+      turnstileRef.current?.reset();
+    }
+  }, [turnstileResetKey]);
+
   const watchedEmail = watch("email") || "";
   const watchedInviteCode = watch("inviteCode") || "";
   const emailTypoSuggestion = getEmailTypoSuggestion(watchedEmail);
 
-  const isDemoVisible = isDemoMode || isDemoModeUiVisible();
   const { switchPersona, isSwitching, switchingEmail } = useSwitchDemoPersona();
 
-  if (isDemoVisible) {
+  if (isDemoMode) {
     return (
       <div
         role="region"
@@ -180,27 +200,19 @@ export function RegisterForm({
         className="space-y-4"
       >
         <CardContent className="space-y-4 pt-2">
-          <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 p-4 space-y-3">
-            <div className="flex items-center gap-2.5 text-amber-900 dark:text-amber-200">
-              <div className="p-1.5 rounded-lg bg-amber-200/60 dark:bg-amber-900/60">
-                <ShieldAlert className="size-4 shrink-0 text-amber-700 dark:text-amber-300" />
-              </div>
-              <h3 className="text-sm font-bold tracking-tight">
-                Self-Registration Locked in Demo Mode
+          <div className="rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 p-3.5 space-y-2">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+              <ShieldAlert className="size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+              <h3 className="text-sm font-semibold tracking-tight">
+                Registration disabled in Demo Mode
               </h3>
             </div>
             <p className="text-xs text-amber-800/90 dark:text-amber-300/80 leading-relaxed">
-              Public self-registration is disabled in this showcase sandbox to maintain data integrity and deterministic test scenarios.
-            </p>
-            <p className="text-xs text-amber-800/90 dark:text-amber-300/80 leading-relaxed">
-              You can instantly explore customer, agent, and administrator workspaces using pre-configured 1-click demo personas.
+              Use the pre-configured accounts below to switch between customer and staff views.
             </p>
           </div>
 
           <div className="space-y-2 pt-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-spruce-500 dark:text-spruce-400">
-              Instant 1-Click Personas
-            </p>
             <div className="grid grid-cols-1 gap-2">
               {DEMO_PERSONAS.slice(0, 2).map((persona) => (
                 <button
@@ -231,30 +243,41 @@ export function RegisterForm({
         <CardFooter className="flex flex-col gap-2.5">
           <Button asChild className="w-full h-11 font-semibold gap-2 shadow-sm">
             <Link href="/demo">
-              <Sparkles className="size-4 text-amber-300" />
-              <span>Explore Demo Showcase</span>
+              <span>View all demo roles</span>
               <ArrowRight className="size-4 ml-auto" />
             </Link>
           </Button>
           <p className="text-center text-[11px] text-spruce-500 dark:text-spruce-400">
-            Switch back to <Link href="/" className="font-semibold underline hover:text-spruce-700 dark:hover:text-spruce-200">Sign In</Link> anytime.
+            Already have a view open?{" "}
+            {onSwitchToLogin ? (
+              <button
+                type="button"
+                onClick={onSwitchToLogin}
+                className="font-semibold underline hover:text-spruce-700 dark:hover:text-spruce-200 cursor-pointer"
+              >
+                Sign In
+              </button>
+            ) : (
+              <Link href="/" className="font-semibold underline hover:text-spruce-700 dark:hover:text-spruce-200">
+                Sign In
+              </Link>
+            )}
           </p>
         </CardFooter>
       </div>
     );
   }
 
-  const isDemoAccount =
-    watchedEmail.toLowerCase().endsWith("@ticketsupport.local") ||
-    watchedEmail.toLowerCase().includes("demo");
-
   const isFormLocked = isDemoMode || isSubmitting;
-  const requiresTurnstile = Boolean(!isDemoMode && turnstileEnabled && turnstileSiteKey);
+  const requiresTurnstile = Boolean(
+    !isDemoMode && turnstileEnabled && turnstileSiteKey,
+  );
+  const missingTurnstileToken = requiresTurnstile && cfToken === null;
 
   return (
     <form
       onSubmit={handleSubmit((values) => {
-        if (!isDemoMode) {
+        if (!isDemoMode && !missingTurnstileToken) {
           onSubmit(values);
         }
       })}
@@ -479,13 +502,18 @@ export function RegisterForm({
         {requiresTurnstile && turnstileSiteKey ? (
           <div className="pt-1">
             <TurnstileWidget
+              ref={turnstileRef}
               siteKey={turnstileSiteKey}
               action="register"
               onVerify={(token) => {
-                if (onTurnstileVerify) onTurnstileVerify(token);
+                onTurnstileVerify?.(token);
               }}
               onExpire={() => {
-                if (onTurnstileExpire) onTurnstileExpire();
+                onTurnstileExpire?.();
+              }}
+              onError={() => {
+                onTurnstileExpire?.();
+                onTurnstileError?.();
               }}
             />
           </div>
@@ -493,7 +521,11 @@ export function RegisterForm({
       </CardContent>
 
       <CardFooter className="flex flex-col gap-4">
-        <Button type="submit" className="w-full h-11" disabled={isFormLocked}>
+        <Button
+          type="submit"
+          className="w-full h-11"
+          disabled={isFormLocked || missingTurnstileToken}
+        >
           {isSubmitting ? (
             <div className="flex items-center justify-center gap-2">
               <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-orbit" />

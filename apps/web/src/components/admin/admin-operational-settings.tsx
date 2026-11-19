@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -30,7 +31,7 @@ import {
   Info,
   Lock,
 } from "lucide-react";
-import { isDemoModeUiVisible } from "@lib/demo-showcase";
+import { useSandboxMode, recordSandboxChecklistStep } from "@lib/demo-showcase";
 import {
   useSettingsControllerGetOperationalSettings,
   useSettingsControllerUpdateOperationalSettings,
@@ -40,10 +41,25 @@ import {
 } from "@api/endpoints/settings/settings";
 import { toast } from "@store/toast.store";
 import { formatRelativeTime } from "@lib/helpers";
-import {
-  EmailTemplatesCustomizer,
-  EmailTemplateKey,
-} from "./email-templates-customizer";
+import type { EmailTemplateKey } from "./email-templates-customizer";
+
+const EmailTemplatesCustomizer = dynamic(
+  () =>
+    import("./email-templates-customizer").then(
+      (m) => m.EmailTemplatesCustomizer,
+    ),
+  { ssr: false },
+);
+
+const EmailPreviewDialog = dynamic(
+  () => import("./email-preview-dialog").then((m) => m.EmailPreviewDialog),
+  { ssr: false },
+);
+
+const WebhookSandboxPanel = dynamic(
+  () => import("./webhook-sandbox-panel").then((m) => m.WebhookSandboxPanel),
+  { ssr: false },
+);
 
 export const operationalSettingsFormSchema = z
   .object({
@@ -111,7 +127,7 @@ const testEmailSchema = z.object({
 type TestEmailFormValues = z.infer<typeof testEmailSchema>;
 
 export function AdminOperationalSettings() {
-  const isDemoMode = isDemoModeUiVisible();
+  const { isSandboxEnabled: isDemoMode } = useSandboxMode();
   const queryClient = useQueryClient();
   const { data: rawSettings, isLoading } =
     useSettingsControllerGetOperationalSettings();
@@ -126,10 +142,25 @@ export function AdminOperationalSettings() {
   const [hasSmtpPass, setHasSmtpPass] = useState(false);
   const [hasSendgridApiKey, setHasSendgridApiKey] = useState(false);
   const [isTestEmailOpen, setIsTestEmailOpen] = useState(false);
+  const [previewEmailLogId, setPreviewEmailLogId] = useState<string | null>(null);
   const [showSendgridTemplates, setShowSendgridTemplates] = useState(false);
   const [activeCategoryTab, setActiveCategoryTab] = useState<
     "operational" | "integrations" | "templates"
   >("operational");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get(
+      "settingsTab",
+    );
+    if (
+      param === "operational" ||
+      param === "integrations" ||
+      param === "templates"
+    ) {
+      setActiveCategoryTab(param);
+    }
+  }, []);
   const [smtpSubTab, setSmtpSubTab] = useState<"server" | "templates">(
     "server",
   );
@@ -362,9 +393,7 @@ export function AdminOperationalSettings() {
 
       if (
         data.turnstileEnabled &&
-        !trimmedSiteKey &&
-        !hasTurnstileSecretKey &&
-        !trimmedSecretKey
+        (!trimmedSiteKey || (!hasTurnstileSecretKey && !trimmedSecretKey))
       ) {
         const msg =
           "Both Turnstile Site Key and Secret Key must be configured before enabling protection.";
@@ -380,6 +409,7 @@ export function AdminOperationalSettings() {
         autoAssignEnabled: data.autoAssignEnabled,
         offHoursSlaDeferralEnabled: data.offHoursSlaDeferralEnabled,
         autoEscalateOnBreachEnabled: data.autoEscalateOnBreachEnabled,
+        discordRedactPii: data.discordRedactPii,
         emailTemplates: data.emailTemplates || null,
       };
 
@@ -389,7 +419,6 @@ export function AdminOperationalSettings() {
           payload.discordWebhookUrl = trimmedWebhook;
         }
         payload.discordChannelId = (data.discordChannelId || "").trim() || null;
-        payload.discordRedactPii = data.discordRedactPii;
         payload.turnstileEnabled = data.turnstileEnabled;
         payload.turnstileSiteKey = trimmedSiteKey || null;
         payload.smtpEnabled = data.smtpEnabled;
@@ -468,6 +497,10 @@ export function AdminOperationalSettings() {
       toast.success(msg);
       setIsTestEmailOpen(false);
       testEmailForm.reset();
+      if (res?.logId) {
+        recordSandboxChecklistStep("inspect-sandbox");
+        setPreviewEmailLogId(res.logId);
+      }
     } catch (err: any) {
       const msg =
         err?.response?.data?.message ||
@@ -488,12 +521,38 @@ export function AdminOperationalSettings() {
         res?.message ||
           `Test email for ${templateKey} dispatched successfully!`,
       );
+      if (res?.logId) {
+        recordSandboxChecklistStep("inspect-sandbox");
+        setPreviewEmailLogId(res.logId);
+      }
     } catch (err: any) {
       const msg =
         err?.response?.data?.message ||
         err?.message ||
         "Failed to dispatch test email. Check your SMTP credentials.";
       toast.error(msg);
+    }
+  };
+
+  const handleToggleDiscordRedactPii = async (nextValue: boolean) => {
+    setValue("discordRedactPii", nextValue, { shouldDirty: false });
+    try {
+      await updateSettingsMutation.mutateAsync({
+        data: { discordRedactPii: nextValue } as any,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: getSettingsControllerGetOperationalSettingsQueryKey(),
+      });
+      toast.success(
+        nextValue
+          ? "Discord PII redaction enabled."
+          : "Discord PII redaction disabled.",
+      );
+    } catch (err: any) {
+      setValue("discordRedactPii", !nextValue, { shouldDirty: false });
+      toast.error(
+        err?.response?.data?.message || "Unable to update PII redaction toggle.",
+      );
     }
   };
 
@@ -661,7 +720,7 @@ export function AdminOperationalSettings() {
           <Sliders className="size-3.5" />
           <span>Operational Rules</span>
           {isOperationalDirty && (
-            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span className="size-1.5 rounded-full bg-amber-500" />
           )}
         </button>
 
@@ -677,7 +736,7 @@ export function AdminOperationalSettings() {
           <Share2 className="size-3.5" />
           <span>External Integrations</span>
           {isIntegrationsDirty && (
-            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span className="size-1.5 rounded-full bg-amber-500" />
           )}
         </button>
 
@@ -693,7 +752,7 @@ export function AdminOperationalSettings() {
           <Palette className="size-3.5" />
           <span>Email Templates &amp; Layouts</span>
           {isTemplatesDirty && (
-            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span className="size-1.5 rounded-full bg-amber-500" />
           )}
         </button>
       </div>
@@ -705,11 +764,8 @@ export function AdminOperationalSettings() {
         {/* ================================================================= */}
         {/* CATEGORY 1: OPERATIONAL RULES & CAPACITY                          */}
         {/* ================================================================= */}
-        <div
-          className={
-            activeCategoryTab === "operational" ? "space-y-6" : "hidden"
-          }
-        >
+        {activeCategoryTab === "operational" && (
+        <div className="space-y-6">
           {/* Section: Workload & Auto-Assignment Routing */}
           <Card
             className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
@@ -857,15 +913,13 @@ export function AdminOperationalSettings() {
             </CardContent>
           </Card>
         </div>
+        )}
 
         {/* ================================================================= */}
         {/* CATEGORY 2: EXTERNAL INTEGRATIONS                                 */}
         {/* ================================================================= */}
-        <div
-          className={
-            activeCategoryTab === "integrations" ? "space-y-6" : "hidden"
-          }
-        >
+        {activeCategoryTab === "integrations" && (
+        <div className="space-y-6">
           {isDemoMode && (
             <div
               role="status"
@@ -876,10 +930,10 @@ export function AdminOperationalSettings() {
               </div>
               <div className="space-y-0.5">
                 <h3 className="text-xs font-bold">
-                  Demo Sandbox &middot; External Integration Credentials Locked
+                  Virtual Integration Sandbox Active
                 </h3>
                 <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
-                  Turnstile, Outbound SMTP, and Discord webhook credentials are read-only and masked in Demo Mode so visitors cannot alter mail relays or lock out the showcase. Operational routing rules and email templates remain interactive.
+                  Real Turnstile, SMTP, and Discord credentials remain locked and masked for visitor safety. You can trigger virtual test emails, preview rendered HTML payloads, toggle PII redaction, and inspect live webhook thread embeds locally.
                 </p>
               </div>
             </div>
@@ -1037,20 +1091,84 @@ export function AdminOperationalSettings() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={isDemoMode}
-                title={
-                  isDemoMode
-                    ? "Outbound test emails are disabled in Demo Mode"
-                    : undefined
-                }
                 onClick={() => setIsTestEmailOpen(!isTestEmailOpen)}
-                className="text-xs h-7 px-2.5 flex items-center gap-1.5"
+                className="text-xs h-7 px-2.5 flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="size-3 text-spruce-600" />
-                <span>Send Test Email</span>
+                <span>{isDemoMode ? "Test / Preview Email" : "Send Test Email"}</span>
               </Button>
             </CardHeader>
             <CardContent className="space-y-4">
+              <AnimatePresence mode="wait">
+                {isTestEmailOpen ? (
+                  <motion.div
+                    key="test-email-panel"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="p-3.5 rounded-xl bg-spruce-50/70 dark:bg-spruce-950/60 border border-spruce-200 dark:border-spruce-800 space-y-2.5 overflow-hidden"
+                  >
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <div className="flex-1 space-y-1">
+                        <Label
+                          htmlFor="testEmailRecipient"
+                          className="text-xs font-semibold"
+                        >
+                          {isDemoMode
+                            ? "Recipient Label (Captured locally in virtual outbox)"
+                            : "Target Recipient Address (Optional, defaults to your admin account)"}
+                        </Label>
+                        <Input
+                          id="testEmailRecipient"
+                          type="email"
+                          placeholder="admin@company.com"
+                          {...testEmailForm.register("toEmail")}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </div>
+                      <div className="sm:w-52 space-y-1">
+                        <Label
+                          htmlFor="testEmailTemplateType"
+                          className="text-xs font-semibold"
+                        >
+                          Template to Dispatch
+                        </Label>
+                        <select
+                          id="testEmailTemplateType"
+                          {...testEmailForm.register("templateType")}
+                          className="h-8 text-xs w-full rounded-md border border-spruce-300 bg-white dark:bg-spruce-900 px-2 py-1 text-spruce-900 dark:text-spruce-100"
+                        >
+                          <option value="TEST_DELIVERY">
+                            SMTP Diagnostic Test
+                          </option>
+                          <option value="VERIFICATION_CODE">
+                            Customer Verification OTP
+                          </option>
+                          <option value="PASSWORD_RESET">Password Reset</option>
+                          <option value="STAFF_INVITE">Staff Invitation</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={sendTestEmailMutation.isPending}
+                        onClick={testEmailForm.handleSubmit(onTestEmailSubmit)}
+                        className="h-8 text-xs font-semibold cursor-pointer"
+                      >
+                        {sendTestEmailMutation.isPending
+                          ? "Rendering..."
+                          : isDemoMode
+                            ? "Capture & Preview Email"
+                            : "Dispatch Test Email"}
+                      </Button>
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
               <fieldset
                 disabled={isDemoMode}
                 className={`space-y-4 ${isDemoMode ? "opacity-75 [&_input]:cursor-not-allowed [&_button]:cursor-not-allowed [&_select]:cursor-not-allowed [&_label]:cursor-not-allowed" : ""}`}
@@ -1095,73 +1213,6 @@ export function AdminOperationalSettings() {
                 verification codes, password resets, and staff invitations. You
                 can customize the look and feel of all system emails below.
               </p>
-
-              <AnimatePresence mode="wait">
-                {isTestEmailOpen ? (
-                  <motion.div
-                    key="test-email-panel"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="p-3.5 rounded-xl bg-spruce-50/70 dark:bg-spruce-950/60 border border-spruce-200 dark:border-spruce-800 space-y-2.5 overflow-hidden"
-                  >
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                      <div className="flex-1 space-y-1">
-                        <Label
-                          htmlFor="testEmailRecipient"
-                          className="text-xs font-semibold"
-                        >
-                          Target Recipient Address (Optional, defaults to your
-                          admin account)
-                        </Label>
-                        <Input
-                          id="testEmailRecipient"
-                          type="email"
-                          placeholder="admin@company.com"
-                          {...testEmailForm.register("toEmail")}
-                          className="h-8 text-xs font-mono"
-                        />
-                      </div>
-                      <div className="sm:w-52 space-y-1">
-                        <Label
-                          htmlFor="testEmailTemplateType"
-                          className="text-xs font-semibold"
-                        >
-                          Template to Dispatch
-                        </Label>
-                        <select
-                          id="testEmailTemplateType"
-                          {...testEmailForm.register("templateType")}
-                          className="h-8 text-xs w-full rounded-md border border-spruce-300 bg-white dark:bg-spruce-900 px-2 py-1 text-spruce-900 dark:text-spruce-100"
-                        >
-                          <option value="TEST_DELIVERY">
-                            SMTP Diagnostic Test
-                          </option>
-                          <option value="VERIFICATION_CODE">
-                            Customer Verification OTP
-                          </option>
-                          <option value="PASSWORD_RESET">Password Reset</option>
-                          <option value="STAFF_INVITE">Staff Invitation</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={sendTestEmailMutation.isPending}
-                        onClick={testEmailForm.handleSubmit(onTestEmailSubmit)}
-                        className="h-8 text-xs font-semibold"
-                      >
-                        {sendTestEmailMutation.isPending
-                          ? "Sending..."
-                          : "Dispatch Test Email"}
-                      </Button>
-                    </div>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
 
               {/* Email Provider Mode Selector */}
               <div className="space-y-1.5 pt-1">
@@ -1609,6 +1660,7 @@ export function AdminOperationalSettings() {
                   Enforces that the webhook belongs to this exact Discord channel ID (right-click channel in Discord → Copy Channel ID). Leave blank to auto-detect on save or test.
                 </p>
               </div>
+              </fieldset>
 
               <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
                 <div className="space-y-0.5">
@@ -1630,17 +1682,24 @@ export function AdminOperationalSettings() {
                   className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
                 />
               </div>
-              </fieldset>
             </CardContent>
           </Card>
+
+          <WebhookSandboxPanel
+            isSandboxEnabled={isDemoMode}
+            isDiscordEnabled={isDiscordEnabled}
+            redactPii={Boolean(watch("discordRedactPii"))}
+            onToggleRedactPii={handleToggleDiscordRedactPii}
+            isSavingRedactPii={updateSettingsMutation.isPending}
+          />
         </div>
+        )}
 
         {/* ================================================================= */}
         {/* CATEGORY 3: EMAIL TEMPLATES & LAYOUTS                             */}
         {/* ================================================================= */}
-        <div
-          className={activeCategoryTab === "templates" ? "space-y-6" : "hidden"}
-        >
+        {activeCategoryTab === "templates" && (
+        <div className="space-y-6">
           <Card
             className={`border-spruce-200 dark:border-spruce-800 transition-colors ${
               isTemplatesDirty
@@ -1680,6 +1739,7 @@ export function AdminOperationalSettings() {
             </CardContent>
           </Card>
         </div>
+        )}
 
         {/* Bottom Static Save Bar */}
         <div className="flex items-center justify-between pt-2 border-t border-spruce-100 dark:border-spruce-800">
@@ -1749,7 +1809,7 @@ export function AdminOperationalSettings() {
           >
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-spruce-950 dark:text-white flex items-center gap-1.5 truncate">
-                <span className="size-2 rounded-full bg-amber-500 shrink-0 animate-ping" />
+                <span className="size-2 rounded-full bg-amber-500 shrink-0" />
                 <span>
                   Unsaved changes pending ({dirtyCount}{" "}
                   {dirtyCount === 1 ? "setting" : "settings"})
@@ -1803,6 +1863,11 @@ export function AdminOperationalSettings() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <EmailPreviewDialog
+        logId={previewEmailLogId}
+        onClose={() => setPreviewEmailLogId(null)}
+      />
     </div>
   );
 }

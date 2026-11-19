@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { isValidElement } from 'react';
 
 import { readFileSync } from 'node:fs';
@@ -9,47 +9,38 @@ import {
   DEMO_ACTION_COOLDOWN_MS,
   DEMO_PERSONAS,
   isDemoActionCoolingDown,
-  isDemoModeUiVisible,
   releaseDemoActionLock,
   resetDemoActionLockForTests,
   tryAcquireDemoActionLock,
 } from '../src/lib/demo-showcase';
 
 describe('Demo Accounts Showcase Security Guard', () => {
-  const originalHideDemo = process.env.NEXT_PUBLIC_HIDE_DEMO_MODE;
-
-  afterEach(() => {
-    if (originalHideDemo === undefined) {
-      delete process.env.NEXT_PUBLIC_HIDE_DEMO_MODE;
-    } else {
-      process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = originalHideDemo;
-    }
-  });
-
-  it('returns null and disables UI visibility when NEXT_PUBLIC_HIDE_DEMO_MODE is true', () => {
-    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'true';
-    expect(isDemoModeUiVisible()).toBe(false);
-    const element = DemoAccountsBar({ onSelectAccount: () => {} });
+  it('returns null when neither runtime demo mode nor local dev accounts are active', () => {
+    const element = DemoAccountsBar({ isDemoMode: false, onSelectAccount: () => {} });
     expect(element).toBeNull();
   });
 
-  it('returns a valid React element wrapping passwordless options when showcase mode is visible', () => {
-    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'false';
-    expect(isDemoModeUiVisible()).toBe(true);
-    const element = DemoAccountsBar({ onSelectAccount: () => {} });
-    expect(element).not.toBeNull();
-    expect(isValidElement(element)).toBe(true);
+  it('returns a valid React element wrapping passwordless options when runtime demo mode or local dev accounts are active', () => {
+    const demoElement = DemoAccountsBar({ isDemoMode: true });
+    expect(demoElement).not.toBeNull();
+    expect(isValidElement(demoElement)).toBe(true);
+
+    const devQuickFillElement = DemoAccountsBar({
+      isDemoMode: false,
+      onSelectAccount: () => {},
+      devAccounts: [{ email: 'admin@ticketsupport.local', role: 'ADMIN' }],
+    });
+    expect(devQuickFillElement).not.toBeNull();
+    expect(isValidElement(devQuickFillElement)).toBe(true);
   });
 
-  it('isDemoModeUiVisible correctly reflects NEXT_PUBLIC_HIDE_DEMO_MODE environment flag', () => {
-    delete process.env.NEXT_PUBLIC_HIDE_DEMO_MODE;
-    expect(isDemoModeUiVisible()).toBe(true);
-
-    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'false';
-    expect(isDemoModeUiVisible()).toBe(true);
-
-    process.env.NEXT_PUBLIC_HIDE_DEMO_MODE = 'true';
-    expect(isDemoModeUiVisible()).toBe(false);
+  it('derives sandbox visibility strictly from backend runtime config without static NEXT_PUBLIC_HIDE_DEMO_MODE flags', () => {
+    const demoShowcaseSrc = readFileSync(
+      resolve(__dirname, '../src/lib/demo-showcase.ts'),
+      'utf8',
+    );
+    expect(demoShowcaseSrc).not.toContain('NEXT_PUBLIC_HIDE_DEMO_MODE');
+    expect(demoShowcaseSrc).toContain('demoModeEnabled');
   });
 
   it('resetTicketsStore flushes all cached tickets and attachment memory', () => {
@@ -117,7 +108,7 @@ describe('Demo Accounts Showcase Security Guard', () => {
       resolve(__dirname, '../src/components/admin/admin-team-management.tsx'),
       'utf8',
     );
-    expect(teamManagementSrc).toContain('isDemoModeUiVisible');
+    expect(teamManagementSrc).toContain('useSandboxMode');
     expect(teamManagementSrc).toContain('useSwitchDemoPersona');
     expect(teamManagementSrc).toContain('Demo Showcase Sandbox Active');
     expect(teamManagementSrc).toContain('Staff invitations are locked in Demo Mode');
@@ -134,8 +125,8 @@ describe('Demo Accounts Showcase Security Guard', () => {
       resolve(__dirname, '../src/components/admin/admin-incident-banners.tsx'),
       'utf8',
     );
-    expect(bannersSrc).toContain('isDemoModeUiVisible');
-    expect(bannersSrc).toContain('Elevated latency on EU-West Webhook Delivery Cluster');
+    expect(bannersSrc).toContain('useSandboxMode');
+    expect(bannersSrc).toContain('DEMO_BASELINE_BANNER_TITLE');
     expect(bannersSrc).not.toContain('confirm(');
     expect(bannersSrc).not.toContain('alert(');
 
@@ -152,7 +143,7 @@ describe('Demo Accounts Showcase Security Guard', () => {
       resolve(__dirname, '../src/components/admin/admin-knowledge-base.tsx'),
       'utf8',
     );
-    expect(kbSrc).toContain('DEMO_BASELINE_KB_TITLES');
+    expect(kbSrc).toContain('DEMO_BASELINE_KB_SLUGS');
     expect(kbSrc).not.toContain('confirm(');
     expect(kbSrc).not.toContain('alert(');
   });
@@ -162,7 +153,7 @@ describe('Demo Accounts Showcase Security Guard', () => {
       resolve(__dirname, '../src/components/profile/profile-security-settings.tsx'),
       'utf8',
     );
-    expect(profileSrc).toContain('isDemoModeUiVisible');
+    expect(profileSrc).toContain('useSandboxMode');
     expect(profileSrc).toContain('DEMO_PERSONAS');
     expect(profileSrc).toContain('Demo Account Credentials Protected');
   });

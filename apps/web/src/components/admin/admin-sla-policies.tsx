@@ -8,8 +8,9 @@ import { Button } from '@ui/button';
 import { Badge, PriorityTag } from '@ui/badge';
 import { Input } from '@ui/input';
 import { ShieldAlert } from 'lucide-react';
-import { formatEnumLabel } from '@lib/helpers';
-import { isDemoModeUiVisible } from '@lib/demo-showcase';
+import { formatEnumLabel, extractApiErrorMessage } from '@lib/helpers';
+import { useSandboxMode } from '@lib/demo-showcase';
+import { toast } from '@store/toast.store';
 import {
   useSlaControllerGetAllPolicies,
   useSlaControllerGetAllCalendars,
@@ -82,7 +83,7 @@ function formatMinuteTime(minute: number): string {
 }
 
 export function AdminSlaPolicies() {
-  const isDemoMode = isDemoModeUiVisible();
+  const { isSandboxEnabled: isDemoMode } = useSandboxMode();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'POLICIES' | 'CALENDAR'>('POLICIES');
 
@@ -162,7 +163,7 @@ export function AdminSlaPolicies() {
 
     const timeToMins = (t: string) => {
       const [h, m] = t.split(':').map((v) => parseInt(v, 10));
-      return (h || 0) * 60 + (m || 0);
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
     };
 
     const mStart = timeToMins(morningStart);
@@ -170,17 +171,37 @@ export function AdminSlaPolicies() {
     const aStart = timeToMins(afternoonStart);
     const aEnd = timeToMins(afternoonEnd);
 
+    if (mStart >= mEnd) {
+      toast.error('Morning shift start must be earlier than morning shift end.');
+      return;
+    }
+    if (aStart >= aEnd) {
+      toast.error('Afternoon shift start must be earlier than afternoon shift end.');
+      return;
+    }
+    if (mEnd > aStart) {
+      toast.error('Morning shift cannot overlap the afternoon shift window.');
+      return;
+    }
+
     const newWindows = [1, 2, 3, 4, 5].flatMap((weekday) => [
       { weekday, startMinute: mStart, endMinute: mEnd },
       { weekday, startMinute: aStart, endMinute: aEnd },
     ]);
 
-    await updateCalendarMutation.mutateAsync({
-      id: defaultCalendar.id,
-      data: {
-        workingWindows: newWindows,
-      },
-    });
+    try {
+      await updateCalendarMutation.mutateAsync({
+        id: defaultCalendar.id,
+        data: {
+          workingWindows: newWindows,
+        },
+      });
+      toast.success('Business hours updated.');
+    } catch (err) {
+      toast.error(
+        extractApiErrorMessage(err, 'Failed to update business calendar hours.'),
+      );
+    }
   };
 
   const handleStartEdit = (policy: SlaPolicyItem) => {
@@ -196,12 +217,29 @@ export function AdminSlaPolicies() {
     e.preventDefault();
     if (!editingPolicy) return;
 
+    const firstResp = Number(firstResponseMins);
+    const resolution = Number(resolutionMins);
+    const warn = Number(warnPercent);
+
+    if (!Number.isFinite(firstResp) || firstResp < 1) {
+      toast.error('First response target must be at least 1 minute.');
+      return;
+    }
+    if (!Number.isFinite(resolution) || resolution < firstResp) {
+      toast.error('Resolution target must be greater than or equal to first response time.');
+      return;
+    }
+    if (!Number.isFinite(warn) || warn < 1 || warn > 99) {
+      toast.error('Warning threshold must be between 1% and 99%.');
+      return;
+    }
+
     updatePolicyMutation.mutate({
       id: editingPolicy.id,
       data: {
-        firstResponseMinutes: Number(firstResponseMins),
-        resolutionMinutes: Number(resolutionMins),
-        warnAtPercent: Number(warnPercent),
+        firstResponseMinutes: firstResp,
+        resolutionMinutes: resolution,
+        warnAtPercent: warn,
         is24x7,
         enabled: policyEnabled,
       },

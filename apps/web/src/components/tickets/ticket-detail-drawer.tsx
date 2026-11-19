@@ -385,22 +385,30 @@ export function TicketDetailDrawer({
       clearTimeout(typingTimerRef.current);
     }
 
-    await onPostStaffNote(
-      ticket.id,
-      staffDraft.trim(),
-      isInternalNote,
-      staffFile,
-    );
-    setStaffDraft("");
-    setStaffFile(null);
+    try {
+      await onPostStaffNote(
+        ticket.id,
+        staffDraft.trim(),
+        isInternalNote,
+        staffFile,
+      );
+      setStaffDraft("");
+      setStaffFile(null);
+    } catch {
+      // Preserve draft and attachment on error so staff can retry
+    }
   };
 
   const handleSendFollowUp = async () => {
     if (!onSendFollowUp || !ticket) return;
-    await onSendFollowUp(ticket, followUpPromptText, staffFile);
-    setIsFollowUpComposerOpen(false);
-    setFollowUpPromptText("");
-    setStaffFile(null);
+    try {
+      await onSendFollowUp(ticket, followUpPromptText, staffFile);
+      setIsFollowUpComposerOpen(false);
+      setFollowUpPromptText("");
+      setStaffFile(null);
+    } catch {
+      // Preserve follow-up draft and attachment on error
+    }
   };
 
   return (

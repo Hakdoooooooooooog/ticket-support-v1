@@ -17,6 +17,7 @@ import { PresignUploadDto, PresignUploadResponseDto, UploadFallbackDto } from '.
 import {
   sealAttachmentBuffer,
   unsealAttachmentBuffer,
+  tryDecryptLegacyJsonAttachment,
 } from '../tickets/attachment-crypto.util.js';
 import { randomUUID } from 'node:crypto';
 
@@ -98,8 +99,8 @@ export class StorageController {
   @Get('unseal')
   @ApiOperation({ summary: 'Decrypt and stream a server-sealed attachment over TLS' })
   async unsealAttachment(@Query('key') key: string, @Res() res: Response) {
-    if (!key) {
-      throw new BadRequestException('Storage key is required');
+    if (!key || !key.startsWith('attachments/') || key.includes('..')) {
+      throw new BadRequestException('Valid storage key is required');
     }
 
     try {
@@ -109,7 +110,13 @@ export class StorageController {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       }
       const raw = Buffer.concat(chunks);
-      const unsealed = unsealAttachmentBuffer(raw, key);
+      let unsealed = unsealAttachmentBuffer(raw, key);
+      if (unsealed === raw) {
+        const legacyDecrypted = tryDecryptLegacyJsonAttachment(raw);
+        if (legacyDecrypted) {
+          unsealed = legacyDecrypted;
+        }
+      }
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('Content-Length', unsealed.byteLength.toString());
       res.setHeader('Cache-Control', 'private, max-age=3600');
@@ -142,6 +149,23 @@ export class StorageController {
         res.setHeader('Content-Length', contentLength.toString());
       }
       res.setHeader('Cache-Control', 'private, max-age=3600');
+
+      const cleanupStream = () => {
+        if (!stream.destroyed) {
+          stream.destroy();
+        }
+      };
+
+      res.on('close', cleanupStream);
+      stream.on('error', () => {
+        cleanupStream();
+        if (!res.headersSent) {
+          res.status(502).json({ message: 'Failed to stream file from storage' });
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      });
+
       stream.pipe(res);
     } catch {
       throw new BadRequestException('Failed to retrieve file from storage');

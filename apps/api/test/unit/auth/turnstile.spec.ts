@@ -91,6 +91,23 @@ describe('AuthService - Turnstile Hardening & Edge Cases', () => {
     ).rejects.toThrow(/already been spent/i);
   });
 
+  it('allows repeated verification of the Cloudflare dummy testing token (XXXX.DUMMY.TOKEN.XXXX)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+      }),
+    } as any);
+
+    await expect(
+      authService.verifyTurnstileToken('XXXX.DUMMY.TOKEN.XXXX', 'admin@ticketsupport.local', '127.0.0.1', 'login'),
+    ).resolves.not.toThrow();
+
+    await expect(
+      authService.verifyTurnstileToken('XXXX.DUMMY.TOKEN.XXXX', 'agent@ticketsupport.local', '127.0.0.1', 'login'),
+    ).resolves.not.toThrow();
+  });
+
   it('rejects when token was generated for a different action context', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       json: async () => ({

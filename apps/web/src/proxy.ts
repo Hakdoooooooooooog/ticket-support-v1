@@ -7,7 +7,23 @@ import type { NextRequest } from 'next/server';
  * 2. Injects enterprise-grade security headers across all matched routes.
  */
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+  // Only enforce edge-level cookie gating when the API shares the site host/origin;
+  // cross-origin API deployments store the httpOnly refresh cookie on the API domain.
+  const canReadRefreshCookieAtEdge = (() => {
+    if (!apiUrl || apiUrl.startsWith('/')) return true;
+    try {
+      const parsedApi = new URL(apiUrl);
+      return (
+        parsedApi.origin === request.nextUrl.origin ||
+        parsedApi.hostname === request.nextUrl.hostname
+      );
+    } catch {
+      return false;
+    }
+  })();
 
   // 1. Edge-Level Route Guarding
   const isProtectedPath =
@@ -16,11 +32,11 @@ export function proxy(request: NextRequest) {
     pathname.startsWith('/settings') ||
     pathname.startsWith('/notifications');
 
-  if (isProtectedPath) {
+  if (isProtectedPath && canReadRefreshCookieAtEdge) {
     const hasRefreshToken = request.cookies.has('rt');
     if (!hasRefreshToken) {
       const loginUrl = new URL('/', request.url);
-      loginUrl.searchParams.set('redirect', pathname);
+      loginUrl.searchParams.set('redirect', `${pathname}${search}`);
       return NextResponse.redirect(loginUrl);
     }
   }
@@ -31,7 +47,6 @@ export function proxy(request: NextRequest) {
   // Resolve S3 / MinIO, WebSocket, and API origins for CSP directives
   const isProduction = process.env.NODE_ENV === 'production';
   const s3Endpoint = process.env.S3_ENDPOINT?.trim();
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
   const wsUrl = process.env.NEXT_PUBLIC_WS_URL?.trim();
 
   const connectSources = new Set<string>([

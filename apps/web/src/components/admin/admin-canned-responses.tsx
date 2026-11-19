@@ -28,8 +28,8 @@ import { PaginationBar } from "@ui/pagination-bar";
 import { useAuthStore } from "@store/auth.store";
 import { toast } from "@store/toast.store";
 import { CannedResponseModal } from "./canned-response-modal";
-import { Plus, RefreshCw, Sparkles, Lock, ShieldAlert } from "lucide-react";
-import { isDemoModeUiVisible } from "@lib/demo-showcase";
+import { Plus, RefreshCw, Lock, ShieldAlert } from "lucide-react";
+import { useSandboxMode } from "@lib/demo-showcase";
 
 const DEMO_BASELINE_LABELS = new Set([
   "Standard Greeting & Triage",
@@ -45,7 +45,7 @@ interface AdminCannedResponsesProps {
 export function AdminCannedResponses({
   currentStaffName = "IT Support",
 }: AdminCannedResponsesProps) {
-  const isDemoMode = isDemoModeUiVisible();
+  const { isSandboxEnabled: isDemoMode } = useSandboxMode();
   const { user } = useAuthStore();
   const isAdmin = user?.role === "ADMIN";
   const queryClient = useQueryClient();
@@ -414,49 +414,61 @@ export function AdminCannedResponses({
 
                   {isAdmin && (
                     <div className="flex items-center gap-1 shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleStartEdit(template)}
-                        className="h-7 px-2 text-xs text-spruce-600 hover:text-spruce-950 dark:text-spruce-300 dark:hover:text-white"
-                      >
-                        Edit
-                      </Button>
-                      {!template.isSystem && !DEMO_BASELINE_LABELS.has(template.label) && (
-                        deleteConfirmId === template.id ? (
-                          <div className="flex items-center gap-1">
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              disabled={deleteMutation.isPending}
-                              onClick={() => deleteMutation.mutate(template.id)}
-                              className="h-7 px-2 text-[10px]"
-                            >
-                              Confirm
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setDeleteConfirmId(null)}
-                              className="h-7 px-1.5 text-[10px]"
-                            >
-                              ✕
-                            </Button>
-                          </div>
-                        ) : (
+                      {isDemoMode &&
+                      (template.isSystem ||
+                        DEMO_BASELINE_LABELS.has(template.label)) ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-spruce-500 dark:text-spruce-400 px-1.5 py-0.5">
+                          <Lock className="size-3" />
+                          <span>Locked</span>
+                        </span>
+                      ) : (
+                        <>
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => setDeleteConfirmId(template.id)}
-                            className="h-7 px-2 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-500/10"
+                            onClick={() => handleStartEdit(template)}
+                            className="h-7 px-2 text-xs text-spruce-600 hover:text-spruce-950 dark:text-spruce-300 dark:hover:text-white"
                           >
-                            Delete
+                            Edit
                           </Button>
-                        )
+                          {!template.isSystem &&
+                            (deleteConfirmId === template.id ? (
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
+                                  disabled={deleteMutation.isPending}
+                                  onClick={() =>
+                                    deleteMutation.mutate(template.id)
+                                  }
+                                  className="h-7 px-2 text-[10px]"
+                                >
+                                  Confirm
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setDeleteConfirmId(null)}
+                                  className="h-7 px-1.5 text-[10px]"
+                                >
+                                  ✕
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDeleteConfirmId(template.id)}
+                                className="h-7 px-2 text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-500/10"
+                              >
+                                Delete
+                              </Button>
+                            ))}
+                        </>
                       )}
                     </div>
                   )}
@@ -468,13 +480,10 @@ export function AdminCannedResponses({
                   </p>
 
                   <div className="pt-2 border-t border-spruce-100 dark:border-spruce-800/50 flex items-center justify-between text-[10px] text-spruce-400">
-                    <span className="flex items-center gap-1">
-                      <Sparkles className="size-2.5" />
-                      <span>
-                        {template.content.includes("{{")
-                          ? "Interpolated"
-                          : "Static"}
-                      </span>
+                    <span>
+                      {template.content.includes("{{")
+                        ? "Interpolated variables"
+                        : "Static"}
                     </span>
                     <span className="font-mono text-[9px]">
                       {template.content.length} chars

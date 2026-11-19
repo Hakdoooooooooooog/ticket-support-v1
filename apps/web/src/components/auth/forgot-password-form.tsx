@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -11,8 +12,13 @@ import {
   useAuthControllerResetPassword,
 } from '../../api/endpoints/authentication/authentication';
 import { OtpCodeInput } from './otp-code-input';
-import { TurnstileWidget } from './turnstile-widget';
+import type { TurnstileWidgetHandle } from './turnstile-widget';
 import { toast } from '../../store/toast.store';
+
+const TurnstileWidget = dynamic(
+  () => import('./turnstile-widget').then((mod) => mod.TurnstileWidget),
+  { ssr: false },
+);
 
 export const forgotPasswordStep1Schema = z.object({
   email: z.email({ message: 'Please enter a valid email address.' }),
@@ -46,6 +52,7 @@ export function ForgotPasswordForm({
   const [step, setStep] = useState<1 | 2>(1);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [cfToken, setCfToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
 
   const [countdown, setCountdown] = useState(60);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -74,11 +81,6 @@ export function ForgotPasswordForm({
     },
   });
 
-  const watchedEmail = formStep1.watch('email') || '';
-  const isDemoUser =
-    watchedEmail.toLowerCase().endsWith('@ticketsupport.local') ||
-    watchedEmail.toLowerCase().includes('demo');
-
   const requiresTurnstile = Boolean(turnstileEnabled && turnstileSiteKey);
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export function ForgotPasswordForm({
   }, [step, countdown]);
 
   const onStep1Submit = async (values: ForgotPasswordStep1Values) => {
-    if (requiresTurnstile && !cfToken && !isDemoUser) {
+    if (requiresTurnstile && !cfToken) {
       setErrorMessage('Please complete the security bot verification.');
       return;
     }
@@ -115,6 +117,8 @@ export function ForgotPasswordForm({
         err?.message ||
         'Failed to request password reset code.';
       setErrorMessage(msg);
+      setCfToken(null);
+      turnstileRef.current?.reset();
       toast.error(msg);
     }
   };
@@ -146,11 +150,17 @@ export function ForgotPasswordForm({
   const handleResendOtp = async () => {
     if (countdown > 0 || forgotMutation.isPending) return;
 
+    if (requiresTurnstile) {
+      setCfToken(null);
+      setStep(1);
+      toast.info('Please complete the verification check to resend your reset code.');
+      return;
+    }
+
     try {
       const res = await forgotMutation.mutateAsync({
         data: {
           email: submittedEmail,
-          cfTurnstileToken: cfToken || undefined,
         },
       });
 
@@ -234,6 +244,7 @@ export function ForgotPasswordForm({
 
             {requiresTurnstile && turnstileSiteKey ? (
               <TurnstileWidget
+                ref={turnstileRef}
                 siteKey={turnstileSiteKey}
                 action="forgot-password"
                 onVerify={(token) => {

@@ -68,7 +68,7 @@ export function QuickReportDrawer({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
           transition={{ type: "spring", damping: 25, stiffness: 300 }}
-          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex items-center gap-2 p-1.5 pl-3 rounded-full bg-spruce-900 dark:bg-spruce-800 text-white shadow-2xl border border-spruce-700/80 hover:bg-spruce-950 transition-all select-none"
+          className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-50 flex items-center gap-2 p-1.5 pl-3 rounded-full bg-spruce-900 dark:bg-spruce-800 text-white shadow-2xl border border-spruce-700/80 hover:bg-spruce-950 transition-all select-none"
         >
           <button
             type="button"

@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Logger,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../database/prisma.service.js';
@@ -11,6 +12,15 @@ import {
   UpdateAuditSettingsDto,
 } from './dto/audit-log.dto.js';
 import { getSystemActorEmail } from '../common/utils/actor.util.js';
+import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
+import { isDemoSandboxEnforced } from '../common/utils/demo.util.js';
+import {
+  AUDIT_PURGE_BATCH_SIZE,
+  AUDIT_PURGE_GUC_SQL,
+  DEFAULT_AUDIT_RETENTION_DAYS,
+  DEMO_MIN_AUDIT_RETENTION_DAYS,
+  SINGLETON_RECORD_ID,
+} from '../constants/system.constants.js';
 
 export interface AuditActorContext {
   id?: string;
@@ -67,19 +77,31 @@ export function maskIpAddress(ip?: string | null): string | null {
 export class AuditService implements OnModuleInit {
   private readonly logger = new Logger(AuditService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly startupTaskRegistry?: StartupTaskRegistry,
+  ) {}
 
   async onModuleInit() {
     if (typeof this.prisma?.auditSettings?.upsert !== 'function') return;
+    if (this.startupTaskRegistry) {
+      this.startupTaskRegistry.register('audit-settings', () => this.ensureSettingsRow());
+      return;
+    }
     try {
-      await this.prisma.auditSettings.upsert({
-        where: { id: 'singleton' },
-        update: {},
-        create: { id: 'singleton', retentionDays: 7 },
-      });
+      await this.ensureSettingsRow();
     } catch {
       // Ignore during initial migrations or test setup
     }
+  }
+
+  private async ensureSettingsRow(): Promise<void> {
+    if (typeof this.prisma?.auditSettings?.upsert !== 'function') return;
+    await this.prisma.auditSettings.upsert({
+      where: { id: SINGLETON_RECORD_ID },
+      update: {},
+      create: { id: SINGLETON_RECORD_ID, retentionDays: DEFAULT_AUDIT_RETENTION_DAYS },
+    });
   }
 
   /**
@@ -188,21 +210,31 @@ export class AuditService implements OnModuleInit {
       throw new ForbiddenException('Audit settings are restricted to administrators');
     }
     const settings = await this.prisma.auditSettings.findFirst({
-      where: { id: 'singleton' },
+      where: { id: SINGLETON_RECORD_ID },
     });
-    return settings || { id: 'singleton', retentionDays: 7 };
+    return settings || { id: SINGLETON_RECORD_ID, retentionDays: DEFAULT_AUDIT_RETENTION_DAYS };
   }
 
   async updateSettings(dto: UpdateAuditSettingsDto, actor: { id: string; email: string; role: string }) {
     if (!actor || actor.role !== 'ADMIN') {
       throw new ForbiddenException('Only administrators can update audit retention policies');
     }
+    if (
+      isDemoSandboxEnforced() &&
+      dto.retentionDays !== null &&
+      dto.retentionDays !== undefined &&
+      dto.retentionDays < DEMO_MIN_AUDIT_RETENTION_DAYS
+    ) {
+      throw new ForbiddenException(
+        `Audit log retention cannot be reduced below ${DEMO_MIN_AUDIT_RETENTION_DAYS} days in Demo Mode.`,
+      );
+    }
 
-    const before = await this.prisma.auditSettings.findFirst({ where: { id: 'singleton' } });
+    const before = await this.prisma.auditSettings.findFirst({ where: { id: SINGLETON_RECORD_ID } });
     const updated = await this.prisma.auditSettings.upsert({
-      where: { id: 'singleton' },
+      where: { id: SINGLETON_RECORD_ID },
       update: { retentionDays: dto.retentionDays },
-      create: { id: 'singleton', retentionDays: dto.retentionDays },
+      create: { id: SINGLETON_RECORD_ID, retentionDays: dto.retentionDays },
     });
 
     await this.prisma.auditLog.create({
@@ -212,7 +244,7 @@ export class AuditService implements OnModuleInit {
         actorRole: 'ADMIN',
         action: 'AUDIT_SETTINGS_UPDATED',
         entityType: 'SETTINGS',
-        entityId: 'singleton',
+        entityId: SINGLETON_RECORD_ID,
         summary: `Audit retention policy updated to ${dto.retentionDays ? `${dto.retentionDays} days` : 'indefinite'}`,
         changes: {
           retentionDays: {
@@ -231,7 +263,7 @@ export class AuditService implements OnModuleInit {
    * Executes inside a transaction setting `app.audit_purge = 'on'` to satisfy the DB immutability trigger.
    */
   async purgeOldLogs(): Promise<number> {
-    const settings = await this.prisma.auditSettings.findFirst({ where: { id: 'singleton' } });
+    const settings = await this.prisma.auditSettings.findFirst({ where: { id: SINGLETON_RECORD_ID } });
     if (!settings || !settings.retentionDays || settings.retentionDays <= 0) {
       return 0;
     }
@@ -240,13 +272,13 @@ export class AuditService implements OnModuleInit {
 
     return this.prisma.$transaction(async (tx) => {
       // 1. Authorize deletion specifically for this transaction block
-      await tx.$executeRawUnsafe("SET LOCAL app.audit_purge = 'on'");
+      await tx.$executeRawUnsafe(AUDIT_PURGE_GUC_SQL);
 
       // 2. Identify candidate logs
       const oldLogs = await tx.auditLog.findMany({
         where: { createdAt: { lt: cutoff } },
         select: { id: true },
-        take: 5000,
+        take: AUDIT_PURGE_BATCH_SIZE,
       });
 
       if (oldLogs.length === 0) return 0;

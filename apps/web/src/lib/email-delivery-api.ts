@@ -68,14 +68,14 @@ export interface UserNotificationPreferences {
 
 export function useEmailDeliveryLogs(
   params?: SettingsControllerGetEmailLogsParams,
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; refetchInterval?: number | false },
 ) {
   const isEnabled = options?.enabled ?? true;
   const query = useSettingsControllerGetEmailLogs(params || {}, {
     query: {
       enabled: isEnabled,
       staleTime: 5000,
-      refetchInterval: isEnabled ? 10000 : false,
+      refetchInterval: options?.refetchInterval ?? false,
     },
   });
 
@@ -184,12 +184,12 @@ export function useUpdateUserNotificationPreferences() {
 
 export function useSystemTelemetryQuery(options?: {
   enabled?: boolean;
-  refetchInterval?: number;
+  refetchInterval?: number | false;
 }) {
   const query = useSettingsControllerGetSystemTelemetry({
     query: {
       enabled: options?.enabled ?? true,
-      refetchInterval: options?.refetchInterval ?? 10000,
+      refetchInterval: options?.refetchInterval ?? false,
       staleTime: 3000,
     },
   });

@@ -13,6 +13,7 @@ export type RealtimeEventType =
   | 'NOTIFICATION'
   | 'EMAIL_DELIVERY_UPDATED'
   | 'INCIDENT_BANNER_CHANGED'
+  | 'DISCORD_SANDBOX_UPDATED'
   | 'HEARTBEAT';
 
 export interface RealtimeEnvelope {
