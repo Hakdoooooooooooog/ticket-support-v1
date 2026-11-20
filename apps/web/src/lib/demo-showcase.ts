@@ -163,6 +163,7 @@ export function useApiColdStartWarmup(enabled = true) {
 export function useSwitchDemoPersona() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
 
   const [switchingEmail, setSwitchingEmail] = useState<string | null>(null);
   const [isCoolingDown, setIsCoolingDown] = useState(false);
@@ -174,20 +175,42 @@ export function useSwitchDemoPersona() {
     if (!useAuthStore.getState().isSessionVerified) {
       return;
     }
-    if (!useAuthStore.getState().isSessionVerified) {
-      return;
-    }
     router.prefetch("/portal");
     router.prefetch("/admin");
   }, [router]);
 
+  // Reset stale cooldown/switching state on mount (Next.js Router Cache / Activity restore) AND on cleanup
   useEffect(() => {
+    if (!isDemoActionCoolingDown()) {
+      setIsCoolingDown(false);
+      setSwitchingEmail(null);
+      setIsWakingCloud(false);
+    }
+
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (cooldownTimerRef.current) {
+        clearTimeout(cooldownTimerRef.current);
+        cooldownTimerRef.current = null;
+      }
+      setIsCoolingDown(false);
+      setSwitchingEmail(null);
+      setIsWakingCloud(false);
       useAuthStore.getState().setSwitchingPersona(false);
     };
   }, []);
+
+  // Ensure demo cards are never locked after logging out
+  useEffect(() => {
+    if (!user && !isDemoActionCoolingDown()) {
+      setIsCoolingDown(false);
+      setSwitchingEmail(null);
+      setIsWakingCloud(false);
+    }
+  }, [user]);
 
   const switchPersona = useCallback(
     async (email: string, options?: { redirectTo?: string }) => {
