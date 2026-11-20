@@ -6,6 +6,7 @@ export const SOCKET_EVENTS = {
   TICKET_TYPING: 'ticket:typing',
   TICKET_PRESENCE: 'ticket:presence',
   DOMAIN_EVENT: 'event',
+  AUTH_ERROR: 'auth_error',
 } as const;
 
 export const REALTIME_ROOMS = {

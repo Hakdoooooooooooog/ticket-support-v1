@@ -16,6 +16,8 @@ import {
 } from "@lib/helpers";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useAuthStore } from "@store/auth.store";
+import { useConnectivityStore } from "@lib/http-transport";
+import { resolveSyncSuffix } from "@lib/realtime-indicator";
 import { useTicketsStore } from "@store/tickets.store";
 import { useTicketReadState } from "@hooks/use-ticket-read-state";
 import { Ticket, TicketComment } from "./tickets/ticket-types";
@@ -96,6 +98,9 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     useState<EncryptedAttachmentPayload | null>(null);
   const [isPreparingAmendImage, setIsPreparingAmendImage] = useState(false);
   const [amendError, setAmendError] = useState<string | null>(null);
+
+  const isOnline = useConnectivityStore((s) => s.isOnline);
+  const isRealtimeActive = useConnectivityStore((s) => s.isRealtimeActive);
 
   const { data, isLoading, isError, refetch, isFetching, dataUpdatedAt } =
     useQuery<Ticket[]>({
@@ -324,11 +329,17 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             >
               <span
                 className={`inline-block size-1.5 rounded-full ${
-                  isFetching ? "bg-spruce-400 animate-ping" : "bg-emerald-500"
+                  isFetching
+                    ? "bg-spruce-400 animate-ping"
+                    : !isOnline
+                      ? "bg-rose-500"
+                      : isRealtimeActive
+                        ? "bg-emerald-500"
+                        : "bg-amber-500"
                 }`}
               />
               <span suppressHydrationWarning>
-                Updated {formattedLastUpdated} • Live sync active
+                Updated {formattedLastUpdated} • {resolveSyncSuffix(isOnline, isRealtimeActive)}
               </span>
             </p>
           )}

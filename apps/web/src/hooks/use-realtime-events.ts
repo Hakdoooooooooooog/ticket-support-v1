@@ -5,7 +5,7 @@ import { useAuthStore } from '@store/auth.store';
 import { getRealtimeSocket, updateRealtimeSocketToken } from '@lib/socket';
 import { refreshSessionSingleFlight } from '@lib/api-client';
 import { useConnectivityStore } from '@lib/http-transport';
-import { SOCKET_EVENTS } from '@constants/network.constants';
+import { SOCKET_AUTH_RECOVERY_COOLDOWN_MS, SOCKET_EVENTS } from '@constants/network.constants';
 import { useState, useRef, useEffect } from 'react';
 import type { Socket } from 'socket.io-client';
 
@@ -42,6 +42,7 @@ export interface UseRealtimeEventsOptions {
 let activeConsumers = 0;
 let lastConnectInvalidationAt = 0;
 let refreshingSocketToken = false;
+let lastAuthRecoveryAt = 0;
 
 /**
  * Hook for consuming the WebSocket live event stream.
@@ -51,7 +52,10 @@ let refreshingSocketToken = false;
 export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((s) => s.accessToken);
-  const [status, setStatus] = useState<RealtimeStatus>('disconnected');
+  // Start in 'connecting' when a session exists so badges never flash "Offline" before the handshake
+  const [status, setStatus] = useState<RealtimeStatus>(() =>
+    accessToken ? 'connecting' : 'disconnected',
+  );
   const [lastEvent, setLastEvent] = useState<RealtimeMessage | null>(null);
 
   const optionsRef = useRef(options);
@@ -83,9 +87,40 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
       }
     };
 
-    const onDisconnect = () => {
-      setStatus('disconnected');
+    const recoverSocketSession = () => {
+      const now = Date.now();
+      if (
+        refreshingSocketToken ||
+        now - lastAuthRecoveryAt < SOCKET_AUTH_RECOVERY_COOLDOWN_MS
+      ) {
+        return;
+      }
+      refreshingSocketToken = true;
+      lastAuthRecoveryAt = now;
+      setStatus('connecting');
+      void refreshSessionSingleFlight()
+        .then((res) => {
+          if (res?.accessToken) {
+            updateRealtimeSocketToken(res.accessToken);
+            socket.connect();
+          } else {
+            setStatus('disconnected');
+          }
+        })
+        .catch(() => setStatus('disconnected'))
+        .finally(() => {
+          refreshingSocketToken = false;
+        });
+    };
+
+    const onDisconnect = (reason?: string) => {
       useConnectivityStore.getState().setRealtimeActive(false);
+      // Server-initiated disconnects (handshake auth rejection, token expiry) disable
+      // Socket.IO auto-reconnect, so refresh the session and reconnect explicitly.
+      if (reason === 'io server disconnect') {
+        recoverSocketSession();
+      }
+      setStatus(refreshingSocketToken ? 'connecting' : 'disconnected');
     };
 
     const onConnectError = (err: Error) => {
@@ -93,20 +128,13 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
       useConnectivityStore.getState().setRealtimeActive(false);
 
       const isAuthFailure = /jwt|token|auth|unauthorized|expired/i.test(err?.message || '');
-      if (isAuthFailure && !refreshingSocketToken) {
-        refreshingSocketToken = true;
-        void refreshSessionSingleFlight()
-          .then((res) => {
-            if (res?.accessToken) {
-              updateRealtimeSocketToken(res.accessToken);
-              socket.connect();
-            }
-          })
-          .catch(() => undefined)
-          .finally(() => {
-            refreshingSocketToken = false;
-          });
+      if (isAuthFailure) {
+        recoverSocketSession();
       }
+    };
+
+    const onAuthError = () => {
+      recoverSocketSession();
     };
 
     const onEvent = (envelope: RealtimeMessage) => {
@@ -216,6 +244,7 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
+    socket.on(SOCKET_EVENTS.AUTH_ERROR, onAuthError);
     socket.on(SOCKET_EVENTS.DOMAIN_EVENT, onEvent);
 
     return () => {
@@ -223,6 +252,7 @@ export function useRealtimeEvents(options: UseRealtimeEventsOptions = {}) {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
+      socket.off(SOCKET_EVENTS.AUTH_ERROR, onAuthError);
       socket.off(SOCKET_EVENTS.DOMAIN_EVENT, onEvent);
       if (activeConsumers === 0) {
         useConnectivityStore.getState().setRealtimeActive(false);

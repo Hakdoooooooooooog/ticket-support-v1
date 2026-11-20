@@ -6,6 +6,7 @@ import { ThemeToggle } from "@components/theme-toggle";
 import { AuthCard, type AuthMode } from "@components/auth/auth-card";
 import { DemoAccountsBar, type DevSeedAccountOption } from "@components/auth/demo-accounts-bar";
 import { LoginForm, type LoginFormValues } from "@components/auth/login-form";
+import { LandingShowcasePanel } from "@components/demo/landing-showcase-panel";
 import type { RegisterFormValues, VerifiedInviteInfo } from "@components/auth/register-form";
 import {
   useSandboxMode,
@@ -47,14 +48,6 @@ const ForgotPasswordForm = dynamic(
   { ssr: false },
 );
 
-const LandingShowcasePanel = dynamic(
-  () =>
-    import("@components/demo/landing-showcase-panel").then(
-      (mod) => mod.LandingShowcasePanel,
-    ),
-  { ssr: false },
-);
-
 function resolveSafeRedirectPath(rawRedirect: string | null): string | null {
   if (!rawRedirect) return null;
   const trimmed = rawRedirect.trim();
@@ -71,7 +64,7 @@ function AuthContainer() {
     searchParams.get("invite") || searchParams.get("inviteCode") || "";
   const safeRedirectPath = resolveSafeRedirectPath(searchParams.get("redirect"));
 
-  const { isSandboxEnabled: showDemoUi } = useSandboxMode();
+  const { isSandboxEnabled: showDemoUi, isLoading: isSandboxLoading } = useSandboxMode();
   const { data: securityConfig } = useSecurityConfig(true);
 
   const {
@@ -189,7 +182,7 @@ function AuthContainer() {
   };
 
   const handleLoginSubmit = async (values: LoginFormValues) => {
-    if (showDemoUi) return;
+    if (showDemoUi || isSandboxLoading) return;
     setError(null);
     setIsSubmitting(true);
     setEmail(values.email);
@@ -230,7 +223,7 @@ function AuthContainer() {
   };
 
   const handleRegisterSubmit = async (values: RegisterFormValues) => {
-    if (showDemoUi) return;
+    if (showDemoUi || isSandboxLoading) return;
     setError(null);
     setIsSubmitting(true);
     setEmail(values.email);
@@ -358,6 +351,7 @@ function AuthContainer() {
                     error={error}
                     isSubmitting={isSubmitting}
                     isDemoMode={showDemoUi}
+                    isConfigLoading={isSandboxLoading}
                     onSubmit={handleLoginSubmit}
                     onForgotPassword={
                       showDemoUi ? undefined : () => handleModeChange("forgot-password")
@@ -414,6 +408,7 @@ function AuthContainer() {
                     error={error}
                     isSubmitting={isSubmitting}
                     isDemoMode={showDemoUi}
+                    isConfigLoading={isSandboxLoading}
                     onSubmit={handleRegisterSubmit}
                     onSwitchToLogin={() => handleModeChange("login")}
                     turnstileEnabled={Boolean(securityConfig?.turnstileEnabled)}

@@ -108,6 +108,7 @@ export interface RegisterFormProps {
   error: string | null;
   isSubmitting: boolean;
   isDemoMode?: boolean;
+  isConfigLoading?: boolean;
   onSubmit: (values: RegisterFormValues) => void;
   onSwitchToLogin?: () => void;
   turnstileSiteKey?: string | null;
@@ -133,6 +134,7 @@ export function RegisterForm({
   error,
   isSubmitting,
   isDemoMode = false,
+  isConfigLoading = false,
   onSubmit,
   onSwitchToLogin,
   turnstileSiteKey,
@@ -268,7 +270,7 @@ export function RegisterForm({
     );
   }
 
-  const isFormLocked = isDemoMode || isSubmitting;
+  const isFormLocked = isDemoMode || isSubmitting || isConfigLoading;
   const requiresTurnstile = Boolean(
     !isDemoMode && turnstileEnabled && turnstileSiteKey,
   );

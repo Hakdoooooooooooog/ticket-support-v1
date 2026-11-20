@@ -317,8 +317,11 @@ export function DemoShowcaseDock() {
                       disabled={isDemoBusy || isCurrent}
                       onClick={() => {
                         if (isDemoBusy || isCurrent) return;
-                        setIsOpen(false);
-                        void switchPersona(persona.email);
+                        void switchPersona(persona.email).then((switched) => {
+                          if (switched) {
+                            setIsOpen(false);
+                          }
+                        });
                       }}
                       className={`flex flex-col items-start gap-0.5 p-2 rounded-lg border text-left transition-all cursor-pointer disabled:cursor-not-allowed ${
                         isCurrent

@@ -30,6 +30,8 @@ export const INTERNAL_TRACE_PATTERN =
 
 export const HTTP_TIMEOUTS = {
   REQUEST_MS: 15_000,
+  /** Budget for requests that may hit a sleeping free-tier API instance (20–45s wake-up). */
+  COLD_START_REQUEST_MS: 60_000,
   HYDRATION_MS: 20_000,
   SLOW_RESPONSE_WARN_MS: 3_500,
   MAX_RETRY_BACKOFF_MS: 60_000,
@@ -50,7 +52,11 @@ export const SOCKET_EVENTS = {
   TICKET_TYPING: 'ticket:typing',
   TICKET_PRESENCE: 'ticket:presence',
   DOMAIN_EVENT: 'event',
+  AUTH_ERROR: 'auth_error',
 } as const;
+
+/** Minimum gap between server-rejection token refresh attempts to avoid reconnect storms. */
+export const SOCKET_AUTH_RECOVERY_COOLDOWN_MS = 5_000;
 
 export const SOCKET_RECONNECT_CONFIG = {
   DELAY_MS: 1_000,

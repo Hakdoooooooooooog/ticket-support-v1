@@ -8,6 +8,8 @@ const frontendEnvSchema = z
     NODE_ENV: z.enum(["development", "production"]),
     NEXT_PUBLIC_API_URL: z.string().trim().min(1, "NEXT_PUBLIC_API_URL is required"),
     NEXT_PUBLIC_WS_URL: z.string().trim().optional(),
+    NEXT_PUBLIC_DEMO_MODE: z.enum(["true", "false"]).optional(),
+    NEXT_PUBLIC_UPLOADS_ENABLED: z.enum(["true", "false"]).optional(),
   })
   .superRefine((data, ctx) => {
     const api = data.NEXT_PUBLIC_API_URL.trim();
@@ -111,10 +113,21 @@ function loadMonorepoRootEnv(): Record<string, string> {
 }
 
 const rootPublicEnv = loadMonorepoRootEnv();
+
+// Mirror the API's DEMO_MODE into the client bundle as a first-paint hint when not set explicitly
+if (rootPublicEnv.NEXT_PUBLIC_DEMO_MODE === undefined) {
+  const backendDemoMode = process.env.DEMO_MODE?.trim().toLowerCase();
+  if (backendDemoMode === "true" || backendDemoMode === "false") {
+    rootPublicEnv.NEXT_PUBLIC_DEMO_MODE = backendDemoMode;
+  }
+}
+
 validateFrontendEnv({
   NODE_ENV: process.env.NODE_ENV,
   NEXT_PUBLIC_API_URL: rootPublicEnv.NEXT_PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_WS_URL: rootPublicEnv.NEXT_PUBLIC_WS_URL ?? process.env.NEXT_PUBLIC_WS_URL,
+  NEXT_PUBLIC_DEMO_MODE: rootPublicEnv.NEXT_PUBLIC_DEMO_MODE,
+  NEXT_PUBLIC_UPLOADS_ENABLED: rootPublicEnv.NEXT_PUBLIC_UPLOADS_ENABLED,
 });
 
 const nextConfig: NextConfig = {

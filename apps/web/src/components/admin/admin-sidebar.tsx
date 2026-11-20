@@ -7,6 +7,13 @@ import { Button } from "@ui/button";
 import { APP_VERSION } from "@lib/constants";
 import { AuthUser, getUserDisplayName, getUserInitial } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
+import { useConnectivityStore } from "@lib/http-transport";
+import {
+  REALTIME_INDICATOR_DOT_CLASSES,
+  REALTIME_INDICATOR_LABELS,
+  REALTIME_INDICATOR_PING_CLASSES,
+  resolveRealtimeIndicator,
+} from "@lib/realtime-indicator";
 
 interface AdminSidebarProps {
   user: AuthUser | null;
@@ -35,6 +42,8 @@ export function AdminSidebar({
   onSignOut,
   onOpenQuickActions,
 }: AdminSidebarProps) {
+  const isOnline = useConnectivityStore((s) => s.isOnline);
+  const realtimeTone = resolveRealtimeIndicator(isOnline, realtimeStatus);
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 z-20 select-none shadow-sm">
       {/* Brand Header */}
@@ -374,33 +383,23 @@ export function AdminSidebar({
                 className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
                   isFetching
                     ? "bg-spruce-400"
-                    : realtimeStatus === "connected"
-                      ? "bg-emerald-400"
-                      : realtimeStatus === "connecting"
-                        ? "bg-amber-400"
-                        : "bg-rose-400"
+                    : REALTIME_INDICATOR_PING_CLASSES[realtimeTone]
                 }`}
               />
               <span
                 className={`relative inline-flex rounded-full h-2 w-2 ${
                   isFetching
                     ? "bg-spruce-500"
-                    : realtimeStatus === "connected"
-                      ? "bg-emerald-500"
-                      : realtimeStatus === "connecting"
-                        ? "bg-amber-500"
-                        : "bg-rose-500"
+                    : REALTIME_INDICATOR_DOT_CLASSES[realtimeTone]
                 }`}
               />
             </span>
             <span className="text-[11px] font-medium truncate">
               {isFetching
                 ? "Syncing..."
-                : realtimeStatus === "connected"
+                : realtimeTone === "live"
                   ? "Live Connected"
-                  : realtimeStatus === "connecting"
-                    ? "Connecting..."
-                    : "Offline"}
+                  : REALTIME_INDICATOR_LABELS[realtimeTone]}
             </span>
           </div>
           <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-spruce-100 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 text-spruce-600 dark:text-spruce-300">

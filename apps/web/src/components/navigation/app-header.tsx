@@ -22,6 +22,12 @@ import { ThemeToggle } from '@components/theme-toggle';
 import { NotificationCenter } from '@components/notification-center';
 import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
 import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
+import { useConnectivityStore } from '@lib/http-transport';
+import {
+  REALTIME_INDICATOR_DOT_CLASSES,
+  REALTIME_INDICATOR_LABELS,
+  resolveRealtimeIndicator,
+} from '@lib/realtime-indicator';
 
 const QuickActionsModal = dynamic(
   () =>
@@ -53,6 +59,8 @@ export function AppHeader({
   backLink,
 }: AppHeaderProps) {
   const router = useRouter();
+  const isOnline = useConnectivityStore((s) => s.isOnline);
+  const realtimeTone = resolveRealtimeIndicator(isOnline, realtimeStatus);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -170,22 +178,14 @@ export function AppHeader({
               aria-hidden="true"
               className={cn(
                 'inline-flex rounded-full h-2 w-2',
-                realtimeStatus === 'connected'
-                  ? 'bg-spruce-500'
-                  : realtimeStatus === 'connecting'
-                    ? 'bg-amber-500'
-                    : 'bg-rose-500',
+                REALTIME_INDICATOR_DOT_CLASSES[realtimeTone],
               )}
             />
             <span
               suppressHydrationWarning
               className="hidden xl:inline text-[11px] font-medium text-spruce-500 dark:text-spruce-400"
             >
-              {realtimeStatus === 'connected'
-                ? 'Live'
-                : realtimeStatus === 'connecting'
-                  ? 'Connecting...'
-                  : 'Offline'}
+              {REALTIME_INDICATOR_LABELS[realtimeTone]}
             </span>
           </div>
         </div>

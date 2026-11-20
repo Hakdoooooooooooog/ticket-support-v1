@@ -23,6 +23,22 @@ export const API_BASE_URL = requirePublicEnv(
   process.env.NEXT_PUBLIC_API_URL,
 );
 
+export function parseBooleanHint(value: string | undefined): boolean | undefined {
+  const normalized = value?.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return undefined;
+}
+
+/**
+ * Build-time UI hints used only until GET /auth/security-config resolves, so the
+ * first paint matches the deployment (the API response stays authoritative).
+ */
+export const INITIAL_DEMO_MODE_HINT = parseBooleanHint(process.env.NEXT_PUBLIC_DEMO_MODE);
+export const INITIAL_UPLOADS_ENABLED_HINT = parseBooleanHint(
+  process.env.NEXT_PUBLIC_UPLOADS_ENABLED,
+);
+
 export function getWsBaseUrl(): string {
   const explicitWs = process.env.NEXT_PUBLIC_WS_URL?.trim();
   if (explicitWs) {

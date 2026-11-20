@@ -7,6 +7,11 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
+import {
+  ensureCorrelationHeaders,
+  type CorrelatedRequest,
+  type HeaderWritableResponse,
+} from '../utils/correlation.util.js';
 
 // Sensitive Personally Identifiable Information (SPII) & Authentication Secrets
 const SPII_AND_SECRET_KEYS =
@@ -245,30 +250,23 @@ export class PiiRedactingLoggingInterceptor implements NestInterceptor {
     }
 
     const http = context.switchToHttp();
-    const req = http.getRequest<{
-      method?: string;
-      originalUrl?: string;
-      url?: string;
-      body?: unknown;
-      query?: unknown;
-      headers?: Record<string, string | string[] | undefined>;
-    }>();
-    const res = http.getResponse<{
-      statusCode?: number;
-      setHeader?: (name: string, value: string) => void;
-    }>();
+    const req = http.getRequest<
+      CorrelatedRequest & {
+        method?: string;
+        originalUrl?: string;
+        url?: string;
+        body?: unknown;
+        query?: unknown;
+      }
+    >();
+    const res = http.getResponse<HeaderWritableResponse & { statusCode?: number }>();
 
     const method = req.method || 'UNKNOWN';
     const rawUrl = req.originalUrl || req.url || '/';
     const safeUrl = scrubInlinePii(rawUrl);
 
-    const incomingReqId =
-      typeof req.headers?.['x-request-id'] === 'string'
-        ? req.headers['x-request-id'].trim().slice(0, 64)
-        : undefined;
-    if (incomingReqId && typeof res.setHeader === 'function') {
-      res.setHeader('X-Request-Id', incomingReqId);
-    }
+    const { requestId, traceId } = ensureCorrelationHeaders(req, res);
+    const correlationTag = `reqId=${requestId} traceId=${traceId}`;
 
     const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase());
     let safeBody: string | undefined;
@@ -286,8 +284,7 @@ export class PiiRedactingLoggingInterceptor implements NestInterceptor {
         const statusCode = res.statusCode ?? 200;
         const safeResponsePreview = this.summarizeResponse(responseData);
 
-        const parts = [`${method} ${safeUrl} ${statusCode} - ${duration}ms`];
-        if (incomingReqId) parts.push(`reqId=${incomingReqId}`);
+        const parts = [`${method} ${safeUrl} ${statusCode} - ${duration}ms`, correlationTag];
         if (safeBody) parts.push(`req=${safeBody}`);
         if (safeResponsePreview) parts.push(`res=${safeResponsePreview}`);
 
@@ -303,8 +300,7 @@ export class PiiRedactingLoggingInterceptor implements NestInterceptor {
           : err?.message || 'Unknown error';
         const safeErrMsg = scrubInlinePii(String(errMsg));
 
-        const parts = [`${method} ${safeUrl} ${statusCode} - ${duration}ms`];
-        if (incomingReqId) parts.push(`reqId=${incomingReqId}`);
+        const parts = [`${method} ${safeUrl} ${statusCode} - ${duration}ms`, correlationTag];
         if (safeBody) parts.push(`req=${safeBody}`);
         parts.push(`err="${safeErrMsg}"`);
         this.logger.warn(parts.join(' | '));
