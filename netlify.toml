@@ -6,7 +6,8 @@
 # Required Netlify Site Environment Variables (UI -> Builds + Functions scope):
 #   - NEXT_PUBLIC_API_URL=/api-proxy (or direct https://ticketsupport-api.onrender.com)
 #   - NEXT_PUBLIC_WS_URL=https://ticketsupport-api.onrender.com
-#   (Demo UI visibility is controlled automatically at runtime by the API's DEMO_MODE setting.)
+#   (Demo UI visibility is controlled at runtime by the API's DEMO_MODE setting;
+#    NEXT_PUBLIC_DEMO_MODE / NEXT_PUBLIC_UPLOADS_ENABLED below are first-paint hints only.)
 # ==============================================================================
 
 [build]
@@ -16,6 +17,8 @@
 [build.environment]
   NODE_VERSION = "22"
   NETLIFY_NEXT_SKEW_PROTECTION = "true"
+  NEXT_PUBLIC_DEMO_MODE = "true"
+  NEXT_PUBLIC_UPLOADS_ENABLED = "false"
 
 # Same-origin reverse proxy for first-party SameSite=Lax HttpOnly refresh cookies.
 # Replace ticketsupport-api.onrender.com with your actual Render Web Service URL.

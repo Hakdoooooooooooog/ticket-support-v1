@@ -2,11 +2,16 @@
 
 import { WifiOff, Gauge, RefreshCw, AlertTriangle } from 'lucide-react';
 import { useConnectivityStore } from '@lib/http-transport';
+import { shouldShowConnectivityBar } from '@lib/realtime-indicator';
 import { Button } from '@ui/button';
 
 export interface ConnectivityBarProps {
   degradedModules?: string[];
   isResyncing?: boolean;
+  /**
+   * Retained for call-site compatibility. A dropped realtime stream alone no longer
+   * raises a page banner; header/sidebar badges report fallback polling instead.
+   */
   realtimeStatus?: 'connected' | 'connecting' | 'disconnected';
   onResync?: () => void;
   onRetryModule?: (moduleKey: string) => void;
@@ -22,21 +27,21 @@ const MODULE_LABELS: Record<string, string> = {
 export function ConnectivityBar({
   degradedModules = [],
   isResyncing = false,
-  realtimeStatus,
   onResync,
   onRetryModule,
 }: ConnectivityBarProps) {
-  const { isOnline, isDegradedLatency, isRealtimeActive } = useConnectivityStore();
+  const isOnline = useConnectivityStore((s) => s.isOnline);
+  const isDegradedLatency = useConnectivityStore((s) => s.isDegradedLatency);
 
-  const isStreamDisconnected =
-    realtimeStatus !== undefined
-      ? realtimeStatus === 'disconnected'
-      : !isRealtimeActive;
-
-  const hasTransportWarning = !isOnline || isDegradedLatency || isStreamDisconnected;
   const hasDegradedModules = degradedModules.length > 0;
 
-  if (!hasTransportWarning && !hasDegradedModules) {
+  if (
+    !shouldShowConnectivityBar({
+      isOnline,
+      isDegradedLatency,
+      degradedModuleCount: degradedModules.length,
+    })
+  ) {
     return null;
   }
 
@@ -63,19 +68,12 @@ export function ConnectivityBar({
                 <strong>Slow connection detected:</strong> Network responses are slower than normal.
               </span>
             </>
-          ) : hasDegradedModules ? (
+          ) : (
             <>
               <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
                 <strong>Partial data loaded:</strong>{' '}
                 {degradedModules.map((k) => MODULE_LABELS[k] || k).join(', ')} unavailable; fallback defaults active.
-              </span>
-            </>
-          ) : (
-            <>
-              <WifiOff className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>
-                <strong>Live updates paused:</strong> Reconnecting real-time stream; periodic fallback polling active.
               </span>
             </>
           )}

@@ -31,6 +31,7 @@ export interface LoginFormProps {
   error: string | null;
   isSubmitting: boolean;
   isDemoMode?: boolean;
+  isConfigLoading?: boolean;
   onSubmit: (values: LoginFormValues) => void;
   onForgotPassword?: () => void;
   turnstileSiteKey?: string | null;
@@ -49,6 +50,7 @@ export function LoginForm({
   error,
   isSubmitting,
   isDemoMode = false,
+  isConfigLoading = false,
   onSubmit,
   onForgotPassword,
   turnstileSiteKey,
@@ -90,7 +92,7 @@ export function LoginForm({
     }
   }, [turnstileResetKey]);
 
-  const isFormLocked = isDemoMode || isSubmitting;
+  const isFormLocked = isDemoMode || isSubmitting || isConfigLoading;
   const requiresTurnstile = Boolean(
     !isDemoMode && turnstileEnabled && turnstileSiteKey,
   );

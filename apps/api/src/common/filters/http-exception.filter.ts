@@ -11,6 +11,7 @@ import {
   redactPii,
   scrubInlinePii,
 } from '../interceptors/pii-logging.interceptor.js';
+import { ensureCorrelationHeaders } from '../utils/correlation.util.js';
 
 export interface ApiErrorEnvelope {
   statusCode: StatusCodes;
@@ -87,10 +88,6 @@ function isPublicMessage(candidate: string): boolean {
   return !INTERNAL_DIAGNOSTIC_REGEX.test(candidate);
 }
 
-function generateTraceId(): string {
-  return `tr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-}
-
 function mapPrismaErrorStatus(code: string): StatusCodes {
   if (code === 'P2002') return StatusCodes.CONFLICT;
   if (code === 'P2025') return StatusCodes.NOT_FOUND;
@@ -110,7 +107,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const req = ctx.getRequest<Request>();
     const res = ctx.getResponse<Response>();
 
-    const traceId = generateTraceId();
+    // Reuse IDs assigned by the correlation middleware (guards/pipes may throw before interceptors run)
+    const { requestId, traceId } = ensureCorrelationHeaders(req, res);
     const routePath = scrubInlinePii(req.originalUrl || req.url || '/');
 
     let statusCode: StatusCodes = StatusCodes.INTERNAL_SERVER_ERROR;
@@ -175,6 +173,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     const auditFields = [
       `[${traceId}]`,
+      `reqId=${requestId}`,
       `[${statusCode} ${statusPhrase}]`,
       `${req.method} ${routePath}`,
       `driver=${driverCode}`,
@@ -214,8 +213,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (res.headersSent || res.writableEnded) {
       return;
     }
-
-    res.setHeader('X-Trace-Id', traceId);
 
     const envelope: ApiErrorEnvelope = {
       statusCode,

@@ -23,7 +23,10 @@ export function getRealtimeSocket(token: string): Socket {
 
   socket = io(`${origin}${REALTIME_NAMESPACE}`, {
     auth: { token },
-    transports: ['websocket', 'polling'],
+    // Polling-first: the HTTP handshake succeeds behind edge proxies, then upgrades to WebSocket
+    transports: ['polling', 'websocket'],
+    upgrade: true,
+    rememberUpgrade: true,
     withCredentials: true,
     autoConnect: true,
     reconnection: true,

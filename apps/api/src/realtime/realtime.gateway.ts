@@ -35,6 +35,8 @@ import { resolveCorsOrigins } from '../common/utils/env.util.js';
 
 @WebSocketGateway({
   namespace: REALTIME_NAMESPACE,
+  // Polling-first handshake succeeds behind HTTP-only edge proxies, then upgrades to WebSocket
+  transports: ['polling', 'websocket'],
   cors: {
     origin: (
       origin: string | undefined,
@@ -78,7 +80,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
       if (!rawToken) {
         this.logger.warn(`WS connection rejected: Missing authorization token (${client.id})`);
-        client.disconnect(true);
+        this.rejectUnauthorized(client);
         return;
       }
 
@@ -87,7 +89,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         : verifyJwtToken(rawToken);
       if (!decoded) {
         this.logger.warn(`WS connection rejected: Invalid or expired token (${client.id})`);
-        client.disconnect(true);
+        this.rejectUnauthorized(client);
         return;
       }
 
@@ -100,7 +102,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
       if (!user) {
         this.logger.warn(`WS connection rejected: User not found in DB (${client.id})`);
-        client.disconnect(true);
+        this.rejectUnauthorized(client);
         return;
       }
 
@@ -121,6 +123,17 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       this.logger.error(`Error during WS handshake authentication: ${err}`);
       client.disconnect(true);
     }
+  }
+
+  /**
+   * Signals the client to refresh its access token before reconnecting, then closes the socket.
+   * Server-initiated disconnects disable Socket.IO auto-reconnect, so the client relies on this hint.
+   */
+  private rejectUnauthorized(client: Socket): void {
+    if (typeof client.emit === 'function') {
+      client.emit(SOCKET_EVENTS.AUTH_ERROR, { message: 'Unauthorized' });
+    }
+    client.disconnect(true);
   }
 
   handleDisconnect(client: Socket) {

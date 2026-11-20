@@ -16,7 +16,8 @@ import {
   type SandboxChecklistItem,
 } from "@constants/sandbox.constants";
 import { STORAGE_KEYS } from "@constants/admin.constants";
-import { DOM_EVENTS } from "@constants/network.constants";
+import { DOM_EVENTS, HTTP_TIMEOUTS } from "@constants/network.constants";
+import { INITIAL_DEMO_MODE_HINT } from "@constants/env.constants";
 import {
   extractApiErrorMessage,
   getWorkspacePathForRole,
@@ -40,32 +41,45 @@ export function useSecurityConfig(enabled = true) {
       staleTime: 5 * 60 * 1000,
       retry: 1,
     },
+    // Tolerate free-tier API cold starts instead of aborting at the default 15s
+    request: { timeout: HTTP_TIMEOUTS.COLD_START_REQUEST_MS },
   });
 }
 
 /**
+ * Pure resolver: backend `demoModeEnabled` wins once known; until then fall back to
+ * the build-time hint (or `false`, failing closed when no hint is configured).
+ */
+export function resolveSandboxMode(params: {
+  backendEnabled: boolean | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  hint: boolean | undefined;
+}): { isSandboxEnabled: boolean; isLoading: boolean } {
+  if (typeof params.backendEnabled === "boolean") {
+    return { isSandboxEnabled: params.backendEnabled, isLoading: false };
+  }
+  return {
+    isSandboxEnabled: params.hint ?? false,
+    isLoading: !params.isError && params.isLoading,
+  };
+}
+
+/**
  * Resolves whether interactive sandbox mode is active from the backend
- * security config (`DEMO_MODE`), failing closed (`false`) until confirmed.
+ * security config (`DEMO_MODE`), seeded by `NEXT_PUBLIC_DEMO_MODE` until confirmed.
  */
 export function useSandboxMode(): {
   isSandboxEnabled: boolean;
   isLoading: boolean;
 } {
   const { data, isLoading, isError } = useSecurityConfig(true);
-  const backendEnabled = (data as { demoModeEnabled?: boolean } | undefined)
-    ?.demoModeEnabled;
-
-  if (typeof backendEnabled === "boolean") {
-    return {
-      isSandboxEnabled: backendEnabled,
-      isLoading: false,
-    };
-  }
-
-  return {
-    isSandboxEnabled: false,
-    isLoading: !isError && isLoading,
-  };
+  return resolveSandboxMode({
+    backendEnabled: (data as { demoModeEnabled?: boolean } | undefined)?.demoModeEnabled,
+    isLoading,
+    isError,
+    hint: INITIAL_DEMO_MODE_HINT,
+  });
 }
 
 export function readCompletedChecklistSteps(): Set<SandboxChecklistItem["id"]> {
@@ -211,7 +225,10 @@ export function useSwitchDemoPersona() {
       }, DEMO_COLD_START_NOTICE_MS);
 
       try {
-        const res = (await authControllerDemoLogin({ email })) as any;
+        const res = (await authControllerDemoLogin(
+          { email },
+          { timeout: HTTP_TIMEOUTS.COLD_START_REQUEST_MS },
+        )) as any;
         const userPayload = res?.user;
         const accessToken = res?.accessToken;
 

@@ -18,6 +18,7 @@ describe('AuthController', () => {
     listInvites: ReturnType<typeof vi.fn>;
     revokeInvite: ReturnType<typeof vi.fn>;
     adminCreateUser: ReturnType<typeof vi.fn>;
+    getSecurityConfig: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -32,6 +33,7 @@ describe('AuthController', () => {
       listInvites: vi.fn(),
       revokeInvite: vi.fn(),
       adminCreateUser: vi.fn(),
+      getSecurityConfig: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -257,6 +259,36 @@ describe('AuthController', () => {
         }),
       ).rejects.toThrow(ForbiddenException);
       expect(service.logout).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getSecurityConfig', () => {
+    it('sets CDN edge Cache-Control on public security config and no-store when devAccounts are included', async () => {
+      const setHeader = vi.fn();
+      service.getSecurityConfig.mockResolvedValue({
+        turnstileEnabled: false,
+        turnstileSiteKey: null,
+        uploadsEnabled: false,
+        demoModeEnabled: true,
+      });
+
+      await controller.getSecurityConfig({ setHeader } as any);
+      expect(setHeader).toHaveBeenCalledWith(
+        'Cache-Control',
+        'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+      );
+
+      setHeader.mockClear();
+      service.getSecurityConfig.mockResolvedValue({
+        turnstileEnabled: false,
+        turnstileSiteKey: null,
+        uploadsEnabled: true,
+        demoModeEnabled: false,
+        devAccounts: [{ email: 'admin@ticketsupport.local', role: 'ADMIN' }],
+      });
+
+      await controller.getSecurityConfig({ setHeader } as any);
+      expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
     });
   });
 });

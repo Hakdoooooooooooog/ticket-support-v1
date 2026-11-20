@@ -62,6 +62,9 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { ZodSerializerInterceptor } from '../common/interceptors/zod-serializer.interceptor.js';
 
+const SECURITY_CONFIG_CACHE_CONTROL =
+  'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
+
 interface AuthenticatedRequest {
   user?: {
     id: string;
@@ -83,8 +86,15 @@ export class AuthController {
     description: 'Security configuration returned',
     type: SecurityConfigResponseDto,
   })
-  getSecurityConfig() {
-    return this.authService.getSecurityConfig();
+  async getSecurityConfig(@Res({ passthrough: true }) res?: Response) {
+    const config = await this.authService.getSecurityConfig();
+    // Public config is edge-cacheable so CDN serves it instantly while the API cold-starts;
+    // development payloads that include local seed accounts must never be cached.
+    res?.setHeader(
+      'Cache-Control',
+      config.devAccounts ? 'no-store' : SECURITY_CONFIG_CACHE_CONTROL,
+    );
+    return config;
   }
 
   @Post('register')

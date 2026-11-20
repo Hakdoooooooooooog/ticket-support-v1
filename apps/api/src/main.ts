@@ -6,7 +6,7 @@ loadEnvCascade(import.meta.dirname);
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { json, urlencoded } from 'express';
+import { json, urlencoded, type Request, type Response, type NextFunction } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
@@ -16,6 +16,12 @@ import { PiiRedactingLoggingInterceptor } from './common/interceptors/pii-loggin
 import { ApiExceptionFilter } from './common/filters/http-exception.filter.js';
 import { RedisIoAdapter } from './realtime/redis-io.adapter.js';
 import { formatNetworkError } from './common/utils/error.util.js';
+import {
+  ensureCorrelationHeaders,
+  REQUEST_ID_HEADER,
+  TRACE_ID_HEADER,
+  type CorrelatedRequest,
+} from './common/utils/correlation.util.js';
 
 async function bootstrap() {
   const env = validateBackendEnv();
@@ -32,6 +38,12 @@ async function bootstrap() {
   if (typeof expressApp.set === 'function') {
     expressApp.set('trust proxy', 1);
   }
+
+  // Assign X-Request-Id / X-Trace-Id before guards, pipes, interceptors, and routes run
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    ensureCorrelationHeaders(req as Request & CorrelatedRequest, res);
+    next();
+  });
 
   // Security headers via Helmet
   app.use(
@@ -72,6 +84,14 @@ async function bootstrap() {
       }
     },
     credentials: true,
+    exposedHeaders: [
+      REQUEST_ID_HEADER,
+      TRACE_ID_HEADER,
+      'Retry-After',
+      'X-RateLimit-Limit-default',
+      'X-RateLimit-Remaining-default',
+      'X-RateLimit-Reset-default',
+    ],
   });
 
   // Swagger OpenAPI documentation (disabled in production)
