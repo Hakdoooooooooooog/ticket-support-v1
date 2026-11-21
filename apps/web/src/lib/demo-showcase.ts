@@ -17,7 +17,7 @@ import {
 } from "@constants/sandbox.constants";
 import { STORAGE_KEYS } from "@constants/admin.constants";
 import { DOM_EVENTS, HTTP_TIMEOUTS } from "@constants/network.constants";
-import { INITIAL_DEMO_MODE_HINT } from "@constants/env.constants";
+import { getWsBaseUrl, INITIAL_DEMO_MODE_HINT } from "@constants/env.constants";
 import {
   extractApiErrorMessage,
   getWorkspacePathForRole,
@@ -29,6 +29,37 @@ import { toast } from "@store/toast.store";
 
 export { DEMO_ACTION_COOLDOWN_MS, DEMO_PERSONAS, DEMO_POST_RESPONSE_SETTLE_MS };
 export type { DemoPersonaMeta, SandboxChecklistItem };
+
+const COLD_START_RETRY_STATUSES = new Set([502, 503, 504]);
+const MAX_DEMO_LOGIN_ATTEMPTS = 3; // Covers ~75s across Netlify's ~26s proxy cutoff
+const DEMO_LOGIN_RETRY_DELAY_MS = 2000;
+
+let hasFiredDirectWarmup = false;
+
+function isRetryableColdStartError(err: unknown): boolean {
+  const e = err as {
+    code?: string;
+    message?: string;
+    response?: { status?: number };
+    status?: number;
+  };
+  const status = e?.response?.status ?? e?.status;
+  if (typeof status === "number" && COLD_START_RETRY_STATUSES.has(status)) {
+    return true;
+  }
+  if (
+    e?.code === "ECONNABORTED" ||
+    e?.code === "ETIMEDOUT" ||
+    e?.code === "ERR_NETWORK"
+  ) {
+    return true;
+  }
+  return /timeout|504|502|503|network error/i.test(e?.message ?? "");
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 /**
  * Shared TanStack Query hook for GET /auth/security-config so landing forms and
@@ -75,7 +106,8 @@ export function useSandboxMode(): {
 } {
   const { data, isLoading, isError } = useSecurityConfig(true);
   return resolveSandboxMode({
-    backendEnabled: (data as { demoModeEnabled?: boolean } | undefined)?.demoModeEnabled,
+    backendEnabled: (data as { demoModeEnabled?: boolean } | undefined)
+      ?.demoModeEnabled,
     isLoading,
     isError,
     hint: INITIAL_DEMO_MODE_HINT,
@@ -107,7 +139,9 @@ export function recordSandboxChecklistStep(
         JSON.stringify(Array.from(completed)),
       );
       window.dispatchEvent(
-        new CustomEvent(DOM_EVENTS.SANDBOX_STEP_COMPLETED, { detail: { stepId } }),
+        new CustomEvent(DOM_EVENTS.SANDBOX_STEP_COMPLETED, {
+          detail: { stepId },
+        }),
       );
     }
   } catch {
@@ -147,14 +181,31 @@ export function resetDemoActionLockForTests(): void {
   demoActionInFlight = false;
   demoActionLockStartedAt = 0;
   demoActionCooldownUntil = 0;
+  hasFiredDirectWarmup = false;
 }
 
 /**
- * Subscribes to GET /auth/security-config via shared TanStack Query cache
- * so sleeping cloud instances wake up without firing duplicate requests.
+ * Starts waking Render directly (bypassing Netlify's ~26s proxy timeout) while
+ * subscribing to GET /auth/security-config via shared TanStack Query cache.
  */
 export function useApiColdStartWarmup(enabled = true) {
   useSecurityConfig(enabled);
+
+  useEffect(() => {
+    if (!enabled || hasFiredDirectWarmup || typeof window === "undefined") {
+      return;
+    }
+    const apiOrigin = getWsBaseUrl();
+    if (!apiOrigin || !apiOrigin.startsWith("http")) return;
+
+    hasFiredDirectWarmup = true;
+    void fetch(`${apiOrigin.replace(/\/$/, "")}/health`, {
+      mode: "no-cors",
+      cache: "no-store",
+    }).catch(() => {
+      // Best-effort warmup only
+    });
+  }, [enabled]);
 }
 
 /**
@@ -248,10 +299,35 @@ export function useSwitchDemoPersona() {
       }, DEMO_COLD_START_NOTICE_MS);
 
       try {
-        const res = (await authControllerDemoLogin(
-          { email },
-          { timeout: HTTP_TIMEOUTS.COLD_START_REQUEST_MS },
-        )) as any;
+        let res: any = null;
+        let lastErr: unknown = null;
+
+        for (let attempt = 1; attempt <= MAX_DEMO_LOGIN_ATTEMPTS; attempt++) {
+          try {
+            res = (await authControllerDemoLogin(
+              { email },
+              { timeout: HTTP_TIMEOUTS.COLD_START_REQUEST_MS },
+            )) as any;
+            lastErr = null;
+            break;
+          } catch (err) {
+            lastErr = err;
+            const shouldRetry =
+              attempt < MAX_DEMO_LOGIN_ATTEMPTS &&
+              isRetryableColdStartError(err);
+            if (!shouldRetry) {
+              throw err;
+            }
+            // Keep the waking banner visible across Netlify 504 retries while Render boots
+            setIsWakingCloud(true);
+            await sleep(DEMO_LOGIN_RETRY_DELAY_MS);
+          }
+        }
+
+        if (lastErr) {
+          throw lastErr;
+        }
+
         const userPayload = res?.user;
         const accessToken = res?.accessToken;
 
@@ -261,7 +337,9 @@ export function useSwitchDemoPersona() {
 
         const sanitized = sanitizeAuthUser(userPayload);
         if (!sanitized) {
-          throw new Error("Invalid user profile returned from demo login endpoint");
+          throw new Error(
+            "Invalid user profile returned from demo login endpoint",
+          );
         }
 
         await queryClient.cancelQueries();
