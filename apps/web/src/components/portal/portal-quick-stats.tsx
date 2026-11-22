@@ -68,7 +68,7 @@ export function PortalQuickStats() {
         </p>
       </div>
 
-      {/* 2. Action needed */}
+      {/* 2. Waiting on you */}
       <div
         className={`ts-card p-3 sm:p-4 border-l-4 ${
           metrics.actionNeeded > 0
@@ -78,15 +78,15 @@ export function PortalQuickStats() {
       >
         <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
           <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
-            Action needed
+            Waiting on you
           </p>
           {metrics.actionNeeded > 0 ? (
             <span className="ts-tag-pending text-[10px] px-1.5 py-0.5 rounded font-semibold animate-pulse self-start xs:self-auto shrink-0">
-              Needs input
+              Needs reply
             </span>
           ) : (
             <span className="ts-tag-neutral text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
-              Clear
+              All clear
             </span>
           )}
         </div>
@@ -103,19 +103,19 @@ export function PortalQuickStats() {
           className="mt-1 text-[11px] sm:text-xs text-spruce-500 dark:text-spruce-400 truncate"
         >
           {metrics.actionNeeded > 0
-            ? "Feedback requested"
-            : "Queue clear"}
+            ? "Needs details or feedback"
+            : "Nothing pending from you"}
         </p>
       </div>
 
-      {/* 3. Resolved & closed */}
+      {/* 3. Solved */}
       <div className="ts-card p-3 sm:p-4 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
         <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-1">
           <p className="text-[11px] sm:text-xs font-semibold text-spruce-700 dark:text-spruce-300 truncate">
-            Resolved &amp; closed
+            Solved
           </p>
           <span className="ts-tag-success text-[10px] px-1.5 py-0.5 rounded self-start xs:self-auto shrink-0">
-            Finished
+            Completed
           </span>
         </div>
         <div className="mt-1.5 sm:mt-2 flex items-baseline gap-2">

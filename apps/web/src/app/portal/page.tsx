@@ -187,8 +187,7 @@ export default function CustomerPortalPage() {
                 <span className="font-semibold" suppressHydrationWarning>
                   {user?.fullName || "Customer"}
                 </span>
-                . Submit helpdesk requests, track status in real-time, or
-                resolve common issues instantly.
+                . Share what you need help with, follow live updates, or check our quick guides first.
               </p>
             </div>
 
@@ -204,12 +203,12 @@ export default function CustomerPortalPage() {
               >
                 {activeTab === "tickets" ? (
                   <>
-                    <span>Browse self-service guides</span>
+                    <span>Browse help guides</span>
                     <ArrowRight className="size-3.5" />
                   </>
                 ) : (
                   <>
-                    <span>View my tickets</span>
+                    <span>View my requests</span>
                     <ArrowRight className="size-3.5" />
                   </>
                 )}
@@ -272,7 +271,7 @@ export default function CustomerPortalPage() {
                     : "text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white"
                 }`}
               >
-                <span>Tickets & requests</span>
+                <span>My requests</span>
                 {activeTicketsCount > 0 && (
                   <span
                     suppressHydrationWarning
@@ -299,7 +298,7 @@ export default function CustomerPortalPage() {
                     : "text-spruce-600 hover:text-spruce-950 dark:text-spruce-400 dark:hover:text-white"
                 }`}
               >
-                <span>Knowledge base</span>
+                <span>Help guides</span>
                 <span className="hidden xs:inline">&amp; FAQs</span>
                 {activeTab === "knowledge-base" && (
                   <motion.div

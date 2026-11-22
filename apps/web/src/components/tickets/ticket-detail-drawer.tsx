@@ -882,9 +882,9 @@ export function TicketDetailDrawer({
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                   <div className="text-xs space-y-0.5">
-                    <p className="font-semibold">Action required: Response needed</p>
+                    <p className="font-semibold">Reply needed</p>
                     <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-                      Our support team requested additional details to proceed with resolving your ticket.
+                      Our team asked for a few more details so we can finish looking into this.
                     </p>
                   </div>
                 </div>
@@ -1146,7 +1146,7 @@ export function TicketDetailDrawer({
             {/* Initial Problem Request */}
             <div className="p-4 rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-white dark:bg-spruce-900/60 shadow-xs space-y-3">
               <h3 className="text-xs font-semibold text-spruce-500 dark:text-spruce-400">
-                Initial request
+                What was reported
               </h3>
               <ExpandableText
                 text={ticket.description}

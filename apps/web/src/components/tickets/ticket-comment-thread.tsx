@@ -40,7 +40,7 @@ export function TicketCommentThread({
   if (comments.length === 0) {
     return (
       <p className="text-xs text-spruce-400 italic py-1">
-        No follow-up messages or support notes yet.
+        No replies yet.
       </p>
     );
   }

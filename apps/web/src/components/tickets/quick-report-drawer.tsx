@@ -76,7 +76,7 @@ export function QuickReportDrawer({
             className="flex items-center gap-2 text-xs font-semibold hover:text-spruce-200 cursor-pointer"
           >
             <PlusCircle className="size-4 text-spruce-300" />
-            <span>Report ticket draft</span>
+            <span>Saved request draft</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-spruce-700 text-spruce-200 font-mono flex items-center gap-1">
               <ChevronUp className="size-3" />
               <span>Restore</span>
@@ -147,10 +147,10 @@ export function QuickReportDrawer({
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-spruce-950 dark:text-spruce-50 truncate">
-                  Report a ticket
+                  New support request
                 </h2>
                 <p className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate">
-                  Fast-path issue submission
+                  Describe what&apos;s going on and we&apos;ll route it right away
                 </p>
               </div>
             </div>

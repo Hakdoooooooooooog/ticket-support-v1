@@ -118,8 +118,8 @@ export function CsatRatingWidget({
           </span>
           <span className="text-spruce-600 dark:text-spruce-300 text-xs">
             {currentUserRole === "AGENT" || currentUserRole === "ADMIN"
-              ? "Awaiting customer rating. Support engineers cannot rate tickets."
-              : `Awaiting feedback from ${creatorName || "the reporting customer"}.`}
+              ? "Waiting for the customer's feedback."
+              : `Waiting for feedback from ${creatorName || "the requester"}.`}
           </span>
         </div>
         <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-spruce-200 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 whitespace-nowrap">
@@ -180,14 +180,13 @@ export function CsatRatingWidget({
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
           <div className="text-[10px] font-bold text-spruce-600 dark:text-spruce-300">
-            Customer satisfaction rating
+            Quick feedback
           </div>
           <h4 className="text-sm font-bold text-spruce-950 dark:text-white">
-            How satisfied are you with this resolution?
+            How did we handle this request?
           </h4>
           <p className="text-xs text-spruce-600 dark:text-spruce-300/90">
-            Your feedback directly impacts support response benchmarks and
-            quality SLA.
+            Your note helps our team keep response times and support quality sharp.
           </p>
         </div>
         {initialRating && (
@@ -261,8 +260,8 @@ export function CsatRatingWidget({
             className="h-8 px-4 text-xs font-semibold"
           >
             {csatMutation.isPending
-              ? "Submitting..."
-              : "Submit Satisfaction Rating"}
+              ? "Sending..."
+              : "Send feedback"}
           </Button>
         </div>
       </form>

@@ -357,7 +357,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
           >
             <div className="p-3 text-xs sm:text-sm rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-100 dark:border-emerald-800 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
               <div className="flex items-center gap-2">
-                <span className="font-bold">Self-service resolved:</span>
+                <span className="font-bold">Issue resolved:</span>
                 <span>{deflectionNotice}</span>
               </div>
             </div>
@@ -388,10 +388,10 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         <div className="rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/60 dark:bg-spruce-900/40 p-2.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-spruce-700 dark:text-spruce-300">
-              Sample scenarios
+              Quick examples
             </span>
             <span className="text-[10px] text-spruce-500 dark:text-spruce-400">
-              Auto-fills form &amp; triggers instant answers
+              Try a sample issue or see suggested answers
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -446,7 +446,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
                   <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                    Instant solution suggestion
+                    This might help right away
                   </span>
                   <p className="text-xs font-medium">{suggestedArticle.title}</p>
                 </div>
@@ -466,7 +466,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
                   onClick={() => handleSolveIssue(suggestedArticle)}
                   className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
                 >
-                  <Check className="size-3 mr-1" /> This solved my problem
+                  <Check className="size-3 mr-1" /> That fixed it
                 </Button>
                 <button
                   type="button"
@@ -558,12 +558,12 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         )}
         <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
           {watchedPriority === "URGENT"
-            ? "Urgent issues are checked 24/7 with an immediate 30-minute response target."
+            ? "Urgent requests are monitored 24/7 with a 30-minute first reply goal."
             : watchedPriority === "HIGH"
-              ? "High priority tickets target a 2-hour response during support hours (Mon-Fri 09:00-18:00)."
+              ? "High-priority requests aim for a 2-hour reply during support hours."
               : watchedDepartment === "GENERAL"
-                ? "General and billing questions target a 4-hour first reply during business hours."
-                : "Technical tickets route automatically by topic and escalate if left unassigned."}
+                ? "General and billing questions usually receive a first reply within 4 business hours."
+                : "Technical requests are routed to the right specialist automatically."}
         </p>
       </div>
 
@@ -571,11 +571,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="description" className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
-            Issue description
+            What happened?
           </Label>
           {uploadsEnabled && (
             <span className="text-[11px] text-spruce-400">
-              Supports pasting images (Ctrl+V)
+              Paste a screenshot with Ctrl+V
             </span>
           )}
         </div>
@@ -602,7 +602,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       {/* Drag & Drop Image Attachment Zone */}
       <div className="space-y-1.5">
         <Label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
-          Screenshot / Attachment (Optional)
+          Screenshot (optional)
         </Label>
         <input
           ref={fileInputRef}

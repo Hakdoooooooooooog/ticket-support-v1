@@ -158,7 +158,7 @@ export function TicketCard({
               {ticket.status === "NEEDS_INFO" && (
                 <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    <strong>Follow-up requested:</strong> Support requested additional details or a screenshot on this ticket.
+                    <strong>We need a bit more info:</strong> Support asked for extra details or a screenshot.
                   </span>
                   {!isAmending && onOpenAmend && (
                     <Button
@@ -168,7 +168,7 @@ export function TicketCard({
                       onClick={() => onOpenAmend(ticket, false)}
                       className="h-7 text-xs shrink-0"
                     >
-                      Reply &amp; attach info
+                      Reply with details
                     </Button>
                   )}
                 </div>
@@ -177,7 +177,7 @@ export function TicketCard({
               {ticket.status === "RESOLVED" && (
                 <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    <strong>Marked resolved:</strong> Please confirm if your issue is fixed or re-open the ticket if you still need assistance.
+                    <strong>Marked as solved:</strong> Let us know if everything looks good, or reopen this request anytime.
                   </span>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {onConfirmResolution && (
@@ -188,7 +188,7 @@ export function TicketCard({
                         onClick={() => onConfirmResolution(ticket.id)}
                         className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                       >
-                        Confirm &amp; close ticket
+                        Looks good, close it
                       </Button>
                     )}
                     {onReopenTicket && !ticket.csatRating && (
@@ -200,7 +200,7 @@ export function TicketCard({
                         onClick={() => onReopenTicket(ticket.id)}
                         className="h-7 text-xs border-spruce-300 dark:border-spruce-700 hover:bg-spruce-100 dark:hover:bg-spruce-800"
                       >
-                        Not fixed (re-open)
+                        Still need help
                       </Button>
                     )}
                   </div>
@@ -233,7 +233,7 @@ export function TicketCard({
               {ticket.status === "OPEN" && onCancelTicket && (
                 <div className="p-2.5 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-white/60 dark:bg-spruce-900/30 flex items-center justify-between gap-3 text-xs">
                   <span className="text-spruce-600 dark:text-spruce-400">
-                    Waiting for support engineer assignment.
+                    In the queue — waiting for a specialist to pick this up.
                   </span>
                   {isConfirmingCancel ? (
                     <div className="flex items-center gap-1">
@@ -292,7 +292,7 @@ export function TicketCard({
               <div className="p-3.5 rounded-lg bg-spruce-50/70 dark:bg-spruce-900/50 border border-spruce-200 dark:border-spruce-800 space-y-2">
                 <div className="flex items-center justify-between text-xs text-spruce-600 dark:text-spruce-400">
                   <span className="font-semibold text-spruce-800 dark:text-spruce-200">
-                    Initial ticket report
+                    What was reported
                   </span>
                   <span>
                     Reported by {ticket.creator?.fullName || "Customer"} · {formatTicketDate(ticket.createdAt)}
