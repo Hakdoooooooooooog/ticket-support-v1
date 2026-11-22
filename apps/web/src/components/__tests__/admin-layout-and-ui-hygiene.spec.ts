@@ -145,4 +145,26 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
     expect(buttonSrc).toContain('cursor-pointer');
     expect(buttonSrc).toContain('disabled:cursor-not-allowed');
   });
+
+  it('mounts BackToTopCta at the main layout root centered horizontally without per-component left offset math', () => {
+    const providersSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../app/providers.tsx'),
+      'utf8',
+    );
+    expect(providersSrc).toContain('<BackToTopCta />');
+
+    const backToTopSrc = fs.readFileSync(
+      path.resolve(__dirname, '../ui/back-to-top-cta.tsx'),
+      'utf8',
+    );
+    expect(backToTopSrc).toContain('left-1/2');
+    expect(backToTopSrc).toContain('Back to top');
+
+    const paginationSrc = fs.readFileSync(
+      path.resolve(__dirname, '../ui/pagination-bar.tsx'),
+      'utf8',
+    );
+    expect(paginationSrc).not.toContain('floatingCta');
+    expect(paginationSrc).not.toContain('Back to latest');
+  });
 });

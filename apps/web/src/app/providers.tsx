@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 import { getQueryClient } from "@lib/query-client";
 import { useConnectivityStore } from "@lib/http-transport";
 import { useSandboxMode } from "@lib/demo-showcase";
+import { BackToTopCta } from "@/components/ui/back-to-top-cta";
 import { Toaster } from "@/components/ui/toaster";
 
 const DemoShowcaseDock = dynamic(
@@ -54,6 +55,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={domAnimation}>
         {children}
+        <BackToTopCta />
         <SandboxDockGate />
         <Toaster />
       </LazyMotion>
