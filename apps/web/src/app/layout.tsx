@@ -79,7 +79,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: DEFAULT_SITE_TITLE,
       description: siteDescription,
-      images: [resolveAbsoluteUrl("/og-thumbnail.jpg", siteUrl)],
+      images: [resolveAbsoluteUrl("/og-thumbnail.png", siteUrl)],
     },
     robots: {
       index: true,

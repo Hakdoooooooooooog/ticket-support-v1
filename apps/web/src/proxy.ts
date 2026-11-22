@@ -168,6 +168,6 @@ export const config = {
      * 3. /_next/image (image optimization cache)
      * 4. Static public & metadata assets (favicon, icon, manifest, robots, sitemap, social thumbnails)
      */
-    '/((?!api|_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|og-thumbnail\\.jpg|og-light\\.jpg|og-dark\\.jpg).*)',
+    '/((?!api|_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|og-thumbnail\\.png|og-thumbnail\\.jpg|og-light\\.jpg|og-dark\\.jpg).*)',
   ],
 };
