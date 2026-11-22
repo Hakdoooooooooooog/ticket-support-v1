@@ -9,8 +9,9 @@ import type { CreateCommentDtoEncryptedAttachment } from './createCommentDtoEncr
 
 export interface CreateCommentDto {
   /**
-     * Comment or resolution note content
+     * Comment or resolution note content (max 800 characters)
      * @minLength 2
+     * @maxLength 800
      */
   content: string;
   /** Optional author User ID */

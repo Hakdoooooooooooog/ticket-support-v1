@@ -18,8 +18,9 @@ export interface UpdateTicketDto {
      */
   title?: string;
   /**
-     * Updated detailed description of the issue
+     * Updated detailed description of the issue (10-1500 characters)
      * @minLength 10
+     * @maxLength 1500
      */
   description?: string;
   /** Updated priority level: LOW, MEDIUM, HIGH, URGENT */
@@ -33,9 +34,9 @@ export interface UpdateTicketDto {
   /** Optional image attachment to add/replace (or null to remove) */
   encryptedAttachment?: UpdateTicketDtoEncryptedAttachment;
   /**
-     * Optional customer amendment summary or admin follow-up request note
+     * Optional customer amendment summary or admin follow-up request note (max 400 characters)
      * @minLength 2
-     * @maxLength 1000
+     * @maxLength 400
      */
   amendmentNote?: string;
   /** Optional User ID performing the amendment or follow-up request */

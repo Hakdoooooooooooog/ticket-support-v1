@@ -11,7 +11,7 @@ export type OperationalSettingsResponseDtoEmailTemplates = {[key: string]: {
   subject?: string;
   /** @maxLength 255 */
   headline?: string;
-  /** @maxLength 8000 */
+  /** @maxLength 4000 */
   body?: string;
   /** @pattern ^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$ */
   accentColor?: string;
