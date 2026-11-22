@@ -345,7 +345,7 @@ export function AdminTeamManagement({
                               : "text-spruce-900 dark:text-spruce-100"
                           }`}
                         >
-                          {activeCount} tickets
+                          {activeCount} {activeCount === 1 ? "ticket" : "tickets"}
                         </strong>
                       </div>
                     </div>

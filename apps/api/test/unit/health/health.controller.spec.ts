@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import helmet from 'helmet';
+import request from 'supertest';
 import { HealthController } from '../../../src/health/health.controller.js';
 
 describe('HealthController', () => {
@@ -11,6 +14,26 @@ describe('HealthController', () => {
     expect(res.service).toBe('ticketsupport-api');
     expect(typeof res.uptimeSeconds).toBe('number');
     expect(typeof res.rssMb).toBe('number');
+  });
+
+  it('overrides Helmet Cross-Origin-Resource-Policy with cross-origin on GET /health/live and /health/ready (D-27)', async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [HealthController],
+    }).compile();
+
+    const app = moduleRef.createNestApplication();
+    app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+    await app.init();
+
+    try {
+      for (const path of ['/health/live', '/health/ready']) {
+        const res = await request(app.getHttpServer()).get(path);
+        expect(res.status).toBe(200);
+        expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+      }
+    } finally {
+      await app.close();
+    }
   });
 
   it('returns ready when database and redis checks succeed', async () => {

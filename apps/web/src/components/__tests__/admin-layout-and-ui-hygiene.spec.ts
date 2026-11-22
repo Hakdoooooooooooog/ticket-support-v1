@@ -171,4 +171,39 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
     expect(paginationSrc).not.toContain('floatingCta');
     expect(paginationSrc).not.toContain('Back to latest');
   });
+
+  it('wraps resolved-ticket action rows on /portal and singularizes 1 ticket on /admin?tab=team (D-27)', () => {
+    const drawerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../tickets/ticket-detail-drawer.tsx'),
+      'utf8',
+    );
+    expect(drawerSrc).toContain(
+      'className="flex flex-wrap items-center justify-end gap-2 max-w-full self-end sm:self-center sm:shrink-0"',
+    );
+
+    const cardSrc = fs.readFileSync(
+      path.resolve(__dirname, '../tickets/ticket-card.tsx'),
+      'utf8',
+    );
+    expect(cardSrc).toContain('className="flex flex-wrap items-center gap-2 max-w-full"');
+
+    const csatSrc = fs.readFileSync(
+      path.resolve(__dirname, '../csat-rating-widget.tsx'),
+      'utf8',
+    );
+    expect(csatSrc).toContain('className="flex flex-wrap items-center justify-end gap-2"');
+
+    const teamSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-team-management.tsx'),
+      'utf8',
+    );
+    expect(teamSrc).toContain('{activeCount} {activeCount === 1 ? "ticket" : "tickets"}');
+    expect(teamSrc).not.toContain('{activeCount} tickets');
+
+    const demoShowcaseSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../lib/demo-showcase.ts'),
+      'utf8',
+    );
+    expect(demoShowcaseSrc).toContain('/health/live');
+  });
 });

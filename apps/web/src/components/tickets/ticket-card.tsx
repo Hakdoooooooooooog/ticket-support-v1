@@ -176,10 +176,10 @@ export function TicketCard({
 
               {ticket.status === "RESOLVED" && (
                 <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
-                  <span>
+                  <span className="min-w-0">
                     <strong>Marked as solved:</strong> Let us know if everything looks good, or reopen this request anytime.
                   </span>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 max-w-full">
                     {onConfirmResolution && (
                       <Button
                         type="button"
@@ -213,7 +213,7 @@ export function TicketCard({
                   c.content?.startsWith("[CUSTOMER CANCELLED]"),
                 ) &&
                 onReopenTicket && (
-                  <div className="p-3 rounded-lg bg-spruce-50/80 dark:bg-spruce-900/60 border border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-3 text-xs">
+                  <div className="p-3 rounded-lg bg-spruce-50/80 dark:bg-spruce-900/60 border border-spruce-200 dark:border-spruce-800 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <span className="text-spruce-600 dark:text-spruce-400">
                       This ticket is closed. If your issue persists, you may reopen it.
                     </span>

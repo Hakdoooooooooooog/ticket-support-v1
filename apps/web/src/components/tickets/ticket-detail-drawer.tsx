@@ -763,9 +763,9 @@ export function TicketDetailDrawer({
             {/* Resolved Banner & Customer Actions */}
             {ticket.status === "RESOLVED" && (
               <div className="p-3.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                <div className="flex items-start gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0">
                   <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-                  <div className="text-xs space-y-0.5">
+                  <div className="text-xs space-y-0.5 min-w-0">
                     <p className="font-semibold">Resolution provided by support</p>
                     <p className="text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
                       Please verify if the resolution solved your issue. You may confirm and close, or reopen if you need further help.
@@ -773,7 +773,7 @@ export function TicketDetailDrawer({
                   </div>
                 </div>
                 {isCustomer && (
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <div className="flex flex-wrap items-center justify-end gap-2 max-w-full self-end sm:self-center sm:shrink-0">
                     {onConfirmResolution && (
                       <Button
                         type="button"
