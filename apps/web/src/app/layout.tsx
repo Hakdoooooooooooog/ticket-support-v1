@@ -1,8 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@app/providers";
+import {
+  DEFAULT_SITE_DESCRIPTION,
+  DEFAULT_SITE_TITLE,
+  DEMO_SITE_DESCRIPTION,
+  SITE_NAME,
+  getSharedOgImages,
+  getSiteRuntimeMetadataConfig,
+  resolveAbsoluteUrl,
+  resolveSiteUrl,
+} from "@lib/site-metadata";
 import { ReactNode } from "react";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -19,10 +29,71 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "TicketSupport - Enterprise IT Helpdesk",
-  description: "Modern ticket management and customer support platform",
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f8f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#051410" },
+  ],
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const siteUrl = resolveSiteUrl();
+  const canonicalRoot = resolveAbsoluteUrl("/", siteUrl);
+  const { demoModeEnabled } = await getSiteRuntimeMetadataConfig();
+  const siteDescription = demoModeEnabled
+    ? DEMO_SITE_DESCRIPTION
+    : DEFAULT_SITE_DESCRIPTION;
+
+  return {
+    title: {
+      default: DEFAULT_SITE_TITLE,
+      template: `%s | ${SITE_NAME}`,
+    },
+    description: siteDescription,
+    applicationName: SITE_NAME,
+    category: "technology",
+    keywords: [
+      "IT helpdesk",
+      "service desk",
+      "ticket management",
+      "SLA tracking",
+      "customer support portal",
+      "incident triage",
+      "knowledge base deflection",
+      ...(demoModeEnabled ? ["interactive helpdesk demo"] : []),
+    ],
+    alternates: {
+      canonical: canonicalRoot,
+    },
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      locale: "en_US",
+      url: canonicalRoot,
+      title: DEFAULT_SITE_TITLE,
+      description: siteDescription,
+      images: getSharedOgImages(siteUrl),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: DEFAULT_SITE_TITLE,
+      description: siteDescription,
+      images: [resolveAbsoluteUrl("/og-thumbnail.jpg", siteUrl)],
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
+  };
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

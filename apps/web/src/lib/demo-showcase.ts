@@ -64,17 +64,31 @@ function sleep(ms: number): Promise<void> {
 /**
  * Shared TanStack Query hook for GET /auth/security-config so landing forms and
  * workspace shells deduplicate security & sandbox mode configuration fetches.
+ * Gates returned data/loading state behind client mount so SSR and initial
+ * hydration renders always match even if a parent/sibling finishes fetching early.
  */
 export function useSecurityConfig(enabled = true) {
-  return useAuthControllerGetSecurityConfig({
+  const [hasMounted, setHasMounted] = useState(false);
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  const query = useAuthControllerGetSecurityConfig({
     query: {
-      enabled,
+      enabled: enabled && hasMounted,
       staleTime: 5 * 60 * 1000,
       retry: 1,
     },
     // Tolerate free-tier API cold starts instead of aborting at the default 15s
     request: { timeout: HTTP_TIMEOUTS.COLD_START_REQUEST_MS },
   });
+
+  return {
+    ...query,
+    data: hasMounted ? query.data : undefined,
+    isLoading: !hasMounted || query.isLoading,
+    isError: hasMounted ? query.isError : false,
+  };
 }
 
 /**

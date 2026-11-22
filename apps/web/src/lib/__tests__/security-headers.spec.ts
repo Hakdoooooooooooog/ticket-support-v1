@@ -1,14 +1,15 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { proxy } from '../../proxy';
 
 describe('Security headers & auth route redirects (D-04, D-17)', () => {
-  const originalNodeEnv = process.env.NODE_ENV;
+  const originalEnv = { ...process.env };
 
   afterEach(() => {
-    (process.env as Record<string, string | undefined>).NODE_ENV = originalNodeEnv;
+    process.env = { ...originalEnv };
+    vi.resetModules();
   });
 
   it('tightens production CSP in proxy.ts and sets X-Frame-Options: DENY', () => {
@@ -55,34 +56,110 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     );
   });
 
-  it('configures Next.js redirects for /login -> / and /register -> /?tab=register and X-Frame-Options header', async () => {
-    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
-    const { default: nextConfig } = await import('../../../next.config');
+  it(
+    'configures Next.js redirects for /login -> / and /register -> /?tab=register and X-Frame-Options header',
+    async () => {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      const { default: nextConfig } = await import('../../../next.config');
 
-    const redirects = await nextConfig.redirects?.();
-    expect(redirects).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          source: '/login',
-          destination: '/',
-        }),
-        expect.objectContaining({
-          source: '/register',
-          destination: '/?tab=register',
-        }),
-      ]),
-    );
+      const redirects = await nextConfig.redirects?.();
+      expect(redirects).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            source: '/login',
+            destination: '/',
+          }),
+          expect.objectContaining({
+            source: '/register',
+            destination: '/?tab=register',
+          }),
+        ]),
+      );
 
-    const headers = await nextConfig.headers?.();
-    expect(headers).toEqual(
+      const headers = await nextConfig.headers?.();
+      expect(headers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            source: '/:path*',
+            headers: expect.arrayContaining([
+              { key: 'X-Frame-Options', value: 'DENY' },
+            ]),
+          }),
+        ]),
+      );
+    },
+    15_000,
+  );
+
+  it('configures apps/web/vercel.json with monorepo install/build commands and Edge security headers', () => {
+    const vercelJsonPath = path.resolve(process.cwd(), 'vercel.json');
+    const vercelConfig = JSON.parse(fs.readFileSync(vercelJsonPath, 'utf8')) as {
+      framework?: string;
+      installCommand?: string;
+      buildCommand?: string;
+      headers?: Array<{
+        source: string;
+        headers: Array<{ key: string; value: string }>;
+      }>;
+    };
+
+    expect(vercelConfig.framework).toBe('nextjs');
+    expect(vercelConfig.installCommand).toBe('cd ../.. && npm ci');
+    expect(vercelConfig.buildCommand).toBe('npm run build');
+
+    const rootHeaders = vercelConfig.headers?.find((entry) => entry.source === '/(.*)')?.headers;
+    expect(rootHeaders).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          source: '/:path*',
-          headers: expect.arrayContaining([
-            { key: 'X-Frame-Options', value: 'DENY' },
-          ]),
-        }),
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+        { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
       ]),
     );
   });
+
+  it(
+    'omits standalone output on Vercel and compiles /api-proxy rewrite from NEXT_PUBLIC_WS_URL',
+    async () => {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      process.env.VERCEL = '1';
+      delete process.env.NETLIFY;
+      delete process.env.API_PROXY_TARGET;
+      process.env.NEXT_PUBLIC_API_URL = '/api-proxy';
+      process.env.NEXT_PUBLIC_WS_URL = 'https://ticketsupport-api.onrender.com/';
+
+      vi.resetModules();
+      const { default: vercelNextConfig } = await import('../../../next.config');
+
+      expect(vercelNextConfig.output).toBeUndefined();
+      const rewrites = await vercelNextConfig.rewrites?.();
+      expect(rewrites).toEqual([
+        {
+          source: '/api-proxy/:path*',
+          destination: 'https://ticketsupport-api.onrender.com/:path*',
+        },
+      ]);
+    },
+    15_000,
+  );
+
+  it(
+    'skips Next.js /api-proxy rewrite when NETLIFY=true so netlify.toml stays authoritative',
+    async () => {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.VERCEL;
+      process.env.NETLIFY = 'true';
+      process.env.NEXT_PUBLIC_API_URL = '/api-proxy';
+      process.env.NEXT_PUBLIC_WS_URL = 'https://ticketsupport-api.onrender.com';
+
+      vi.resetModules();
+      const { default: netlifyNextConfig } = await import('../../../next.config');
+
+      expect(netlifyNextConfig.output).toBeUndefined();
+      const rewrites = await netlifyNextConfig.rewrites?.();
+      expect(rewrites).toEqual([]);
+    },
+    15_000,
+  );
 });

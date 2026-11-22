@@ -2,7 +2,7 @@
   "name": "ticketsupport-monorepo",
   "version": "1.0.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "workspaces": [
     "apps/*"
   ],

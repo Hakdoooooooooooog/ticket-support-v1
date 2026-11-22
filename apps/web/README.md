@@ -9,22 +9,24 @@ The frontend web application for TicketSupport, built with Next.js 16 and Tailwi
 | Route | Purpose | Audience |
 |:---|:---|:---|
 | `/` | Login, signup, email OTP verification, and staff invites | All Users |
-| `/portal` | Create tickets, view real-time status, self-service deflection, and rate service (CSAT) | Customers |
+| `/demo` | Interactive role switcher and guided sandbox overview | Demo Visitors |
+| `/portal` | Create tickets, track live SLA status, self-service deflection, and rate service (CSAT) | Customers |
 | `/admin` | Shared staff console with role-scoped navigation (Queue triage for Agents; Settings & Outbox for Admins) | Support Agents & Admins |
 | `/notifications` | Notification center and personal notification preferences (In-app & Email toggles) | All Authenticated Users |
+| `/settings` | Profile security (6-digit code email/password updates), notification toggles, and keyboard shortcuts | All Authenticated Users |
 
 ---
 
 ## Core Capabilities
 
-- **Customer Self-Service (`/portal`)**: Suggests relevant help articles as customers type their ticket title to solve questions before submission. Customers can cancel open tickets before resolution or rate resolved tickets with 1–5 stars.
-- **Staff Console (`/admin`)**: Shared interface with strict role separation:
-  - **Agents**: Claim tickets, update status, insert canned responses, post internal notes, and monitor per-ticket email delivery pills.
-  - **Admins**: All agent tools plus operational settings (SMTP, Discord webhooks, Turnstile), email template customization with single/multi-message live previews, email delivery outbox (with `SUPPRESSED` tracking and bulk retry), team invites, incident banners, and audit logs.
-- **Real-Time Sync & Adaptive Polling**: Live WebSockets update queues without page refreshes and alert agents when a colleague is viewing or typing on a ticket. Background REST polling pauses while Socket.IO is connected and resumes automatically on disconnect.
-- **Staged Hydration & Connectivity Recovery**: Separates workspace fetching into fail-fast core requests (`Promise.all`) and isolated auxiliary widgets (`Promise.allSettled`) with `AbortController` cancellation, concurrency-capped attachment loading (`batchSettledPool`), standardized `http-status-codes` error normalization (`status-dictionary.ts`), and a live `ConnectivityBar` for offline/slow-network recovery.
-- **Client-Side File Encryption**: Compresses and encrypts diagnostic attachments in the browser with AES-GCM before upload.
-- **Theme Hydration**: Supports dark, light, and system themes with a pre-paint script that avoids flickering on page load.
+- **Customer Self-Service (`/portal`)**: Suggests ranked help articles as customers type their ticket title, shows live SLA progress and recent replies on color-coded ticket cards, and lets customers cancel open requests or rate resolved tickets with 1–5 stars.
+- **Staff Console (`/admin`)**: Shared workspace with role-scoped tools:
+  - **Agents**: Filter and search paginated queues, claim tickets, inspect visual SLA timelines, insert canned responses, post internal notes, and check or retry per-ticket email delivery inside the detail drawer.
+  - **Admins**: All agent tools plus SLA schedule presets and JSON workflow import/export, operational settings (SMTP, Discord, Turnstile), email template previews, virtual email and webhook sandboxes, system logs, team workload counts, and incident banners.
+- **Interactive Demo Guide (`/demo`)**: Floating dock and showcase page for switching between Customer, Agent, and Admin roles in one click, tracking guided checklist steps, and triggering live scenario simulations with automatic cold-start wake-up handling.
+- **Live Sync & Network Recovery**: Updates ticket lists, workload counts, and viewer or typing alerts in real time without page refreshes, pauses background polling while connected, and shows a recovery banner whenever the connection drops or slows down.
+- **Reading Comfort & Local Context**: Formats all dates and times in the visitor's detected browser timezone, collapses long descriptions and comment histories into expandable previews with input character counters, and remembers per-tab row counts with a centered back-to-top jump.
+- **Protected Attachments & Flicker-Free Themes**: Resizes diagnostic screenshots in the browser before server-sealed upload and supports light, dark, and system themes without page-load flicker or scrollbar layout shifts.
 
 ---
 

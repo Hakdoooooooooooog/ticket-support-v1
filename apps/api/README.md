@@ -6,16 +6,14 @@ The backend API service for TicketSupport, built with NestJS 12 and Prisma ORM 7
 
 ## Core Capabilities
 
-- **Automated Round-Robin Routing**: Distributes incoming tickets to available department specialists without manual triage.
-- **Philippine SLA Engine**: Evaluates response and resolution deadlines every minute against Philippine business hours (`Asia/Manila`, Mon–Fri 8am–5pm), automatically pausing during off-hours, public holidays, and `NEEDS_INFO` states.
-- **BullMQ Email Outbox Pipeline**: Queues outbound emails in Redis (`email-delivery`) with 45-second debounce/coalescing for rapid ticket updates into multi-message digests, RFC `In-Reply-To`/`References` threading, Socket.IO online presence suppression (`SUPPRESSED` when active online), exponential backoff retries (up to 5 attempts), hard-bounce classification, and direct in-process fallback if Redis is unreachable.
-- **Discord Webhook Integration**: Queues ticket lifecycle alerts to Discord (`discord-delivery`) with thread-per-ticket support, 10-second burst coalescing into multi-message digest embeds, 5-second status/assignment debouncing, optional PII redaction, and 429 rate-limit backoff.
-- **Real-Time WebSockets & Horizontal Scaling**: Pushes live queue updates, status transitions, collision alerts, cluster-wide online presence (`@socket.io/redis-adapter` + `fetchSockets()`), and grouped notifications via Socket.IO.
-- **Fail-Open Redis Caching & Database Scaling**: Caches hot read endpoints (`reports:summary`, `incident-banners:active`) with event-driven `Promise.allSettled` eviction, computes report KPIs via SQL `groupBy`/`count` aggregations, and serves paginated ticket queries (`GET /tickets?page&limit`, `GET /tickets/paginated`).
-- **Standardized Error Handling & Observability**: Normalizes HTTP and Prisma exceptions via `ApiExceptionFilter` (`http-status-codes`, `X-Trace-Id`, PII/secret scrubbing), propagates `X-Request-Id` headers, and exposes `/health/live` and `/health/ready` dependency probes.
-- **Per-Object HKDF Attachment Sealing**: Derives scoped AES-256-GCM keys per `storageKey` (`TSENC2`) for server-sealed S3 uploads and unsealed TLS streaming (`/tickets/attachments/upload-sealed`, `/tickets/attachments/unseal`).
-- **Role-Based Guards**: Restricts administrative tools (operational settings, outbox logs, invite codes) strictly to `ADMIN` while allowing `AGENT`s to triage tickets and post notes.
-- **Security & Bot Protection**: Validates Cloudflare Turnstile tokens on registration and login, enforces 6-digit email OTPs on signup, and uses PostgreSQL triggers to lock audit logs permanently.
+- **Automated Assignment & Ranked Deflection**: Routes new tickets to the least-loaded department specialist via round-robin dispatch and ranks knowledge base articles by keyword relevance to answer common questions before submission.
+- **SLA Scheduling & Workflow Import**: Evaluates first-response and resolution targets every minute against configurable business calendars (`Asia/Manila` by default), pausing during off-hours, holidays, and customer wait states while supporting bulk schedule and policy imports.
+- **Smart Email Outbox & Presence Suppression**: Batches rapid ticket updates over a 45-second window into threaded digest emails, skips sending when the recipient is actively viewing the ticket online, retries temporary failures up to 5 times while flagging hard bounces, and falls back to direct delivery if Redis is unavailable.
+- **Discord Thread Alerts**: Delivers ticket updates into per-ticket Discord threads, combining rapid replies and status changes into summary cards with optional personal data masking and automatic rate-limit retries.
+- **Demo Sandbox & Virtual Feeds**: Isolates public demo sessions with dedicated mode guards, one-click scenario simulations, automatic secret protection at rest, and in-memory virtual email and webhook feeds for credential-free testing.
+- **Live Sync, Caching & Paginated Queues**: Broadcasts queue changes, typing presence, and grouped notifications across instances, serves paginated ticket and collection queries with cached report summaries, and attaches request and trace headers for cross-origin health and diagnostic checks.
+- **Server-Side Attachment Protection**: Seals uploaded diagnostic files on the server before writing to S3/MinIO storage and streams unsealed previews only to authenticated viewers, keeping encryption keys off the client.
+- **Role Scoping & Bot Defense**: Restricts operational settings, workflow imports, and system logs to administrators while allowing agents to triage queues, backed by Cloudflare Turnstile verification, 6-digit email codes, demo account locks, and tamper-proof audit logs.
 
 ---
 

@@ -11,11 +11,16 @@ on:
         type: boolean
         required: true
         default: true
-      deploy_netlify:
-        description: 'Deploy Frontend to Netlify'
+      deploy_vercel:
+        description: 'Deploy Frontend to Vercel'
         type: boolean
         required: true
         default: true
+      deploy_netlify:
+        description: 'Deploy Frontend to Netlify (currently paused)'
+        type: boolean
+        required: false
+        default: false
       dry_run:
         description: 'Dry run (build only, do not trigger deploy hooks)'
         type: boolean
@@ -146,10 +151,49 @@ jobs:
             exit 1
           fi
 
-  deploy-netlify:
-    name: Deploy Frontend Web to Netlify
+  deploy-vercel:
+    name: Deploy Frontend Web to Vercel
     needs: build-and-push
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_netlify == 'true'
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_vercel == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel Deploy Hook
+        shell: bash
+        env:
+          VERCEL_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run enabled: Skipping Vercel deploy hook trigger."
+            echo "ℹ️ Vercel deployment skipped (dry run)." >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          if [ -z "$VERCEL_HOOK" ]; then
+            echo "::notice ::VERCEL_DEPLOY_HOOK_URL secret is not configured. Vercel frontend deployment was skipped."
+            echo "### ⚠️ Vercel Frontend Deploy Skipped" >> $GITHUB_STEP_SUMMARY
+            echo "Docker image was published to GHCR successfully, but no Vercel Deploy Hook is configured." >> $GITHUB_STEP_SUMMARY
+            echo "To enable automatic deployment, add \`VERCEL_DEPLOY_HOOK_URL\` in **Repository Settings > Secrets > Actions**." >> $GITHUB_STEP_SUMMARY
+            echo "See [docs/deployment.md](docs/deployment.md) for full instructions." >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          echo "Triggering Vercel deploy hook..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$VERCEL_HOOK")
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✅ Vercel deployment successfully triggered (HTTP $HTTP_STATUS)!"
+            echo "### ✅ Vercel Frontend Deployed" >> $GITHUB_STEP_SUMMARY
+            echo "Triggered Vercel deploy hook successfully for version \`${{ needs.build-and-push.outputs.version }}\`." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ Error: Failed to trigger Vercel deploy hook. Received HTTP $HTTP_STATUS."
+            exit 1
+          fi
+
+  deploy-netlify:
+    name: Deploy Frontend Web to Netlify (Paused)
+    needs: build-and-push
+    # Paused by default while Vercel is primary; opt in manually via workflow_dispatch (deploy_netlify=true)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_netlify == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Netlify Deploy Hook
@@ -186,8 +230,12 @@ jobs:
 
   verify-deployment-health:
     name: Verify Deployed Service Health
-    needs: [deploy-render, deploy-netlify]
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true'
+    needs: [deploy-render, deploy-vercel, deploy-netlify]
+    if: >-
+      always() &&
+      (github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true') &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - name: Poll Backend Readiness & Frontend Health Endpoints
@@ -229,7 +277,7 @@ jobs:
 
   cd-summary:
     name: CD Pipeline Summary
-    needs: [build-and-push, deploy-render, deploy-netlify, verify-deployment-health]
+    needs: [build-and-push, deploy-render, deploy-vercel, deploy-netlify, verify-deployment-health]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -241,6 +289,7 @@ jobs:
           echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
           echo "| GHCR Image Build & Push | \`${{ needs.build-and-push.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Render Backend Deploy | \`${{ needs.deploy-render.result }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Vercel Frontend Deploy | \`${{ needs.deploy-vercel.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Netlify Frontend Deploy | \`${{ needs.deploy-netlify.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Post-Deploy Health Verification | \`${{ needs.verify-deployment-health.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
