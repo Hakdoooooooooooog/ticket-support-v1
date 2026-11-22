@@ -1512,7 +1512,17 @@ export class SettingsService implements OnModuleInit {
         const baselineCount = await this.prisma.ticket.count({
           where: { title: { in: baselineTitles } },
         });
-        if (baselineCount < baselineTitles.length && this.resolveSeedScriptPath()) {
+        const unratedResolvedCount = await this.prisma.ticket.count({
+          where: {
+            creator: { email: 'customer@ticketsupport.local' },
+            status: 'RESOLVED',
+            csatRating: null,
+          },
+        });
+        if (
+          (baselineCount < baselineTitles.length || unratedResolvedCount === 0) &&
+          this.resolveSeedScriptPath()
+        ) {
           const recentActivity = await this.prisma.ticket.findFirst({
             where: { updatedAt: { gte: cutoff } },
             select: { id: true },

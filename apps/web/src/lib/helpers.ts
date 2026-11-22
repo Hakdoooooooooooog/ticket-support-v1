@@ -382,6 +382,10 @@ export function formatRelativeTime(dateInput?: string | number | Date | null): s
 // 4. Date, Timestamp & Byte Formatting Helpers
 // ============================================================================
 
+export const DISPLAY_TIMEZONE = 'Asia/Manila';
+export const DISPLAY_TIMEZONE_ABBR = 'PHT';
+export const DISPLAY_TIMEZONE_LABEL = 'PHT / UTC+8';
+
 export function formatLastUpdatedTimestamp(
   dataUpdatedAt?: number | string | null,
   lastUpdatedAt?: string | null,
@@ -399,7 +403,8 @@ export function formatLastUpdatedTimestamp(
     return null;
   }
 
-  return rawTimestamp.toLocaleString(undefined, {
+  const formatted = rawTimestamp.toLocaleString(undefined, {
+    timeZone: DISPLAY_TIMEZONE,
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -407,21 +412,33 @@ export function formatLastUpdatedTimestamp(
     minute: '2-digit',
     second: '2-digit',
   });
+  return `${formatted} ${DISPLAY_TIMEZONE_ABBR}`;
 }
 
-export function formatTicketDateTime(isoString: string): string {
-  return new Date(isoString).toLocaleString();
+export function formatTicketDateTime(isoString?: string | null): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.toLocaleString(undefined, { timeZone: DISPLAY_TIMEZONE })} ${DISPLAY_TIMEZONE_ABBR}`;
 }
 
-export function formatTicketDate(isoString: string): string {
-  return new Date(isoString).toLocaleDateString();
+export function formatTicketDate(isoString?: string | null): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(undefined, { timeZone: DISPLAY_TIMEZONE });
 }
 
-export function formatCommentTime(isoString: string): string {
-  return new Date(isoString).toLocaleTimeString([], {
+export function formatCommentTime(isoString?: string | null): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  const timeStr = date.toLocaleTimeString([], {
+    timeZone: DISPLAY_TIMEZONE,
     hour: '2-digit',
     minute: '2-digit',
   });
+  return `${timeStr} ${DISPLAY_TIMEZONE_ABBR}`;
 }
 
 export function formatByteSize(bytes?: number | null): string {
@@ -560,7 +577,7 @@ export function resolveAdminQueueDisplayState({
 }
 
 export interface ParsedTimelineComment {
-  kind: 'FOLLOW_UP' | 'AMENDMENT' | 'NOTE';
+  kind: 'FOLLOW_UP' | 'CUSTOMER_REPLY' | 'AMENDMENT' | 'NOTE';
   badgeLabel: string;
   cleanText: string;
 }
@@ -576,10 +593,19 @@ export function parseTimelineComment(content: string): ParsedTimelineComment {
         'Additional details or screenshot requested.',
     };
   }
+  if (trimmed.startsWith('[CUSTOMER REPLY]')) {
+    return {
+      kind: 'CUSTOMER_REPLY',
+      badgeLabel: 'Customer reply',
+      cleanText:
+        trimmed.replace(/^\[CUSTOMER REPLY\]\s*/i, '').trim() ||
+        'Added follow-up reply.',
+    };
+  }
   if (trimmed.startsWith('[CUSTOMER AMENDMENT]')) {
     return {
       kind: 'AMENDMENT',
-      badgeLabel: 'Customer Follow-Up / Amendment',
+      badgeLabel: 'Details amended',
       cleanText:
         trimmed.replace(/^\[CUSTOMER AMENDMENT\]\s*/i, '').trim() ||
         'Submitted updated details.',

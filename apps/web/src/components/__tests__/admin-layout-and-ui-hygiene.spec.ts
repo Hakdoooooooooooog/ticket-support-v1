@@ -1,0 +1,126 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  formatTicketDateTime,
+  formatCommentTime,
+  formatLastUpdatedTimestamp,
+  DISPLAY_TIMEZONE_ABBR,
+  DISPLAY_TIMEZONE_LABEL,
+} from '@lib/helpers';
+
+describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-18, D-19, D-20, D-24, D-25, D-26)', () => {
+  it('ensures AuthContainer returns null once authenticated and DemoShowcaseDock mounts panel lazily (D-09)', () => {
+    const landingPageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../app/page.tsx'),
+      'utf8',
+    );
+    expect(landingPageSrc).toContain('if (isSessionVerified && storedUser)');
+
+    const dockSrc = fs.readFileSync(
+      path.resolve(__dirname, '../demo/demo-showcase-dock.tsx'),
+      'utf8',
+    );
+    expect(dockSrc).toContain('{isOpen && (');
+    expect(dockSrc).not.toContain('login-email');
+  });
+
+  it('renders a single Operational System Settings heading and single Save button (D-25)', () => {
+    const adminPageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../app/admin/page.tsx'),
+      'utf8',
+    );
+    expect(adminPageSrc).toContain('Operational System Settings');
+
+    const settingsSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-operational-settings.tsx'),
+      'utf8',
+    );
+    expect(settingsSrc).not.toContain('Operational System Settings');
+    expect(settingsSrc).not.toContain('Save Operational Settings');
+    expect(settingsSrc).not.toContain('Save Changes');
+    const saveButtonMatches = settingsSrc.match(/data-testid="save-operational-settings-btn"/g) ?? [];
+    expect(saveButtonMatches).toHaveLength(1);
+  });
+
+  it('swaps + icon for X when AdminIncidentBanners toggles to Cancel (D-26)', () => {
+    const bannersSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-incident-banners.tsx'),
+      'utf8',
+    );
+    const toggleBlock =
+      bannersSrc.match(/data-testid="create-incident-banner-btn"[\s\S]*?<\/Button>/)?.[0] ?? '';
+    expect(toggleBlock).toContain('showCreateForm ?');
+    expect(toggleBlock).toContain('<X className="size-3.5" />');
+    expect(toggleBlock).toContain('<Plus className="size-3.5" />');
+    expect(toggleBlock).toMatch(/showCreateForm\s*\?\s*\([\s\S]*?<X[\s\S]*?Cancel[\s\S]*?\)\s*:\s*\([\s\S]*?<Plus/);
+  });
+
+  it('separates Customer reply and Details amended badges in TicketCommentThread (D-19)', () => {
+    const threadSrc = fs.readFileSync(
+      path.resolve(__dirname, '../tickets/ticket-comment-thread.tsx'),
+      'utf8',
+    );
+    expect(threadSrc).toContain("parsed.kind === 'CUSTOMER_REPLY'");
+    expect(threadSrc).toContain('Customer reply');
+    expect(threadSrc).toContain("parsed.kind === 'AMENDMENT'");
+    expect(threadSrc).toContain('Details amended');
+    expect(threadSrc).not.toContain('>Amendment<');
+  });
+
+  it('enforces sidebar flex-1 min-h-0 scrolling, drawer truncation, updated copy, custom filters, and PHT timestamps (D-11, D-18, D-19, D-20, D-24)', () => {
+    const sidebarSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-sidebar.tsx'),
+      'utf8',
+    );
+    expect(sidebarSrc).toContain('flex-1 min-h-0');
+    expect(sidebarSrc).toContain('overflow-y-auto');
+    expect(sidebarSrc).toContain('Sign out');
+    expect(sidebarSrc).not.toContain('Sign Out');
+
+    const mobileNavSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-mobile-nav.tsx'),
+      'utf8',
+    );
+    expect(mobileNavSrc.match(/\bSign out\b/g) ?? []).toHaveLength(1);
+
+    const authCardSrc = fs.readFileSync(
+      path.resolve(__dirname, '../auth/auth-card.tsx'),
+      'utf8',
+    );
+    expect(authCardSrc).toContain('Demo Sandbox · Auth Locked:');
+    expect(authCardSrc).not.toContain('Read-Only Preview');
+
+    const registerSrc = fs.readFileSync(
+      path.resolve(__dirname, '../auth/register-form.tsx'),
+      'utf8',
+    );
+    expect(registerSrc).not.toContain('Registration disabled in Demo Mode');
+
+    const showcaseSrc = fs.readFileSync(
+      path.resolve(__dirname, '../demo/landing-showcase-panel.tsx'),
+      'utf8',
+    );
+    expect(showcaseSrc).toContain('(enabled in full deployments)');
+
+    const appHeaderSrc = fs.readFileSync(
+      path.resolve(__dirname, '../navigation/app-header.tsx'),
+      'utf8',
+    );
+    expect(appHeaderSrc).toContain('New ticket');
+    expect(appHeaderSrc).not.toContain('Report a ticket');
+
+    const filtersSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-ticket-filters.tsx'),
+      'utf8',
+    );
+    expect(filtersSrc).toContain('FilterSelect');
+    expect(filtersSrc).not.toContain('<select');
+
+    const iso = '2026-11-22T09:30:00.000Z';
+    expect(formatTicketDateTime(iso)).toContain(DISPLAY_TIMEZONE_ABBR);
+    expect(formatCommentTime(iso)).toContain(DISPLAY_TIMEZONE_ABBR);
+    expect(formatLastUpdatedTimestamp(iso)).toContain(DISPLAY_TIMEZONE_ABBR);
+    expect(DISPLAY_TIMEZONE_LABEL).toBe('PHT / UTC+8');
+  });
+});

@@ -26,6 +26,7 @@ import { Textarea } from "@ui/textarea";
 import { Input } from "@ui/input";
 import { StatusTag, PriorityTag, DepartmentTag, SlaTag } from "@ui/badge";
 import {
+  DISPLAY_TIMEZONE_LABEL,
   formatShortTicketId,
   formatTicketDate,
   formatTicketDateTime,
@@ -550,11 +551,14 @@ export function TicketDetailDrawer({
                 </span>
                 {ticket.status === "CLOSED" ? (
                   ticket.assignee ? (
-                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs">
-                      <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold">
+                    <div
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs min-w-0 max-w-[200px]"
+                      title={getUserDisplayName(ticket.assignee as any)}
+                    >
+                      <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold shrink-0">
                         {getUserInitial(ticket.assignee as any)}
                       </span>
-                      <span>{getUserDisplayName(ticket.assignee as any)}</span>
+                      <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
                     </div>
                   ) : (
                     <span className="text-spruce-500 font-medium">Unassigned</span>
@@ -563,7 +567,11 @@ export function TicketDetailDrawer({
                   <select
                     value={ticket.assigneeId || ""}
                     onChange={(e) => onQuickAssign(e.target.value)}
-                    className="ts-select h-7 text-xs py-0 px-2"
+                    title={
+                      assigneeOptions.find((a) => a.id === ticket.assigneeId)
+                        ?.fullName || "Unassigned"
+                    }
+                    className="ts-select h-7 text-xs py-0 px-2 min-w-0 max-w-[190px] sm:max-w-[230px] truncate"
                   >
                     <option value="">Unassigned</option>
                     {(isAdmin
@@ -576,11 +584,14 @@ export function TicketDetailDrawer({
                     ))}
                   </select>
                 ) : ticket.assignee ? (
-                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs">
-                    <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold">
+                  <div
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs min-w-0 max-w-[200px]"
+                    title={getUserDisplayName(ticket.assignee as any)}
+                  >
+                    <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold shrink-0">
                       {getUserInitial(ticket.assignee as any)}
                     </span>
-                    <span>{getUserDisplayName(ticket.assignee as any)}</span>
+                    <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
                   </div>
                 ) : (
                   <span className="text-amber-600 dark:text-amber-400 font-medium">
@@ -1077,11 +1088,15 @@ export function TicketDetailDrawer({
               </h2>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-spruce-500 dark:text-spruce-400">
-                <span>Created {formatTicketDate(ticket.createdAt)}</span>
+                <span title={`${formatTicketDateTime(ticket.createdAt)} (${DISPLAY_TIMEZONE_LABEL})`}>
+                  Created {formatTicketDateTime(ticket.createdAt)}
+                </span>
                 {ticket.creator && (
                   <span>by {getUserDisplayName(ticket.creator as any)}</span>
                 )}
-                <span>Updated {formatRelativeTime(ticket.updatedAt)}</span>
+                <span title={`${formatTicketDateTime(ticket.updatedAt)} (${DISPLAY_TIMEZONE_LABEL})`}>
+                  Updated {formatRelativeTime(ticket.updatedAt)}
+                </span>
               </div>
             </div>
 
@@ -1251,8 +1266,8 @@ export function TicketDetailDrawer({
             {/* Staff Reply & Resolution Composer (Admin / Agent Only) */}
             {isAgentOrAdmin && ticket.status !== "CLOSED" && (
               <div className="pt-4 border-t border-spruce-200 dark:border-spruce-800 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-spruce-900 dark:text-spruce-100 flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                  <h3 className="text-xs font-bold text-spruce-900 dark:text-spruce-100 flex items-center gap-1.5 min-w-0">
                     {isInternalNote ? (
                       <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
                         <Lock className="size-3.5" />
@@ -1266,7 +1281,7 @@ export function TicketDetailDrawer({
                     )}
                   </h3>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {onSendFollowUp && (
                       <Button
                         type="button"
@@ -1275,7 +1290,7 @@ export function TicketDetailDrawer({
                         onClick={() =>
                           setIsFollowUpComposerOpen(!isFollowUpComposerOpen)
                         }
-                        className="h-7 text-xs text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white"
+                        className="h-7 text-xs text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white whitespace-nowrap shrink-0"
                       >
                         <HelpCircle className="size-3.5 mr-1 text-spruce-500" />
                         {isFollowUpComposerOpen
@@ -1285,7 +1300,7 @@ export function TicketDetailDrawer({
                     )}
 
                     <CannedResponsesMenu
-                      buttonLabel="Insert canned response"
+                      buttonLabel="Insert canned"
                       onSelect={(content) =>
                         setStaffDraft((prev) =>
                           prev ? `${prev}\n\n${content}` : content,

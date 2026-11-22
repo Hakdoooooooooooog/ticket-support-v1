@@ -318,7 +318,7 @@ export function AdminTeamManagement({
                               className="text-[11px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 flex items-center gap-1 font-semibold"
                             >
                               <UserCheck className="size-3" />
-                              Current Persona
+                              Current persona
                             </Badge>
                           ) : (
                             <Button
@@ -329,14 +329,14 @@ export function AdminTeamManagement({
                               onClick={() => switchPersona(agent.email)}
                               className="text-xs h-7 border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 hover:bg-spruce-100 dark:hover:bg-spruce-700 text-spruce-800 dark:text-spruce-200"
                             >
-                              {switchingEmail === agent.email ? "Switching..." : "Switch to Persona"}
+                              {switchingEmail === agent.email ? "Switching..." : "Switch persona"}
                             </Button>
                           )}
                         </div>
                       )}
                       <div className="text-right">
                         <span className="text-[11px] text-spruce-500 dark:text-spruce-400 block">
-                          Active Assigned
+                          Active assigned
                         </span>
                         <strong
                           className={`text-sm ${

@@ -109,8 +109,8 @@ export function AuthCard({
           >
             <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="leading-snug">
-              <span className="font-semibold">Demo Sandbox · Read-Only Preview:</span>{" "}
-              Manual sign-in and registration are disabled. Launch any role on the left with 1 click.
+              <span className="font-semibold">Demo Sandbox · Auth Locked:</span>{" "}
+              Manual sign-in and registration are disabled. Launch any pre-seeded role to test live workflows.
             </div>
           </div>
         )}

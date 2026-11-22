@@ -569,21 +569,14 @@ export function AdminOperationalSettings() {
   }
 
   return (
-    <div className="space-y-6 w-full pb-24 relative">
-      {/* Header Bar with Live Save Status & Quick Save */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-spruce-200 dark:border-spruce-800 pb-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-spruce-950 dark:text-spruce-50 flex items-center gap-2">
-            <Sliders className="size-5 text-spruce-600 dark:text-spruce-300" />
-            Operational System Settings
-          </h2>
-          <p className="text-xs text-spruce-600 dark:text-spruce-400 mt-1">
-            Configure workload thresholds, Cloudflare Turnstile bot protection,
-            SMTP outbound delivery, email templates, and notifications.
-          </p>
-        </div>
+    <div className="space-y-6 w-full pb-12 relative">
+      {/* Live Save Status Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-spruce-600 dark:text-spruce-400">
+          Configure workload thresholds, bot protection, outbound email delivery, templates, and notifications.
+        </p>
 
-        {/* Live Save Status Badge & Quick Save Button */}
+        {/* Live Save Status Badge */}
         <div className="flex items-center gap-2.5 shrink-0">
           <AnimatePresence mode="wait">
             {updateSettingsMutation.isPending ? (
@@ -635,40 +628,6 @@ export function AdminOperationalSettings() {
               </motion.span>
             )}
           </AnimatePresence>
-
-          {/* Quick Save Header Button */}
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSubmit(onValidSettingsSubmit)}
-            disabled={
-              updateSettingsMutation.isPending || (!isDirty && !isSavedRecently)
-            }
-            className={`text-xs h-8 px-3.5 flex items-center gap-1.5 font-semibold transition-all ${
-              isSavedRecently
-                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                : isDirty
-                  ? "bg-spruce-600 hover:bg-spruce-700 text-white shadow-sm ring-2 ring-spruce-500/20"
-                  : "bg-spruce-100 dark:bg-spruce-800 text-spruce-400 dark:text-spruce-500 cursor-not-allowed"
-            }`}
-          >
-            {updateSettingsMutation.isPending ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : isSavedRecently ? (
-              <>
-                <CheckCircle className="size-3.5" />
-                <span>Saved!</span>
-              </>
-            ) : (
-              <>
-                <Save className="size-3.5" />
-                <span>Save</span>
-              </>
-            )}
-          </Button>
         </div>
       </div>
 
@@ -1741,12 +1700,14 @@ export function AdminOperationalSettings() {
         </div>
         )}
 
-        {/* Bottom Static Save Bar */}
-        <div className="flex items-center justify-between pt-2 border-t border-spruce-100 dark:border-spruce-800">
+        {/* Unified Save Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-spruce-200/80 dark:border-spruce-800">
           <div className="text-xs text-spruce-500">
-            {lastSavedAt
-              ? `Last saved ${formatRelativeTime(lastSavedAt)}`
-              : "No recent updates"}
+            {isDirty
+              ? `Unsaved changes pending (${dirtyCount} ${dirtyCount === 1 ? "setting" : "settings"})`
+              : lastSavedAt
+                ? `Last saved ${formatRelativeTime(lastSavedAt)}`
+                : "No recent updates"}
           </div>
 
           <div className="flex items-center gap-2">
@@ -1760,12 +1721,13 @@ export function AdminOperationalSettings() {
                 className="text-xs h-9 px-3 text-spruce-600 dark:text-spruce-400"
               >
                 <RotateCcw className="size-3.5 mr-1.5" />
-                <span>Discard Changes</span>
+                <span>Discard changes</span>
               </Button>
             )}
 
             <Button
               type="submit"
+              data-testid="save-operational-settings-btn"
               disabled={
                 updateSettingsMutation.isPending ||
                 (!isDirty && !isSavedRecently)
@@ -1773,96 +1735,31 @@ export function AdminOperationalSettings() {
               className={`flex items-center gap-2 h-9 px-5 text-xs font-semibold transition-all ${
                 isSavedRecently
                   ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                  : "bg-spruce-600 hover:bg-spruce-700 text-white"
+                  : isDirty
+                    ? "bg-spruce-600 hover:bg-spruce-700 text-white shadow-sm"
+                    : "bg-spruce-100 dark:bg-spruce-800 text-spruce-400 dark:text-spruce-500 cursor-not-allowed"
               }`}
             >
               {updateSettingsMutation.isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Saving Settings...</span>
+                  <span>Saving...</span>
                 </>
               ) : isSavedRecently ? (
                 <>
                   <CheckCircle className="size-4" />
-                  <span>Settings Saved!</span>
+                  <span>Saved!</span>
                 </>
               ) : (
                 <>
                   <Save className="size-4" />
-                  <span>Save Operational Settings</span>
+                  <span>Save settings</span>
                 </>
               )}
             </Button>
           </div>
         </div>
       </form>
-
-      {/* Floating Sticky Bottom Action Bar when there are unsaved changes */}
-      <AnimatePresence>
-        {isDirty && (
-          <motion.div
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md border border-spruce-300 dark:border-spruce-700 shadow-2xl rounded-2xl px-5 py-3 flex items-center justify-between gap-4 max-w-xl w-[92%]"
-          >
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-spruce-950 dark:text-white flex items-center gap-1.5 truncate">
-                <span className="size-2 rounded-full bg-amber-500 shrink-0" />
-                <span>
-                  Unsaved changes pending ({dirtyCount}{" "}
-                  {dirtyCount === 1 ? "setting" : "settings"})
-                </span>
-              </p>
-              <p className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate">
-                Click save to apply your changes to the operational environment.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDiscardChanges}
-                disabled={updateSettingsMutation.isPending}
-                className="text-xs h-8 px-3"
-              >
-                Discard
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSubmit(onValidSettingsSubmit)}
-                disabled={updateSettingsMutation.isPending}
-                className={`text-xs h-8 px-4 flex items-center gap-1.5 font-semibold transition-all ${
-                  isSavedRecently
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                    : "bg-spruce-600 hover:bg-spruce-700 text-white"
-                }`}
-              >
-                {updateSettingsMutation.isPending ? (
-                  <>
-                    <Loader2 className="size-3.5 animate-spin" />
-                    <span>Saving...</span>
-                  </>
-                ) : isSavedRecently ? (
-                  <>
-                    <CheckCircle className="size-3.5" />
-                    <span>Saved!</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="size-3.5" />
-                    <span>Save Changes</span>
-                  </>
-                )}
-              </Button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       <EmailPreviewDialog
         logId={previewEmailLogId}

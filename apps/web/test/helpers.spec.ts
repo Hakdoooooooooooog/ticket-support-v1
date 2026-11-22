@@ -244,11 +244,19 @@ describe('Web Helpers & Domain Functions', () => {
       expect(parsed.cleanText).toBe('Please attach your network trace logs.');
     });
 
+    it('parses [CUSTOMER REPLY] comments separately from [CUSTOMER AMENDMENT] comments', () => {
+      const replyContent = '[CUSTOMER REPLY] I tried flushing DNS and still get 401.';
+      const parsedReply = parseTimelineComment(replyContent);
+      expect(parsedReply.kind).toBe('CUSTOMER_REPLY');
+      expect(parsedReply.badgeLabel).toBe('Customer reply');
+      expect(parsedReply.cleanText).toBe('I tried flushing DNS and still get 401.');
+    });
+
     it('parses [CUSTOMER AMENDMENT] comments correctly', () => {
       const content = '[CUSTOMER AMENDMENT] Added error logs from terminal.';
       const parsed = parseTimelineComment(content);
       expect(parsed.kind).toBe('AMENDMENT');
-      expect(parsed.badgeLabel).toBe('Customer Follow-Up / Amendment');
+      expect(parsed.badgeLabel).toBe('Details amended');
       expect(parsed.cleanText).toBe('Added error logs from terminal.');
     });
 

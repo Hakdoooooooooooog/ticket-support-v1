@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-describe('Phase 3 UI contracts (D-05, D-08, D-16)', () => {
+describe('Portal pagination, WAF search handling & ticket email delivery log (D-05, D-08, D-16)', () => {
   it('removes unpaginated GET /tickets calls from portal TicketList and WorkspaceSync portal scope (D-05)', () => {
     const ticketListSrc = fs.readFileSync(
       path.resolve(__dirname, '../ticket-list.tsx'),

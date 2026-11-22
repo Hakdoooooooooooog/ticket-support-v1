@@ -192,18 +192,18 @@ export function AppHeader({
 
         {/* Right Side: Desktop Controls */}
         <div className="hidden md:flex items-center gap-2 shrink-0">
-          {/* Action: Report a Ticket */}
+          {/* Action: New Ticket */}
           {onOpenReportTicket && (
             <Button
               type="button"
               size="sm"
               onClick={onOpenReportTicket}
               className="ts-btn-primary h-8 px-3 text-xs gap-1.5 shadow-2xs cursor-pointer"
-              title="Report a ticket (C)"
-              aria-label="Report a ticket (C)"
+              title="New ticket (C)"
+              aria-label="New ticket (C)"
             >
               <PlusCircle className="size-3.5 shrink-0" />
-              <span>Report a ticket</span>
+              <span>New ticket</span>
             </Button>
           )}
 
@@ -316,7 +316,7 @@ export function AppHeader({
                           className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white transition-colors group cursor-pointer"
                         >
                           <ShieldCheck className="size-3.5 text-spruce-500 group-hover:text-spruce-700 dark:group-hover:text-spruce-200" />
-                          <span>IT Admin Console</span>
+                          <span>IT admin console</span>
                         </Link>
                       )}
                     </div>
@@ -350,11 +350,11 @@ export function AppHeader({
               size="sm"
               onClick={onOpenReportTicket}
               className="ts-btn-primary h-8 px-2.5 text-xs gap-1 shadow-2xs"
-              title="Report a ticket"
-              aria-label="Report a ticket"
+              title="New ticket"
+              aria-label="New ticket"
             >
               <PlusCircle className="size-3.5 shrink-0" />
-              <span>Report</span>
+              <span>New ticket</span>
             </Button>
           )}
 
@@ -441,7 +441,7 @@ export function AppHeader({
                     className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-300 dark:text-spruce-950 transition-colors shadow-2xs"
                   >
                     <PlusCircle className="size-4 shrink-0" />
-                    <span>Report a ticket</span>
+                    <span>New ticket</span>
                   </button>
                 )}
 

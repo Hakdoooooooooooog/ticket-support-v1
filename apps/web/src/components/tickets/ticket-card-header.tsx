@@ -161,11 +161,14 @@ export function TicketCardHeader({
                 <>
                   <span>·</span>
                   {ticket.assignee ? (
-                    <span className="inline-flex items-center gap-1.5 font-medium text-spruce-700 dark:text-spruce-300">
-                      <span className="size-4 rounded-full bg-spruce-200 dark:bg-spruce-700 flex items-center justify-center text-[9px] font-bold">
+                    <span
+                      className="inline-flex items-center gap-1.5 font-medium text-spruce-700 dark:text-spruce-300 min-w-0 max-w-[200px]"
+                      title={getUserDisplayName(ticket.assignee as any)}
+                    >
+                      <span className="size-4 rounded-full bg-spruce-200 dark:bg-spruce-700 flex items-center justify-center text-[9px] font-bold shrink-0">
                         {getUserInitial(ticket.assignee as any)}
                       </span>
-                      <span>{getUserDisplayName(ticket.assignee as any)}</span>
+                      <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
                     </span>
                   ) : (
                     onAssignToMe && (

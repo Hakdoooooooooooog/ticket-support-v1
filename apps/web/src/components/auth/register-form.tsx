@@ -202,18 +202,6 @@ export function RegisterForm({
         className="space-y-4"
       >
         <CardContent className="space-y-4 pt-2">
-          <div className="rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/40 p-3.5 space-y-2">
-            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
-              <ShieldAlert className="size-4 shrink-0 text-amber-700 dark:text-amber-300" />
-              <h3 className="text-sm font-semibold tracking-tight">
-                Registration disabled in Demo Mode
-              </h3>
-            </div>
-            <p className="text-xs text-amber-800/90 dark:text-amber-300/80 leading-relaxed">
-              Use the pre-configured accounts below to switch between customer and staff views.
-            </p>
-          </div>
-
           <div className="space-y-2 pt-1">
             <div className="grid grid-cols-1 gap-2">
               {DEMO_PERSONAS.slice(0, 2).map((persona) => (

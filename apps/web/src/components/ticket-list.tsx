@@ -263,11 +263,14 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   const handleSubmitAmend = (e: SubmitEvent<HTMLFormElement>, ticket: Ticket) => {
     e.preventDefault();
     const trimmedNote = amendNote.trim();
+    const prefix = showFieldEdit ? "[CUSTOMER AMENDMENT]" : "[CUSTOMER REPLY]";
     const formattedNote = trimmedNote
-      ? `[CUSTOMER AMENDMENT] ${trimmedNote}`
+      ? `${prefix} ${trimmedNote}`
       : amendAttachment
-        ? `[CUSTOMER AMENDMENT] Attached ${amendAttachment.fileName}`
-        : "[CUSTOMER AMENDMENT] Updated ticket details.";
+        ? `${prefix} Attached ${amendAttachment.fileName}`
+        : showFieldEdit
+          ? "[CUSTOMER AMENDMENT] Updated ticket details."
+          : "[CUSTOMER REPLY] Added follow-up reply.";
 
     amendTicketMutation.mutate({
       id: ticket.id,

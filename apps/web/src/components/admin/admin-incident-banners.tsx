@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Info,
   Plus,
+  X,
   Trash2,
   Power,
   RotateCcw,
@@ -265,13 +266,23 @@ export function AdminIncidentBanners() {
             />
           </Button>
           <Button
+            variant={showCreateForm ? "outline" : "default"}
             size="sm"
             onClick={() => setShowCreateForm(!showCreateForm)}
-            className="ts-btn-primary h-8 gap-1.5"
+            className={showCreateForm ? "h-8 gap-1.5" : "ts-btn-primary h-8 gap-1.5"}
             data-testid="create-incident-banner-btn"
           >
-            <Plus className="size-3.5" />
-            {showCreateForm ? "Cancel" : "Publish outage banner"}
+            {showCreateForm ? (
+              <>
+                <X className="size-3.5" />
+                <span>Cancel</span>
+              </>
+            ) : (
+              <>
+                <Plus className="size-3.5" />
+                <span>Publish outage banner</span>
+              </>
+            )}
           </Button>
         </div>
       </div>
