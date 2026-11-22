@@ -111,7 +111,7 @@ export function CsatRatingWidget({
   // Case 1: Non-reporter viewing a ticket that has not been rated yet
   if (!isTicketReporter && !initialRating) {
     return (
-      <div className="p-3.5 rounded-lg border border-spruce-200 dark:border-spruce-700/60 bg-spruce-50/80 dark:bg-spruce-900/50 text-xs flex items-center justify-between gap-3">
+      <div className="p-3.5 rounded-lg border border-spruce-200 dark:border-spruce-700/60 bg-spruce-50/80 dark:bg-spruce-900/50 text-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">
             CSAT pending
@@ -177,7 +177,7 @@ export function CsatRatingWidget({
 
   return (
     <div className="p-4 rounded-xl border border-spruce-200 dark:border-spruce-700/60 bg-white dark:bg-spruce-900/90 shadow-xs space-y-3.5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <div className="text-[10px] font-bold text-spruce-600 dark:text-spruce-300">
             Quick feedback
@@ -252,7 +252,7 @@ export function CsatRatingWidget({
           <div className="text-xs text-red-500 font-medium">{errorMessage}</div>
         )}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="submit"
             size="sm"

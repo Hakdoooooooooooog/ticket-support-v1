@@ -199,7 +199,7 @@ export function useApiColdStartWarmup(enabled = true) {
     if (!apiOrigin || !apiOrigin.startsWith("http")) return;
 
     hasFiredDirectWarmup = true;
-    void fetch(`${apiOrigin.replace(/\/$/, "")}/health`, {
+    void fetch(`${apiOrigin.replace(/\/$/, "")}/health/live`, {
       mode: "no-cors",
       cache: "no-store",
     }).catch(() => {

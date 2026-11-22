@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -23,6 +24,7 @@ export class HealthController {
   ) {}
 
   @Get('live')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
   @ApiOperation({ summary: 'Liveness probe for container orchestrators and load balancers' })
   @ApiResponse({ status: 200, description: 'Service process is alive' })
   getLiveness() {
@@ -37,6 +39,7 @@ export class HealthController {
   }
 
   @Get('ready')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
   @ApiOperation({ summary: 'Readiness probe checking PostgreSQL, Redis, Storage, and Queue dependencies' })
   @ApiResponse({ status: 200, description: 'All required dependencies are ready' })
   @ApiResponse({ status: 503, description: 'Service Unavailable: Required dependency failed' })
