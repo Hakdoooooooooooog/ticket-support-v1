@@ -32,8 +32,9 @@ export const updateTicketSchema = z.object({
     .string()
     .trim()
     .min(10)
+    .max(1500)
     .optional()
-    .describe('Updated detailed description of the issue'),
+    .describe('Updated detailed description of the issue (10-1500 characters)'),
   priority: ticketPriorityEnum
     .optional()
     .describe('Updated priority level: LOW, MEDIUM, HIGH, URGENT'),
@@ -56,9 +57,9 @@ export const updateTicketSchema = z.object({
     .string()
     .trim()
     .min(2)
-    .max(1000)
+    .max(400)
     .optional()
-    .describe('Optional customer amendment summary or admin follow-up request note'),
+    .describe('Optional customer amendment summary or admin follow-up request note (max 400 characters)'),
   actorId: z
     .string()
     .optional()
@@ -75,7 +76,8 @@ export const createCommentSchema = z.object({
     .string()
     .trim()
     .min(2, { message: 'Comment must be at least 2 characters' })
-    .describe('Comment or resolution note content'),
+    .max(800, { message: 'Comment cannot exceed 800 characters' })
+    .describe('Comment or resolution note content (max 800 characters)'),
   authorId: z
     .string()
     .optional()

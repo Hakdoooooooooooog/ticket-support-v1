@@ -14,6 +14,7 @@ import {
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
 import { Badge } from "@ui/badge";
+import { ExpandableText } from "@ui/expandable-text";
 import {
   KNOWLEDGE_BASE_ARTICLES,
   searchKnowledgeBaseArticles,
@@ -341,9 +342,12 @@ export function PortalKnowledgeBase() {
                       {article.title}
                     </h3>
 
-                    <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300">
-                      {article.summary}
-                    </p>
+                    <ExpandableText
+                      text={article.summary}
+                      maxChars={160}
+                      maxLines={3}
+                      className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300"
+                    />
                   </div>
 
                   <div className="shrink-0 flex items-center gap-2 pt-1">

@@ -22,8 +22,10 @@ import {
 import { useTicketEmailLogs, useRetryTicketEmail } from "@lib/email-delivery-api";
 import { toast } from "@store/toast.store";
 import { Button } from "@ui/button";
+import { ExpandableText } from "@ui/expandable-text";
 import { Textarea } from "@ui/textarea";
 import { Input } from "@ui/input";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import { StatusTag, PriorityTag, DepartmentTag, SlaTag } from "@ui/badge";
 import {
   DISPLAY_TIMEZONE_LABEL,
@@ -1105,9 +1107,12 @@ export function TicketDetailDrawer({
               <h3 className="text-xs font-semibold text-spruce-500 dark:text-spruce-400">
                 Initial request
               </h3>
-              <p className="text-sm text-spruce-900 dark:text-spruce-100 whitespace-pre-wrap leading-relaxed">
-                {ticket.description}
-              </p>
+              <ExpandableText
+                text={ticket.description}
+                maxChars={240}
+                maxLines={5}
+                className="text-sm text-spruce-900 dark:text-spruce-100 leading-relaxed"
+              />
 
               {ticket.hasAttachment && (
                 <div className="pt-2 border-t border-spruce-100 dark:border-spruce-800">
@@ -1327,6 +1332,7 @@ export function TicketDetailDrawer({
                     </div>
                     <Textarea
                       rows={2}
+                      maxLength={TEXT_LIMITS.TICKET_COMMENT_MAX}
                       value={followUpPromptText}
                       onChange={(e) => setFollowUpPromptText(e.target.value)}
                       placeholder="Specify what additional details or log files you need from the customer..."
@@ -1377,6 +1383,7 @@ export function TicketDetailDrawer({
                     }
                     value={staffDraft}
                     onChange={handleStaffDraftChange}
+                    maxLength={TEXT_LIMITS.TICKET_COMMENT_MAX}
                     rows={3}
                     className={`text-xs leading-relaxed ${
                       isInternalNote

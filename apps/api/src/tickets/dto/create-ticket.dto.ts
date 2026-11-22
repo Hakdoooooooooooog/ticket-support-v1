@@ -43,7 +43,8 @@ export const createTicketSchema = z.object({
     .string()
     .trim()
     .min(10, { message: 'Description must be at least 10 characters long' })
-    .describe('Detailed description of the issue (min 10 characters)'),
+    .max(1500, { message: 'Description cannot exceed 1500 characters' })
+    .describe('Detailed description of the issue (10-1500 characters)'),
   priority: ticketPriorityEnum
     .default('MEDIUM')
     .describe('Priority level: LOW, MEDIUM, HIGH, URGENT'),

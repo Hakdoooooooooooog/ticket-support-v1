@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
+import { ExpandableText } from "@ui/expandable-text";
 import { formatTicketDate, DecryptedAttachmentResult } from "@lib/helpers";
 import { CsatRatingWidget } from "@components/csat-rating-widget";
 import { Ticket } from "./ticket-types";
@@ -289,9 +290,12 @@ export function TicketCard({
                     Reported by {ticket.creator?.fullName || "Customer"} · {formatTicketDate(ticket.createdAt)}
                   </span>
                 </div>
-                <p className="text-sm text-spruce-900 dark:text-spruce-100 whitespace-pre-wrap leading-relaxed">
-                  {ticket.description}
-                </p>
+                <ExpandableText
+                  text={ticket.description}
+                  maxChars={220}
+                  maxLines={4}
+                  className="text-sm text-spruce-900 dark:text-spruce-100 leading-relaxed"
+                />
 
                 {ticket.hasAttachment && (
                   <TicketAttachmentPreview

@@ -3,6 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ticketsControllerSubmitCsat } from "../api/endpoints/tickets/tickets";
 import { Button } from "@ui/button";
+import { Textarea } from "@ui/textarea";
+import { ExpandableText } from "@ui/expandable-text";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import { extractApiErrorMessage } from "@lib/helpers";
 import { useState, type SubmitEvent } from "react";
 
@@ -153,9 +156,14 @@ export function CsatRatingWidget({
         </div>
 
         {initialComment && (
-          <p className="text-xs text-spruce-900 dark:text-spruce-100 italic bg-white dark:bg-spruce-900/60 p-2.5 rounded border border-amber-200/80 dark:border-spruce-800">
-            &ldquo;{initialComment}&rdquo;
-          </p>
+          <div className="bg-white dark:bg-spruce-900/60 p-2.5 rounded border border-amber-200/80 dark:border-spruce-800">
+            <ExpandableText
+              text={`“${initialComment}”`}
+              maxChars={180}
+              maxLines={3}
+              className="text-xs text-spruce-900 dark:text-spruce-100 italic"
+            />
+          </div>
         )}
 
         {ratedAt && (
@@ -231,12 +239,13 @@ export function CsatRatingWidget({
 
         {/* Optional Comment Input */}
         <div>
-          <textarea
+          <Textarea
             value={comment}
+            maxLength={TEXT_LIMITS.CSAT_COMMENT_MAX}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Tell us what went well or what could be improved... (optional)"
             rows={2}
-            className="w-full rounded-md border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-950/90 px-3 py-2 text-xs text-spruce-950 dark:text-spruce-100 placeholder:text-spruce-400 focus:outline-none focus:ring-1 focus:ring-spruce-500 dark:focus:ring-spruce-400"
+            className="min-h-14 rounded-md border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-950/90 px-3 py-2 text-xs text-spruce-950 dark:text-spruce-100 placeholder:text-spruce-400 focus-visible:ring-1 focus-visible:ring-spruce-500 dark:focus-visible:ring-spruce-400"
           />
         </div>
 

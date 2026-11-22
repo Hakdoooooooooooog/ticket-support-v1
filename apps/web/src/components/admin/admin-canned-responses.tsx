@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHeader, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
+import { ExpandableText } from "@ui/expandable-text";
 import { Input } from "@ui/input";
 import { Badge } from "@ui/badge";
 import {
@@ -475,9 +476,12 @@ export function AdminCannedResponses({
                 </CardHeader>
 
                 <CardContent className="p-3.5 pt-2.5 flex-1 flex flex-col justify-between space-y-2">
-                  <p className="text-xs text-spruce-700 dark:text-spruce-300 whitespace-pre-wrap line-clamp-4 font-sans leading-relaxed">
-                    {template.content}
-                  </p>
+                  <ExpandableText
+                    text={template.content}
+                    maxChars={180}
+                    maxLines={4}
+                    className="text-xs text-spruce-700 dark:text-spruce-300 font-sans leading-relaxed"
+                  />
 
                   <div className="pt-2 border-t border-spruce-100 dark:border-spruce-800/50 flex items-center justify-between text-[10px] text-spruce-400">
                     <span>

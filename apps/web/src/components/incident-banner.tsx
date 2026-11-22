@@ -179,13 +179,14 @@ export function GlobalIncidentBanner() {
                         ? "Collapse incident details"
                         : "Expand incident details"
                     }
-                    className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors opacity-80 hover:opacity-100"
-                    title={isExpanded ? "Show less" : "Show more"}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium hover:bg-black/10 dark:hover:bg-white/10 transition-colors opacity-85 hover:opacity-100 cursor-pointer"
+                    title={isExpanded ? "Show less" : "See more"}
                   >
+                    <span>{isExpanded ? "Show less" : "See more"}</span>
                     {isExpanded ? (
-                      <ChevronUp className="h-4 w-4" />
+                      <ChevronUp className="h-3.5 w-3.5" />
                     ) : (
-                      <ChevronDown className="h-4 w-4" />
+                      <ChevronDown className="h-3.5 w-3.5" />
                     )}
                   </button>
                 )}

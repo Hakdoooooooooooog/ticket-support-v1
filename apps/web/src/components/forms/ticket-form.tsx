@@ -29,6 +29,7 @@ import {
 import { useAuthStore } from "@store/auth.store";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import { SAMPLE_TICKET_SCENARIOS } from "@constants/sandbox.constants";
 import { useSandboxMode } from "@lib/demo-showcase";
 import { useTicketsStore } from "@store/tickets.store";
@@ -59,9 +60,14 @@ const ticketSchema = z.object({
     .string()
     .min(5, { message: "Title must be at least 5 characters long" })
     .max(100, { message: "Title cannot exceed 100 characters" }),
-  description: z.string().min(10, {
-    message: "Please provide a detailed description (at least 10 characters)",
-  }),
+  description: z
+    .string()
+    .min(TEXT_LIMITS.TICKET_DESCRIPTION_MIN, {
+      message: `Please provide a detailed description (at least ${TEXT_LIMITS.TICKET_DESCRIPTION_MIN} characters)`,
+    })
+    .max(TEXT_LIMITS.TICKET_DESCRIPTION_MAX, {
+      message: `Description cannot exceed ${TEXT_LIMITS.TICKET_DESCRIPTION_MAX} characters`,
+    }),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]),
   department: z.enum(["TECHNICAL_SUPPORT", "GENERAL"]),
 });
@@ -576,6 +582,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         <Textarea
           id="description"
           rows={isDrawer ? 4 : 5}
+          maxLength={TEXT_LIMITS.TICKET_DESCRIPTION_MAX}
           placeholder={
             watchedDepartment === "GENERAL"
               ? "Tell us what happened in plain words (for example: invoice number, charge date, or tool name)..."

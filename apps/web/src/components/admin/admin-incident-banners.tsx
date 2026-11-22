@@ -32,6 +32,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ExpandableText } from "@ui/expandable-text";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { formatEnumLabel, formatTicketDateTime } from "@lib/helpers";
@@ -357,6 +359,7 @@ export function AdminIncidentBanners() {
                     <Textarea
                       placeholder="Describe impact, mitigation underway, or expected resolution ETA..."
                       rows={3}
+                      maxLength={TEXT_LIMITS.INCIDENT_BANNER_MESSAGE_MAX}
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       required
@@ -526,9 +529,12 @@ export function AdminIncidentBanners() {
                       </h3>
                     </div>
 
-                    <p className="text-xs sm:text-sm text-spruce-800 dark:text-spruce-200 whitespace-pre-wrap leading-relaxed">
-                      {banner.message}
-                    </p>
+                    <ExpandableText
+                      text={banner.message}
+                      maxChars={180}
+                      maxLines={3}
+                      className="text-xs sm:text-sm text-spruce-800 dark:text-spruce-200 leading-relaxed"
+                    />
 
                     {banner.affectedServices &&
                       banner.affectedServices.length > 0 && (

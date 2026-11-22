@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { Badge } from '@ui/badge';
 import { Button } from '@ui/button';
+import { ExpandableText } from '@ui/expandable-text';
 import {
   DISPLAY_TIMEZONE_LABEL,
   formatCommentTime,
@@ -44,9 +45,13 @@ export function TicketCommentThread({
     );
   }
 
+  const RECENT_VISIBLE_COUNT = 3;
   const hasMultiple = comments.length > 1;
-  const earlierComments = hasMultiple ? comments.slice(0, -1) : [];
-  const latestComment = comments[comments.length - 1];
+  const hasEarlierComments = comments.length > RECENT_VISIBLE_COUNT;
+  const earlierComments = hasEarlierComments
+    ? comments.slice(0, -RECENT_VISIBLE_COUNT)
+    : [];
+  const recentComments = comments.slice(-RECENT_VISIBLE_COUNT);
 
   const renderCommentCard = (comment: TicketComment, isLatest = false) => {
     const parsed = parseTimelineComment(comment.content);
@@ -116,9 +121,12 @@ export function TicketCommentThread({
           </span>
         </div>
 
-        <p className="text-spruce-800 dark:text-spruce-200 whitespace-pre-wrap leading-relaxed">
-          {parsed.cleanText}
-        </p>
+        <ExpandableText
+          text={parsed.cleanText}
+          maxChars={220}
+          maxLines={4}
+          className="text-spruce-800 dark:text-spruce-200 leading-relaxed"
+        />
 
         {/* Attachment linked to comment */}
         {comment.hasAttachment && (
@@ -170,7 +178,7 @@ export function TicketCommentThread({
 
   return (
     <div className="space-y-2">
-      {hasMultiple && (
+      {hasEarlierComments && (
         <div className="flex items-center justify-between">
           <Button
             type="button"
@@ -187,7 +195,7 @@ export function TicketCommentThread({
       )}
 
       <AnimatePresence initial={false}>
-        {hasMultiple && isHistoryExpanded && (
+        {hasEarlierComments && isHistoryExpanded && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
@@ -200,7 +208,9 @@ export function TicketCommentThread({
         )}
       </AnimatePresence>
 
-      {latestComment && renderCommentCard(latestComment, true)}
+      {recentComments.map((c, idx) =>
+        renderCommentCard(c, idx === recentComments.length - 1),
+      )}
     </div>
   );
 }

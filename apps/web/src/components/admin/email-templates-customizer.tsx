@@ -6,6 +6,7 @@ import { Button } from '@ui/button';
 import { Input } from '@ui/input';
 import { Label } from '@ui/label';
 import { Textarea } from '@ui/textarea';
+import { TEXT_LIMITS } from '@constants/limits.constants';
 import {
   Mail,
   Send,
@@ -807,6 +808,7 @@ export function EmailTemplatesCustomizer({
               ref={bodyTextareaRef}
               id="tpl-body"
               rows={4}
+              maxLength={TEXT_LIMITS.EMAIL_TEMPLATE_BODY_MAX}
               value={effectiveBody}
               onChange={(e) => handleFieldChange('body', e.target.value)}
               placeholder={meta.defaultBody}
