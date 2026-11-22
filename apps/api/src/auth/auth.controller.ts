@@ -65,6 +65,8 @@ import { ZodSerializerInterceptor } from '../common/interceptors/zod-serializer.
 const SECURITY_CONFIG_CACHE_CONTROL =
   'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
 
+export const SESSION_HINT_COOKIE_NAME = 'ts_session';
+
 interface AuthenticatedRequest {
   user?: {
     id: string;
@@ -242,12 +244,17 @@ export class AuthController {
   ) {
     this.validateCsrfOrigin(req);
     const rawToken = this.extractRefreshToken(req, bodyRefreshToken);
-    const result = await this.authService.refreshSession(rawToken || '');
-    this.setRefreshTokenCookie(res, result.refreshToken);
-    return {
-      user: result.user,
-      accessToken: result.accessToken,
-    };
+    try {
+      const result = await this.authService.refreshSession(rawToken || '');
+      this.setRefreshTokenCookie(res, result.refreshToken);
+      return {
+        user: result.user,
+        accessToken: result.accessToken,
+      };
+    } catch (err) {
+      this.clearRefreshTokenCookie(res);
+      throw err;
+    }
   }
 
   @Post('logout')
@@ -318,22 +325,40 @@ export class AuthController {
   }
 
   /**
-   * Sets the HTTP-only rotating refresh token cookie on the outgoing response.
+   * Non-HttpOnly session hint cookie flags mirrored from refresh cookie flags
+   * so client auth bootstrap can skip anonymous /auth/refresh calls on cold loads.
+   */
+  private getSessionHintCookieOptions() {
+    const { httpOnly: _omit, ...base } = this.getRefreshCookieOptions();
+    return {
+      ...base,
+      httpOnly: false,
+    };
+  }
+
+  /**
+   * Sets the HTTP-only rotating refresh token cookie and non-HttpOnly session hint on the outgoing response.
    */
   private setRefreshTokenCookie(res?: Response, refreshToken?: string): void {
     if (!res || !refreshToken) return;
+    const maxAge = 7 * 24 * 60 * 60 * 1000;
     res.cookie('rt', refreshToken, {
       ...this.getRefreshCookieOptions(),
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge,
+    });
+    res.cookie(SESSION_HINT_COOKIE_NAME, '1', {
+      ...this.getSessionHintCookieOptions(),
+      maxAge,
     });
   }
 
   /**
-   * Clears the HTTP-only refresh token cookie upon logout.
+   * Clears the HTTP-only refresh token cookie and session hint cookie upon logout or invalid refresh.
    */
   private clearRefreshTokenCookie(res?: Response): void {
     if (!res) return;
     res.clearCookie('rt', this.getRefreshCookieOptions());
+    res.clearCookie(SESSION_HINT_COOKIE_NAME, this.getSessionHintCookieOptions());
   }
 
   /**

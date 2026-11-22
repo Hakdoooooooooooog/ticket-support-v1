@@ -16,6 +16,8 @@ describe('TicketsController', () => {
     submitCsat: ReturnType<typeof vi.fn>;
     getAttachment: ReturnType<typeof vi.fn>;
     getCommentAttachment: ReturnType<typeof vi.fn>;
+    findPaginated: ReturnType<typeof vi.fn>;
+    listTicketEmailLogs: ReturnType<typeof vi.fn>;
   };
 
   const mockResponseDto = {
@@ -43,6 +45,8 @@ describe('TicketsController', () => {
       submitCsat: vi.fn(),
       getAttachment: vi.fn(),
       getCommentAttachment: vi.fn(),
+      findPaginated: vi.fn(),
+      listTicketEmailLogs: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -226,6 +230,43 @@ describe('TicketsController', () => {
       await controller.remove('ticket-1', { user: actor });
 
       expect(service.remove).toHaveBeenCalledWith('ticket-1', actor);
+    });
+  });
+
+  describe('getEmailLogs', () => {
+    it('forwards ticketId and staff actor to listTicketEmailLogs and restricts route to ADMIN/AGENT', async () => {
+      const mockLogs = [
+        {
+          id: 'log-1',
+          ticketId: 'ticket-1',
+          recipientEmail: 'cust@example.com',
+          templateKey: 'TICKET_CREATED',
+          subject: 'Ticket received',
+          status: 'SENT',
+          attempts: 1,
+          attemptsMade: 1,
+          maxAttempts: 5,
+          isRetryable: true,
+          lastError: null,
+          nextRetryAt: null,
+          sentAt: '2026-11-22T08:00:00.000Z',
+          createdAt: '2026-11-22T08:00:00.000Z',
+        },
+      ];
+      service.listTicketEmailLogs.mockResolvedValue(mockLogs);
+
+      const actor = { id: 'agent-1', email: 'agent@example.com', role: 'AGENT' as const };
+      const result = await controller.getEmailLogs('ticket-1', { user: actor });
+
+      expect(service.listTicketEmailLogs).toHaveBeenCalledWith('ticket-1', actor);
+      expect(result).toEqual(mockLogs);
+
+      const rolesMeta = Reflect.getMetadata(
+        'roles',
+        TicketsController.prototype.getEmailLogs,
+      );
+      expect(rolesMeta).toEqual(['ADMIN', 'AGENT']);
+      expect(rolesMeta).not.toContain('CUSTOMER');
     });
   });
 });

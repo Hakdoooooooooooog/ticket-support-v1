@@ -71,10 +71,16 @@ describe('Demo Sandbox & Resilience UI Contracts', () => {
     expect(toasterSrc).toContain("from 'sonner'");
     expect(toasterSrc).toContain('position="bottom-center"');
 
+    const dockSrc = readFileSync(
+      resolve(__dirname, '../src/components/demo/demo-showcase-dock.tsx'),
+      'utf8',
+    );
+    expect(dockSrc).toContain('bottom-4 left-4');
+
     const drawerSrc = readFileSync(
       resolve(__dirname, '../src/components/tickets/quick-report-drawer.tsx'),
       'utf8',
     );
-    expect(drawerSrc).toContain('bottom-4 left-4');
+    expect(drawerSrc).toContain('bottom-4 right-4');
   });
 });

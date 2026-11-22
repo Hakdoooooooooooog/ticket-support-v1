@@ -28,6 +28,7 @@ import {
   useSimulateDemoEventMutation,
 } from '@lib/email-delivery-api';
 import { toast } from '@store/toast.store';
+import { formatCommentTime, formatTicketDateTime } from '@lib/helpers';
 import { extractApiErrorMessage } from '@lib/helpers';
 
 export type SystemLogTab = 'audit' | 'email' | 'system';
@@ -166,7 +167,7 @@ export function AdminSystemLogs({
                   </CardTitle>
                   <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
                     {telemetry?.generatedAt
-                      ? `Last refreshed ${new Date(telemetry.generatedAt).toLocaleTimeString()}`
+                      ? `Last refreshed ${formatCommentTime(telemetry.generatedAt)}`
                       : 'Fetching worker, SLA calendar, and queue telemetry...'}
                   </p>
                 </div>
@@ -314,7 +315,7 @@ export function AdminSystemLogs({
                         <span className="text-spruce-500">Next Shift Start:</span>
                         <span className="font-mono">
                           {slaWindow?.nextWindowStart
-                            ? new Date(slaWindow.nextWindowStart).toLocaleString()
+                            ? formatTicketDateTime(slaWindow.nextWindowStart)
                             : 'Currently in business hours'}
                         </span>
                       </div>

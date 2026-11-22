@@ -32,6 +32,8 @@ import {
   createCommentSchema,
   createCsatSchema,
   ticketResponseSchema,
+  PaginatedTicketsResponseDto,
+  TicketEmailDeliveryLogItemDto,
 } from './dto/index.js';
 
 interface AuthenticatedRequest {
@@ -90,7 +92,11 @@ export class TicketsController {
   @ApiQuery({ name: 'search', required: false, description: 'Search by ID, title, description, or customer' })
   @ApiQuery({ name: 'page', required: false, description: '1-based page index (default 1)' })
   @ApiQuery({ name: 'limit', required: false, description: 'Page size (default 25, max 100)' })
-  @ApiResponse({ status: 200, description: 'Paginated ticket page retrieved' })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated ticket page retrieved',
+    type: PaginatedTicketsResponseDto,
+  })
   findPaginated(
     @Req() req: AuthenticatedRequest,
     @Query('status') status?: string,
@@ -262,10 +268,14 @@ export class TicketsController {
   @Get(':id/email-logs')
   @Roles('ADMIN', 'AGENT')
   @ApiOperation({ summary: 'List recent email delivery statuses for a ticket (Staff only)' })
-  @ApiResponse({ status: 200, description: 'Ticket email delivery logs retrieved' })
+  @ApiResponse({
+    status: 200,
+    description: 'Ticket email delivery logs retrieved',
+    type: [TicketEmailDeliveryLogItemDto],
+  })
   @ApiResponse({ status: 403, description: 'Forbidden' })
-  getEmailLogs(@Param('id') id: string) {
-    return this.ticketsService.listTicketEmailLogs(id);
+  getEmailLogs(@Param('id') id: string, @Req() req?: AuthenticatedRequest) {
+    return this.ticketsService.listTicketEmailLogs(id, req?.user);
   }
 
   @Post(':id/email-logs/:logId/retry')

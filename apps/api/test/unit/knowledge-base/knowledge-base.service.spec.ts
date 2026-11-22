@@ -153,13 +153,13 @@ describe('KnowledgeBaseService', () => {
   describe('findAll', () => {
     it('returns published articles when called by customers', async () => {
       const articles = await service.findAll();
-      expect(articles.length).toBe(10);
+      expect(articles.length).toBe(11);
       expect(articles.every((a) => a.status === 'PUBLISHED')).toBe(true);
     });
 
     it('filters articles by TECHNICAL_SUPPORT department', async () => {
       const articles = await service.findAll(undefined, 'TECHNICAL_SUPPORT');
-      expect(articles.length).toBe(5);
+      expect(articles.length).toBe(6);
       expect(articles.every((a) => a.department === 'TECHNICAL_SUPPORT')).toBe(true);
     });
 
@@ -167,6 +167,22 @@ describe('KnowledgeBaseService', () => {
       const results = await service.findAll('vpn connection failed');
       expect(results.length).toBeGreaterThan(0);
       expect(results[0].slug).toContain('vpn');
+    });
+
+    it('ranks Webhook 401 #1 for "webhook 401 timeout", 2FA #1 for "2FA reset", and billing #1 for "duplicate invoice"', async () => {
+      const webhookResults = await service.findAll('webhook 401 timeout');
+      expect(webhookResults[0]?.slug).toBe(
+        'webhook-401-unauthorized-and-timeout-troubleshooting',
+      );
+      expect(webhookResults[0]?.slug).not.toContain('vpn');
+
+      const twoFaResults = await service.findAll('2FA reset');
+      expect(twoFaResults[0]?.slug).toBe('sso-2fa-reset-authentication-guide');
+
+      const billingResults = await service.findAll('duplicate invoice');
+      expect(billingResults[0]?.slug).toBe(
+        'invoice-and-billing-receipt-retrieval-guide',
+      );
     });
 
     it('allows staff to view drafts when status filter is provided', async () => {
@@ -288,8 +304,8 @@ describe('KnowledgeBaseService', () => {
   describe('getStats', () => {
     it('returns aggregated metrics from prisma', async () => {
       const stats = await service.getStats();
-      expect(stats.totalArticles).toBe(10);
-      expect(stats.technicalArticles).toBe(5);
+      expect(stats.totalArticles).toBe(11);
+      expect(stats.technicalArticles).toBe(6);
       expect(stats.generalArticles).toBe(5);
       expect(stats.totalHelpfulVotes).toBeGreaterThan(0);
     });

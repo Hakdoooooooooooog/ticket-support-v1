@@ -21,6 +21,11 @@ import {
   clearStoredSession,
   interpolateCannedResponse,
   isSafeImageDataUrl,
+  detectUserTimezone,
+  getDetectedTimezoneInfo,
+  formatTicketDateTime,
+  formatTicketDate,
+  formatTimeWithSeconds,
 } from '../src/lib/helpers';
 import type { Ticket } from '../src/components/ticket-list';
 
@@ -244,11 +249,19 @@ describe('Web Helpers & Domain Functions', () => {
       expect(parsed.cleanText).toBe('Please attach your network trace logs.');
     });
 
+    it('parses [CUSTOMER REPLY] comments separately from [CUSTOMER AMENDMENT] comments', () => {
+      const replyContent = '[CUSTOMER REPLY] I tried flushing DNS and still get 401.';
+      const parsedReply = parseTimelineComment(replyContent);
+      expect(parsedReply.kind).toBe('CUSTOMER_REPLY');
+      expect(parsedReply.badgeLabel).toBe('Customer reply');
+      expect(parsedReply.cleanText).toBe('I tried flushing DNS and still get 401.');
+    });
+
     it('parses [CUSTOMER AMENDMENT] comments correctly', () => {
       const content = '[CUSTOMER AMENDMENT] Added error logs from terminal.';
       const parsed = parseTimelineComment(content);
       expect(parsed.kind).toBe('AMENDMENT');
-      expect(parsed.badgeLabel).toBe('Customer Follow-Up / Amendment');
+      expect(parsed.badgeLabel).toBe('Details amended');
       expect(parsed.cleanText).toBe('Added error logs from terminal.');
     });
 
@@ -595,6 +608,24 @@ describe('Web Helpers & Domain Functions', () => {
       expect(isSafeImageDataUrl('')).toBe(false);
       expect(isSafeImageDataUrl(null)).toBe(false);
       expect(isSafeImageDataUrl(undefined)).toBe(false);
+    });
+  });
+
+  describe('Timezone auto-detection & date formatting', () => {
+    it('detects browser timezone and formats dates consistently with the detected zone', () => {
+      const tz = detectUserTimezone();
+      expect(typeof tz).toBe('string');
+      expect(tz.length).toBeGreaterThan(0);
+
+      const info = getDetectedTimezoneInfo(new Date('2026-11-22T12:00:00.000Z'));
+      expect(info.timeZone).toBe(tz);
+      expect(info.offsetLabel).toMatch(/^UTC([+-]\d+(?::\d{2})?)?$/);
+      expect(info.badgeLabel).toBe(`${info.offsetLabel} / Local`);
+
+      const iso = '2026-11-22T12:00:00.000Z';
+      expect(formatTicketDateTime(iso)).toContain(info.abbr);
+      expect(formatTicketDate(iso)).toBeTruthy();
+      expect(formatTimeWithSeconds(iso)).toContain(info.abbr);
     });
   });
 });

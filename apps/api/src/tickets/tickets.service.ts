@@ -14,6 +14,7 @@ import {
   UpdateTicketDto,
   CreateCsatDto,
   TicketResponseDto,
+  type TicketSummaryCounts,
 } from './dto/index.js';
 import { TicketMapper } from './mappers/ticket.mapper.js';
 import {
@@ -68,6 +69,7 @@ export interface PaginatedTicketsResponse {
   limit: number;
   totalPages: number;
   hasMore: boolean;
+  summary: TicketSummaryCounts;
 }
 
 @Injectable()
@@ -285,11 +287,24 @@ export class TicketsService implements OnModuleInit {
     return records.map((record) => this.presentTicket(record, filters?.actor));
   }
 
+  private buildActorScopeWhere(
+    actor?: TicketActorContext,
+  ): Record<string, unknown> | undefined {
+    if (actor?.role === 'CUSTOMER') {
+      return { creatorId: actor.id };
+    }
+    if (actor?.role === 'AGENT') {
+      return { OR: [{ assigneeId: actor.id }, { assigneeId: null }] };
+    }
+    return undefined;
+  }
+
   async findPaginated(
     status?: string,
     filters?: TicketQueryFilters,
   ): Promise<PaginatedTicketsResponse> {
     const where = this.buildWhereClause(status, filters);
+    const scopeWhere = this.buildActorScopeWhere(filters?.actor);
     const page =
       typeof filters?.page === 'number' && !Number.isNaN(filters.page) && filters.page >= 1
         ? Math.floor(filters.page)
@@ -300,7 +315,13 @@ export class TicketsService implements OnModuleInit {
         : 25;
     const skip = (page - 1) * limit;
 
-    const [records, total] = await Promise.all([
+    const unratedResolvedWhere = {
+      ...scopeWhere,
+      status: 'RESOLVED',
+      csatRating: null,
+    };
+
+    const [records, total, statusGroups, unratedResolvedCount] = await Promise.all([
       this.prisma.ticket.findMany({
         where: where as any,
         include: this.standardTicketInclude,
@@ -311,7 +332,47 @@ export class TicketsService implements OnModuleInit {
       this.prisma.ticket.count({
         where: where as any,
       }),
+      typeof (this.prisma.ticket as any).groupBy === 'function'
+        ? (this.prisma.ticket as any).groupBy({
+            by: ['status'],
+            where: scopeWhere as any,
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      typeof (this.prisma.ticket as any).groupBy === 'function'
+        ? this.prisma.ticket.count({
+            where: unratedResolvedWhere as any,
+          })
+        : Promise.resolve(0),
     ]);
+
+    const statusCounts: Record<string, number> = {};
+    for (const group of statusGroups as Array<{
+      status: string;
+      _count: { _all: number };
+    }>) {
+      statusCounts[group.status] = group._count?._all ?? 0;
+    }
+
+    const open = statusCounts.OPEN ?? 0;
+    const inProgress = statusCounts.IN_PROGRESS ?? 0;
+    const needsInfo = statusCounts.NEEDS_INFO ?? 0;
+    const resolved = statusCounts.RESOLVED ?? 0;
+    const closed = statusCounts.CLOSED ?? 0;
+    const summaryTotal = open + inProgress + needsInfo + resolved + closed;
+    const unratedResolved = Math.min(resolved, unratedResolvedCount || 0);
+
+    const summary: TicketSummaryCounts = {
+      total: summaryTotal,
+      open,
+      inProgress,
+      needsInfo,
+      resolved,
+      closed,
+      active: open + inProgress,
+      actionNeeded: needsInfo + unratedResolved,
+      resolvedAndClosed: Math.max(0, resolved - unratedResolved) + closed,
+    };
 
     const totalPages = Math.max(1, Math.ceil(total / limit));
     return {
@@ -321,6 +382,7 @@ export class TicketsService implements OnModuleInit {
       limit,
       totalPages,
       hasMore: page * limit < total,
+      summary,
     };
   }
 
@@ -1713,7 +1775,20 @@ export class TicketsService implements OnModuleInit {
     return this.presentTicket(txResult.updated, actor);
   }
 
-  async listTicketEmailLogs(ticketId: string) {
+  async listTicketEmailLogs(ticketId: string, actor?: TicketActorContext) {
+    if (actor?.role === 'CUSTOMER') {
+      throw new ForbiddenException('Only support staff can inspect email delivery logs');
+    }
+    const ticket = await this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      select: { id: true, assigneeId: true },
+    });
+    if (!ticket) {
+      throw new NotFoundException(`Ticket with ID "${ticketId}" not found`);
+    }
+    if (actor?.role === 'AGENT' && ticket.assigneeId && ticket.assigneeId !== actor.id) {
+      throw new ForbiddenException('You do not have permission to view email logs for this ticket');
+    }
     if (!this.mailQueueService) {
       return [];
     }

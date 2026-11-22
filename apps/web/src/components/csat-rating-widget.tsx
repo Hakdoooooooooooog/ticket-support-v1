@@ -3,7 +3,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ticketsControllerSubmitCsat } from "../api/endpoints/tickets/tickets";
 import { Button } from "@ui/button";
-import { extractApiErrorMessage } from "@lib/helpers";
+import { Textarea } from "@ui/textarea";
+import { ExpandableText } from "@ui/expandable-text";
+import { TEXT_LIMITS } from "@constants/limits.constants";
+import { extractApiErrorMessage, formatTicketDate } from "@lib/helpers";
 import { useState, type SubmitEvent } from "react";
 
 interface CsatRatingWidgetProps {
@@ -115,8 +118,8 @@ export function CsatRatingWidget({
           </span>
           <span className="text-spruce-600 dark:text-spruce-300 text-xs">
             {currentUserRole === "AGENT" || currentUserRole === "ADMIN"
-              ? "Awaiting customer rating. Support engineers cannot rate tickets."
-              : `Awaiting feedback from ${creatorName || "the reporting customer"}.`}
+              ? "Waiting for the customer's feedback."
+              : `Waiting for feedback from ${creatorName || "the requester"}.`}
           </span>
         </div>
         <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-spruce-200 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 whitespace-nowrap">
@@ -153,14 +156,19 @@ export function CsatRatingWidget({
         </div>
 
         {initialComment && (
-          <p className="text-xs text-spruce-900 dark:text-spruce-100 italic bg-white dark:bg-spruce-900/60 p-2.5 rounded border border-amber-200/80 dark:border-spruce-800">
-            &ldquo;{initialComment}&rdquo;
-          </p>
+          <div className="bg-white dark:bg-spruce-900/60 p-2.5 rounded border border-amber-200/80 dark:border-spruce-800">
+            <ExpandableText
+              text={`“${initialComment}”`}
+              maxChars={180}
+              maxLines={3}
+              className="text-xs text-spruce-900 dark:text-spruce-100 italic"
+            />
+          </div>
         )}
 
         {ratedAt && (
           <div className="text-[10px] text-spruce-500 dark:text-spruce-400">
-            Feedback recorded on {new Date(ratedAt).toLocaleDateString()}
+            Feedback recorded on {formatTicketDate(ratedAt)}
           </div>
         )}
       </div>
@@ -172,14 +180,13 @@ export function CsatRatingWidget({
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
           <div className="text-[10px] font-bold text-spruce-600 dark:text-spruce-300">
-            Customer satisfaction rating
+            Quick feedback
           </div>
           <h4 className="text-sm font-bold text-spruce-950 dark:text-white">
-            How satisfied are you with this resolution?
+            How did we handle this request?
           </h4>
           <p className="text-xs text-spruce-600 dark:text-spruce-300/90">
-            Your feedback directly impacts support response benchmarks and
-            quality SLA.
+            Your note helps our team keep response times and support quality sharp.
           </p>
         </div>
         {initialRating && (
@@ -231,12 +238,13 @@ export function CsatRatingWidget({
 
         {/* Optional Comment Input */}
         <div>
-          <textarea
+          <Textarea
             value={comment}
+            maxLength={TEXT_LIMITS.CSAT_COMMENT_MAX}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Tell us what went well or what could be improved... (optional)"
             rows={2}
-            className="w-full rounded-md border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-950/90 px-3 py-2 text-xs text-spruce-950 dark:text-spruce-100 placeholder:text-spruce-400 focus:outline-none focus:ring-1 focus:ring-spruce-500 dark:focus:ring-spruce-400"
+            className="min-h-14 rounded-md border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-950/90 px-3 py-2 text-xs text-spruce-950 dark:text-spruce-100 placeholder:text-spruce-400 focus-visible:ring-1 focus-visible:ring-spruce-500 dark:focus-visible:ring-spruce-400"
           />
         </div>
 
@@ -252,8 +260,8 @@ export function CsatRatingWidget({
             className="h-8 px-4 text-xs font-semibold"
           >
             {csatMutation.isPending
-              ? "Submitting..."
-              : "Submit Satisfaction Rating"}
+              ? "Sending..."
+              : "Send feedback"}
           </Button>
         </div>
       </form>

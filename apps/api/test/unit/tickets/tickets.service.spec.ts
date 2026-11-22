@@ -134,6 +134,86 @@ describe('TicketsService', () => {
       expect(pageResult.limit).toBe(100);
       expect(pageResult.totalPages).toBe(2);
       expect(pageResult.hasMore).toBe(false);
+      expect(pageResult.summary).toBeDefined();
+    });
+
+    it('computes role-scoped summary counts in findPaginated for CUSTOMER, AGENT, and ADMIN', async () => {
+      (prisma.ticket as any).count = vi
+        .fn()
+        .mockResolvedValueOnce(8) // filtered total
+        .mockResolvedValueOnce(1); // unrated RESOLVED count
+      (prisma.ticket as any).groupBy = vi.fn().mockResolvedValue([
+        { status: 'OPEN', _count: { _all: 1 } },
+        { status: 'IN_PROGRESS', _count: { _all: 2 } },
+        { status: 'NEEDS_INFO', _count: { _all: 1 } },
+        { status: 'RESOLVED', _count: { _all: 3 } },
+        { status: 'CLOSED', _count: { _all: 1 } },
+      ]);
+      prisma.ticket.findMany.mockResolvedValue([mockDbTicket]);
+
+      const customerPage = await service.findPaginated('ALL', {
+        search: 'wifi',
+        actor: { id: 'cust-1', role: 'CUSTOMER' },
+      });
+
+      expect((prisma.ticket as any).groupBy).toHaveBeenCalledWith({
+        by: ['status'],
+        where: { creatorId: 'cust-1' },
+        _count: { _all: true },
+      });
+      expect(customerPage.summary).toEqual({
+        total: 8,
+        open: 1,
+        inProgress: 2,
+        needsInfo: 1,
+        resolved: 3,
+        closed: 1,
+        active: 3,
+        actionNeeded: 2,
+        resolvedAndClosed: 3,
+      });
+
+      await service.findPaginated('ALL', {
+        actor: { id: 'agent-1', role: 'AGENT' },
+      });
+      expect((prisma.ticket as any).groupBy).toHaveBeenLastCalledWith({
+        by: ['status'],
+        where: { OR: [{ assigneeId: 'agent-1' }, { assigneeId: null }] },
+        _count: { _all: true },
+      });
+
+      await service.findPaginated('ALL', {
+        actor: { id: 'admin-1', role: 'ADMIN' },
+      });
+      expect((prisma.ticket as any).groupBy).toHaveBeenLastCalledWith({
+        by: ['status'],
+        where: undefined,
+        _count: { _all: true },
+      });
+    });
+
+    it('scopes listTicketEmailLogs to ticketId, enforces AGENT scope, and blocks CUSTOMER role', async () => {
+      await expect(
+        service.listTicketEmailLogs('ticket-1', { id: 'cust-1', role: 'CUSTOMER' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      prisma.ticket.findUnique.mockResolvedValue({
+        id: 'ticket-1',
+        assigneeId: 'agent-2',
+      });
+      await expect(
+        service.listTicketEmailLogs('ticket-1', { id: 'agent-1', role: 'AGENT' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      prisma.ticket.findUnique.mockResolvedValue({
+        id: 'ticket-1',
+        assigneeId: 'agent-1',
+      });
+      const logs = await service.listTicketEmailLogs('ticket-1', {
+        id: 'agent-1',
+        role: 'AGENT',
+      });
+      expect(logs).toEqual([]);
     });
   });
 

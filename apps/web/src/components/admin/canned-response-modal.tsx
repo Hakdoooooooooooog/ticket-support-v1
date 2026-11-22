@@ -14,6 +14,7 @@ import { Button } from "@ui/button";
 import { Input } from "@ui/input";
 import { Label } from "@ui/label";
 import { Textarea } from "@ui/textarea";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import {
   CannedResponseTemplate,
   interpolateCannedResponse,
@@ -218,6 +219,7 @@ export function CannedResponseModal({
                 ref={textareaRef}
                 required
                 rows={5}
+                maxLength={TEXT_LIMITS.CANNED_RESPONSE_CONTENT_MAX}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Hello {{customer_name}}, thank you for reaching out regarding ticket #{{ticket_id}}..."

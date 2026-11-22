@@ -44,6 +44,16 @@ export interface LoginFormProps {
   children?: ReactNode;
 }
 
+export function isLoginFormDisabled(params: {
+  isDemoMode?: boolean;
+  isConfigLoading?: boolean;
+  isSubmitting?: boolean;
+}): boolean {
+  return Boolean(
+    params.isDemoMode || params.isConfigLoading || params.isSubmitting,
+  );
+}
+
 export function LoginForm({
   initialEmail = "",
   initialPassword = "",
@@ -92,7 +102,11 @@ export function LoginForm({
     }
   }, [turnstileResetKey]);
 
-  const isFormLocked = isDemoMode || isSubmitting || isConfigLoading;
+  const isFormLocked = isLoginFormDisabled({
+    isDemoMode,
+    isConfigLoading,
+    isSubmitting,
+  });
   const requiresTurnstile = Boolean(
     !isDemoMode && turnstileEnabled && turnstileSiteKey,
   );
@@ -128,6 +142,7 @@ export function LoginForm({
             id="login-email"
             type="email"
             placeholder="name@company.com"
+            disabled={isFormLocked}
             {...register("email")}
             autoComplete="email"
             aria-invalid={Boolean(errors.email)}
@@ -158,6 +173,7 @@ export function LoginForm({
               id="login-password"
               type={showPassword ? "text" : "password"}
               placeholder="Enter your password"
+              disabled={isFormLocked}
               {...register("password")}
               autoComplete="current-password"
               aria-invalid={Boolean(errors.password)}

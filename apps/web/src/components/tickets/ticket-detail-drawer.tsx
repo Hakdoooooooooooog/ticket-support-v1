@@ -22,12 +22,16 @@ import {
 import { useTicketEmailLogs, useRetryTicketEmail } from "@lib/email-delivery-api";
 import { toast } from "@store/toast.store";
 import { Button } from "@ui/button";
+import { ExpandableText } from "@ui/expandable-text";
 import { Textarea } from "@ui/textarea";
 import { Input } from "@ui/input";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import { StatusTag, PriorityTag, DepartmentTag, SlaTag } from "@ui/badge";
 import {
+  DISPLAY_TIMEZONE_LABEL,
   formatShortTicketId,
   formatTicketDate,
+  formatTicketDateTime,
   formatRelativeTime,
   getUserInitial,
   getUserDisplayName,
@@ -241,8 +245,10 @@ export function TicketDetailDrawer({
     }
   };
 
+  const [isEmailLogExpanded, setIsEmailLogExpanded] = useState(false);
+
   const isStaff = currentUserRole === "ADMIN" || currentUserRole === "AGENT";
-  const { data: ticketEmailLogs } = useTicketEmailLogs(
+  const { data: ticketEmailLogs, isLoading: isEmailLogsLoading } = useTicketEmailLogs(
     isOpen && isStaff ? ticket?.id : undefined,
   );
   const retryTicketEmailMutation = useRetryTicketEmail(ticket?.id || "");
@@ -272,6 +278,7 @@ export function TicketDetailDrawer({
     setIsFollowUpComposerOpen(false);
     setFollowUpPromptText("");
     setIsTypingStaff(false);
+    setIsEmailLogExpanded(false);
   }, [ticket?.id]);
 
   const ticketNavThrottleMs = useShortcutsStore((state) => state.ticketNavThrottleMs);
@@ -347,14 +354,20 @@ export function TicketDetailDrawer({
   const slaStatus = ticket
     ? computeTicketSlaStatus(ticket)
     : {
+        label: "",
         hasSla: false,
         isBreached: false,
+        isResolved: false,
         isWarning: false,
         isMet: false,
         isPaused: false,
-        remainingMinutes: 0,
         remainingFormatted: "",
-        badgeVariant: "secondary" as const,
+        targetDueAtIso: null,
+        firstResponseDueAtIso: null,
+        targetResolutionText: "",
+        firstResponseText: null,
+        healthPercent: 0,
+        urgencyScore: 0,
       };
   const isCustomer = currentUserRole === "CUSTOMER";
   const isAgentOrAdmin =
@@ -546,11 +559,14 @@ export function TicketDetailDrawer({
                 </span>
                 {ticket.status === "CLOSED" ? (
                   ticket.assignee ? (
-                    <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs">
-                      <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold">
+                    <div
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs min-w-0 max-w-[200px]"
+                      title={getUserDisplayName(ticket.assignee as any)}
+                    >
+                      <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold shrink-0">
                         {getUserInitial(ticket.assignee as any)}
                       </span>
-                      <span>{getUserDisplayName(ticket.assignee as any)}</span>
+                      <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
                     </div>
                   ) : (
                     <span className="text-spruce-500 font-medium">Unassigned</span>
@@ -559,7 +575,11 @@ export function TicketDetailDrawer({
                   <select
                     value={ticket.assigneeId || ""}
                     onChange={(e) => onQuickAssign(e.target.value)}
-                    className="ts-select h-7 text-xs py-0 px-2"
+                    title={
+                      assigneeOptions.find((a) => a.id === ticket.assigneeId)
+                        ?.fullName || "Unassigned"
+                    }
+                    className="ts-select h-7 text-xs py-0 px-2 min-w-0 max-w-[190px] sm:max-w-[230px] truncate"
                   >
                     <option value="">Unassigned</option>
                     {(isAdmin
@@ -572,11 +592,14 @@ export function TicketDetailDrawer({
                     ))}
                   </select>
                 ) : ticket.assignee ? (
-                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs">
-                    <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold">
+                  <div
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs min-w-0 max-w-[200px]"
+                    title={getUserDisplayName(ticket.assignee as any)}
+                  >
+                    <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold shrink-0">
                       {getUserInitial(ticket.assignee as any)}
                     </span>
-                    <span>{getUserDisplayName(ticket.assignee as any)}</span>
+                    <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
                   </div>
                 ) : (
                   <span className="text-amber-600 dark:text-amber-400 font-medium">
@@ -859,9 +882,9 @@ export function TicketDetailDrawer({
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
                   <div className="text-xs space-y-0.5">
-                    <p className="font-semibold">Action required: Response needed</p>
+                    <p className="font-semibold">Reply needed</p>
                     <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-                      Our support team requested additional details to proceed with resolving your ticket.
+                      Our team asked for a few more details so we can finish looking into this.
                     </p>
                   </div>
                 </div>
@@ -884,17 +907,52 @@ export function TicketDetailDrawer({
               </div>
             )}
 
-            {/* SLA Clock */}
-            {slaStatus.hasSla && !slaStatus.isMet && !slaStatus.isPaused && (
-              <div className="p-3 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-white/70 dark:bg-spruce-950/30 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2 text-spruce-600 dark:text-spruce-300">
-                  <Clock className="size-4 shrink-0 text-spruce-500" />
-                  <span>SLA target window:</span>
-                  <span className="font-mono font-semibold text-spruce-900 dark:text-spruce-100">
-                    {slaStatus.remainingFormatted || "In progress"}
-                  </span>
+            {/* Resolution Timeline & SLA Health */}
+            {slaStatus.hasSla && (
+              <div className="p-3.5 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white/80 dark:bg-spruce-950/40 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-spruce-800 dark:text-spruce-100 font-semibold">
+                    <Clock className="size-4 shrink-0 text-spruce-500" />
+                    <span>
+                      {slaStatus.isMet
+                        ? slaStatus.targetResolutionText
+                        : slaStatus.isPaused
+                          ? "Resolution clock paused while awaiting customer reply"
+                          : `Expected resolution: ${slaStatus.targetResolutionText}`}
+                    </span>
+                  </div>
+                  <SlaTag ticket={ticket} size="sm" />
                 </div>
-                <SlaTag ticket={ticket} size="sm" />
+
+                {!slaStatus.isMet && (
+                  <div className="space-y-1">
+                    <div className="w-full h-1.5 rounded-full bg-spruce-200/80 dark:bg-spruce-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          slaStatus.isBreached
+                            ? "bg-rose-500"
+                            : slaStatus.isWarning
+                              ? "bg-amber-500"
+                              : slaStatus.isPaused
+                                ? "bg-slate-400"
+                                : "bg-spruce-600 dark:bg-spruce-300"
+                        }`}
+                        style={{ width: `${Math.max(6, slaStatus.healthPercent)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-spruce-500 dark:text-spruce-400">
+                  {slaStatus.firstResponseText && (
+                    <span>{slaStatus.firstResponseText}</span>
+                  )}
+                  {slaStatus.targetDueAtIso && !slaStatus.isMet && (
+                    <span className="font-mono">
+                      Deadline: {formatTicketDateTime(slaStatus.targetDueAtIso)}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 
@@ -905,96 +963,197 @@ export function TicketDetailDrawer({
                 <PriorityTag priority={ticket.priority} />
                 <DepartmentTag department={ticket.department} />
 
-                {/* Staff-only Email Delivery Status Pill */}
+                {/* Staff-only Interactive Email Delivery Status Pill */}
                 {isStaff && latestEmailLog && (
-                  <>
+                  <button
+                    type="button"
+                    data-testid="ticket-email-delivery-toggle"
+                    aria-expanded={isEmailLogExpanded}
+                    onClick={() => setIsEmailLogExpanded((prev) => !prev)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      latestEmailLog.status === "SENT"
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20"
+                        : latestEmailLog.status === "FAILED"
+                          ? "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/20"
+                          : latestEmailLog.status === "RETRYING"
+                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/20"
+                            : latestEmailLog.status === "SUPPRESSED"
+                              ? "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20 hover:bg-slate-500/20"
+                              : "bg-spruce-500/10 text-spruce-700 dark:text-spruce-300 border-spruce-500/20 hover:bg-spruce-500/20"
+                    }`}
+                    title="Click to inspect per-ticket email delivery log"
+                  >
+                    {latestEmailLog.status === "SENT" && (
+                      <>
+                        <CheckCircle2 className="size-3" />
+                        <span>Email Delivered</span>
+                      </>
+                    )}
                     {(latestEmailLog.status === "QUEUED" ||
                       latestEmailLog.status === "PROCESSING" ||
                       latestEmailLog.status === "PENDING") && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-spruce-500/10 text-spruce-700 dark:text-spruce-300 border border-spruce-500/20"
-                        title={`Queued for ${latestEmailLog.recipientEmail} (${latestEmailLog.templateKey})`}
-                      >
+                      <>
                         <Clock className="size-3" />
                         <span>Email Queued</span>
-                      </span>
+                      </>
                     )}
                     {latestEmailLog.status === "SUPPRESSED" && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20"
-                        title={
-                          latestEmailLog.lastError ||
-                          "Email delivery suppressed"
-                        }
-                      >
+                      <>
                         <Clock className="size-3" />
                         <span>Email Suppressed</span>
-                      </span>
-                    )}
-                    {latestEmailLog.status === "SENT" && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-                        title={`Delivered to ${latestEmailLog.recipientEmail} (${latestEmailLog.templateKey})`}
-                      >
-                        <CheckCircle2 className="size-3" />
-                        <span>Email Delivered</span>
-                      </span>
+                      </>
                     )}
                     {latestEmailLog.status === "RETRYING" && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
-                        title={`Retrying delivery (${latestEmailLog.attempts ?? (latestEmailLog as any).attemptsMade ?? 0}/${latestEmailLog.maxAttempts ?? 5})`}
-                      >
+                      <>
                         <RefreshCw className="size-3 animate-spin" />
                         <span>
                           Email Retrying ({latestEmailLog.attempts ?? (latestEmailLog as any).attemptsMade ?? 0}/
                           {latestEmailLog.maxAttempts ?? 5})
                         </span>
-                      </span>
+                      </>
                     )}
                     {latestEmailLog.status === "FAILED" && (
-                      <button
-                        type="button"
-                        disabled={retryTicketEmailMutation.isPending}
-                        onClick={() =>
-                          handleRetryTicketEmail(latestEmailLog.id)
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                        title={
-                          latestEmailLog.lastError
-                            ? `Failed: ${latestEmailLog.lastError}. Click to retry.`
-                            : "Delivery failed. Click to retry."
-                        }
-                      >
+                      <>
                         <AlertCircle className="size-3" />
-                        <span>Email Failed - Retry</span>
-                      </button>
+                        <span>Email Failed</span>
+                      </>
                     )}
-                  </>
+                    {ticketEmailLogs.length > 1 && (
+                      <span className="ml-0.5 text-[10px] opacity-80">
+                        ({ticketEmailLogs.length})
+                      </span>
+                    )}
+                    {isEmailLogExpanded ? (
+                      <ChevronUp className="size-3 ml-0.5" />
+                    ) : (
+                      <ChevronDown className="size-3 ml-0.5" />
+                    )}
+                  </button>
                 )}
               </div>
+
+              {isStaff && isEmailLogExpanded && (
+                <div
+                  data-testid="ticket-email-delivery-log"
+                  className="rounded-xl border border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/50 p-3 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-spruce-900 dark:text-spruce-100">
+                      Ticket email delivery log ({ticketEmailLogs.length})
+                    </span>
+                    <span className="text-[11px] font-mono text-spruce-500 dark:text-spruce-400">
+                      {formatShortTicketId(ticket.id)}
+                    </span>
+                  </div>
+
+                  {isEmailLogsLoading ? (
+                    <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                      Loading delivery attempts...
+                    </p>
+                  ) : ticketEmailLogs.length === 0 ? (
+                    <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                      No outbound email attempts recorded for this ticket.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {ticketEmailLogs.map((log) => {
+                        const attemptCount =
+                          log.attempts ?? (log as any).attemptsMade ?? 0;
+                        return (
+                          <li
+                            key={log.id}
+                            className="rounded-lg border border-spruce-200/80 dark:border-spruce-800/80 bg-white dark:bg-spruce-950/60 p-2.5 space-y-1"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                                    log.status === "SENT"
+                                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                      : log.status === "FAILED"
+                                        ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                        : log.status === "RETRYING"
+                                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                          : "bg-slate-500/15 text-slate-600 dark:text-slate-300"
+                                  }`}
+                                >
+                                  {log.status}
+                                </span>
+                                <span className="font-medium text-spruce-900 dark:text-spruce-100 truncate">
+                                  {log.templateKey}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-[11px] font-mono text-spruce-500 dark:text-spruce-400">
+                                  Retries: {attemptCount}/{log.maxAttempts ?? 5}
+                                </span>
+                                {log.status === "FAILED" && log.isRetryable && (
+                                  <button
+                                    type="button"
+                                    disabled={retryTicketEmailMutation.isPending}
+                                    onClick={() => handleRetryTicketEmail(log.id)}
+                                    className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                                  >
+                                    Retry
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-[11px] text-spruce-600 dark:text-spruce-300 truncate">
+                              To: {log.recipientEmail} · {log.subject}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-spruce-500 dark:text-spruce-400">
+                              <span>Queued: {formatTicketDateTime(log.createdAt)}</span>
+                              {log.sentAt && (
+                                <span>Sent: {formatTicketDateTime(log.sentAt)}</span>
+                              )}
+                              {log.nextRetryAt && (
+                                <span>
+                                  Next retry: {formatTicketDateTime(log.nextRetryAt)}
+                                </span>
+                              )}
+                            </div>
+                            {log.lastError && (
+                              <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/60 rounded px-2 py-1 break-words">
+                                Bounce / error: {log.lastError}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-spruce-950 dark:text-spruce-50">
                 {ticket.title}
               </h2>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-spruce-500 dark:text-spruce-400">
-                <span>Created {formatTicketDate(ticket.createdAt)}</span>
+                <span title={`${formatTicketDateTime(ticket.createdAt)} (${DISPLAY_TIMEZONE_LABEL})`}>
+                  Created {formatTicketDateTime(ticket.createdAt)}
+                </span>
                 {ticket.creator && (
                   <span>by {getUserDisplayName(ticket.creator as any)}</span>
                 )}
-                <span>Updated {formatRelativeTime(ticket.updatedAt)}</span>
+                <span title={`${formatTicketDateTime(ticket.updatedAt)} (${DISPLAY_TIMEZONE_LABEL})`}>
+                  Updated {formatRelativeTime(ticket.updatedAt)}
+                </span>
               </div>
             </div>
 
             {/* Initial Problem Request */}
             <div className="p-4 rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-white dark:bg-spruce-900/60 shadow-xs space-y-3">
               <h3 className="text-xs font-semibold text-spruce-500 dark:text-spruce-400">
-                Initial request
+                What was reported
               </h3>
-              <p className="text-sm text-spruce-900 dark:text-spruce-100 whitespace-pre-wrap leading-relaxed">
-                {ticket.description}
-              </p>
+              <ExpandableText
+                text={ticket.description}
+                maxChars={240}
+                maxLines={5}
+                className="text-sm text-spruce-900 dark:text-spruce-100 leading-relaxed"
+              />
 
               {ticket.hasAttachment && (
                 <div className="pt-2 border-t border-spruce-100 dark:border-spruce-800">
@@ -1153,8 +1312,8 @@ export function TicketDetailDrawer({
             {/* Staff Reply & Resolution Composer (Admin / Agent Only) */}
             {isAgentOrAdmin && ticket.status !== "CLOSED" && (
               <div className="pt-4 border-t border-spruce-200 dark:border-spruce-800 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-spruce-900 dark:text-spruce-100 flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                  <h3 className="text-xs font-bold text-spruce-900 dark:text-spruce-100 flex items-center gap-1.5 min-w-0">
                     {isInternalNote ? (
                       <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
                         <Lock className="size-3.5" />
@@ -1168,7 +1327,7 @@ export function TicketDetailDrawer({
                     )}
                   </h3>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {onSendFollowUp && (
                       <Button
                         type="button"
@@ -1177,7 +1336,7 @@ export function TicketDetailDrawer({
                         onClick={() =>
                           setIsFollowUpComposerOpen(!isFollowUpComposerOpen)
                         }
-                        className="h-7 text-xs text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white"
+                        className="h-7 text-xs text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white whitespace-nowrap shrink-0"
                       >
                         <HelpCircle className="size-3.5 mr-1 text-spruce-500" />
                         {isFollowUpComposerOpen
@@ -1187,7 +1346,7 @@ export function TicketDetailDrawer({
                     )}
 
                     <CannedResponsesMenu
-                      buttonLabel="Insert canned response"
+                      buttonLabel="Insert canned"
                       onSelect={(content) =>
                         setStaffDraft((prev) =>
                           prev ? `${prev}\n\n${content}` : content,
@@ -1214,6 +1373,7 @@ export function TicketDetailDrawer({
                     </div>
                     <Textarea
                       rows={2}
+                      maxLength={TEXT_LIMITS.TICKET_COMMENT_MAX}
                       value={followUpPromptText}
                       onChange={(e) => setFollowUpPromptText(e.target.value)}
                       placeholder="Specify what additional details or log files you need from the customer..."
@@ -1264,6 +1424,7 @@ export function TicketDetailDrawer({
                     }
                     value={staffDraft}
                     onChange={handleStaffDraftChange}
+                    maxLength={TEXT_LIMITS.TICKET_COMMENT_MAX}
                     rows={3}
                     className={`text-xs leading-relaxed ${
                       isInternalNote

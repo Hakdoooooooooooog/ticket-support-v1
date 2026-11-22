@@ -23,6 +23,19 @@ export function lockBodyScroll(): () => void {
     if (scrollbarWidth > 0) {
       document.body.style.paddingRight = `${scrollbarWidth}px`;
     }
+    if (document.documentElement?.dataset) {
+      document.documentElement.dataset.overlayOpen = "true";
+    }
+    if (
+      typeof window.dispatchEvent === "function" &&
+      typeof CustomEvent === "function"
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("ticketsupport:overlay-change", {
+          detail: { isOpen: true },
+        }),
+      );
+    }
   }
   lockCount++;
 
@@ -34,6 +47,19 @@ export function lockBodyScroll(): () => void {
     if (lockCount === 0) {
       document.body.style.overflow = originalOverflow;
       document.body.style.paddingRight = originalPaddingRight;
+      if (document.documentElement?.dataset) {
+        delete document.documentElement.dataset.overlayOpen;
+      }
+      if (
+        typeof window.dispatchEvent === "function" &&
+        typeof CustomEvent === "function"
+      ) {
+        window.dispatchEvent(
+          new CustomEvent("ticketsupport:overlay-change", {
+            detail: { isOpen: false },
+          }),
+        );
+      }
     }
   };
 }

@@ -108,7 +108,8 @@ export function CannedResponsesMenu({
       <button
         type="button"
         onClick={handleToggle}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800/90 text-spruce-700 dark:text-spruce-200 hover:text-spruce-950 dark:hover:text-white hover:bg-spruce-100 dark:hover:bg-spruce-700/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-spruce-400"
+        title={buttonLabel === "Insert canned" ? "Insert canned response" : buttonLabel}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shrink-0 rounded-md border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800/90 text-spruce-700 dark:text-spruce-200 hover:text-spruce-950 dark:hover:text-white hover:bg-spruce-100 dark:hover:bg-spruce-700/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-spruce-400"
       >
         <span>{buttonLabel}</span>
         <span className="text-[9px] text-spruce-500 dark:text-spruce-400">

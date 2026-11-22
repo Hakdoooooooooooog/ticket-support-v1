@@ -39,6 +39,7 @@ import {
   formatLastUpdatedTimestamp,
   formatShortTicketId,
   filterTickets,
+  sortTicketsByUrgency,
   computeTicketKpis,
   resolveTicketAssigneeId,
   resolveAdminQueueDisplayState,
@@ -1089,18 +1090,20 @@ function AdminDashboardContent() {
   // Compute displayed tickets for active section
   const displayedTickets = useMemo(() => {
     if (activeSection === "DASHBOARD") {
-      return filterTickets(
-        tickets.filter(
-          (t) =>
-            !resolveTicketAssigneeId(t) ||
-            ((t.priority === "URGENT" || t.priority === "HIGH") &&
-              t.status !== "RESOLVED" &&
-              t.status !== "CLOSED"),
+      return sortTicketsByUrgency(
+        filterTickets(
+          tickets.filter(
+            (t) =>
+              !resolveTicketAssigneeId(t) ||
+              ((t.priority === "URGENT" || t.priority === "HIGH") &&
+                t.status !== "RESOLVED" &&
+                t.status !== "CLOSED"),
+          ),
+          "ALL",
+          "ALL",
+          searchQuery,
+          departmentFilter,
         ),
-        "ALL",
-        "ALL",
-        searchQuery,
-        departmentFilter,
       );
     }
 
@@ -1115,12 +1118,14 @@ function AdminDashboardContent() {
         }
         return assigneeId === assignedScope;
       });
-      return filterTickets(
-        scoped,
-        statusFilter,
-        priorityFilter,
-        searchQuery,
-        departmentFilter,
+      return sortTicketsByUrgency(
+        filterTickets(
+          scoped,
+          statusFilter,
+          priorityFilter,
+          searchQuery,
+          departmentFilter,
+        ),
       );
     }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@ui/button';
+import { ExpandableText } from '@ui/expandable-text';
 import {
   AppNotification,
   getNotificationBadge,
@@ -112,9 +113,12 @@ export function NotificationItem({
               />
             )}
           </div>
-          <p className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed">
-            {notification.message}
-          </p>
+          <ExpandableText
+            text={notification.message}
+            maxChars={160}
+            maxLines={3}
+            className="text-xs text-spruce-600 dark:text-spruce-300 leading-relaxed"
+          />
           {notification.ticketId && (
             <div className="pt-0.5">
               <span className="font-mono text-[11px] text-spruce-500 dark:text-spruce-400 bg-spruce-100 dark:bg-spruce-800 px-1.5 py-0.5 rounded">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SlidersHorizontal, Command } from "lucide-react";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
+import { TimezoneBadge } from "@ui/timezone-badge";
 import { APP_VERSION } from "@lib/constants";
 import { AuthUser, getUserDisplayName, getUserInitial } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
@@ -47,7 +48,7 @@ export function AdminSidebar({
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 z-20 select-none shadow-sm">
       {/* Brand Header */}
-      <div className="h-16 px-4 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-2 min-w-0">
+      <div className="h-14 px-4 border-b border-spruce-200 dark:border-spruce-800 flex items-center justify-between gap-2 min-w-0 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs shadow-xs shrink-0">
             TS
@@ -63,7 +64,7 @@ export function AdminSidebar({
 
       {/* Staff Profile Card */}
       {user && (
-        <div className="p-4 border-b border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/40">
+        <div className="p-3.5 border-b border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/40 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-full bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-300 font-bold flex items-center justify-center shrink-0 border border-spruce-300 dark:border-spruce-700 text-xs">
@@ -88,7 +89,7 @@ export function AdminSidebar({
       )}
 
       {/* Navigation Routes */}
-      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto [overflow-y:overlay]">
+      <nav className="flex-1 min-h-0 px-3 py-3 pb-4 space-y-1 overflow-y-auto [overflow-y:overlay]">
         <button
           type="button"
           onClick={() => onSelectSection("DASHBOARD")}
@@ -375,7 +376,10 @@ export function AdminSidebar({
       </nav>
 
       {/* Sidebar Footer */}
-      <div className="p-4 pb-8 border-t border-spruce-200 dark:border-spruce-800 space-y-3 bg-spruce-50/50 dark:bg-spruce-950/50">
+      <div className="shrink-0 p-3.5 border-t border-spruce-200 dark:border-spruce-800 space-y-2.5 bg-spruce-50/50 dark:bg-spruce-950/50">
+        <div className="flex items-center justify-between gap-2">
+          <TimezoneBadge className="w-full justify-center" />
+        </div>
         <div className="flex items-center justify-between text-xs text-spruce-500">
           <div className="flex items-center gap-2 min-w-0">
             <span className="relative flex h-2 w-2 shrink-0">
@@ -398,7 +402,7 @@ export function AdminSidebar({
               {isFetching
                 ? "Syncing..."
                 : realtimeTone === "live"
-                  ? "Live Connected"
+                  ? "Live connected"
                   : REALTIME_INDICATOR_LABELS[realtimeTone]}
             </span>
           </div>
@@ -428,7 +432,7 @@ export function AdminSidebar({
             <polyline points="16 17 21 12 16 7" />
             <line x1="21" y1="12" x2="9" y2="12" />
           </svg>
-          Sign Out
+          Sign out
         </Button>
       </div>
     </aside>

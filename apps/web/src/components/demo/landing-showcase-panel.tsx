@@ -39,7 +39,7 @@ const PERSPECTIVE_CONTENT: Record<
     },
     {
       icon: ShieldCheck,
-      text: "Server-sealed encrypted screenshot attachments",
+      text: "Protected screenshot attachments (enabled in full deployments)",
     },
   ],
   operations: [

@@ -20,8 +20,9 @@ export interface CreateCannedResponseDto {
      */
   label: string;
   /**
-     * Text content of template, supporting dynamic {{placeholder}} variables
+     * Text content of template, supporting dynamic {{placeholder}} variables (max 1200 characters)
      * @minLength 5
+     * @maxLength 1200
      */
   content: string;
 }

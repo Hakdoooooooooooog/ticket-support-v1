@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui/button";
 import {
   Card,
@@ -29,12 +29,14 @@ import {
 import { useAuthStore } from "@store/auth.store";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import { SAMPLE_TICKET_SCENARIOS } from "@constants/sandbox.constants";
 import { useSandboxMode } from "@lib/demo-showcase";
 import { useTicketsStore } from "@store/tickets.store";
 import { usePortalStore } from "@store/portal.store";
 import {
   KNOWLEDGE_BASE_ARTICLES,
+  fetchKnowledgeBaseArticles,
   searchKnowledgeBaseArticles,
   recordArticleDeflection,
   KnowledgeArticle,
@@ -58,9 +60,14 @@ const ticketSchema = z.object({
     .string()
     .min(5, { message: "Title must be at least 5 characters long" })
     .max(100, { message: "Title cannot exceed 100 characters" }),
-  description: z.string().min(10, {
-    message: "Please provide a detailed description (at least 10 characters)",
-  }),
+  description: z
+    .string()
+    .min(TEXT_LIMITS.TICKET_DESCRIPTION_MIN, {
+      message: `Please provide a detailed description (at least ${TEXT_LIMITS.TICKET_DESCRIPTION_MIN} characters)`,
+    })
+    .max(TEXT_LIMITS.TICKET_DESCRIPTION_MAX, {
+      message: `Description cannot exceed ${TEXT_LIMITS.TICKET_DESCRIPTION_MAX} characters`,
+    }),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]),
   department: z.enum(["TECHNICAL_SUPPORT", "GENERAL"]),
 });
@@ -147,19 +154,32 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     }
   }, [prefillDraft, setValue, clearPrefillDraft]);
 
+  const { data: liveKbArticles } = useQuery<KnowledgeArticle[]>({
+    queryKey: ["kb-articles", "PUBLISHED"],
+    queryFn: ({ signal }) =>
+      fetchKnowledgeBaseArticles({ status: "PUBLISHED" }, { signal }),
+    staleTime: 5 * 60_000,
+    enabled: Boolean(user?.id),
+  });
+
+  const kbCorpus =
+    liveKbArticles && liveKbArticles.length > 0
+      ? liveKbArticles
+      : KNOWLEDGE_BASE_ARTICLES;
+
   const suggestedArticle = useMemo(() => {
     if (watchedTitle.trim().length < 3) return null;
     const matches = searchKnowledgeBaseArticles(
-      KNOWLEDGE_BASE_ARTICLES,
+      kbCorpus,
       watchedTitle,
       watchedDepartment,
     );
-    if (matches.length > 0 && matches[0].score >= 8) {
+    if (matches.length > 0 && matches[0].score >= 12) {
       if (matches[0].article.id === dismissedSuggestionId) return null;
       return matches[0].article;
     }
     return null;
-  }, [watchedTitle, watchedDepartment, dismissedSuggestionId]);
+  }, [kbCorpus, watchedTitle, watchedDepartment, dismissedSuggestionId]);
 
   const handleSolveIssue = async (article: KnowledgeArticle) => {
     recordDeflection(article.title);
@@ -337,7 +357,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
           >
             <div className="p-3 text-xs sm:text-sm rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-100 dark:border-emerald-800 border-l-4 border-l-emerald-600 dark:border-l-emerald-400">
               <div className="flex items-center gap-2">
-                <span className="font-bold">Self-service resolved:</span>
+                <span className="font-bold">Issue resolved:</span>
                 <span>{deflectionNotice}</span>
               </div>
             </div>
@@ -368,10 +388,10 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         <div className="rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/60 dark:bg-spruce-900/40 p-2.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-spruce-700 dark:text-spruce-300">
-              Sample scenarios
+              Quick examples
             </span>
             <span className="text-[10px] text-spruce-500 dark:text-spruce-400">
-              Auto-fills form &amp; triggers instant answers
+              Try a sample issue or see suggested answers
             </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -426,7 +446,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
                   <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                    Instant solution suggestion
+                    This might help right away
                   </span>
                   <p className="text-xs font-medium">{suggestedArticle.title}</p>
                 </div>
@@ -446,7 +466,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
                   onClick={() => handleSolveIssue(suggestedArticle)}
                   className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
                 >
-                  <Check className="size-3 mr-1" /> This solved my problem
+                  <Check className="size-3 mr-1" /> That fixed it
                 </Button>
                 <button
                   type="button"
@@ -538,12 +558,12 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
         )}
         <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
           {watchedPriority === "URGENT"
-            ? "Urgent issues are checked 24/7 with an immediate 30-minute response target."
+            ? "Urgent requests are monitored 24/7 with a 30-minute first reply goal."
             : watchedPriority === "HIGH"
-              ? "High priority tickets target a 2-hour response during support hours (Mon-Fri 09:00-18:00)."
+              ? "High-priority requests aim for a 2-hour reply during support hours."
               : watchedDepartment === "GENERAL"
-                ? "General and billing questions target a 4-hour first reply during business hours."
-                : "Technical tickets route automatically by topic and escalate if left unassigned."}
+                ? "General and billing questions usually receive a first reply within 4 business hours."
+                : "Technical requests are routed to the right specialist automatically."}
         </p>
       </div>
 
@@ -551,17 +571,18 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="description" className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
-            Issue description
+            What happened?
           </Label>
           {uploadsEnabled && (
             <span className="text-[11px] text-spruce-400">
-              Supports pasting images (Ctrl+V)
+              Paste a screenshot with Ctrl+V
             </span>
           )}
         </div>
         <Textarea
           id="description"
           rows={isDrawer ? 4 : 5}
+          maxLength={TEXT_LIMITS.TICKET_DESCRIPTION_MAX}
           placeholder={
             watchedDepartment === "GENERAL"
               ? "Tell us what happened in plain words (for example: invoice number, charge date, or tool name)..."
@@ -581,7 +602,7 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       {/* Drag & Drop Image Attachment Zone */}
       <div className="space-y-1.5">
         <Label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
-          Screenshot / Attachment (Optional)
+          Screenshot (optional)
         </Label>
         <input
           ref={fileInputRef}

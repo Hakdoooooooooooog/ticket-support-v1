@@ -115,8 +115,8 @@ describe('Demo Accounts Showcase Security Guard', () => {
     expect(teamManagementSrc).toContain('Direct account provisioning is locked in Demo Mode');
     expect(teamManagementSrc).toContain('Invitations Locked (Demo Mode)');
     expect(teamManagementSrc).toContain('Provisioning Locked (Demo Mode)');
-    expect(teamManagementSrc).toContain('Switch to Persona');
-    expect(teamManagementSrc).toContain('Current Persona');
+    expect(teamManagementSrc).toContain('Switch persona');
+    expect(teamManagementSrc).toContain('Current persona');
     expect(teamManagementSrc).toContain('disabled={isDemoMode}');
   });
 

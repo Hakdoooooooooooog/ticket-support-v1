@@ -40,6 +40,8 @@ import type {
   CreateCommentDto,
   CreateCsatDto,
   CreateTicketDto,
+  PaginatedTicketsResponseDto,
+  TicketEmailDeliveryLogItemDto,
   TicketsControllerFindAllParams,
   TicketsControllerFindPaginatedParams,
   UpdateTicketDto
@@ -440,7 +442,7 @@ export const ticketsControllerFindPaginated = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<PaginatedTicketsResponseDto>(
       {url: `/tickets/paginated`, method: 'GET',
         params, signal
     },
@@ -1646,7 +1648,7 @@ export const ticketsControllerGetEmailLogs = (
 ) => {
 
 
-      return customInstance<void>(
+      return customInstance<TicketEmailDeliveryLogItemDto[]>(
       {url: `/tickets/${id}/email-logs`, method: 'GET', signal
     },
       options);

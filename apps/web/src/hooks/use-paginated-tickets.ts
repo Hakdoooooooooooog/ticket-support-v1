@@ -4,6 +4,18 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { ticketsControllerFindPaginated } from '../api/endpoints/tickets/tickets';
 import type { Ticket } from '@components/ticket-list';
 
+export interface TicketSummaryCounts {
+  total: number;
+  open: number;
+  inProgress: number;
+  needsInfo: number;
+  resolved: number;
+  closed: number;
+  active: number;
+  actionNeeded: number;
+  resolvedAndClosed: number;
+}
+
 export interface PaginatedTicketsResult {
   items: Ticket[];
   total: number;
@@ -11,6 +23,7 @@ export interface PaginatedTicketsResult {
   limit: number;
   totalPages: number;
   hasMore: boolean;
+  summary?: TicketSummaryCounts;
 }
 
 export interface UsePaginatedTicketsParams {
@@ -81,11 +94,13 @@ export function usePaginatedTickets({
     limit: payload.limit,
     totalPages: payload.totalPages,
     hasMore: payload.hasMore,
+    summary: payload.summary,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isPlaceholderData: query.isPlaceholderData,
     isError: query.isError,
     error: query.error,
+    dataUpdatedAt: query.dataUpdatedAt,
     refetch: query.refetch,
   };
 }

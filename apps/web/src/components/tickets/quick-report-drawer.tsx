@@ -68,7 +68,7 @@ export function QuickReportDrawer({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
           transition={{ type: "spring", damping: 25, stiffness: 300 }}
-          className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-50 flex items-center gap-2 p-1.5 pl-3 rounded-full bg-spruce-900 dark:bg-spruce-800 text-white shadow-2xl border border-spruce-700/80 hover:bg-spruce-950 transition-all select-none"
+          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex items-center gap-2 p-1.5 pl-3 rounded-full bg-spruce-900 dark:bg-spruce-800 text-white shadow-2xl border border-spruce-700/80 hover:bg-spruce-950 transition-all select-none"
         >
           <button
             type="button"
@@ -76,7 +76,7 @@ export function QuickReportDrawer({
             className="flex items-center gap-2 text-xs font-semibold hover:text-spruce-200 cursor-pointer"
           >
             <PlusCircle className="size-4 text-spruce-300" />
-            <span>Report ticket draft</span>
+            <span>Saved request draft</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-spruce-700 text-spruce-200 font-mono flex items-center gap-1">
               <ChevronUp className="size-3" />
               <span>Restore</span>
@@ -147,10 +147,10 @@ export function QuickReportDrawer({
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-spruce-950 dark:text-spruce-50 truncate">
-                  Report a ticket
+                  New support request
                 </h2>
                 <p className="text-[11px] text-spruce-500 dark:text-spruce-400 truncate">
-                  Fast-path issue submission
+                  Describe what&apos;s going on and we&apos;ll route it right away
                 </p>
               </div>
             </div>

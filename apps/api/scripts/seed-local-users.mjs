@@ -99,6 +99,38 @@ export const SHOWCASE_PERSONAS = [
 
 export const KNOWLEDGE_ARTICLES_SEED = [
   {
+    slug: 'webhook-401-unauthorized-and-timeout-troubleshooting',
+    title: 'Webhook 401 Unauthorized & Delivery Timeout Troubleshooting',
+    department: 'TECHNICAL_SUPPORT',
+    summary:
+      'Diagnose and resolve production webhook 401 Unauthorized errors, HMAC signature verification failures, and callback delivery timeouts.',
+    tags: ['Webhooks', 'API', 'Authentication', '401'],
+    keywords: [
+      'webhook',
+      'webhooks',
+      '401',
+      'unauthorized',
+      'timeout',
+      'hmac',
+      'signature',
+      'bearer',
+      'callback',
+      'endpoint',
+      'production',
+      'retry',
+    ],
+    steps: [
+      'Confirm your webhook receiver verifies the X-TicketSupport-Signature HMAC-SHA256 header against the raw unparsed request body.',
+      'Check if the signing secret or Bearer API token was recently rotated in Admin > Operational Settings > Integrations and update your receiver secret.',
+      'Ensure your webhook endpoint acknowledges POST deliveries with HTTP 2xx within 5 seconds before running slow downstream jobs.',
+      'If your reverse proxy or WAF returns 401 before reaching your handler, allowlist the webhook signature header and verify TLS/clock skew (< 5 minutes).',
+      'Replay failed webhook events from the delivery log once your receiver returns HTTP 200 OK.',
+    ],
+    helpfulCount: 44,
+    unhelpfulCount: 1,
+    deflectionCount: 36,
+  },
+  {
     slug: 'vpn-connection-gateway-troubleshooting',
     title: 'VPN Connection & Gateway Troubleshooting',
     department: 'TECHNICAL_SUPPORT',

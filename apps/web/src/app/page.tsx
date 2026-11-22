@@ -60,6 +60,7 @@ function resolveSafeRedirectPath(rawRedirect: string | null): string | null {
 function AuthContainer() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab")?.toLowerCase();
   const urlInviteCode =
     searchParams.get("invite") || searchParams.get("inviteCode") || "";
   const safeRedirectPath = resolveSafeRedirectPath(searchParams.get("redirect"));
@@ -75,7 +76,9 @@ function AuthContainer() {
     ensureSessionVerified,
   } = useAuthStore();
 
-  const [mode, setMode] = useState<AuthMode>("login");
+  const [mode, setMode] = useState<AuthMode>(
+    tabParam === "register" || Boolean(urlInviteCode) ? "register" : "login",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -135,6 +138,12 @@ function AuthContainer() {
     ensureSessionVerified,
     redirectPostAuth,
   ]);
+
+  useEffect(() => {
+    if (tabParam === "register") {
+      setMode("register");
+    }
+  }, [tabParam]);
 
   useEffect(() => {
     if (urlInviteCode) {
@@ -274,6 +283,10 @@ function AuthContainer() {
       setIsSubmitting(false);
     }
   };
+
+  if (isSessionVerified && storedUser) {
+    return null;
+  }
 
   return (
     <main className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-spruce-50 dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50 relative overflow-x-clip">

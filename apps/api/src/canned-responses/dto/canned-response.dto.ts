@@ -18,7 +18,8 @@ export const createCannedResponseSchema = z.object({
     .string()
     .trim()
     .min(5, { message: 'Response template content must be at least 5 characters' })
-    .describe('Text content of template, supporting dynamic {{placeholder}} variables'),
+    .max(1200, { message: 'Response template content cannot exceed 1200 characters' })
+    .describe('Text content of template, supporting dynamic {{placeholder}} variables (max 1200 characters)'),
 });
 
 export type CreateCannedResponseInput = z.infer<typeof createCannedResponseSchema>;

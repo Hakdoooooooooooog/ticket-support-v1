@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent } from '@ui/card';
 import { Button } from '@ui/button';
 import { Input } from '@ui/input';
+import { FilterSelect } from '@ui/filter-select';
 import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from '@lib/helpers';
 import type { Ticket } from '@components/ticket-list';
 import { Search, X } from 'lucide-react';
@@ -180,29 +181,29 @@ export function AdminTicketFilters({
 
       <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between pt-2.5 border-t border-spruce-200/70 dark:border-spruce-800/70">
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter by department"
+          <FilterSelect
+            ariaLabel="Filter by department"
             value={departmentFilter}
-            onChange={(e) => onSelectDepartment?.(e.target.value)}
-            className="ts-select h-8 text-xs py-0"
-          >
-            <option value="ALL">All departments</option>
-            <option value="TECHNICAL_SUPPORT">Technical support</option>
-            <option value="GENERAL">General</option>
-          </select>
+            onChange={(val) => onSelectDepartment?.(val)}
+            options={[
+              { value: 'ALL', label: 'All departments' },
+              { value: 'TECHNICAL_SUPPORT', label: 'Technical support' },
+              { value: 'GENERAL', label: 'General' },
+            ]}
+          />
 
-          <select
-            aria-label="Filter by priority"
+          <FilterSelect
+            ariaLabel="Filter by priority"
             value={priorityFilter}
-            onChange={(e) => onSelectPriority(e.target.value)}
-            className="ts-select h-8 text-xs py-0"
-          >
-            <option value="ALL">All priorities</option>
-            <option value="URGENT">Urgent only</option>
-            <option value="HIGH">High only</option>
-            <option value="MEDIUM">Medium only</option>
-            <option value="LOW">Low only</option>
-          </select>
+            onChange={(val) => onSelectPriority(val)}
+            options={[
+              { value: 'ALL', label: 'All priorities' },
+              { value: 'URGENT', label: 'Urgent only' },
+              { value: 'HIGH', label: 'High only' },
+              { value: 'MEDIUM', label: 'Medium only' },
+              { value: 'LOW', label: 'Low only' },
+            ]}
+          />
         </div>
 
         <div className="relative w-full sm:w-80">

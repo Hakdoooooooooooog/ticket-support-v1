@@ -815,8 +815,26 @@ export class MailQueueService implements OnModuleInit {
   async getTicketDeliveryLogs(ticketId: string) {
     const logs = await this.prisma.emailDeliveryLog.findMany({
       where: { ticketId },
+      select: {
+        id: true,
+        ticketId: true,
+        userId: true,
+        recipientEmail: true,
+        templateKey: true,
+        subject: true,
+        status: true,
+        attemptsMade: true,
+        maxAttempts: true,
+        isRetryable: true,
+        lastError: true,
+        transport: true,
+        messageId: true,
+        nextRetryAt: true,
+        sentAt: true,
+        createdAt: true,
+      },
       orderBy: { createdAt: 'desc' },
-      take: 10,
+      take: 20,
     });
     return logs.map((log) => this.mapDeliveryLogItem(log));
   }

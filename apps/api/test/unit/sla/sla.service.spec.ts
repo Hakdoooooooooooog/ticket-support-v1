@@ -25,11 +25,16 @@ describe('SlaService', () => {
       },
       slaPolicy: {
         findFirst: vi.fn(),
+        create: vi.fn(),
         createMany: vi.fn(),
         count: vi.fn(),
         findMany: vi.fn(),
         findUnique: vi.fn(),
         update: vi.fn(),
+      },
+      businessWindow: {
+        deleteMany: vi.fn(),
+        createMany: vi.fn(),
       },
       ticket: {
         update: vi.fn(),
@@ -40,6 +45,7 @@ describe('SlaService', () => {
         upsert: vi.fn(),
         findFirst: vi.fn(),
         delete: vi.fn(),
+        deleteMany: vi.fn(),
       },
       user: {
         findMany: vi.fn().mockResolvedValue([{ id: 'admin-1', role: 'ADMIN' }]),
@@ -216,5 +222,83 @@ describe('SlaService', () => {
       }),
     );
     expect(auditService.record).toHaveBeenCalled();
+  });
+
+  it('respects policy.is24x7 when calculating ticket due dates even for non-URGENT priorities', async () => {
+    const fridayNight = new Date('2026-05-08T22:00:00.000Z');
+    prisma.slaPolicy.findFirst.mockResolvedValue({
+      id: 'pol-high',
+      priority: TicketPriority.HIGH,
+      firstResponseMinutes: 60,
+      resolutionMinutes: 120,
+      is24x7: true,
+      calendar: {
+        timezone: 'Asia/Manila',
+        workingWindows: [{ weekday: 1, startMinute: 480, endMinute: 720 }],
+        holidays: [],
+      },
+    });
+
+    const result = await service.calculateTicketDueDates(
+      fridayNight,
+      TicketPriority.HIGH,
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.firstResponseDueAt.toISOString()).toBe('2026-05-08T23:00:00.000Z');
+    expect(result!.resolutionDueAt.toISOString()).toBe('2026-05-09T00:00:00.000Z');
+  });
+
+  it('atomically imports SLA & calendar workflow and records an audit event', async () => {
+    prisma.businessCalendar.findFirst.mockResolvedValue({
+      id: 'cal-1',
+      name: 'Standard',
+      timezone: 'Asia/Manila',
+      workingWindows: [],
+      holidays: [],
+    });
+    prisma.businessCalendar.update.mockResolvedValue({
+      id: 'cal-1',
+      name: 'Extended 12x6',
+      timezone: 'America/New_York',
+      workingWindows: [{ weekday: 1, startMinute: 480, endMinute: 1200 }],
+      holidays: [{ id: 'h-1', date: '2026-12-25', name: 'Christmas Day', isMovable: false }],
+    });
+    prisma.slaPolicy.findFirst.mockResolvedValue({ id: 'pol-1', priority: TicketPriority.HIGH });
+    prisma.slaPolicy.update.mockResolvedValue({ id: 'pol-1' });
+    prisma.slaPolicy.findMany.mockResolvedValue([{ id: 'pol-1', priority: TicketPriority.HIGH }]);
+
+    const imported = await service.importWorkflow(
+      {
+        calendar: {
+          name: 'Extended 12x6',
+          timezone: 'America/New_York',
+          workingWindows: [{ weekday: 1, startMinute: 480, endMinute: 1200 }],
+          holidays: [{ date: '2026-12-25', name: 'Christmas Day', isMovable: false }],
+          replaceHolidays: true,
+        },
+        policies: [
+          {
+            priority: 'HIGH',
+            firstResponseMinutes: 60,
+            resolutionMinutes: 360,
+            warnAtPercent: 75,
+            is24x7: false,
+            enabled: true,
+          },
+        ],
+      },
+      { id: 'admin-1', email: 'admin@test.local', role: 'ADMIN' },
+    );
+
+    expect(prisma.businessWindow.deleteMany).toHaveBeenCalledWith({ where: { calendarId: 'cal-1' } });
+    expect(prisma.holiday.deleteMany).toHaveBeenCalledWith({ where: { calendarId: 'cal-1' } });
+    expect(prisma.holiday.upsert).toHaveBeenCalled();
+    expect(prisma.slaPolicy.update).toHaveBeenCalled();
+    expect(auditService.record).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ action: 'SLA_WORKFLOW_IMPORTED' }),
+    );
+    expect(imported.calendar?.timezone).toBe('America/New_York');
   });
 });

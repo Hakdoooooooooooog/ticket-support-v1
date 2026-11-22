@@ -13,6 +13,7 @@ import {
 import { Ticket } from "./ticket-types";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import { Dispatch, SetStateAction, ChangeEvent, type SubmitEvent } from "react";
 
 export interface TicketAmendmentFormProps {
@@ -134,6 +135,7 @@ export function TicketAmendmentForm({
                 <Label className="text-xs">Amended Description</Label>
                 <Textarea
                   rows={3}
+                  maxLength={TEXT_LIMITS.TICKET_DESCRIPTION_MAX}
                   value={amendDescription}
                   onChange={(e) => setAmendDescription(e.target.value)}
                   className="text-xs"
@@ -151,6 +153,7 @@ export function TicketAmendmentForm({
         </Label>
         <Textarea
           rows={2}
+          maxLength={TEXT_LIMITS.AMENDMENT_NOTE_MAX}
           placeholder="Provide the requested details or explain what changed..."
           value={amendNote}
           onChange={(e) => setAmendNote(e.target.value)}

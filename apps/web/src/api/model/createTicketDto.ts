@@ -17,8 +17,9 @@ export interface CreateTicketDto {
      */
   title: string;
   /**
-     * Detailed description of the issue (min 10 characters)
+     * Detailed description of the issue (10-1500 characters)
      * @minLength 10
+     * @maxLength 1500
      */
   description: string;
   /** Priority level: LOW, MEDIUM, HIGH, URGENT */

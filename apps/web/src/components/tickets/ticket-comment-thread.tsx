@@ -3,8 +3,11 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { Badge } from '@ui/badge';
 import { Button } from '@ui/button';
+import { ExpandableText } from '@ui/expandable-text';
 import {
+  DISPLAY_TIMEZONE_LABEL,
   formatCommentTime,
+  formatTicketDateTime,
   formatByteSize,
   parseTimelineComment,
   DecryptedAttachmentResult,
@@ -37,14 +40,18 @@ export function TicketCommentThread({
   if (comments.length === 0) {
     return (
       <p className="text-xs text-spruce-400 italic py-1">
-        No follow-up messages or support notes yet.
+        No replies yet.
       </p>
     );
   }
 
+  const RECENT_VISIBLE_COUNT = 3;
   const hasMultiple = comments.length > 1;
-  const earlierComments = hasMultiple ? comments.slice(0, -1) : [];
-  const latestComment = comments[comments.length - 1];
+  const hasEarlierComments = comments.length > RECENT_VISIBLE_COUNT;
+  const earlierComments = hasEarlierComments
+    ? comments.slice(0, -RECENT_VISIBLE_COUNT)
+    : [];
+  const recentComments = comments.slice(-RECENT_VISIBLE_COUNT);
 
   const renderCommentCard = (comment: TicketComment, isLatest = false) => {
     const parsed = parseTimelineComment(comment.content);
@@ -64,7 +71,7 @@ export function TicketCommentThread({
       ? 'bg-amber-50 dark:bg-amber-500/10 border-dashed border-amber-400/70 text-amber-950 dark:text-amber-100'
       : parsed.kind === 'FOLLOW_UP'
         ? 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-200'
-        : parsed.kind === 'AMENDMENT'
+        : parsed.kind === 'AMENDMENT' || parsed.kind === 'CUSTOMER_REPLY'
           ? 'bg-spruce-100/70 dark:bg-spruce-900/60 border-spruce-300 dark:border-spruce-700/80 text-spruce-950 dark:text-spruce-100'
           : 'bg-white dark:bg-spruce-900/40 border-spruce-200/90 dark:border-spruce-800 text-spruce-950 dark:text-spruce-200';
 
@@ -88,9 +95,13 @@ export function TicketCommentThread({
               <Badge variant="warning" className="text-[10px] py-0 px-1.5">
                 Follow-Up
               </Badge>
+            ) : parsed.kind === 'CUSTOMER_REPLY' ? (
+              <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
+                Customer reply
+              </Badge>
             ) : parsed.kind === 'AMENDMENT' ? (
               <Badge variant="default" className="text-[10px] py-0 px-1.5">
-                Amendment
+                Details amended
               </Badge>
             ) : null}
             {isLatest && hasMultiple && (
@@ -102,14 +113,20 @@ export function TicketCommentThread({
               </Badge>
             )}
           </div>
-          <span className="text-[11px] text-spruce-500 dark:text-spruce-400">
+          <span
+            className="text-[11px] text-spruce-500 dark:text-spruce-400"
+            title={`${formatTicketDateTime(comment.createdAt)} (${DISPLAY_TIMEZONE_LABEL})`}
+          >
             {formatCommentTime(comment.createdAt)}
           </span>
         </div>
 
-        <p className="text-spruce-800 dark:text-spruce-200 whitespace-pre-wrap leading-relaxed">
-          {parsed.cleanText}
-        </p>
+        <ExpandableText
+          text={parsed.cleanText}
+          maxChars={220}
+          maxLines={4}
+          className="text-spruce-800 dark:text-spruce-200 leading-relaxed"
+        />
 
         {/* Attachment linked to comment */}
         {comment.hasAttachment && (
@@ -161,7 +178,7 @@ export function TicketCommentThread({
 
   return (
     <div className="space-y-2">
-      {hasMultiple && (
+      {hasEarlierComments && (
         <div className="flex items-center justify-between">
           <Button
             type="button"
@@ -178,7 +195,7 @@ export function TicketCommentThread({
       )}
 
       <AnimatePresence initial={false}>
-        {hasMultiple && isHistoryExpanded && (
+        {hasEarlierComments && isHistoryExpanded && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
@@ -191,7 +208,9 @@ export function TicketCommentThread({
         )}
       </AnimatePresence>
 
-      {latestComment && renderCommentCard(latestComment, true)}
+      {recentComments.map((c, idx) =>
+        renderCommentCard(c, idx === recentComments.length - 1),
+      )}
     </div>
   );
 }

@@ -15,9 +15,9 @@ export interface UpdateIncidentBannerDto {
      */
   title?: string;
   /**
-     * Detailed status message for users
+     * Detailed status message for users (max 500 characters)
      * @minLength 5
-     * @maxLength 1000
+     * @maxLength 500
      */
   message?: string;
   /** Severity level: INFO, WARNING, CRITICAL */

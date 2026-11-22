@@ -97,14 +97,6 @@ export function AdminMobileNav({
         <div className="flex items-center gap-1.5">
           <ThemeToggle />
           <NotificationCenter onSelectTicket={onSelectTicket} />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onSignOut}
-            className="h-8 text-xs px-2.5"
-          >
-            Sign out
-          </Button>
         </div>
       </div>
 
@@ -322,7 +314,7 @@ export function AdminMobileNav({
                         : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                     }`}
                   >
-                    <span>Incident banners</span>
+                    <span>Outage banners</span>
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-500">
                       Alerts
                     </span>

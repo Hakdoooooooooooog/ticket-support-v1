@@ -2,7 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useQueryClient, onlineManager, isCancelledError } from '@tanstack/react-query';
-import { ticketsControllerFindAll } from '../api/endpoints/tickets/tickets';
+import {
+  ticketsControllerFindAll,
+  ticketsControllerFindPaginated,
+} from '../api/endpoints/tickets/tickets';
 import { authControllerGetAgents } from '../api/endpoints/authentication/authentication';
 import { incidentBannersControllerFindActive } from '../api/endpoints/incident-banners/incident-banners';
 import { notificationsControllerGetMyNotifications } from '../api/endpoints/notifications/notifications';
@@ -165,14 +168,25 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
               return verified;
             },
             (signal) =>
-              fetchQueryResilient<Ticket[]>(signal, {
-                queryKey: ['tickets'],
-                queryFn: () =>
-                  ticketsControllerFindAll(undefined, { signal }, signal) as unknown as Promise<
-                    Ticket[]
-                  >,
-                staleTime: isManualResync ? 0 : 30_000,
-              }),
+              scope === 'portal'
+                ? fetchQueryResilient(signal, {
+                    queryKey: ['tickets', 'paginated', { page: '1', limit: '10' }],
+                    queryFn: () =>
+                      ticketsControllerFindPaginated(
+                        { page: '1', limit: '10' },
+                        { signal },
+                        signal,
+                      ),
+                    staleTime: isManualResync ? 0 : 30_000,
+                  })
+                : fetchQueryResilient<Ticket[]>(signal, {
+                    queryKey: ['tickets'],
+                    queryFn: () =>
+                      ticketsControllerFindAll(undefined, { signal }, signal) as unknown as Promise<
+                        Ticket[]
+                      >,
+                    staleTime: isManualResync ? 0 : 30_000,
+                  }),
           ],
           auxiliary,
         });

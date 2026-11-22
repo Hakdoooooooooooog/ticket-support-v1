@@ -250,7 +250,7 @@ export const emailTemplateConfigSchema = z
   .object({
     subject: z.string().trim().max(255).optional(),
     headline: z.string().trim().max(255).optional(),
-    body: z.string().trim().max(8000).optional(),
+    body: z.string().trim().max(4000).optional(),
     accentColor: z
       .string()
       .trim()

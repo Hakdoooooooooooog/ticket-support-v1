@@ -46,6 +46,8 @@ export interface EmailDeliveryLogItem {
   maxAttempts: number;
   lastError: string | null;
   isRetryable: boolean;
+  transport?: string | null;
+  messageId?: string | null;
   nextRetryAt: string | null;
   createdAt: string;
   sentAt: string | null;

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { TEXT_LIMITS } from "@constants/limits.constants";
 import {
   KnowledgeArticle,
   createKnowledgeArticle,
@@ -272,6 +273,7 @@ export function DraftGuideModal({
               <Textarea
                 rows={2}
                 required
+                maxLength={TEXT_LIMITS.KB_SUMMARY_MAX}
                 placeholder="Concise overview of what this troubleshooting guide resolves..."
                 value={summary}
                 onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
@@ -314,6 +316,7 @@ export function DraftGuideModal({
               {bodyMode === "write" ? (
                 <Textarea
                   rows={6}
+                  maxLength={TEXT_LIMITS.KB_BODY_MAX}
                   placeholder="Write detailed documentation in Markdown..."
                   value={body}
                   onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>

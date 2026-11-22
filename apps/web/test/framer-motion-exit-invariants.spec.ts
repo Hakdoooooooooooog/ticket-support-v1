@@ -163,12 +163,12 @@ describe('Framer Motion Exit Animation Invariants', () => {
     expect(operationalSettings).toContain('AnimatePresence');
     expect(operationalSettings).toContain('exit={{');
 
-    const paginationBar = fs.readFileSync(
-      path.join(componentsDir, 'ui/pagination-bar.tsx'),
+    const backToTopCta = fs.readFileSync(
+      path.join(componentsDir, 'ui/back-to-top-cta.tsx'),
       'utf-8',
     );
-    expect(paginationBar).toContain('AnimatePresence');
-    expect(paginationBar).toContain('motion.button');
-    expect(paginationBar).toContain('exit=');
+    expect(backToTopCta).toContain('AnimatePresence');
+    expect(backToTopCta).toContain('motion.button');
+    expect(backToTopCta).toContain('exit=');
   });
 });

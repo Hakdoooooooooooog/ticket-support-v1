@@ -65,6 +65,7 @@ export function DemoShowcaseDock() {
 
   const [hasMounted, setHasMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<DockTab>("roles");
   const [runningSim, setRunningSim] = useState<string | null>(null);
   const [isSimCoolingDown, setIsSimCoolingDown] = useState(false);
@@ -76,14 +77,28 @@ export function DemoShowcaseDock() {
   useEffect(() => {
     setHasMounted(true);
     setCompletedSteps(readCompletedChecklistSteps());
+    setIsOverlayOpen(Boolean(document.documentElement.dataset.overlayOpen));
     const syncChecklist = () => {
       setCompletedSteps(readCompletedChecklistSteps());
     };
+    const handleOverlayChange = (event: Event) => {
+      const custom = event as CustomEvent<{ isOpen?: boolean }>;
+      setIsOverlayOpen(
+        typeof custom.detail?.isOpen === "boolean"
+          ? custom.detail.isOpen
+          : Boolean(document.documentElement.dataset.overlayOpen),
+      );
+    };
     window.addEventListener(DOM_EVENTS.SANDBOX_STEP_COMPLETED, syncChecklist);
+    window.addEventListener("ticketsupport:overlay-change", handleOverlayChange);
     return () => {
       window.removeEventListener(
         DOM_EVENTS.SANDBOX_STEP_COMPLETED,
         syncChecklist,
+      );
+      window.removeEventListener(
+        "ticketsupport:overlay-change",
+        handleOverlayChange,
       );
     };
   }, []);
@@ -179,8 +194,22 @@ export function DemoShowcaseDock() {
     }
   };
 
+  const isAdminRoute = pathname.startsWith("/admin");
+  const isDevMode = process.env.NODE_ENV === "development";
+  const dockPositionClass = isAdminRoute
+    ? "bottom-20 left-4 lg:bottom-5 lg:left-[17rem]"
+    : isDevMode
+      ? "bottom-4 left-16 sm:bottom-5 sm:left-16"
+      : "bottom-4 left-4 sm:bottom-5 sm:left-5";
+
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+    <div
+      className={`fixed ${dockPositionClass} flex flex-col items-start gap-2 transition-opacity duration-150 ${
+        isOverlayOpen
+          ? "z-30 opacity-0 pointer-events-none"
+          : "z-40 opacity-100"
+      }`}
+    >
       {isOpen && (
         <div
           data-testid="demo-showcase-panel"
@@ -514,15 +543,16 @@ export function DemoShowcaseDock() {
         type="button"
         data-testid="demo-showcase-toggle"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-spruce-900 dark:bg-spruce-100 text-white dark:text-spruce-950 shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-semibold cursor-pointer border border-spruce-700/40 dark:border-spruce-300"
+        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-amber-50/95 dark:bg-amber-950/90 text-amber-950 dark:text-amber-100 backdrop-blur-md shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-semibold cursor-pointer border border-amber-300 dark:border-amber-700 hover:border-amber-400 dark:hover:border-amber-500"
       >
+        <span className="size-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
         <span>
           {displayFirstName ? `Demo Guide · ${displayFirstName}` : "Demo Guide"}
         </span>
         {isOpen ? (
-          <ChevronDown className="size-3.5 opacity-80" />
+          <ChevronDown className="size-3.5 opacity-70" />
         ) : (
-          <ChevronUp className="size-3.5 opacity-80" />
+          <ChevronUp className="size-3.5 opacity-70" />
         )}
       </button>
     </div>

@@ -6,6 +6,9 @@ import {
   AuthUser,
   AuthSession,
   clearStoredSession,
+  hasSessionHintCookie,
+  setClientSessionHint,
+  clearClientSessionHint,
   verifyPassportSession,
   refreshPassportSession,
   logoutPassportSession,
@@ -63,6 +66,7 @@ export const useAuthStore = create<AuthState>()(
           resetAllClientState();
         }
 
+        setClientSessionHint();
         set({
           user: sanitizedUser,
           accessToken: session.accessToken,
@@ -76,6 +80,7 @@ export const useAuthStore = create<AuthState>()(
 
       clearSession: async () => {
         inFlightVerification = null;
+        clearClientSessionHint();
         set({
           user: null,
           accessToken: null,
@@ -138,7 +143,7 @@ export const useAuthStore = create<AuthState>()(
 
         set({ isVerifyingSession: true, sessionCheckError: null });
 
-        inFlightVerification = (async () => {
+        const verificationPromise = (async () => {
           try {
             if (inFlightLogout || get().isSigningOut) {
               return null;
@@ -167,12 +172,26 @@ export const useAuthStore = create<AuthState>()(
               return null;
             }
 
-            // 2. Access token is absent or expired: attempt silent refresh via httpOnly rt cookie
+            // 2. Skip /auth/refresh on anonymous cold loads when neither session hint cookie nor cached user exists
+            if (!hasSessionHintCookie() && !get().user) {
+              clearStoredSession();
+              set({
+                user: null,
+                accessToken: null,
+                isSessionVerified: false,
+                isVerifyingSession: false,
+                sessionCheckError: null,
+              });
+              return null;
+            }
+
+            // 3. Access token is absent or expired: attempt silent refresh via httpOnly rt cookie
             const refreshed = await refreshPassportSession();
             if (inFlightLogout || get().isSigningOut) {
               return null;
             }
             if (refreshed) {
+              setClientSessionHint();
               const sanitized = sanitizeAuthUser(refreshed.user)!;
               set({
                 user: sanitized,
@@ -184,7 +203,8 @@ export const useAuthStore = create<AuthState>()(
               return sanitized;
             }
 
-            // 3. Unauthenticated or session completely expired (401/403)
+            // 4. Unauthenticated or session completely expired (401/403)
+            clearClientSessionHint();
             clearStoredSession();
             set({
               user: null,
@@ -204,12 +224,17 @@ export const useAuthStore = create<AuthState>()(
               ),
             });
             return null;
-          } finally {
-            inFlightVerification = null;
           }
         })();
 
-        return inFlightVerification;
+        inFlightVerification = verificationPromise;
+        try {
+          return await verificationPromise;
+        } finally {
+          if (inFlightVerification === verificationPromise) {
+            inFlightVerification = null;
+          }
+        }
       },
     }),
     {

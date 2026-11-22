@@ -9,9 +9,11 @@ import {
   type DecryptedAttachmentResult,
 } from '@lib/helpers';
 import { batchSettledPool } from '@lib/http-transport';
+import type { TicketSummaryCounts } from '@hooks/use-paginated-tickets';
 
 export interface TicketsState {
   tickets: Ticket[];
+  portalSummary: TicketSummaryCounts | null;
   hasLoadedTickets: boolean;
   lastUpdatedAt: string | null;
 
@@ -30,6 +32,7 @@ export interface TicketsState {
   lightboxImage: DecryptedAttachmentResult | null;
 
   setTickets: (tickets: Ticket[]) => void;
+  setPortalSummary: (summary: TicketSummaryCounts | null) => void;
   upsertTicket: (ticket: Ticket) => void;
   removeTicket: (id: string) => void;
   clearTickets: () => void;
@@ -60,6 +63,7 @@ export const useTicketsStore = create<TicketsState>()(
   persist(
     (set, get) => ({
       tickets: [],
+      portalSummary: null,
       hasLoadedTickets: false,
       lastUpdatedAt: null,
 
@@ -81,6 +85,10 @@ export const useTicketsStore = create<TicketsState>()(
           hasLoadedTickets: true,
           lastUpdatedAt: new Date().toISOString(),
         });
+      },
+
+      setPortalSummary: (portalSummary: TicketSummaryCounts | null) => {
+        set({ portalSummary });
       },
 
       upsertTicket: (ticket: Ticket) => {
@@ -107,6 +115,7 @@ export const useTicketsStore = create<TicketsState>()(
       clearTickets: () => {
         set({
           tickets: [],
+          portalSummary: null,
           hasLoadedTickets: false,
           lastUpdatedAt: null,
           expandedTicketIds: {},
@@ -138,6 +147,7 @@ export const useTicketsStore = create<TicketsState>()(
 
         set({
           tickets: [],
+          portalSummary: null,
           hasLoadedTickets: false,
           lastUpdatedAt: null,
           expandedTicketIds: {},

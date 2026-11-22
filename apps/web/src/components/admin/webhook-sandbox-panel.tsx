@@ -18,7 +18,7 @@ import {
 import { Button } from '@ui/button';
 import { toast } from '@store/toast.store';
 import { recordSandboxChecklistStep } from '@lib/demo-showcase';
-import { extractApiErrorMessage } from '@lib/helpers';
+import { extractApiErrorMessage, formatTimeWithSeconds } from '@lib/helpers';
 
 export interface WebhookSandboxPanelProps {
   isSandboxEnabled: boolean;
@@ -189,11 +189,7 @@ export function WebhookSandboxPanel({
                   )}
                 </div>
                 <time dateTime={entry.createdAt}>
-                  {new Date(entry.createdAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit',
-                  })}
+                  {formatTimeWithSeconds(entry.createdAt)}
                 </time>
               </div>
 
