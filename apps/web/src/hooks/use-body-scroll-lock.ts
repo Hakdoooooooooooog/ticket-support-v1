@@ -23,6 +23,10 @@ export function lockBodyScroll(): () => void {
     if (scrollbarWidth > 0) {
       document.body.style.paddingRight = `${scrollbarWidth}px`;
     }
+    document.documentElement.dataset.overlayOpen = "true";
+    window.dispatchEvent(
+      new CustomEvent("ticketsupport:overlay-change", { detail: { isOpen: true } }),
+    );
   }
   lockCount++;
 
@@ -34,6 +38,10 @@ export function lockBodyScroll(): () => void {
     if (lockCount === 0) {
       document.body.style.overflow = originalOverflow;
       document.body.style.paddingRight = originalPaddingRight;
+      delete document.documentElement.dataset.overlayOpen;
+      window.dispatchEvent(
+        new CustomEvent("ticketsupport:overlay-change", { detail: { isOpen: false } }),
+      );
     }
   };
 }

@@ -65,6 +65,7 @@ export function DemoShowcaseDock() {
 
   const [hasMounted, setHasMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<DockTab>("roles");
   const [runningSim, setRunningSim] = useState<string | null>(null);
   const [isSimCoolingDown, setIsSimCoolingDown] = useState(false);
@@ -76,14 +77,28 @@ export function DemoShowcaseDock() {
   useEffect(() => {
     setHasMounted(true);
     setCompletedSteps(readCompletedChecklistSteps());
+    setIsOverlayOpen(Boolean(document.documentElement.dataset.overlayOpen));
     const syncChecklist = () => {
       setCompletedSteps(readCompletedChecklistSteps());
     };
+    const handleOverlayChange = (event: Event) => {
+      const custom = event as CustomEvent<{ isOpen?: boolean }>;
+      setIsOverlayOpen(
+        typeof custom.detail?.isOpen === "boolean"
+          ? custom.detail.isOpen
+          : Boolean(document.documentElement.dataset.overlayOpen),
+      );
+    };
     window.addEventListener(DOM_EVENTS.SANDBOX_STEP_COMPLETED, syncChecklist);
+    window.addEventListener("ticketsupport:overlay-change", handleOverlayChange);
     return () => {
       window.removeEventListener(
         DOM_EVENTS.SANDBOX_STEP_COMPLETED,
         syncChecklist,
+      );
+      window.removeEventListener(
+        "ticketsupport:overlay-change",
+        handleOverlayChange,
       );
     };
   }, []);
@@ -179,8 +194,19 @@ export function DemoShowcaseDock() {
     }
   };
 
+  const isAdminRoute = pathname.startsWith("/admin");
+  const dockPositionClass = isAdminRoute
+    ? "bottom-20 left-4 lg:bottom-5 lg:left-[17rem]"
+    : "bottom-4 left-4 sm:bottom-5 sm:left-5";
+
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+    <div
+      className={`fixed ${dockPositionClass} flex flex-col items-start gap-2 transition-opacity duration-150 ${
+        isOverlayOpen
+          ? "z-30 opacity-0 pointer-events-none"
+          : "z-40 opacity-100"
+      }`}
+    >
       {isOpen && (
         <div
           data-testid="demo-showcase-panel"

@@ -23,6 +23,9 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
     );
     expect(dockSrc).toContain('{isOpen && (');
     expect(dockSrc).not.toContain('login-email');
+    expect(dockSrc).not.toContain('bottom-4 right-4');
+    expect(dockSrc).toContain('ticketsupport:overlay-change');
+    expect(dockSrc).toContain('lg:left-[17rem]');
   });
 
   it('renders a single Operational System Settings heading and single Save button (D-25)', () => {
