@@ -65,8 +65,8 @@ export function proxy(request: NextRequest) {
   const connectSources = new Set<string>([
     "'self'",
     'https://challenges.cloudflare.com',
-    'https:',
-    'wss:',
+    'https://ticketsupport-api.onrender.com',
+    'wss://ticketsupport-api.onrender.com',
     ...(isProduction
       ? []
       : [
@@ -125,9 +125,13 @@ export function proxy(request: NextRequest) {
     } catch {}
   }
 
+  const scriptSrc = isProduction
+    ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com";
+
   const cspHeader = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+    scriptSrc,
     "frame-src 'self' https://challenges.cloudflare.com",
     `connect-src ${Array.from(connectSources).join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
@@ -146,7 +150,7 @@ export function proxy(request: NextRequest) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=()',
+    'camera=(), microphone=(), geolocation=(), payment=()',
   );
 
   return response;

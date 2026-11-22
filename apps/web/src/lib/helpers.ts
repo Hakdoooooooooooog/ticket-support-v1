@@ -142,6 +142,39 @@ export function getUserDisplayName(user?: Partial<AuthUser> | null, fallback: st
       : fallback;
 }
 
+export const SESSION_HINT_COOKIE_NAME = 'ts_session';
+
+export function hasSessionHintCookie(): boolean {
+  if (typeof document === 'undefined' || !document.cookie) return false;
+  return document.cookie
+    .split(';')
+    .some((part) => part.trim().startsWith(`${SESSION_HINT_COOKIE_NAME}=1`));
+}
+
+export function setClientSessionHint(): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const isHttps =
+      typeof window !== 'undefined' && window.location?.protocol === 'https:';
+    const secureFlag = isHttps ? '; Secure' : '';
+    document.cookie = `${SESSION_HINT_COOKIE_NAME}=1; Path=/; Max-Age=604800; SameSite=Lax${secureFlag}`;
+  } catch {
+    // Ignore cookie write errors in restricted browsing contexts
+  }
+}
+
+export function clearClientSessionHint(): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const isHttps =
+      typeof window !== 'undefined' && window.location?.protocol === 'https:';
+    const secureFlag = isHttps ? '; Secure' : '';
+    document.cookie = `${SESSION_HINT_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
+  } catch {
+    // Ignore cookie write errors in restricted browsing contexts
+  }
+}
+
 export function clearStoredSession(): void {
   if (typeof window === 'undefined') return;
   try {

@@ -234,6 +234,76 @@ describe('AuthController', () => {
       expect(service.refreshSession).toHaveBeenCalledWith('old-refresh');
     });
 
+    it('sets non-HttpOnly ts_session hint alongside HttpOnly rt cookie on refresh and clears both on failure/logout', async () => {
+      const cookie = vi.fn();
+      const clearCookie = vi.fn();
+      service.refreshSession.mockResolvedValue({
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        user: { id: 'u-1', email: 'u@example.com', role: 'CUSTOMER' },
+      });
+
+      await controller.refresh(
+        {
+          headers: { origin: 'http://localhost:3000' },
+          cookies: { rt: 'old-refresh' },
+        },
+        undefined,
+        { cookie, clearCookie } as any,
+      );
+
+      expect(cookie).toHaveBeenCalledWith(
+        'rt',
+        'new-refresh',
+        expect.objectContaining({ httpOnly: true, path: '/' }),
+      );
+      expect(cookie).toHaveBeenCalledWith(
+        'ts_session',
+        '1',
+        expect.objectContaining({ httpOnly: false, path: '/' }),
+      );
+
+      service.refreshSession.mockRejectedValue(new Error('Invalid refresh token'));
+      await expect(
+        controller.refresh(
+          {
+            headers: { origin: 'http://localhost:3000' },
+            cookies: { rt: 'bad-refresh' },
+          },
+          undefined,
+          { cookie, clearCookie } as any,
+        ),
+      ).rejects.toThrow('Invalid refresh token');
+
+      expect(clearCookie).toHaveBeenCalledWith(
+        'rt',
+        expect.objectContaining({ httpOnly: true, path: '/' }),
+      );
+      expect(clearCookie).toHaveBeenCalledWith(
+        'ts_session',
+        expect.objectContaining({ httpOnly: false, path: '/' }),
+      );
+
+      clearCookie.mockClear();
+      service.logout.mockResolvedValue({ message: 'Logged out' });
+      await controller.logout(
+        {
+          headers: { origin: 'http://localhost:3000' },
+          cookies: { rt: 'new-refresh' },
+        },
+        undefined,
+        { clearCookie } as any,
+      );
+      expect(clearCookie).toHaveBeenCalledWith(
+        'rt',
+        expect.objectContaining({ httpOnly: true, path: '/' }),
+      );
+      expect(clearCookie).toHaveBeenCalledWith(
+        'ts_session',
+        expect.objectContaining({ httpOnly: false, path: '/' }),
+      );
+    });
+
     it('rejects /auth/refresh from an untrusted Origin', async () => {
       await expect(
         controller.refresh({
