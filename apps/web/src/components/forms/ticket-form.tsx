@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui/button";
 import {
   Card,
@@ -35,6 +35,7 @@ import { useTicketsStore } from "@store/tickets.store";
 import { usePortalStore } from "@store/portal.store";
 import {
   KNOWLEDGE_BASE_ARTICLES,
+  fetchKnowledgeBaseArticles,
   searchKnowledgeBaseArticles,
   recordArticleDeflection,
   KnowledgeArticle,
@@ -147,19 +148,32 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
     }
   }, [prefillDraft, setValue, clearPrefillDraft]);
 
+  const { data: liveKbArticles } = useQuery<KnowledgeArticle[]>({
+    queryKey: ["kb-articles", "PUBLISHED"],
+    queryFn: ({ signal }) =>
+      fetchKnowledgeBaseArticles({ status: "PUBLISHED" }, { signal }),
+    staleTime: 5 * 60_000,
+    enabled: Boolean(user?.id),
+  });
+
+  const kbCorpus =
+    liveKbArticles && liveKbArticles.length > 0
+      ? liveKbArticles
+      : KNOWLEDGE_BASE_ARTICLES;
+
   const suggestedArticle = useMemo(() => {
     if (watchedTitle.trim().length < 3) return null;
     const matches = searchKnowledgeBaseArticles(
-      KNOWLEDGE_BASE_ARTICLES,
+      kbCorpus,
       watchedTitle,
       watchedDepartment,
     );
-    if (matches.length > 0 && matches[0].score >= 8) {
+    if (matches.length > 0 && matches[0].score >= 12) {
       if (matches[0].article.id === dismissedSuggestionId) return null;
       return matches[0].article;
     }
     return null;
-  }, [watchedTitle, watchedDepartment, dismissedSuggestionId]);
+  }, [kbCorpus, watchedTitle, watchedDepartment, dismissedSuggestionId]);
 
   const handleSolveIssue = async (article: KnowledgeArticle) => {
     recordDeflection(article.title);

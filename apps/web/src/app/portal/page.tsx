@@ -43,7 +43,7 @@ export default function CustomerPortalPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isMounted = useMounted();
-  const { tickets, clearTickets, highlightTicket } = useTicketsStore();
+  const { tickets, portalSummary, clearTickets, highlightTicket } = useTicketsStore();
   const { status: realtimeStatus } = useRealtimeEvents({
     onTicketUpdated: (payload) => {
       if (payload?.reason === "DEMO_RESET" || payload?.reason === "DEMO_SWEEP") {
@@ -157,9 +157,11 @@ export default function CustomerPortalPage() {
     );
   }
 
-  const activeTicketsCount = tickets.filter(
-    (t) => t.status === "OPEN" || t.status === "IN_PROGRESS",
-  ).length;
+  const activeTicketsCount = portalSummary
+    ? portalSummary.active
+    : tickets.filter(
+        (t) => t.status === "OPEN" || t.status === "IN_PROGRESS",
+      ).length;
 
   return (
     <div className="min-h-screen flex flex-col bg-spruce-50 dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50">

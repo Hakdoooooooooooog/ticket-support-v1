@@ -73,6 +73,7 @@ export function makeQueryClient() {
         if (isCanceledRequest(error) || query.meta?.suppressGlobalToast) return;
         if (query.state.data !== undefined) return;
         const normalized = parseClientError(error);
+        if (normalized.code === 'WAF_BLOCKED') return;
         toast.error(normalized.userMessage);
       },
     }),

@@ -6,10 +6,18 @@ import { useMemo } from "react";
 import { Clock, AlertTriangle, CheckCircle2, Sparkles } from "lucide-react";
 
 export function PortalQuickStats() {
-  const { tickets } = useTicketsStore();
+  const { tickets, portalSummary } = useTicketsStore();
   const { deflectionCount, setActiveTab } = usePortalStore();
 
   const metrics = useMemo(() => {
+    if (portalSummary) {
+      return {
+        active: portalSummary.active,
+        actionNeeded: portalSummary.actionNeeded,
+        resolved: portalSummary.resolvedAndClosed,
+      };
+    }
+
     let active = 0;
     let actionNeeded = 0;
     let resolved = 0;
@@ -28,7 +36,7 @@ export function PortalQuickStats() {
     }
 
     return { active, actionNeeded, resolved };
-  }, [tickets]);
+  }, [portalSummary, tickets]);
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">

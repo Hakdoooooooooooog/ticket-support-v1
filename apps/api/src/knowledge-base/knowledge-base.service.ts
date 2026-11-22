@@ -43,51 +43,193 @@ export class KnowledgeBaseService implements OnModuleInit {
     }
   }
 
+  private static readonly KB_STOPWORDS = new Set([
+    'to',
+    'in',
+    'on',
+    'at',
+    'by',
+    'of',
+    'is',
+    'it',
+    'or',
+    'as',
+    'an',
+    'be',
+    'do',
+    'my',
+    'no',
+    'so',
+    'up',
+    'the',
+    'and',
+    'for',
+    'with',
+    'not',
+    'from',
+    'this',
+    'that',
+    'into',
+    'your',
+    'can',
+    'are',
+    'was',
+    'how',
+    'why',
+    'what',
+    'when',
+    'where',
+    'after',
+    'before',
+    'unable',
+    'help',
+    'please',
+  ]);
+
+  private tokenizeSearchQuery(rawQuery: string): string[] {
+    const rawTokens = rawQuery
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/[\s-]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2 && !KnowledgeBaseService.KB_STOPWORDS.has(t));
+    return Array.from(new Set(rawTokens));
+  }
+
+  private scoreArticleRelevance(
+    article: KnowledgeArticle,
+    allArticles: KnowledgeArticle[],
+    tokens: string[],
+    normalizedPhrase: string,
+  ): number {
+    if (tokens.length === 0) return 0;
+
+    const titleLower = article.title.toLowerCase();
+    const summaryLower = article.summary.toLowerCase();
+    const bodyLower = (article.body || '').toLowerCase();
+    const stepsLower = (article.steps || []).join(' ').toLowerCase();
+    const tagsLower = article.tags.map((t) => t.toLowerCase());
+    const keywordsLower = article.keywords.map((k) => k.toLowerCase());
+
+    const titleWords = new Set(titleLower.split(/[^a-z0-9]+/).filter(Boolean));
+    const corpusSize = Math.max(1, allArticles.length);
+
+    let weightedSum = 0;
+    let matchedTokenCount = 0;
+
+    for (const token of tokens) {
+      let df = 0;
+      for (const candidate of allArticles) {
+        const hay = `${candidate.title} ${candidate.summary} ${candidate.tags.join(' ')} ${candidate.keywords.join(' ')}`.toLowerCase();
+        if (hay.includes(token)) {
+          df += 1;
+        }
+      }
+      const idf = 1 + Math.log((corpusSize + 1) / (df + 0.5));
+
+      let tokenScore = 0;
+      if (titleWords.has(token)) {
+        tokenScore += 12;
+      } else if (titleLower.includes(token)) {
+        tokenScore += 7;
+      }
+
+      if (keywordsLower.some((k) => k === token)) {
+        tokenScore += 10;
+      } else if (keywordsLower.some((k) => k.includes(token))) {
+        tokenScore += 6;
+      }
+
+      if (tagsLower.some((t) => t === token)) {
+        tokenScore += 7;
+      } else if (tagsLower.some((t) => t.includes(token))) {
+        tokenScore += 4;
+      }
+
+      if (summaryLower.includes(token)) {
+        tokenScore += 4;
+      } else if (stepsLower.includes(token) || bodyLower.includes(token)) {
+        tokenScore += 2;
+      }
+
+      if (tokenScore > 0) {
+        matchedTokenCount += 1;
+        weightedSum += tokenScore * idf;
+      }
+    }
+
+    if (matchedTokenCount === 0) {
+      return 0;
+    }
+
+    if (normalizedPhrase.length >= 4) {
+      if (titleLower.includes(normalizedPhrase)) {
+        weightedSum += 24;
+      } else if (summaryLower.includes(normalizedPhrase)) {
+        weightedSum += 12;
+      }
+    }
+
+    const coverage = matchedTokenCount / tokens.length;
+    return Number((weightedSum * (0.35 + 0.65 * coverage)).toFixed(2));
+  }
+
   private async seedArticlesIfEmpty(): Promise<void> {
     if (typeof this.prisma?.knowledgeArticle?.count !== 'function') {
       return;
     }
-    const count = await this.prisma.knowledgeArticle.count();
-    if (count === 0) {
-      let systemAuthor = await this.prisma.user.findFirst({
-        where: { role: 'ADMIN' },
-      });
-
-      if (!systemAuthor) {
-        systemAuthor = await this.prisma.user.create({
-          data: {
-            email: 'system.kb@ticketsupport.local',
-            fullName: 'Knowledge Base System',
-            passwordHash: '$2a$10$eO0...disabled...',
-            role: 'ADMIN',
-          },
-        });
-      }
-
-      await Promise.all(
-        INITIAL_KNOWLEDGE_ARTICLES.map((initial) =>
-          this.prisma.knowledgeArticle.create({
-            data: {
-              slug: initial.slug,
-              title: initial.title,
-              summary: initial.summary,
-              body: initial.summary,
-              steps: initial.steps || [],
-              department: initial.department,
-              tags: initial.tags || [],
-              keywords: initial.keywords || [],
-              status: 'PUBLISHED',
-              authorId: systemAuthor.id,
-              publishedById: systemAuthor.id,
-              publishedAt: new Date(),
-              helpfulCount: initial.helpfulCount || 0,
-              unhelpfulCount: initial.unhelpfulCount || 0,
-              deflectionCount: initial.deflectionCount || 0,
-            },
-          }),
-        ),
-      );
+    const existing =
+      typeof this.prisma.knowledgeArticle.findMany === 'function'
+        ? await this.prisma.knowledgeArticle.findMany({ select: { slug: true } })
+        : [];
+    const existingSlugs = new Set(
+      (existing || []).map((row: { slug?: string }) => row.slug).filter(Boolean),
+    );
+    const missing = INITIAL_KNOWLEDGE_ARTICLES.filter(
+      (article) => !existingSlugs.has(article.slug),
+    );
+    if (missing.length === 0) {
+      return;
     }
+
+    let systemAuthor = await this.prisma.user.findFirst({
+      where: { role: 'ADMIN' },
+    });
+
+    if (!systemAuthor) {
+      systemAuthor = await this.prisma.user.create({
+        data: {
+          email: 'system.kb@ticketsupport.local',
+          fullName: 'Knowledge Base System',
+          passwordHash: '$2a$10$eO0...disabled...',
+          role: 'ADMIN',
+        },
+      });
+    }
+
+    await Promise.all(
+      missing.map((initial) =>
+        this.prisma.knowledgeArticle.create({
+          data: {
+            slug: initial.slug,
+            title: initial.title,
+            summary: initial.summary,
+            body: initial.summary,
+            steps: initial.steps || [],
+            department: initial.department,
+            tags: initial.tags || [],
+            keywords: initial.keywords || [],
+            status: 'PUBLISHED',
+            authorId: systemAuthor.id,
+            publishedById: systemAuthor.id,
+            publishedAt: new Date(),
+            helpfulCount: initial.helpfulCount || 0,
+            unhelpfulCount: initial.unhelpfulCount || 0,
+            deflectionCount: initial.deflectionCount || 0,
+          },
+        }),
+      ),
+    );
   }
 
   async findAll(
@@ -125,29 +267,14 @@ export class KnowledgeBaseService implements OnModuleInit {
     let mapped = records.map((r) => this.mapRecord(r));
 
     if (query && query.trim().length > 0) {
-      const tokens = query
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .split(/\s+/)
-        .filter((t) => t.length > 2);
+      const tokens = this.tokenizeSearchQuery(query);
+      const normalizedPhrase = query.trim().toLowerCase();
 
       if (tokens.length > 0) {
-        const scored = mapped.map((article) => {
-          let score = 0;
-          const titleLower = article.title.toLowerCase();
-          const summaryLower = article.summary.toLowerCase();
-          const tagsLower = article.tags.map((t) => t.toLowerCase());
-          const keywordsLower = article.keywords.map((k) => k.toLowerCase());
-
-          for (const token of tokens) {
-            if (titleLower.includes(token)) score += 10;
-            if (keywordsLower.some((k) => k.includes(token))) score += 8;
-            if (tagsLower.some((t) => t.includes(token))) score += 5;
-            if (summaryLower.includes(token)) score += 3;
-          }
-
-          return { article, score };
-        });
+        const scored = mapped.map((article) => ({
+          article,
+          score: this.scoreArticleRelevance(article, mapped, tokens, normalizedPhrase),
+        }));
 
         mapped = scored
           .filter((item) => item.score > 0)
@@ -189,17 +316,24 @@ export class KnowledgeBaseService implements OnModuleInit {
 
     const trimmedSearch = params.search?.trim();
     if (trimmedSearch) {
-      const tokens = trimmedSearch
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .split(/\s+/)
-        .filter((t) => t.length > 1);
+      const tokens = this.tokenizeSearchQuery(trimmedSearch);
+      const tagVariants = Array.from(
+        new Set(
+          tokens.flatMap((t) => [
+            t,
+            t.toUpperCase(),
+            t.charAt(0).toUpperCase() + t.slice(1),
+          ]),
+        ),
+      );
       where.OR = [
         { title: { contains: trimmedSearch, mode: 'insensitive' } },
         { summary: { contains: trimmedSearch, mode: 'insensitive' } },
         { slug: { contains: trimmedSearch, mode: 'insensitive' } },
-        ...(tokens.length > 0
-          ? [{ tags: { hasSome: tokens } }, { keywords: { hasSome: tokens } }]
+        ...tokens.map((t) => ({ title: { contains: t, mode: 'insensitive' } })),
+        ...tokens.map((t) => ({ summary: { contains: t, mode: 'insensitive' } })),
+        ...(tagVariants.length > 0
+          ? [{ tags: { hasSome: tagVariants } }, { keywords: { hasSome: tokens } }]
           : []),
       ];
     }

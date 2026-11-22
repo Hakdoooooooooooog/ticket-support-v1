@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { StatusCodes, ReasonPhrases } from 'http-status-codes';
-import { parseClientError, STATUS_DICTIONARY } from '../status-dictionary';
+import {
+  parseClientError,
+  isWafHtmlBlockError,
+  STATUS_DICTIONARY,
+} from '../status-dictionary';
 
 describe('status-dictionary', () => {
   it('maps standard HTTP statuses using http-status-codes ReasonPhrases', () => {
@@ -85,5 +89,33 @@ describe('status-dictionary', () => {
     expect(err408.code).toBe('HTTP_408');
     expect(err408.userMessage).toBe(STATUS_DICTIONARY[StatusCodes.REQUEST_TIMEOUT]);
     expect(err408.retryable).toBe(true);
+  });
+
+  it('classifies non-JSON 403 HTML WAF responses as WAF_BLOCKED with Unsupported search characters (D-16)', () => {
+    const wafErr = {
+      response: {
+        status: StatusCodes.FORBIDDEN,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+        data: '<!DOCTYPE html><html><head><title>403 Blocked</title></head><body>Blocked</body></html>',
+      },
+    };
+
+    expect(isWafHtmlBlockError(wafErr)).toBe(true);
+    const parsedWaf = parseClientError(wafErr);
+    expect(parsedWaf.code).toBe('WAF_BLOCKED');
+    expect(parsedWaf.userMessage).toBe('Unsupported search characters');
+    expect(parsedWaf.retryable).toBe(false);
+
+    const json403 = {
+      response: {
+        status: StatusCodes.FORBIDDEN,
+        headers: { 'content-type': 'application/json' },
+        data: { message: 'Only support staff can inspect email delivery logs' },
+      },
+    };
+    expect(isWafHtmlBlockError(json403)).toBe(false);
+    expect(parseClientError(json403).userMessage).toBe(
+      'Only support staff can inspect email delivery logs',
+    );
   });
 });

@@ -5,11 +5,11 @@ import {
 } from '../src/lib/knowledge-base';
 
 describe('Knowledge Base & Deflection Engine (Web)', () => {
-  it('contains 10 curated articles spanning Technical Support and General scope', () => {
-    expect(KNOWLEDGE_BASE_ARTICLES.length).toBe(10);
+  it('contains 11 curated articles spanning Technical Support and General scope', () => {
+    expect(KNOWLEDGE_BASE_ARTICLES.length).toBe(11);
     const techArticles = KNOWLEDGE_BASE_ARTICLES.filter((a) => a.department === 'TECHNICAL_SUPPORT');
     const generalArticles = KNOWLEDGE_BASE_ARTICLES.filter((a) => a.department === 'GENERAL');
-    expect(techArticles.length).toBe(5);
+    expect(techArticles.length).toBe(6);
     expect(generalArticles.length).toBe(5);
   });
 
@@ -38,9 +38,38 @@ describe('Knowledge Base & Deflection Engine (Web)', () => {
   });
 
   it('returns empty results for empty or stop-word-only queries', () => {
-    expect(searchKnowledgeBaseArticles(KNOWLEDGE_BASE_ARTICLES, '')).toHaveLength(10);
-    expect(searchKnowledgeBaseArticles(KNOWLEDGE_BASE_ARTICLES, '   ')).toHaveLength(10);
+    expect(searchKnowledgeBaseArticles(KNOWLEDGE_BASE_ARTICLES, '')).toHaveLength(11);
+    expect(searchKnowledgeBaseArticles(KNOWLEDGE_BASE_ARTICLES, '   ')).toHaveLength(11);
     expect(searchKnowledgeBaseArticles(KNOWLEDGE_BASE_ARTICLES, 'a to in')).toHaveLength(0);
+  });
+
+  it('ranks Webhook 401 #1 for "webhook 401 timeout", 2FA #1 for "2FA reset", and billing #1 for "duplicate invoice"', () => {
+    const webhookResults = searchKnowledgeBaseArticles(
+      KNOWLEDGE_BASE_ARTICLES,
+      'webhook 401 timeout',
+      'TECHNICAL_SUPPORT',
+    );
+    expect(webhookResults[0]?.article.slug).toBe(
+      'webhook-401-unauthorized-and-timeout-troubleshooting',
+    );
+    expect(webhookResults[0]?.article.id).not.toBe('kb-vpn-01');
+    expect(webhookResults[0]?.score).toBeGreaterThanOrEqual(12);
+
+    const twoFaResults = searchKnowledgeBaseArticles(
+      KNOWLEDGE_BASE_ARTICLES,
+      '2FA reset',
+      'TECHNICAL_SUPPORT',
+    );
+    expect(twoFaResults[0]?.article.slug).toBe('sso-2fa-reset-authentication-guide');
+
+    const billingResults = searchKnowledgeBaseArticles(
+      KNOWLEDGE_BASE_ARTICLES,
+      'duplicate invoice',
+      'GENERAL',
+    );
+    expect(billingResults[0]?.article.slug).toBe(
+      'invoice-and-billing-receipt-retrieval-guide',
+    );
   });
 
   it('boosts department score when matching requested department', () => {

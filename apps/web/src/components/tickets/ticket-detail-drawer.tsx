@@ -28,6 +28,7 @@ import { StatusTag, PriorityTag, DepartmentTag, SlaTag } from "@ui/badge";
 import {
   formatShortTicketId,
   formatTicketDate,
+  formatTicketDateTime,
   formatRelativeTime,
   getUserInitial,
   getUserDisplayName,
@@ -241,8 +242,10 @@ export function TicketDetailDrawer({
     }
   };
 
+  const [isEmailLogExpanded, setIsEmailLogExpanded] = useState(false);
+
   const isStaff = currentUserRole === "ADMIN" || currentUserRole === "AGENT";
-  const { data: ticketEmailLogs } = useTicketEmailLogs(
+  const { data: ticketEmailLogs, isLoading: isEmailLogsLoading } = useTicketEmailLogs(
     isOpen && isStaff ? ticket?.id : undefined,
   );
   const retryTicketEmailMutation = useRetryTicketEmail(ticket?.id || "");
@@ -272,6 +275,7 @@ export function TicketDetailDrawer({
     setIsFollowUpComposerOpen(false);
     setFollowUpPromptText("");
     setIsTypingStaff(false);
+    setIsEmailLogExpanded(false);
   }, [ticket?.id]);
 
   const ticketNavThrottleMs = useShortcutsStore((state) => state.ticketNavThrottleMs);
@@ -905,74 +909,168 @@ export function TicketDetailDrawer({
                 <PriorityTag priority={ticket.priority} />
                 <DepartmentTag department={ticket.department} />
 
-                {/* Staff-only Email Delivery Status Pill */}
+                {/* Staff-only Interactive Email Delivery Status Pill */}
                 {isStaff && latestEmailLog && (
-                  <>
+                  <button
+                    type="button"
+                    data-testid="ticket-email-delivery-toggle"
+                    aria-expanded={isEmailLogExpanded}
+                    onClick={() => setIsEmailLogExpanded((prev) => !prev)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      latestEmailLog.status === "SENT"
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20"
+                        : latestEmailLog.status === "FAILED"
+                          ? "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/20"
+                          : latestEmailLog.status === "RETRYING"
+                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/20"
+                            : latestEmailLog.status === "SUPPRESSED"
+                              ? "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20 hover:bg-slate-500/20"
+                              : "bg-spruce-500/10 text-spruce-700 dark:text-spruce-300 border-spruce-500/20 hover:bg-spruce-500/20"
+                    }`}
+                    title="Click to inspect per-ticket email delivery log"
+                  >
+                    {latestEmailLog.status === "SENT" && (
+                      <>
+                        <CheckCircle2 className="size-3" />
+                        <span>Email Delivered</span>
+                      </>
+                    )}
                     {(latestEmailLog.status === "QUEUED" ||
                       latestEmailLog.status === "PROCESSING" ||
                       latestEmailLog.status === "PENDING") && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-spruce-500/10 text-spruce-700 dark:text-spruce-300 border border-spruce-500/20"
-                        title={`Queued for ${latestEmailLog.recipientEmail} (${latestEmailLog.templateKey})`}
-                      >
+                      <>
                         <Clock className="size-3" />
                         <span>Email Queued</span>
-                      </span>
+                      </>
                     )}
                     {latestEmailLog.status === "SUPPRESSED" && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20"
-                        title={
-                          latestEmailLog.lastError ||
-                          "Email delivery suppressed"
-                        }
-                      >
+                      <>
                         <Clock className="size-3" />
                         <span>Email Suppressed</span>
-                      </span>
-                    )}
-                    {latestEmailLog.status === "SENT" && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-                        title={`Delivered to ${latestEmailLog.recipientEmail} (${latestEmailLog.templateKey})`}
-                      >
-                        <CheckCircle2 className="size-3" />
-                        <span>Email Delivered</span>
-                      </span>
+                      </>
                     )}
                     {latestEmailLog.status === "RETRYING" && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
-                        title={`Retrying delivery (${latestEmailLog.attempts ?? (latestEmailLog as any).attemptsMade ?? 0}/${latestEmailLog.maxAttempts ?? 5})`}
-                      >
+                      <>
                         <RefreshCw className="size-3 animate-spin" />
                         <span>
                           Email Retrying ({latestEmailLog.attempts ?? (latestEmailLog as any).attemptsMade ?? 0}/
                           {latestEmailLog.maxAttempts ?? 5})
                         </span>
-                      </span>
+                      </>
                     )}
                     {latestEmailLog.status === "FAILED" && (
-                      <button
-                        type="button"
-                        disabled={retryTicketEmailMutation.isPending}
-                        onClick={() =>
-                          handleRetryTicketEmail(latestEmailLog.id)
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                        title={
-                          latestEmailLog.lastError
-                            ? `Failed: ${latestEmailLog.lastError}. Click to retry.`
-                            : "Delivery failed. Click to retry."
-                        }
-                      >
+                      <>
                         <AlertCircle className="size-3" />
-                        <span>Email Failed - Retry</span>
-                      </button>
+                        <span>Email Failed</span>
+                      </>
                     )}
-                  </>
+                    {ticketEmailLogs.length > 1 && (
+                      <span className="ml-0.5 text-[10px] opacity-80">
+                        ({ticketEmailLogs.length})
+                      </span>
+                    )}
+                    {isEmailLogExpanded ? (
+                      <ChevronUp className="size-3 ml-0.5" />
+                    ) : (
+                      <ChevronDown className="size-3 ml-0.5" />
+                    )}
+                  </button>
                 )}
               </div>
+
+              {isStaff && isEmailLogExpanded && (
+                <div
+                  data-testid="ticket-email-delivery-log"
+                  className="rounded-xl border border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/50 p-3 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-spruce-900 dark:text-spruce-100">
+                      Ticket email delivery log ({ticketEmailLogs.length})
+                    </span>
+                    <span className="text-[11px] font-mono text-spruce-500 dark:text-spruce-400">
+                      {formatShortTicketId(ticket.id)}
+                    </span>
+                  </div>
+
+                  {isEmailLogsLoading ? (
+                    <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                      Loading delivery attempts...
+                    </p>
+                  ) : ticketEmailLogs.length === 0 ? (
+                    <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                      No outbound email attempts recorded for this ticket.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {ticketEmailLogs.map((log) => {
+                        const attemptCount =
+                          log.attempts ?? (log as any).attemptsMade ?? 0;
+                        return (
+                          <li
+                            key={log.id}
+                            className="rounded-lg border border-spruce-200/80 dark:border-spruce-800/80 bg-white dark:bg-spruce-950/60 p-2.5 space-y-1"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                                    log.status === "SENT"
+                                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                      : log.status === "FAILED"
+                                        ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                        : log.status === "RETRYING"
+                                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                          : "bg-slate-500/15 text-slate-600 dark:text-slate-300"
+                                  }`}
+                                >
+                                  {log.status}
+                                </span>
+                                <span className="font-medium text-spruce-900 dark:text-spruce-100 truncate">
+                                  {log.templateKey}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-[11px] font-mono text-spruce-500 dark:text-spruce-400">
+                                  Retries: {attemptCount}/{log.maxAttempts ?? 5}
+                                </span>
+                                {log.status === "FAILED" && log.isRetryable && (
+                                  <button
+                                    type="button"
+                                    disabled={retryTicketEmailMutation.isPending}
+                                    onClick={() => handleRetryTicketEmail(log.id)}
+                                    className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25 font-semibold text-[11px] cursor-pointer disabled:opacity-50"
+                                  >
+                                    Retry
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-[11px] text-spruce-600 dark:text-spruce-300 truncate">
+                              To: {log.recipientEmail} · {log.subject}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-spruce-500 dark:text-spruce-400">
+                              <span>Queued: {formatTicketDateTime(log.createdAt)}</span>
+                              {log.sentAt && (
+                                <span>Sent: {formatTicketDateTime(log.sentAt)}</span>
+                              )}
+                              {log.nextRetryAt && (
+                                <span>
+                                  Next retry: {formatTicketDateTime(log.nextRetryAt)}
+                                </span>
+                              )}
+                            </div>
+                            {log.lastError && (
+                              <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/60 rounded px-2 py-1 break-words">
+                                Bounce / error: {log.lastError}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               <h2 className="text-lg sm:text-xl font-bold tracking-tight text-spruce-950 dark:text-spruce-50">
                 {ticket.title}

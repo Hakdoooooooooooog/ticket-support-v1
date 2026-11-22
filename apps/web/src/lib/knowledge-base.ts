@@ -72,6 +72,42 @@ export interface CreateKnowledgeArticleInput {
 
 export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
   {
+    id: 'kb-webhook-01',
+    slug: 'webhook-401-unauthorized-and-timeout-troubleshooting',
+    title: 'Webhook 401 Unauthorized & Delivery Timeout Troubleshooting',
+    department: 'TECHNICAL_SUPPORT',
+    category: 'API & Webhooks',
+    summary:
+      'Diagnose and resolve production webhook 401 Unauthorized errors, HMAC signature verification failures, and callback delivery timeouts.',
+    readTime: '3 min read',
+    tags: ['Webhooks', 'API', 'Authentication', '401'],
+    keywords: [
+      'webhook',
+      'webhooks',
+      '401',
+      'unauthorized',
+      'timeout',
+      'hmac',
+      'signature',
+      'bearer',
+      'callback',
+      'endpoint',
+      'production',
+      'retry',
+    ],
+    steps: [
+      'Confirm your webhook receiver verifies the X-TicketSupport-Signature HMAC-SHA256 header against the raw unparsed request body.',
+      'Check if the signing secret or Bearer API token was recently rotated in Admin > Operational Settings > Integrations and update your receiver secret.',
+      'Ensure your webhook endpoint acknowledges POST deliveries with HTTP 2xx within 5 seconds before running slow downstream jobs.',
+      'If your reverse proxy or WAF returns 401 before reaching your handler, allowlist the webhook signature header and verify TLS/clock skew (< 5 minutes).',
+      'Replay failed webhook events from the delivery log once your receiver returns HTTP 200 OK.',
+    ],
+    helpfulCount: 44,
+    unhelpfulCount: 1,
+    deflectionCount: 36,
+    updatedAt: '2026-11-20T09:00:00.000Z',
+  },
+  {
     id: 'kb-vpn-01',
     slug: 'vpn-connection-gateway-troubleshooting',
     title: 'VPN Connection & Gateway Troubleshooting',
@@ -288,9 +324,62 @@ export interface ScoredKnowledgeArticle {
   score: number;
 }
 
+const KB_STOPWORDS = new Set([
+  'to',
+  'in',
+  'on',
+  'at',
+  'by',
+  'of',
+  'is',
+  'it',
+  'or',
+  'as',
+  'an',
+  'be',
+  'do',
+  'my',
+  'no',
+  'so',
+  'up',
+  'the',
+  'and',
+  'for',
+  'with',
+  'not',
+  'from',
+  'this',
+  'that',
+  'into',
+  'your',
+  'can',
+  'are',
+  'was',
+  'how',
+  'why',
+  'what',
+  'when',
+  'where',
+  'after',
+  'before',
+  'unable',
+  'help',
+  'please',
+]);
+
+function tokenizeKbQuery(rawQuery: string): string[] {
+  const rawTokens = rawQuery
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && !KB_STOPWORDS.has(t));
+  return Array.from(new Set(rawTokens));
+}
+
 /**
- * Searches and scores knowledge base articles against a query string and optional department.
- * High score implies strong keyword/title match suitable for proactive deflection.
+ * Searches and scores knowledge base articles against a query string and optional department
+ * using weighted multi-token IDF relevance scoring with query coverage normalization.
  */
 export function searchKnowledgeBaseArticles(
   articles: KnowledgeArticle[],
@@ -298,10 +387,6 @@ export function searchKnowledgeBaseArticles(
   department?: string,
 ): ScoredKnowledgeArticle[] {
   let list = [...articles];
-
-  if (department && department !== 'ALL') {
-    // We keep all articles, but boost department matches or prioritize them
-  }
 
   const cleanQuery = query.trim().toLowerCase();
   if (!cleanQuery) {
@@ -311,38 +396,87 @@ export function searchKnowledgeBaseArticles(
     return list.map((article) => ({ article, score: 0 }));
   }
 
-  const tokens = cleanQuery
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length > 2);
-
+  const tokens = tokenizeKbQuery(cleanQuery);
   if (tokens.length === 0) {
     return [];
   }
 
+  const corpusSize = Math.max(1, list.length);
   const scored: ScoredKnowledgeArticle[] = [];
 
   for (const article of list) {
-    let score = 0;
     const titleLower = article.title.toLowerCase();
     const summaryLower = article.summary.toLowerCase();
+    const bodyLower = (article.body || '').toLowerCase();
+    const stepsLower = (article.steps || []).join(' ').toLowerCase();
     const tagsLower = article.tags.map((t) => t.toLowerCase());
     const keywordsLower = article.keywords.map((k) => k.toLowerCase());
+    const titleWords = new Set(titleLower.split(/[^a-z0-9]+/).filter(Boolean));
+
+    let weightedSum = 0;
+    let matchedTokenCount = 0;
 
     for (const token of tokens) {
-      if (titleLower.includes(token)) score += 10;
-      if (keywordsLower.some((k) => k === token || k.includes(token))) score += 8;
-      if (tagsLower.some((t) => t === token || t.includes(token))) score += 5;
-      if (summaryLower.includes(token)) score += 3;
+      let df = 0;
+      for (const candidate of list) {
+        const hay = `${candidate.title} ${candidate.summary} ${candidate.tags.join(' ')} ${candidate.keywords.join(' ')}`.toLowerCase();
+        if (hay.includes(token)) {
+          df += 1;
+        }
+      }
+      const idf = 1 + Math.log((corpusSize + 1) / (df + 0.5));
+
+      let tokenScore = 0;
+      if (titleWords.has(token)) {
+        tokenScore += 12;
+      } else if (titleLower.includes(token)) {
+        tokenScore += 7;
+      }
+
+      if (keywordsLower.some((k) => k === token)) {
+        tokenScore += 10;
+      } else if (keywordsLower.some((k) => k.includes(token))) {
+        tokenScore += 6;
+      }
+
+      if (tagsLower.some((t) => t === token)) {
+        tokenScore += 7;
+      } else if (tagsLower.some((t) => t.includes(token))) {
+        tokenScore += 4;
+      }
+
+      if (summaryLower.includes(token)) {
+        tokenScore += 4;
+      } else if (stepsLower.includes(token) || bodyLower.includes(token)) {
+        tokenScore += 2;
+      }
+
+      if (tokenScore > 0) {
+        matchedTokenCount += 1;
+        weightedSum += tokenScore * idf;
+      }
     }
+
+    if (matchedTokenCount === 0) {
+      continue;
+    }
+
+    if (cleanQuery.length >= 4) {
+      if (titleLower.includes(cleanQuery)) {
+        weightedSum += 24;
+      } else if (summaryLower.includes(cleanQuery)) {
+        weightedSum += 12;
+      }
+    }
+
+    const coverage = matchedTokenCount / tokens.length;
+    let score = weightedSum * (0.35 + 0.65 * coverage);
 
     if (department && department !== 'ALL' && article.department === department) {
-      if (score > 0) score += 4;
+      score += 4;
     }
 
-    if (score > 0) {
-      scored.push({ article, score });
-    }
+    scored.push({ article, score: Number(score.toFixed(2)) });
   }
 
   return scored.sort((a, b) => b.score - a.score);

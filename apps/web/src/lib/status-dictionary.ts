@@ -20,6 +20,34 @@ export interface NormalizedApiError {
   fieldErrors?: Array<{ field: string; message: string }>;
 }
 
+export function isWafHtmlBlockError(err: unknown): boolean {
+  const raw = err as Record<string, any> | undefined;
+  const status = raw?.status ?? raw?.response?.status;
+  if (status !== StatusCodes.FORBIDDEN) {
+    return false;
+  }
+  const headers = raw?.response?.headers as Record<string, unknown> | undefined;
+  const contentType = String(
+    headers?.['content-type'] ?? headers?.['Content-Type'] ?? '',
+  ).toLowerCase();
+  if (contentType.includes('text/html')) {
+    return true;
+  }
+  const body = raw?.details ?? raw?.response?.data;
+  if (typeof body === 'string') {
+    const trimmed = body.trim().toLowerCase();
+    if (trimmed.length === 0) return false;
+    return (
+      trimmed.startsWith('<!doctype') ||
+      trimmed.startsWith('<html') ||
+      trimmed.includes('<html') ||
+      trimmed.includes('403 blocked') ||
+      !trimmed.startsWith('{')
+    );
+  }
+  return false;
+}
+
 /**
  * Strips potentially leaked SQL/stack/HTML fragments and falls back to RFC standard text.
  */
@@ -64,6 +92,17 @@ export function parseClientError(
       userMessage: 'Network Error: Offline.',
       diagnosticTag: '[NET Offline] navigator.onLine=false',
       retryable: true,
+    };
+  }
+
+  if (isWafHtmlBlockError(err)) {
+    return {
+      status: StatusCodes.FORBIDDEN,
+      statusPhrase: ReasonPhrases.FORBIDDEN,
+      code: 'WAF_BLOCKED',
+      userMessage: 'Unsupported search characters',
+      diagnosticTag: '[403 WAF] code=WAF_BLOCKED',
+      retryable: false,
     };
   }
 

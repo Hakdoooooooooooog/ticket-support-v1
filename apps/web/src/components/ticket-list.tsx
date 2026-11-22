@@ -1,19 +1,16 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
-import {
-  ticketsControllerFindAll,
-  ticketsControllerUpdate,
-} from "../api/endpoints/tickets/tickets";
+import { ticketsControllerUpdate } from "../api/endpoints/tickets/tickets";
 import {
   formatLastUpdatedTimestamp,
-  filterTickets,
   compressAndEncryptImageFile,
   extractApiErrorMessage,
   EncryptedAttachmentPayload,
 } from "@lib/helpers";
+import { isWafHtmlBlockError } from "@lib/status-dictionary";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useAuthStore } from "@store/auth.store";
 import { useConnectivityStore } from "@lib/http-transport";
@@ -57,6 +54,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     hiddenAttachmentKeys,
     lightboxImage,
     setTickets,
+    setPortalSummary,
     upsertTicket,
     setPortalSearchQuery,
     initializeDefaultExpansion,
@@ -102,36 +100,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   const isOnline = useConnectivityStore((s) => s.isOnline);
   const isRealtimeActive = useConnectivityStore((s) => s.isRealtimeActive);
 
-  const { data, isLoading, isError, refetch, isFetching, dataUpdatedAt } =
-    useQuery<Ticket[]>({
-      queryKey: ["tickets"],
-      queryFn: async ({ signal }) => {
-        const res = (await ticketsControllerFindAll(undefined, { signal }, signal)) as any;
-        return res;
-      },
-      staleTime: 60 * 1000,
-      placeholderData: (previousData) => previousData,
-    });
-
-  useEffect(() => {
-    if (data) {
-      setTickets(data);
-      initializeDefaultExpansion(data);
-      for (const t of data) {
-        if (expandedTicketIds[t.id]) {
-          void ensureTicketAttachmentsLoaded(t);
-        }
-      }
-    }
-  }, [
-    data,
-    dataUpdatedAt,
-    setTickets,
-    initializeDefaultExpansion,
-    expandedTicketIds,
-    ensureTicketAttachmentsLoaded,
-  ]);
-
   const paginatedQuery = usePaginatedTickets({
     enabled: Boolean(user?.id),
     search: portalSearchQuery,
@@ -139,35 +107,64 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     limit,
   });
 
-  const tickets = data || (hasLoadedTickets ? storedTickets : []);
-  const showInitialSkeleton = (isLoading && !hasLoadedTickets) || (paginatedQuery.isLoading && !hasLoadedTickets);
-  const filteredTickets = useMemo(() => {
-    return filterTickets(tickets, "ALL", "ALL", portalSearchQuery);
-  }, [tickets, portalSearchQuery]);
+  const isSearchWafBlocked =
+    paginatedQuery.isError && isWafHtmlBlockError(paginatedQuery.error);
 
-  const useServerPage = !paginatedQuery.isError && (paginatedQuery.total > 0 || !hasLoadedTickets);
-  const visiblePageTickets = useMemo(() => {
-    if (useServerPage) {
-      return paginatedQuery.items;
+  useEffect(() => {
+    if (paginatedQuery.summary) {
+      setPortalSummary(paginatedQuery.summary);
     }
-    const start = (page - 1) * limit;
-    return filteredTickets.slice(start, start + limit);
-  }, [useServerPage, paginatedQuery.items, filteredTickets, page, limit]);
+  }, [paginatedQuery.summary, setPortalSummary]);
 
-  const totalCount = useServerPage ? paginatedQuery.total : filteredTickets.length;
-  const totalPages = useServerPage
-    ? paginatedQuery.totalPages
-    : Math.max(1, Math.ceil(filteredTickets.length / limit));
+  useEffect(() => {
+    if (!paginatedQuery.isLoading && !paginatedQuery.isError) {
+      if (!portalSearchQuery.trim() && page === 1) {
+        setTickets(paginatedQuery.items);
+      }
+      initializeDefaultExpansion(paginatedQuery.items);
+      for (const t of paginatedQuery.items) {
+        if (expandedTicketIds[t.id]) {
+          void ensureTicketAttachmentsLoaded(t);
+        }
+      }
+    }
+  }, [
+    paginatedQuery.items,
+    paginatedQuery.isLoading,
+    paginatedQuery.isError,
+    paginatedQuery.dataUpdatedAt,
+    portalSearchQuery,
+    page,
+    setTickets,
+    initializeDefaultExpansion,
+    expandedTicketIds,
+    ensureTicketAttachmentsLoaded,
+  ]);
+
+  const tickets =
+    paginatedQuery.items.length > 0
+      ? paginatedQuery.items
+      : hasLoadedTickets
+        ? storedTickets
+        : [];
+  const showInitialSkeleton =
+    paginatedQuery.isLoading && !hasLoadedTickets && paginatedQuery.items.length === 0;
+  const visiblePageTickets = isSearchWafBlocked ? [] : paginatedQuery.items;
+  const totalCount = isSearchWafBlocked ? 0 : paginatedQuery.total;
+  const totalPages = isSearchWafBlocked ? 1 : paginatedQuery.totalPages;
+  const isFetching = paginatedQuery.isFetching;
+  const isError = paginatedQuery.isError;
+  const dataUpdatedAt = paginatedQuery.dataUpdatedAt;
 
   const allExpanded =
-    filteredTickets.length > 0 &&
-    filteredTickets.every((t) => Boolean(expandedTicketIds[t.id]));
+    visiblePageTickets.length > 0 &&
+    visiblePageTickets.every((t) => Boolean(expandedTicketIds[t.id]));
 
   const toggleExpandAll = () => {
     const next = !allExpanded;
-    setAllTicketsExpanded(filteredTickets, next);
+    setAllTicketsExpanded(visiblePageTickets, next);
     if (next) {
-      for (const t of filteredTickets) {
+      for (const t of visiblePageTickets) {
         void ensureTicketAttachmentsLoaded(t);
       }
     }
@@ -292,24 +289,29 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   // Sequential drawer navigation
   const drawerTicket = useMemo(() => {
     const id = selectedTicketId || activeDrawerTicketId;
-    return filteredTickets.find((t) => t.id === id) || null;
-  }, [selectedTicketId, activeDrawerTicketId, filteredTickets]);
+    if (!id) return null;
+    return (
+      visiblePageTickets.find((t) => t.id === id) ||
+      tickets.find((t) => t.id === id) ||
+      null
+    );
+  }, [selectedTicketId, activeDrawerTicketId, visiblePageTickets, tickets]);
 
   const currentDrawerIndex = useMemo(() => {
     if (!drawerTicket) return -1;
-    return filteredTickets.findIndex((t) => t.id === drawerTicket.id);
-  }, [drawerTicket, filteredTickets]);
+    return visiblePageTickets.findIndex((t) => t.id === drawerTicket.id);
+  }, [drawerTicket, visiblePageTickets]);
 
   const handlePrevTicket = () => {
     if (currentDrawerIndex > 0) {
-      const prev = filteredTickets[currentDrawerIndex - 1];
+      const prev = visiblePageTickets[currentDrawerIndex - 1];
       handleOpenDrawer(prev);
     }
   };
 
   const handleNextTicket = () => {
-    if (currentDrawerIndex >= 0 && currentDrawerIndex < filteredTickets.length - 1) {
-      const next = filteredTickets[currentDrawerIndex + 1];
+    if (currentDrawerIndex >= 0 && currentDrawerIndex < visiblePageTickets.length - 1) {
+      const next = visiblePageTickets[currentDrawerIndex + 1];
       handleOpenDrawer(next);
     }
   };
@@ -346,7 +348,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         </div>
 
         <div className="flex items-center gap-2">
-          {filteredTickets.length > 0 && (
+          {visiblePageTickets.length > 0 && (
             <Button
               type="button"
               variant="outline"
@@ -362,15 +364,14 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             variant="outline"
             size="sm"
             onClick={() => {
-              void refetch();
               void paginatedQuery.refetch();
             }}
-            disabled={isFetching || paginatedQuery.isFetching}
-            title={isFetching || paginatedQuery.isFetching ? "Refreshing tickets..." : "Refresh tickets"}
+            disabled={paginatedQuery.isFetching}
+            title={paginatedQuery.isFetching ? "Refreshing tickets..." : "Refresh tickets"}
             aria-label="Refresh tickets"
             className="h-8 w-8 p-0 shrink-0 text-spruce-700 dark:text-spruce-300"
           >
-            <RefreshCw className={`size-3.5 ${isFetching || paginatedQuery.isFetching ? "animate-spin" : ""}`} />
+            <RefreshCw className={`size-3.5 ${paginatedQuery.isFetching ? "animate-spin" : ""}`} />
           </Button>
         </div>
       </div>
@@ -402,13 +403,39 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
 
       {showInitialSkeleton && <TicketListSkeleton count={4} />}
 
-      {isError && (
-        <div className="p-4 rounded-xl text-sm bg-amber-50 text-amber-800 border border-amber-200">
+      {isSearchWafBlocked && (
+        <div
+          role="alert"
+          data-testid="portal-search-waf-error"
+          className="p-3.5 rounded-xl text-xs sm:text-sm bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/80 flex items-center justify-between gap-3"
+        >
+          <span>Unsupported search characters</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLocalSearch("");
+              setPortalSearchQuery("");
+              setPage(1);
+            }}
+            className="h-7 px-2.5 text-xs shrink-0"
+          >
+            Clear search
+          </Button>
+        </div>
+      )}
+
+      {isError && !isSearchWafBlocked && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl text-sm bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/80"
+        >
           Unable to load tickets right now. Please try refreshing the page.
         </div>
       )}
 
-      {!showInitialSkeleton && visiblePageTickets.length === 0 && (
+      {!showInitialSkeleton && !isError && visiblePageTickets.length === 0 && (
         <div className="text-center py-12 border border-dashed rounded-xl bg-spruce-50/50 dark:bg-spruce-900/20 border-spruce-300 dark:border-spruce-800">
           <p className="text-sm text-spruce-600 dark:text-spruce-400">
             {portalSearchQuery
@@ -532,9 +559,9 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         onPrevTicket={handlePrevTicket}
         onNextTicket={handleNextTicket}
         hasPrev={currentDrawerIndex > 0}
-        hasNext={currentDrawerIndex >= 0 && currentDrawerIndex < filteredTickets.length - 1}
+        hasNext={currentDrawerIndex >= 0 && currentDrawerIndex < visiblePageTickets.length - 1}
         currentIndex={currentDrawerIndex}
-        totalTickets={filteredTickets.length}
+        totalTickets={visiblePageTickets.length}
         currentUserId={user?.id}
         currentUserRole={user?.role}
         decryptedAttachments={decryptedAttachments}

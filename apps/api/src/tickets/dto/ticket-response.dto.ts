@@ -65,3 +65,62 @@ export const ticketResponseSchema = z.object({
 
 export class TicketResponseDto extends createZodDto(ticketResponseSchema) {}
 export type TicketResponse = z.infer<typeof ticketResponseSchema>;
+
+export const ticketSummaryCountsSchema = z.object({
+  total: z.number().int().nonnegative().default(0),
+  open: z.number().int().nonnegative().default(0),
+  inProgress: z.number().int().nonnegative().default(0),
+  needsInfo: z.number().int().nonnegative().default(0),
+  resolved: z.number().int().nonnegative().default(0),
+  closed: z.number().int().nonnegative().default(0),
+  active: z.number().int().nonnegative().default(0),
+  actionNeeded: z.number().int().nonnegative().default(0),
+  resolvedAndClosed: z.number().int().nonnegative().default(0),
+});
+
+export const paginatedTicketsResponseSchema = z.object({
+  items: z.array(ticketResponseSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  totalPages: z.number().int().positive(),
+  hasMore: z.boolean(),
+  summary: ticketSummaryCountsSchema,
+});
+
+export class PaginatedTicketsResponseDto extends createZodDto(
+  paginatedTicketsResponseSchema,
+) {}
+export type TicketSummaryCounts = z.infer<typeof ticketSummaryCountsSchema>;
+
+export const ticketEmailDeliveryLogItemSchema = z.object({
+  id: z.string(),
+  ticketId: z.string().nullable().default(null),
+  userId: z.string().nullable().default(null),
+  recipientEmail: z.string(),
+  templateKey: z.string(),
+  subject: z.string(),
+  status: z.enum([
+    'PENDING',
+    'QUEUED',
+    'PROCESSING',
+    'RETRYING',
+    'SENT',
+    'FAILED',
+    'SUPPRESSED',
+  ]),
+  attempts: z.number().int().nonnegative().default(0),
+  attemptsMade: z.number().int().nonnegative().default(0),
+  maxAttempts: z.number().int().positive().default(5),
+  isRetryable: z.boolean().default(true),
+  lastError: z.string().nullable().default(null),
+  transport: z.string().nullable().optional().default(null),
+  messageId: z.string().nullable().optional().default(null),
+  nextRetryAt: dateToIsoString.nullable().default(null),
+  sentAt: dateToIsoString.nullable().default(null),
+  createdAt: dateToIsoString,
+});
+
+export class TicketEmailDeliveryLogItemDto extends createZodDto(
+  ticketEmailDeliveryLogItemSchema,
+) {}
