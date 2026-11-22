@@ -46,11 +46,11 @@ export function resolveAbsoluteUrl(pathname: string, baseUrl = resolveSiteUrl())
 export function getSharedOgImages(baseUrl = resolveSiteUrl()) {
   return [
     {
-      url: resolveAbsoluteUrl("/og-thumbnail.jpg", baseUrl),
-      width: 1200,
-      height: 630,
+      url: resolveAbsoluteUrl("/og-thumbnail.png", baseUrl),
+      width: 2400,
+      height: 1260,
       alt: "TicketSupport — IT Helpdesk & Service Desk Platform",
-      type: "image/jpeg",
+      type: "image/png",
     },
     {
       url: resolveAbsoluteUrl("/og-dark.jpg", baseUrl),
@@ -105,7 +105,7 @@ function normalizePlainOgImages(
           ? record.url.toString()
           : typeof record.url === "string"
             ? resolveAbsoluteUrl(record.url, baseUrl)
-            : resolveAbsoluteUrl("/og-thumbnail.jpg", baseUrl);
+            : resolveAbsoluteUrl("/og-thumbnail.png", baseUrl);
 
       return {
         url: rawUrl,
@@ -115,7 +115,7 @@ function normalizePlainOgImages(
         ...(typeof record.type === "string" ? { type: record.type } : {}),
       };
     }
-    return { url: resolveAbsoluteUrl("/og-thumbnail.jpg", baseUrl) };
+    return { url: resolveAbsoluteUrl("/og-thumbnail.png", baseUrl) };
   });
 }
 
@@ -245,7 +245,7 @@ export async function buildRouteMetadata({
       card: "summary_large_image",
       title: fullTitle,
       description,
-      images: [resolveAbsoluteUrl("/og-thumbnail.jpg", siteUrl)],
+      images: [resolveAbsoluteUrl("/og-thumbnail.png", siteUrl)],
     },
     ...(noIndex
       ? {
