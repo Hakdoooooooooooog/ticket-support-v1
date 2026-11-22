@@ -24,6 +24,7 @@ import {
   CreateBusinessCalendarDto,
   UpdateBusinessCalendarDto,
   AddHolidayDto,
+  ImportSlaWorkflowDto,
 } from './dto/sla.dto.js';
 import { Department, TicketPriority, TicketStatus } from '@prisma/client';
 import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
@@ -152,7 +153,7 @@ export class SlaService implements OnModuleInit {
       return null;
     }
 
-    const is24x7 = priority === TicketPriority.URGENT;
+    const is24x7 = Boolean(policy.is24x7);
 
     const calendarConfig: CalendarConfig = {
       timezone: policy.calendar?.timezone || 'Asia/Manila',
@@ -251,10 +252,13 @@ export class SlaService implements OnModuleInit {
         const pausedAt = new Date(existingTicket.slaPausedAt);
         const pausedMs = now.getTime() - pausedAt.getTime();
         if (pausedMs > 0) {
-          const is24x7 = (existingTicket as any).priority === TicketPriority.URGENT;
           const policy = await this.findPolicyForTicket(
             (existingTicket as any).priority || TicketPriority.MEDIUM,
             (existingTicket as any).department,
+          );
+          const is24x7 = Boolean(
+            policy?.is24x7 ??
+              ((existingTicket as any).priority === TicketPriority.URGENT),
           );
           const calendarConfig: CalendarConfig = {
             timezone: policy?.calendar?.timezone || 'Asia/Manila',
@@ -777,6 +781,160 @@ export class SlaService implements OnModuleInit {
 
     await this.prisma.holiday.delete({ where: { id: holidayId } });
     return { success: true };
+  }
+
+  /**
+   * Atomically imports or applies an SLA & Business Calendar workflow bundle
+   * (working windows, timezone, holidays, and priority SLA targets).
+   */
+  async importWorkflow(
+    dto: ImportSlaWorkflowDto,
+    actor?: { id?: string; email: string; role: 'ADMIN' | 'AGENT' | 'CUSTOMER' },
+  ) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      let calendar = await tx.businessCalendar.findFirst({
+        where: { isDefault: true },
+        include: { workingWindows: true, holidays: true },
+      });
+
+      if (!calendar) {
+        calendar = await tx.businessCalendar.findFirst({
+          include: { workingWindows: true, holidays: true },
+        });
+      }
+
+      if (!calendar && dto.calendar) {
+        calendar = await tx.businessCalendar.create({
+          data: {
+            name: dto.calendar.name || DEFAULT_BUSINESS_CALENDAR.NAME,
+            timezone: dto.calendar.timezone || DEFAULT_BUSINESS_CALENDAR.TIMEZONE,
+            isDefault: true,
+          },
+          include: { workingWindows: true, holidays: true },
+        });
+      }
+
+      if (calendar && dto.calendar) {
+        if (dto.calendar.workingWindows) {
+          await tx.businessWindow.deleteMany({ where: { calendarId: calendar.id } });
+          if (dto.calendar.workingWindows.length > 0) {
+            await tx.businessWindow.createMany({
+              data: dto.calendar.workingWindows.map((w) => ({
+                ...w,
+                calendarId: calendar!.id,
+              })),
+            });
+          }
+        }
+
+        if (dto.calendar.replaceHolidays) {
+          await tx.holiday.deleteMany({ where: { calendarId: calendar.id } });
+        }
+
+        if (dto.calendar.holidays && dto.calendar.holidays.length > 0) {
+          for (const holiday of dto.calendar.holidays) {
+            await tx.holiday.upsert({
+              where: {
+                calendarId_date: {
+                  calendarId: calendar.id,
+                  date: holiday.date,
+                },
+              },
+              create: {
+                calendarId: calendar.id,
+                date: holiday.date,
+                name: holiday.name,
+                isMovable: Boolean(holiday.isMovable),
+              },
+              update: {
+                name: holiday.name,
+                isMovable: Boolean(holiday.isMovable),
+              },
+            });
+          }
+        }
+
+        calendar = await tx.businessCalendar.update({
+          where: { id: calendar.id },
+          data: {
+            ...(dto.calendar.name ? { name: dto.calendar.name } : {}),
+            ...(dto.calendar.timezone ? { timezone: dto.calendar.timezone } : {}),
+          },
+          include: {
+            workingWindows: { orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }] },
+            holidays: { orderBy: { date: 'asc' } },
+          },
+        });
+      }
+
+      if (dto.policies && dto.policies.length > 0) {
+        for (const item of dto.policies) {
+          const existingPolicy = await tx.slaPolicy.findFirst({
+            where: {
+              priority: item.priority,
+              department: item.department ?? null,
+            },
+          });
+
+          const targetCalendarId = item.is24x7 ? null : calendar?.id ?? null;
+
+          if (existingPolicy) {
+            await tx.slaPolicy.update({
+              where: { id: existingPolicy.id },
+              data: {
+                ...(item.name ? { name: item.name } : {}),
+                firstResponseMinutes: item.firstResponseMinutes,
+                resolutionMinutes: item.resolutionMinutes,
+                warnAtPercent: item.warnAtPercent,
+                is24x7: item.is24x7,
+                enabled: item.enabled,
+                calendarId: targetCalendarId,
+              },
+            });
+          } else {
+            await tx.slaPolicy.create({
+              data: {
+                name: item.name || `${item.priority} Priority SLA`,
+                priority: item.priority,
+                department: item.department ?? null,
+                firstResponseMinutes: item.firstResponseMinutes,
+                resolutionMinutes: item.resolutionMinutes,
+                warnAtPercent: item.warnAtPercent,
+                is24x7: item.is24x7,
+                enabled: item.enabled,
+                calendarId: targetCalendarId,
+              },
+            });
+          }
+        }
+      }
+
+      const policies = await tx.slaPolicy.findMany({
+        include: {
+          calendar: {
+            include: { workingWindows: true, holidays: true },
+          },
+        },
+        orderBy: [{ priority: 'asc' }, { department: 'asc' }],
+      });
+
+      return { calendar, policies };
+    });
+
+    if (actor) {
+      await this.auditService.record(this.prisma, {
+        actorId: actor.id,
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        action: 'SLA_WORKFLOW_IMPORTED',
+        entityType: 'SLA',
+        entityId: result.calendar?.id || 'workflow',
+        summary: `Imported SLA & calendar workflow (${dto.policies?.length ?? 0} policies, ${dto.calendar?.holidays?.length ?? 0} holidays)`,
+        changes: dto as unknown as Record<string, unknown>,
+      });
+    }
+
+    return result;
   }
 
   /**

@@ -33,6 +33,7 @@ import type {
 import type {
   AddHolidayDto,
   CreateBusinessCalendarDto,
+  ImportSlaWorkflowDto,
   UpdateBusinessCalendarDto,
   UpdateSlaPolicyDto
 } from '../../model';
@@ -751,4 +752,69 @@ export const useSlaControllerRemoveHoliday = <TError = unknown,
         TContext
       > => {
       return useMutation(getSlaControllerRemoveHolidayMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Import or apply an SLA and business calendar workflow bundle (Admin only)
+ */
+export const slaControllerImportWorkflow = (
+    importSlaWorkflowDto: ImportSlaWorkflowDto,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/sla/workflow/import`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: importSlaWorkflowDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getSlaControllerImportWorkflowMutationKey = () => ['slaControllerImportWorkflow'] as const;
+
+export const getSlaControllerImportWorkflowMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof slaControllerImportWorkflow>>, TError,SlaControllerImportWorkflowMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof slaControllerImportWorkflow>>, TError,SlaControllerImportWorkflowMutationVariables, TContext> => {
+
+const mutationKey = getSlaControllerImportWorkflowMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof slaControllerImportWorkflow>>, SlaControllerImportWorkflowMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  slaControllerImportWorkflow(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SlaControllerImportWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof slaControllerImportWorkflow>>>
+    export type SlaControllerImportWorkflowMutationBody = ImportSlaWorkflowDto
+    export type SlaControllerImportWorkflowMutationError = unknown
+    export type SlaControllerImportWorkflowMutationVariables = {data: ImportSlaWorkflowDto}
+
+    /** @summary Import or apply an SLA and business calendar workflow bundle (Admin only) */
+export const useSlaControllerImportWorkflow = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof slaControllerImportWorkflow>>, TError,SlaControllerImportWorkflowMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof slaControllerImportWorkflow>>,
+        TError,
+        SlaControllerImportWorkflowMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSlaControllerImportWorkflowMutationOptions(options), queryClient);
     }

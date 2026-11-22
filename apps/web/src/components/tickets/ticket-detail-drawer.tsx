@@ -354,14 +354,20 @@ export function TicketDetailDrawer({
   const slaStatus = ticket
     ? computeTicketSlaStatus(ticket)
     : {
+        label: "",
         hasSla: false,
         isBreached: false,
+        isResolved: false,
         isWarning: false,
         isMet: false,
         isPaused: false,
-        remainingMinutes: 0,
         remainingFormatted: "",
-        badgeVariant: "secondary" as const,
+        targetDueAtIso: null,
+        firstResponseDueAtIso: null,
+        targetResolutionText: "",
+        firstResponseText: null,
+        healthPercent: 0,
+        urgencyScore: 0,
       };
   const isCustomer = currentUserRole === "CUSTOMER";
   const isAgentOrAdmin =
@@ -901,17 +907,52 @@ export function TicketDetailDrawer({
               </div>
             )}
 
-            {/* SLA Clock */}
-            {slaStatus.hasSla && !slaStatus.isMet && !slaStatus.isPaused && (
-              <div className="p-3 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-white/70 dark:bg-spruce-950/30 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2 text-spruce-600 dark:text-spruce-300">
-                  <Clock className="size-4 shrink-0 text-spruce-500" />
-                  <span>SLA target window:</span>
-                  <span className="font-mono font-semibold text-spruce-900 dark:text-spruce-100">
-                    {slaStatus.remainingFormatted || "In progress"}
-                  </span>
+            {/* Resolution Timeline & SLA Health */}
+            {slaStatus.hasSla && (
+              <div className="p-3.5 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white/80 dark:bg-spruce-950/40 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-spruce-800 dark:text-spruce-100 font-semibold">
+                    <Clock className="size-4 shrink-0 text-spruce-500" />
+                    <span>
+                      {slaStatus.isMet
+                        ? slaStatus.targetResolutionText
+                        : slaStatus.isPaused
+                          ? "Resolution clock paused while awaiting customer reply"
+                          : `Expected resolution: ${slaStatus.targetResolutionText}`}
+                    </span>
+                  </div>
+                  <SlaTag ticket={ticket} size="sm" />
                 </div>
-                <SlaTag ticket={ticket} size="sm" />
+
+                {!slaStatus.isMet && (
+                  <div className="space-y-1">
+                    <div className="w-full h-1.5 rounded-full bg-spruce-200/80 dark:bg-spruce-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          slaStatus.isBreached
+                            ? "bg-rose-500"
+                            : slaStatus.isWarning
+                              ? "bg-amber-500"
+                              : slaStatus.isPaused
+                                ? "bg-slate-400"
+                                : "bg-spruce-600 dark:bg-spruce-300"
+                        }`}
+                        style={{ width: `${Math.max(6, slaStatus.healthPercent)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-spruce-500 dark:text-spruce-400">
+                  {slaStatus.firstResponseText && (
+                    <span>{slaStatus.firstResponseText}</span>
+                  )}
+                  {slaStatus.targetDueAtIso && !slaStatus.isMet && (
+                    <span className="font-mono">
+                      Deadline: {formatTicketDateTime(slaStatus.targetDueAtIso)}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 

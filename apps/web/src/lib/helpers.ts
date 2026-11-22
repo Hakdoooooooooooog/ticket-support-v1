@@ -539,6 +539,60 @@ export function formatTimeWithSeconds(isoString?: string | null): string {
   return `${timeStr} ${abbr}`;
 }
 
+function getDateKeyInTimezone(date: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * Formats a deadline into a human-friendly day and time in the user's detected timezone
+ * (e.g., "Today · 5:00 PM", "Tomorrow · 10:30 AM", or "Tue, Nov 24 · 2:30 PM").
+ */
+export function formatTargetResolutionDate(isoString?: string | null): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const timeZone = detectUserTimezone();
+  const now = new Date();
+  const todayKey = getDateKeyInTimezone(now, timeZone);
+  const tomorrowDate = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const tomorrowKey = getDateKeyInTimezone(tomorrowDate, timeZone);
+  const targetKey = getDateKeyInTimezone(date, timeZone);
+
+  const timePart = date.toLocaleTimeString([], {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+  if (targetKey === todayKey) {
+    return `Today · ${timePart}`;
+  }
+  if (targetKey === tomorrowKey) {
+    return `Tomorrow · ${timePart}`;
+  }
+
+  const sameYear = targetKey.slice(0, 4) === todayKey.slice(0, 4);
+  const dayPart = date.toLocaleDateString('en-US', {
+    timeZone,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+
+  return `${dayPart} · ${timePart}`;
+}
+
 export function formatByteSize(bytes?: number | null): string {
   if (!bytes || bytes <= 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -735,12 +789,60 @@ export interface TicketSlaStatus {
   isPaused: boolean;
   isWarning: boolean;
   remainingFormatted: string;
+  targetDueAtIso: string | null;
+  firstResponseDueAtIso: string | null;
+  targetResolutionText: string;
+  firstResponseText: string | null;
+  healthPercent: number;
+  urgencyScore: number;
+}
+
+function formatDurationShort(ms: number): string {
+  const absMs = Math.abs(ms);
+  const totalMinutes = Math.max(1, Math.ceil(absMs / 60000));
+  if (totalMinutes < 60) {
+    return `${totalMinutes}m`;
+  }
+  const totalHours = Math.ceil(absMs / (60 * 60 * 1000));
+  if (totalHours < 24) {
+    return `${totalHours}h`;
+  }
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
 }
 
 export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
   const targetHours = SLA_TARGET_HOURS_BY_PRIORITY[ticket.priority] ?? 24;
+  const createdMs = new Date(ticket.createdAt).getTime();
+  const priorityWeight =
+    ticket.priority === 'URGENT'
+      ? 400
+      : ticket.priority === 'HIGH'
+        ? 300
+        : ticket.priority === 'MEDIUM'
+          ? 200
+          : 100;
+
+  const rawDueIso: string | null =
+    ticket.resolutionDueAt ||
+    (!Number.isNaN(createdMs)
+      ? new Date(createdMs + targetHours * 60 * 60 * 1000).toISOString()
+      : null);
+
+  const firstRespDueIso: string | null = ticket.firstResponseDueAt || null;
+  const firstResponseText = ticket.firstRespondedAt
+    ? `First reply sent ${formatTargetResolutionDate(ticket.firstRespondedAt)}`
+    : firstRespDueIso
+      ? new Date(firstRespDueIso).getTime() <= Date.now()
+        ? 'First reply overdue'
+        : `First reply by ${formatTargetResolutionDate(firstRespDueIso)}`
+      : null;
 
   if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') {
+    const resolvedAtText = ticket.resolvedAt
+      ? `Resolved ${formatTargetResolutionDate(ticket.resolvedAt)}`
+      : 'Resolved';
     return {
       label: `SLA Met (${targetHours}h target)`,
       isBreached: false,
@@ -750,6 +852,12 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
       isPaused: false,
       isWarning: false,
       remainingFormatted: 'Met',
+      targetDueAtIso: rawDueIso,
+      firstResponseDueAtIso: firstRespDueIso,
+      targetResolutionText: resolvedAtText,
+      firstResponseText,
+      healthPercent: 100,
+      urgencyScore: 0,
     };
   }
 
@@ -763,12 +871,16 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
       isPaused: true,
       isWarning: false,
       remainingFormatted: 'Paused',
+      targetDueAtIso: rawDueIso,
+      firstResponseDueAtIso: firstRespDueIso,
+      targetResolutionText: 'Paused — awaiting reply',
+      firstResponseText,
+      healthPercent: 50,
+      urgencyScore: priorityWeight * 0.25,
     };
   }
 
-  const deadlineMs = (ticket as any).resolutionDueAt
-    ? new Date((ticket as any).resolutionDueAt).getTime()
-    : new Date(ticket.createdAt).getTime() + targetHours * 60 * 60 * 1000;
+  const deadlineMs = rawDueIso ? new Date(rawDueIso).getTime() : Number.NaN;
 
   if (Number.isNaN(deadlineMs)) {
     return {
@@ -780,48 +892,105 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
       isPaused: false,
       isWarning: false,
       remainingFormatted: `${targetHours}h`,
+      targetDueAtIso: null,
+      firstResponseDueAtIso: firstRespDueIso,
+      targetResolutionText: `${targetHours}h target window`,
+      firstResponseText,
+      healthPercent: 20,
+      urgencyScore: priorityWeight,
     };
   }
 
+  const nowMs = Date.now();
   const isServerBreached = Boolean(
-    (ticket as any).resolutionBreachedAt ||
-      (ticket as any).firstResponseBreachedAt,
+    ticket.resolutionBreachedAt || ticket.firstResponseBreachedAt,
   );
-  const remainingMs = deadlineMs - Date.now();
+  const remainingMs = deadlineMs - nowMs;
+  const formattedDueDay = formatTargetResolutionDate(rawDueIso);
 
   if (isServerBreached || remainingMs <= 0) {
-    const overdueHours = Math.max(1, Math.round(Math.abs(remainingMs) / (60 * 60 * 1000)));
+    const overdueStr =
+      remainingMs <= 0
+        ? formatDurationShort(remainingMs)
+        : '1h';
     return {
-      label: `SLA Breached (${overdueHours}h overdue)`,
+      label: `SLA Breached (${overdueStr} overdue)`,
       isBreached: true,
       isResolved: false,
       hasSla: true,
       isMet: false,
       isPaused: false,
       isWarning: false,
-      remainingFormatted: `${overdueHours}h overdue`,
+      remainingFormatted: `${overdueStr} overdue`,
+      targetDueAtIso: rawDueIso,
+      firstResponseDueAtIso: firstRespDueIso,
+      targetResolutionText: formattedDueDay
+        ? `Past target (${formattedDueDay})`
+        : 'Past target deadline',
+      firstResponseText,
+      healthPercent: 100,
+      urgencyScore: 10000 + priorityWeight + Math.min(5000, Math.abs(remainingMs) / 60000),
     };
   }
 
+  const remainingShort = formatDurationShort(remainingMs);
   const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+  const totalSpanMs = Math.max(
+    60 * 60 * 1000,
+    !Number.isNaN(createdMs) ? deadlineMs - createdMs : targetHours * 60 * 60 * 1000,
+  );
+  const elapsedPercent = Math.min(
+    99,
+    Math.max(4, Math.round(((totalSpanMs - remainingMs) / totalSpanMs) * 100)),
+  );
+
   const isServerWarning = Boolean(
-    (ticket as any).resolutionWarnedAt ||
-      (ticket as any).firstResponseWarnedAt,
+    ticket.resolutionWarnedAt || ticket.firstResponseWarnedAt,
   );
   const isWarning =
     isServerWarning ||
+    elapsedPercent >= 75 ||
     remainingHours <= Math.max(1, Math.floor(targetHours * 0.25));
 
+  const hoursUntilDeadline = Math.max(0.1, remainingMs / (60 * 60 * 1000));
+  const urgencyScore =
+    (isWarning ? 2000 : 500) +
+    priorityWeight +
+    Math.max(0, 1000 / hoursUntilDeadline);
+
   return {
-    label: `SLA: ${remainingHours}h left`,
+    label: `SLA: ${remainingShort} left`,
     isBreached: false,
     isResolved: false,
     hasSla: true,
     isMet: false,
     isPaused: false,
     isWarning,
-    remainingFormatted: `${remainingHours}h`,
+    remainingFormatted: remainingShort,
+    targetDueAtIso: rawDueIso,
+    firstResponseDueAtIso: firstRespDueIso,
+    targetResolutionText: formattedDueDay
+      ? `Target ${formattedDueDay}`
+      : `${remainingShort} left`,
+    firstResponseText,
+    healthPercent: elapsedPercent,
+    urgencyScore,
   };
+}
+
+/**
+ * Sorts tickets so the most urgent SLA-risk and highest-priority items appear first.
+ */
+export function sortTicketsByUrgency(tickets: Ticket[]): Ticket[] {
+  return [...tickets].sort((a, b) => {
+    const scoreDiff =
+      computeTicketSlaStatus(b).urgencyScore -
+      computeTicketSlaStatus(a).urgencyScore;
+    if (Math.abs(scoreDiff) > 0.01) {
+      return scoreDiff;
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 }
 
 // ============================================================================

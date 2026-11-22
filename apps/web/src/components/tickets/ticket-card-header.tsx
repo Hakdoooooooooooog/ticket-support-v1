@@ -1,29 +1,16 @@
 'use client';
 
 import { CardHeader, CardTitle } from '@ui/card';
-import {
-  StatusTag,
-  PriorityTag,
-  DepartmentTag,
-  SlaTag,
-  Badge,
-} from '@ui/badge';
+import { StatusTag } from '@ui/badge';
 import {
   formatShortTicketId,
-  formatTicketDate,
   formatRelativeTime,
   getUserInitial,
   getUserDisplayName,
-  countTicketAttachments,
+  computeTicketSlaStatus,
   DecryptedAttachmentResult,
 } from '@lib/helpers';
-import {
-  Zap,
-  Star,
-  ChevronRight,
-  User,
-  Paperclip,
-} from 'lucide-react';
+import { ChevronRight, Clock, PauseCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
 import type { Ticket } from './ticket-types';
 
 export interface TicketCardHeaderProps {
@@ -41,63 +28,81 @@ export function getTicketCardBorderClasses({
   isHighlighted = false,
   isViewed = false,
   status,
+  priority,
+  isSlaBreached = false,
+  isSlaWarning = false,
 }: {
   isHighlighted?: boolean;
   isViewed?: boolean;
   status?: Ticket['status'];
+  priority?: Ticket['priority'];
+  isSlaBreached?: boolean;
+  isSlaWarning?: boolean;
 }): string {
   if (isHighlighted) {
-    return 'ring-2 ring-spruce-400 dark:ring-spruce-300 shadow-md';
+    return 'border-l-4 border-l-spruce-600 dark:border-l-spruce-300 ring-2 ring-spruce-400 dark:ring-spruce-300 shadow-md';
   }
-  if (status === 'NEEDS_INFO') {
-    return 'border-amber-300/80 dark:border-amber-700/80 bg-amber-500/[0.02] hover:border-amber-400';
+
+  if (status === 'RESOLVED' || status === 'CLOSED') {
+    return 'border-l-4 border-l-emerald-500 border-spruce-200/80 dark:border-spruce-800/80 bg-white/75 dark:bg-spruce-950/40 hover:bg-white dark:hover:bg-spruce-900/50';
   }
-  if (!isViewed) {
-    return 'border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-900/90 shadow-2xs';
+
+  if (isSlaBreached || priority === 'URGENT') {
+    return 'border-l-4 border-l-rose-500 border-rose-200/90 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/15 hover:border-rose-300 dark:hover:border-rose-800';
   }
-  return 'border-spruce-200/80 dark:border-spruce-800/80 bg-white/70 dark:bg-spruce-950/40 hover:bg-white dark:hover:bg-spruce-900/50';
+
+  if (status === 'NEEDS_INFO' || isSlaWarning || priority === 'HIGH') {
+    return 'border-l-4 border-l-amber-500 border-amber-200/80 dark:border-amber-800/60 bg-amber-50/30 dark:bg-amber-950/15 hover:border-amber-300 dark:hover:border-amber-700';
+  }
+
+  if (priority === 'MEDIUM') {
+    return !isViewed
+      ? 'border-l-4 border-l-spruce-600 dark:border-l-spruce-300 border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-900/90 shadow-2xs'
+      : 'border-l-4 border-l-spruce-500 border-spruce-200/80 dark:border-spruce-800/80 bg-white/80 dark:bg-spruce-950/40 hover:bg-white dark:hover:bg-spruce-900/50';
+  }
+
+  return !isViewed
+    ? 'border-l-4 border-l-slate-400 dark:border-l-slate-500 border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-900/90 shadow-2xs'
+    : 'border-l-4 border-l-slate-300 dark:border-l-slate-600 border-spruce-200/80 dark:border-spruce-800/80 bg-white/75 dark:bg-spruce-950/40 hover:bg-white dark:hover:bg-spruce-900/50';
 }
 
 export function TicketCardHeader({
   ticket,
-  isExpanded = false,
   isViewed = true,
   onToggleExpand,
   showAssignee = false,
   onAssignToMe,
-  decryptedAttachments = {},
-  onInspectImage,
 }: TicketCardHeaderProps) {
-  const attachmentCount = countTicketAttachments(ticket);
+  const slaStatus = computeTicketSlaStatus(ticket);
 
-  // Gather previewable images for this ticket
-  const previewImages: DecryptedAttachmentResult[] = [];
-  const ticketImg =
-    decryptedAttachments[`${ticket.id}_ticket`] ||
-    decryptedAttachments[`ticket:${ticket.id}`];
-  if (ticketImg?.dataUrl) {
-    previewImages.push(ticketImg);
-  }
-  if (ticket.comments?.length) {
-    for (const c of ticket.comments) {
-      const commentImg =
-        decryptedAttachments[`${ticket.id}_comment_${c.id}`] ||
-        decryptedAttachments[`comment:${c.id}`];
-      if (commentImg?.dataUrl) {
-        previewImages.push(commentImg);
-      }
-    }
-  }
+  const progressColorClass = slaStatus.isBreached
+    ? 'bg-rose-500'
+    : slaStatus.isWarning
+      ? 'bg-amber-500'
+      : slaStatus.isMet
+        ? 'bg-emerald-500'
+        : slaStatus.isPaused
+          ? 'bg-slate-400'
+          : 'bg-spruce-600 dark:bg-spruce-300';
+
+  const resolutionToneClass = slaStatus.isBreached
+    ? 'text-rose-600 dark:text-rose-400 font-semibold'
+    : slaStatus.isWarning
+      ? 'text-amber-700 dark:text-amber-300 font-semibold'
+      : slaStatus.isMet
+        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+        : slaStatus.isPaused
+          ? 'text-amber-700 dark:text-amber-300 font-medium'
+          : 'text-spruce-700 dark:text-spruce-200 font-medium';
 
   return (
     <CardHeader className="p-0">
       <div
         onClick={() => onToggleExpand(ticket.id)}
-        className="w-full p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-3.5 rounded-xl hover:bg-spruce-50/50 dark:hover:bg-spruce-900/40 transition-colors cursor-pointer select-none"
+        className="w-full p-3.5 sm:p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 rounded-xl hover:bg-spruce-50/50 dark:hover:bg-spruce-900/40 transition-colors cursor-pointer select-none"
       >
-        {/* Left Side: Unread dot + Title + ID + Metadata */}
+        {/* Left Side: Unread dot + ID + Title + Requester & Assignee */}
         <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
-          {/* Subtle unread accent dot */}
           {!isViewed ? (
             <span
               className="size-2 rounded-full bg-blue-600 dark:bg-blue-400 mt-1.5 sm:mt-2 shrink-0 ring-4 ring-blue-500/10"
@@ -107,8 +112,8 @@ export function TicketCardHeader({
             <span className="size-2 rounded-full bg-transparent mt-1.5 sm:mt-2 shrink-0" />
           )}
 
-          <div className="space-y-1.5 min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
               <span className="text-xs font-mono font-medium px-1.5 py-0.5 rounded ts-tag-outline shrink-0">
                 {formatShortTicketId(ticket.id)}
               </span>
@@ -124,45 +129,17 @@ export function TicketCardHeader({
               </CardTitle>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-spruce-500 dark:text-spruce-400">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-spruce-500 dark:text-spruce-400">
               <span>{ticket.creator?.fullName || 'Customer'}</span>
               <span>·</span>
               <span>{formatRelativeTime(ticket.updatedAt || ticket.createdAt)}</span>
 
-              {/* Inline Image Thumbnail Strip */}
-              {previewImages.length > 0 && (
-                <>
-                  <span>·</span>
-                  <div
-                    className="inline-flex items-center gap-1.5"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {previewImages.slice(0, 3).map((img, idx) => (
-                      <img
-                        key={idx}
-                        src={img.dataUrl}
-                        alt="attachment preview"
-                        onClick={() => onInspectImage && onInspectImage(img)}
-                        className="size-6 rounded-md object-cover ring-1 ring-black/10 dark:ring-white/10 hover:opacity-80 transition-opacity cursor-pointer shrink-0"
-                        title={img.fileName || 'View attachment'}
-                      />
-                    ))}
-                    {previewImages.length > 3 && (
-                      <span className="text-[10px] font-mono font-semibold px-1 rounded bg-spruce-100 dark:bg-spruce-800 text-spruce-600 dark:text-spruce-300">
-                        +{previewImages.length - 3}
-                      </span>
-                    )}
-                  </div>
-                </>
-              )}
-
-              {/* Assignee Avatar Chip */}
               {showAssignee && (
                 <>
                   <span>·</span>
                   {ticket.assignee ? (
                     <span
-                      className="inline-flex items-center gap-1.5 font-medium text-spruce-700 dark:text-spruce-300 min-w-0 max-w-[200px]"
+                      className="inline-flex items-center gap-1.5 font-medium text-spruce-700 dark:text-spruce-300 min-w-0 max-w-[180px]"
                       title={getUserDisplayName(ticket.assignee as any)}
                     >
                       <span className="size-4 rounded-full bg-spruce-200 dark:bg-spruce-700 flex items-center justify-center text-[9px] font-bold shrink-0">
@@ -186,39 +163,46 @@ export function TicketCardHeader({
                   )}
                 </>
               )}
-
-              {typeof ticket.csatRating === 'number' && (
-                <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    <Star className="size-3 fill-emerald-500 text-emerald-500" />
-                    {ticket.csatRating}.0
-                  </span>
-                </>
-              )}
             </div>
           </div>
         </div>
 
-        {/* Right Side: Semantic Tags + Sla + Chevron */}
-        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-spruce-100/70 dark:border-spruce-800/60 sm:border-0">
-          {ticket.autoEscalated && (
-            <Badge
-              variant="destructive"
-              size="sm"
-              icon={<Zap className="size-3" />}
-              title={ticket.escalationReason || 'Auto-escalated by high-severity keyword match'}
-            >
-              Auto-escalated
-            </Badge>
-          )}
+        {/* Right Side: Single Status Pill + Target Resolution Readout + SLA Health Bar */}
+        <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-spruce-100/70 dark:border-spruce-800/60 sm:border-0">
+          <div className="flex flex-col items-start sm:items-end gap-1 min-w-[140px]">
+            <div className={`inline-flex items-center gap-1 text-[11px] leading-none ${resolutionToneClass}`}>
+              {slaStatus.isBreached ? (
+                <AlertTriangle className="size-3 shrink-0" />
+              ) : slaStatus.isPaused ? (
+                <PauseCircle className="size-3 shrink-0" />
+              ) : slaStatus.isMet ? (
+                <CheckCircle2 className="size-3 shrink-0" />
+              ) : (
+                <Clock className="size-3 shrink-0" />
+              )}
+              <span className="truncate max-w-[200px]">
+                {slaStatus.isBreached
+                  ? `${slaStatus.remainingFormatted}`
+                  : slaStatus.targetResolutionText}
+              </span>
+            </div>
 
-          <SlaTag ticket={ticket} size="sm" />
-          <DepartmentTag department={ticket.department} size="sm" />
-          <PriorityTag priority={ticket.priority} size="sm" />
+            {!slaStatus.isMet && (
+              <div
+                className="w-28 h-1.5 rounded-full bg-spruce-200/80 dark:bg-spruce-800 overflow-hidden"
+                title={slaStatus.label}
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${progressColorClass}`}
+                  style={{ width: `${Math.max(6, slaStatus.healthPercent)}%` }}
+                />
+              </div>
+            )}
+          </div>
+
           <StatusTag status={ticket.status} size="sm" />
 
-          <ChevronRight className="size-4 text-spruce-400 dark:text-spruce-500 ml-1 hidden sm:block" />
+          <ChevronRight className="size-4 text-spruce-400 dark:text-spruce-500 hidden sm:block" />
         </div>
       </div>
     </CardHeader>

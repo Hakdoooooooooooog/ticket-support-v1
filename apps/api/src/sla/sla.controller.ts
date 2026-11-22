@@ -30,6 +30,8 @@ import {
   updateBusinessCalendarSchema,
   AddHolidayDto,
   addHolidaySchema,
+  ImportSlaWorkflowDto,
+  importSlaWorkflowSchema,
 } from './dto/sla.dto.js';
 
 interface AuthenticatedRequest {
@@ -118,5 +120,17 @@ export class SlaController {
     @Param('holidayId') holidayId: string,
   ) {
     return this.slaService.removeHoliday(calendarId, holidayId);
+  }
+
+  @Put('workflow/import')
+  @Roles('ADMIN')
+  @UsePipes(new ZodValidationPipe(importSlaWorkflowSchema))
+  @ApiOperation({ summary: 'Import or apply an SLA and business calendar workflow bundle (Admin only)' })
+  @ApiResponse({ status: 200, description: 'Imported SLA and calendar workflow' })
+  importWorkflow(
+    @Body() dto: ImportSlaWorkflowDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.slaService.importWorkflow(dto, req?.user);
   }
 }

@@ -3,7 +3,11 @@
 import { Card, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
 import { ExpandableText } from "@ui/expandable-text";
-import { formatTicketDate, DecryptedAttachmentResult } from "@lib/helpers";
+import {
+  formatTicketDate,
+  computeTicketSlaStatus,
+  DecryptedAttachmentResult,
+} from "@lib/helpers";
 import { CsatRatingWidget } from "@components/csat-rating-widget";
 import { Ticket } from "./ticket-types";
 import { TicketAttachmentPreview } from "./ticket-attachment-preview";
@@ -114,6 +118,7 @@ export function TicketCard({
   const isTicketImgHidden = Boolean(hiddenAttachmentKeys[ticketAttachmentKey]);
   const commentCount = ticket.comments?.length || 0;
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
+  const slaStatus = computeTicketSlaStatus(ticket);
 
   return (
     <Card
@@ -123,6 +128,9 @@ export function TicketCard({
           isHighlighted,
           isViewed,
           status: ticket.status,
+          priority: ticket.priority,
+          isSlaBreached: slaStatus.isBreached,
+          isSlaWarning: slaStatus.isWarning,
         },
       )}`}
     >
