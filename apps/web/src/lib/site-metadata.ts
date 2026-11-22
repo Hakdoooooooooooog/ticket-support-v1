@@ -47,9 +47,9 @@ export function getSharedOgImages(baseUrl = resolveSiteUrl()) {
   return [
     {
       url: resolveAbsoluteUrl("/og-thumbnail.jpg", baseUrl),
-      width: 1016,
-      height: 640,
-      alt: "TicketSupport IT Service Desk Queue (Light & Dark Mode Preview)",
+      width: 1200,
+      height: 630,
+      alt: "TicketSupport — IT Helpdesk & Service Desk Platform",
       type: "image/jpeg",
     },
     {
