@@ -3,7 +3,7 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@ui/card';
 import { Button } from '@ui/button';
 import { Badge } from '@ui/badge';
-import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from '@lib/helpers';
+import { AuthUser, computeAgentTicketCounts, formatEnumLabel } from '@lib/helpers';
 import type { Ticket } from '@components/ticket-list';
 
 interface AdminAgentWorkloadProps {
@@ -41,15 +41,10 @@ export function AdminAgentWorkload({
       </CardHeader>
       <CardContent className="p-4 pt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {agents.map((agent) => {
-          const agentTickets = assignedTickets.filter(
-            (t) => resolveTicketAssigneeId(t) === agent.id,
+          const { activeCount, resolvedCount } = computeAgentTicketCounts(
+            assignedTickets,
+            agent.id,
           );
-          const activeCount = agentTickets.filter(
-            (t) => t.status !== 'RESOLVED' && t.status !== 'CLOSED',
-          ).length;
-          const resolvedCount = agentTickets.filter(
-            (t) => t.status === 'RESOLVED' || t.status === 'CLOSED',
-          ).length;
 
           return (
             <div

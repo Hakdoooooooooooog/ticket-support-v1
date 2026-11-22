@@ -346,8 +346,11 @@ describe('Web Helpers & Domain Functions', () => {
       expect(formatByteSize(5 * 1024 * 1024)).toBe('5.00 MB');
     });
 
-    it('formats ticket short IDs with # prefix', () => {
-      expect(formatShortTicketId('c8f12345-6789-abcd-ef01-234567890abc')).toBe('#c8f12345');
+    it('formats ticket short IDs using trailing 8 characters with # prefix', () => {
+      expect(formatShortTicketId('c8f12345-6789-abcd-ef01-234567890abc')).toBe('#67890abc');
+      expect(formatShortTicketId('cmwrk7y30001abc12345')).toBe('#abc12345');
+      expect(formatShortTicketId('cmwrk7y30002xyz67890')).toBe('#xyz67890');
+      expect(formatShortTicketId('short')).toBe('#short');
       expect(formatShortTicketId(undefined)).toBe('#new');
     });
   });
@@ -553,7 +556,7 @@ describe('Web Helpers & Domain Functions', () => {
       });
 
       expect(interpolated).toContain('Hello Sarah Connor,');
-      expect(interpolated).toContain('Regarding ticket #12345678 ("Network latency spike")');
+      expect(interpolated).toContain('Regarding ticket #678-abcd ("Network latency spike")');
       expect(interpolated).toContain('Best regards,\nAlex Mercer');
     });
 
