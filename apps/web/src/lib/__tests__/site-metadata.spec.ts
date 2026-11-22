@@ -30,6 +30,23 @@ describe("Dynamic Metadata Generation (generateMetadata & ResolvingMetadata)", (
     expect(resolveSiteUrl()).toBe("https://ticketsupport.example.com");
   });
 
+  it("resolves Vercel production and preview URLs automatically and honors NEXT_PUBLIC_SITE_URL override", () => {
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    delete process.env.URL;
+    delete process.env.FRONTEND_URL;
+
+    process.env.VERCEL_ENV = "production";
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "ticketsupport.vercel.app";
+    process.env.VERCEL_URL = "ticketsupport-git-main.vercel.app";
+    expect(resolveSiteUrl()).toBe("https://ticketsupport.vercel.app");
+
+    process.env.VERCEL_ENV = "preview";
+    expect(resolveSiteUrl()).toBe("https://ticketsupport-git-main.vercel.app");
+
+    process.env.NEXT_PUBLIC_SITE_URL = "https://support.custom-domain.com/";
+    expect(resolveSiteUrl()).toBe("https://support.custom-domain.com");
+  });
+
   it("inherits parent OpenGraph images via ResolvingMetadata while setting route-specific title, description, and canonical path", async () => {
     const mockParent = Promise.resolve({
       openGraph: {

@@ -131,7 +131,10 @@ validateFrontendEnv({
 });
 
 const nextConfig: NextConfig = {
-  output: process.env.NETLIFY === "true" ? undefined : "standalone",
+  output:
+    process.env.NETLIFY === "true" || process.env.VERCEL === "1"
+      ? undefined
+      : "standalone",
   /* config options here */
   typescript: {
     ignoreBuildErrors: process.env.NEXT_SKIP_TYPECHECK === "true",
@@ -143,6 +146,36 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    if (process.env.NETLIFY === "true") {
+      return [];
+    }
+    const apiUrl = (
+      rootPublicEnv.NEXT_PUBLIC_API_URL ??
+      process.env.NEXT_PUBLIC_API_URL ??
+      ""
+    ).trim();
+    if (apiUrl !== "/api-proxy" && !apiUrl.startsWith("/api-proxy/")) {
+      return [];
+    }
+    const rawTarget = (
+      process.env.API_PROXY_TARGET ??
+      rootPublicEnv.NEXT_PUBLIC_WS_URL ??
+      process.env.NEXT_PUBLIC_WS_URL ??
+      ""
+    )
+      .trim()
+      .replace(/\/+$/, "");
+    if (!/^https?:\/\//i.test(rawTarget)) {
+      return [];
+    }
+    return [
+      {
+        source: "/api-proxy/:path*",
+        destination: `${rawTarget}/:path*`,
+      },
+    ];
+  },
   async redirects() {
     return [
       {

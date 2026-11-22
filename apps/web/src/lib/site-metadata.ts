@@ -11,13 +11,28 @@ export const DEFAULT_SITE_DESCRIPTION =
 export const DEMO_SITE_DESCRIPTION =
   "IT helpdesk and customer support platform with live ticket triage, visual SLA timelines, self-service article deflection, and an interactive one-click role sandbox.";
 
+function normalizeOriginUrl(raw?: string): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  return withProtocol.replace(/\/$/, "");
+}
+
 export function resolveSiteUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.URL?.trim() ||
-    process.env.FRONTEND_URL?.trim() ||
-    DEFAULT_SITE_URL;
-  return raw.replace(/\/$/, "");
+  const vercelHost =
+    process.env.VERCEL_ENV === "preview"
+      ? process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL
+      : process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+
+  return (
+    normalizeOriginUrl(process.env.NEXT_PUBLIC_SITE_URL) ||
+    normalizeOriginUrl(vercelHost) ||
+    normalizeOriginUrl(process.env.URL) ||
+    normalizeOriginUrl(process.env.FRONTEND_URL) ||
+    DEFAULT_SITE_URL
+  );
 }
 
 export function resolveAbsoluteUrl(pathname: string, baseUrl = resolveSiteUrl()): string {
