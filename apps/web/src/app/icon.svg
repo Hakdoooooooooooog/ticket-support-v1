@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .bg { fill: #194d3d; }
+    .border { stroke: #2c7a62; }
+    .text { fill: #f3f8f6; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d2b22; }
+      .border { stroke: #5eb394; }
+      .text { fill: #d5ece3; }
+    }
+  </style>
+  <rect class="bg border" x="2" y="2" width="60" height="60" rx="14" stroke-width="3" />
+  <text
+    class="text"
+    x="32"
+    y="41"
+    text-anchor="middle"
+    font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    font-size="26"
+    font-weight="700"
+    letter-spacing="-1"
+  >TS</text>
+</svg>

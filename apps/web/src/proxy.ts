@@ -166,8 +166,8 @@ export const config = {
      * 1. /api routes
      * 2. /_next/static (static build artifacts)
      * 3. /_next/image (image optimization cache)
-     * 4. /favicon.ico, /robots.txt, /sitemap.xml (static public assets)
+     * 4. Static public & metadata assets (favicon, icon, manifest, robots, sitemap, social thumbnails)
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)',
+    '/((?!api|_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|og-thumbnail\\.jpg|og-light\\.jpg|og-dark\\.jpg).*)',
   ],
 };
