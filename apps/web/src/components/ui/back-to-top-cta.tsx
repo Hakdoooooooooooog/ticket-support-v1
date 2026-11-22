@@ -56,6 +56,9 @@ export function BackToTopCta() {
 
   const isAdminRoute = pathname.startsWith('/admin');
   const bottomOffsetClass = isAdminRoute ? 'bottom-20 lg:bottom-6' : 'bottom-6';
+  const horizontalCenterClass = isAdminRoute
+    ? 'left-1/2 lg:left-[calc(50%+8rem)]'
+    : 'left-1/2';
 
   const handleScrollToTop = () => {
     window.scrollTo({
@@ -95,7 +98,7 @@ export function BackToTopCta() {
           }
           whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.03 }}
           whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-          className={`fixed ${bottomOffsetClass} left-1/2 z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-spruce-900/95 dark:bg-spruce-100/95 text-white dark:text-spruce-950 text-xs font-semibold shadow-xl border border-spruce-700/50 dark:border-spruce-300 backdrop-blur-md hover:bg-spruce-800 dark:hover:bg-white transition-colors cursor-pointer whitespace-nowrap`}
+          className={`fixed ${bottomOffsetClass} ${horizontalCenterClass} z-30 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-spruce-900/95 dark:bg-spruce-100/95 text-white dark:text-spruce-950 text-xs font-semibold shadow-xl border border-spruce-700/50 dark:border-spruce-300 backdrop-blur-md hover:bg-spruce-800 dark:hover:bg-white transition-colors cursor-pointer whitespace-nowrap`}
         >
           <ArrowUp className="size-3.5" />
           <span>Back to top</span>

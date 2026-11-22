@@ -540,15 +540,16 @@ export function DemoShowcaseDock() {
         type="button"
         data-testid="demo-showcase-toggle"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-spruce-900 dark:bg-spruce-100 text-white dark:text-spruce-950 shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-semibold cursor-pointer border border-spruce-700/40 dark:border-spruce-300"
+        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 dark:bg-spruce-900/95 text-spruce-900 dark:text-spruce-100 backdrop-blur-md shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-semibold cursor-pointer border border-amber-300/90 dark:border-amber-600/70 hover:border-amber-400 dark:hover:border-amber-500"
       >
+        <span className="size-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
         <span>
           {displayFirstName ? `Demo Guide · ${displayFirstName}` : "Demo Guide"}
         </span>
         {isOpen ? (
-          <ChevronDown className="size-3.5 opacity-80" />
+          <ChevronDown className="size-3.5 opacity-70" />
         ) : (
-          <ChevronUp className="size-3.5 opacity-80" />
+          <ChevronUp className="size-3.5 opacity-70" />
         )}
       </button>
     </div>
