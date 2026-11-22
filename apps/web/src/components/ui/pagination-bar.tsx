@@ -88,7 +88,7 @@ export function PaginationBar({
                 aria-label="First page"
                 title="First page"
                 data-testid={`${testId}-first`}
-                className="inline-flex items-center justify-center h-6 w-6 rounded-md text-spruce-600 dark:text-spruce-300 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center h-6 w-6 rounded-md text-spruce-600 dark:text-spruce-300 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <ChevronsLeft className="size-3.5" />
               </button>
@@ -100,7 +100,7 @@ export function PaginationBar({
               onClick={() => onPageChange(safePage - 1)}
               aria-label="Previous page"
               data-testid="pagination-prev"
-              className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium text-spruce-700 dark:text-spruce-200 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium text-spruce-700 dark:text-spruce-200 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <ChevronLeft className="size-3.5" />
               <span className="hidden sm:inline">Prev</span>
@@ -138,7 +138,7 @@ export function PaginationBar({
               onClick={() => onPageChange(safePage + 1)}
               aria-label="Next page"
               data-testid="pagination-next"
-              className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium text-spruce-700 dark:text-spruce-200 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium text-spruce-700 dark:text-spruce-200 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <span className="hidden sm:inline">Next</span>
               <ChevronRight className="size-3.5" />
@@ -152,7 +152,7 @@ export function PaginationBar({
                 aria-label="Last page"
                 title="Last page"
                 data-testid={`${testId}-last`}
-                className="inline-flex items-center justify-center h-6 w-6 rounded-md text-spruce-600 dark:text-spruce-300 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center h-6 w-6 rounded-md text-spruce-600 dark:text-spruce-300 hover:bg-white dark:hover:bg-spruce-800 hover:text-spruce-950 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <ChevronsRight className="size-3.5" />
               </button>
