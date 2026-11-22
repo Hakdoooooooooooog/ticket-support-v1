@@ -123,4 +123,23 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
     expect(formatLastUpdatedTimestamp(iso)).toContain(DISPLAY_TIMEZONE_ABBR);
     expect(DISPLAY_TIMEZONE_LABEL).toBe('PHT / UTC+8');
   });
+
+  it('enforces pointer and disabled cursor states globally on interactive elements', () => {
+    const globalsCss = fs.readFileSync(
+      path.resolve(__dirname, '../../app/globals.css'),
+      'utf8',
+    );
+    expect(globalsCss).toContain('button:not(:disabled)');
+    expect(globalsCss).toContain('[role="button"]:not([aria-disabled="true"])');
+    expect(globalsCss).toContain('cursor: pointer;');
+    expect(globalsCss).toContain('button:disabled');
+    expect(globalsCss).toContain('cursor: not-allowed;');
+
+    const buttonSrc = fs.readFileSync(
+      path.resolve(__dirname, '../ui/button.tsx'),
+      'utf8',
+    );
+    expect(buttonSrc).toContain('cursor-pointer');
+    expect(buttonSrc).toContain('disabled:cursor-not-allowed');
+  });
 });
