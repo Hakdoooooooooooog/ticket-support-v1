@@ -37,9 +37,11 @@ import {
 } from "../../api/endpoints/authentication/authentication";
 import {
   formatLastUpdatedTimestamp,
+  formatShortTicketId,
   filterTickets,
   computeTicketKpis,
   resolveTicketAssigneeId,
+  resolveAdminQueueDisplayState,
   compressAndEncryptImageFile,
   extractApiErrorMessage,
   sanitizeText,
@@ -444,16 +446,28 @@ function AdminDashboardContent() {
 
   const [quickSearchInput, setQuickSearchInput] = useState(searchQuery);
   const debouncedQuickSearch = useDebounce(quickSearchInput, 300);
+  const lastCommittedQuickSearchRef = useRef(searchQuery);
 
   useEffect(() => {
-    setQuickSearchInput(searchQuery);
+    if (searchQuery !== lastCommittedQuickSearchRef.current) {
+      lastCommittedQuickSearchRef.current = searchQuery;
+      setQuickSearchInput(searchQuery);
+    }
   }, [searchQuery]);
 
   useEffect(() => {
-    if (debouncedQuickSearch !== searchQuery) {
+    if (activeSection !== "DASHBOARD") {
+      lastCommittedQuickSearchRef.current = searchQuery;
+      return;
+    }
+    if (
+      debouncedQuickSearch === quickSearchInput &&
+      debouncedQuickSearch !== lastCommittedQuickSearchRef.current
+    ) {
+      lastCommittedQuickSearchRef.current = debouncedQuickSearch;
       setSearchQuery(debouncedQuickSearch);
     }
-  }, [debouncedQuickSearch, setSearchQuery, searchQuery]);
+  }, [activeSection, debouncedQuickSearch, quickSearchInput, searchQuery, setSearchQuery]);
 
   // Direct provisioning local state
   const [provisionSuccessMessage, setProvisionSuccessMessage] = useState<
@@ -487,7 +501,7 @@ function AdminDashboardContent() {
       setRealtimeAlert(
         payload.title
           ? `New incident reported: "${payload.title}"`
-          : `New incident #${ticketId.slice(0, 8)} reported`,
+          : `New incident ${formatShortTicketId(ticketId)} reported`,
       );
     },
     onTicketUpdated: (payload) => {
@@ -510,13 +524,13 @@ function AdminDashboardContent() {
         upsertTicket(merged);
         void ensureTicketAttachmentsLoaded(merged);
       }
-      setRealtimeAlert(`Ticket #${ticketId.slice(0, 8)} updated`);
+      setRealtimeAlert(`Ticket ${formatShortTicketId(ticketId)} updated`);
     },
     onTicketDeleted: (payload) => {
       const ticketId = payload?.id || payload?.ticketId;
       if (!ticketId) return;
       removeTicket(ticketId);
-      setRealtimeAlert(`Ticket #${ticketId.slice(0, 8)} deleted`);
+      setRealtimeAlert(`Ticket ${formatShortTicketId(ticketId)} deleted`);
     },
   });
 
@@ -781,7 +795,7 @@ function AdminDashboardContent() {
         upsertTicket(updatedTicket);
         void ensureTicketAttachmentsLoaded(updatedTicket);
         setRealtimeAlert(
-          `Ticket #${updatedTicket.id.slice(0, 8)} automatically assigned to ${updatedTicket.assignee?.fullName || "Agent"}`,
+          `Ticket ${formatShortTicketId(updatedTicket.id)} automatically assigned to ${updatedTicket.assignee?.fullName || "Agent"}`,
         );
         setActionErrors((prev) => ({ ...prev, [updatedTicket.id]: "" }));
       }
@@ -1192,9 +1206,7 @@ function AdminDashboardContent() {
   };
 
   const isServerPaginatedView =
-    activeSection === "ALL_TICKETS" &&
-    !paginatedAllTickets.isError &&
-    (paginatedAllTickets.total > 0 || paginatedAllTickets.isLoading || !hasLoadedTickets);
+    activeSection === "ALL_TICKETS" && !paginatedAllTickets.isError;
 
   const visibleQueueTickets = useMemo(() => {
     if (isServerPaginatedView) {
@@ -1211,6 +1223,20 @@ function AdminDashboardContent() {
   const activeQueueTotalPages = isServerPaginatedView
     ? paginatedAllTickets.totalPages
     : Math.max(1, Math.ceil(displayedTickets.length / queueLimit));
+
+  const isQueueLoading = isServerPaginatedView
+    ? paginatedAllTickets.isLoading
+    : showInitialSkeleton;
+
+  const isQueueFetching = isServerPaginatedView
+    ? paginatedAllTickets.isFetching
+    : isFetching;
+
+  const queueDisplayState = resolveAdminQueueDisplayState({
+    isLoading: isQueueLoading,
+    isFetching: isQueueFetching,
+    ticketCount: visibleQueueTickets.length,
+  });
 
   if (isSigningOut) {
     return null;
@@ -1263,11 +1289,11 @@ function AdminDashboardContent() {
       );
     }
 
-    if (showInitialSkeleton || (isServerPaginatedView && paginatedAllTickets.isLoading && !hasLoadedTickets)) {
+    if (queueDisplayState === "skeleton") {
       return <ContextualLoader context="admin-queue" count={3} />;
     }
 
-    if (visibleQueueTickets.length === 0) {
+    if (queueDisplayState === "empty") {
       return (
         <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/40">
           <CardContent className="p-8 text-center text-sm text-spruce-500">
@@ -1685,6 +1711,13 @@ function AdminDashboardContent() {
                       onChange={(e: ChangeEvent<HTMLInputElement>) =>
                         setQuickSearchInput(e.target.value)
                       }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          lastCommittedQuickSearchRef.current = quickSearchInput;
+                          setSearchQuery(quickSearchInput);
+                        }
+                      }}
                       className="w-full sm:w-56 text-xs h-8"
                     />
                   </div>

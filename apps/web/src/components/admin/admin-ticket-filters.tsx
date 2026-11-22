@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent } from '@ui/card';
 import { Button } from '@ui/button';
 import { Input } from '@ui/input';
@@ -60,16 +60,35 @@ export function AdminTicketFilters({
 }: AdminTicketFiltersProps) {
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const debouncedSearch = useDebounce(localSearch, 300);
+  const lastCommittedSearchRef = useRef(searchQuery);
+  const onSearchChangeRef = useRef(onSearchChange);
 
   useEffect(() => {
-    setLocalSearch(searchQuery);
+    onSearchChangeRef.current = onSearchChange;
+  }, [onSearchChange]);
+
+  useEffect(() => {
+    if (searchQuery !== lastCommittedSearchRef.current) {
+      lastCommittedSearchRef.current = searchQuery;
+      setLocalSearch(searchQuery);
+    }
   }, [searchQuery]);
 
   useEffect(() => {
-    if (debouncedSearch !== searchQuery) {
-      onSearchChange(debouncedSearch);
+    if (
+      debouncedSearch === localSearch &&
+      debouncedSearch !== lastCommittedSearchRef.current
+    ) {
+      lastCommittedSearchRef.current = debouncedSearch;
+      onSearchChangeRef.current(debouncedSearch);
     }
-  }, [debouncedSearch, onSearchChange, searchQuery]);
+  }, [debouncedSearch, localSearch]);
+
+  const commitSearchImmediately = (nextValue: string) => {
+    lastCommittedSearchRef.current = nextValue;
+    setLocalSearch(nextValue);
+    onSearchChangeRef.current(nextValue);
+  };
 
   const statuses = ['ALL', 'OPEN', 'IN_PROGRESS', 'NEEDS_INFO', 'RESOLVED', 'CLOSED'] as const;
 
@@ -197,14 +216,19 @@ export function AdminTicketFilters({
             }
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitSearchImmediately(localSearch);
+              }
+            }}
             className="ts-input h-8 pl-8 pr-7 text-xs"
           />
           {localSearch && (
             <button
               type="button"
               onClick={() => {
-                setLocalSearch('');
-                onSearchChange('');
+                commitSearchImmediately('');
               }}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 transition-colors"
               title="Clear search"

@@ -478,12 +478,52 @@ export function computeTicketKpis(tickets: Ticket[]): TicketKpiSummary {
 }
 
 export function formatShortTicketId(id?: string): string {
-  return `#${id?.slice(0, 8) || 'new'}`;
+  const trimmed = id?.trim();
+  return `#${trimmed ? trimmed.slice(-8) : 'new'}`;
 }
 
 export function resolveTicketAssigneeId(ticket?: Partial<Ticket> | null): string {
   if (!ticket) return '';
   return ticket.assigneeId || ticket.assignee?.id || '';
+}
+
+export function computeAgentTicketCounts(
+  tickets: Ticket[],
+  agentId: string,
+): { activeCount: number; resolvedCount: number } {
+  let activeCount = 0;
+  let resolvedCount = 0;
+
+  for (const ticket of tickets) {
+    if (resolveTicketAssigneeId(ticket) !== agentId) continue;
+    if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') {
+      resolvedCount += 1;
+    } else {
+      activeCount += 1;
+    }
+  }
+
+  return { activeCount, resolvedCount };
+}
+
+export type AdminQueueDisplayState = 'skeleton' | 'empty' | 'list';
+
+export function resolveAdminQueueDisplayState({
+  isLoading,
+  isFetching,
+  ticketCount,
+}: {
+  isLoading: boolean;
+  isFetching: boolean;
+  ticketCount: number;
+}): AdminQueueDisplayState {
+  if (isLoading || (isFetching && ticketCount === 0)) {
+    return 'skeleton';
+  }
+  if (!isLoading && !isFetching && ticketCount === 0) {
+    return 'empty';
+  }
+  return 'list';
 }
 
 export interface ParsedTimelineComment {
@@ -976,7 +1016,7 @@ export function interpolateCannedResponse(
   const ticketId = context.ticketId
     ? context.ticketId.startsWith('#')
       ? context.ticketId
-      : `#${context.ticketId.slice(0, 8)}`
+      : formatShortTicketId(context.ticketId)
     : '#TICKET';
   const ticketTitle = context.ticketTitle?.trim() || 'your support request';
   const agentName = context.agentName?.trim() || 'IT Support Team';

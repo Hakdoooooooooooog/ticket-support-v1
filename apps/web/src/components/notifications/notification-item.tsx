@@ -5,6 +5,7 @@ import {
   AppNotification,
   getNotificationBadge,
   formatNotificationTime,
+  formatShortTicketId,
   formatEnumLabel,
 } from '@lib/helpers';
 import {
@@ -117,7 +118,7 @@ export function NotificationItem({
           {notification.ticketId && (
             <div className="pt-0.5">
               <span className="font-mono text-[11px] text-spruce-500 dark:text-spruce-400 bg-spruce-100 dark:bg-spruce-800 px-1.5 py-0.5 rounded">
-                Ticket #{notification.ticketId.slice(0, 8)}
+                Ticket {formatShortTicketId(notification.ticketId)}
               </span>
             </div>
           )}

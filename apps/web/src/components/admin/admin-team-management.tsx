@@ -13,7 +13,7 @@ import {
   authControllerGetAgentsPaginated,
   authControllerListInvitesPaginated,
 } from "@api/endpoints/authentication/authentication";
-import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from "@lib/helpers";
+import { AuthUser, computeAgentTicketCounts, formatEnumLabel } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
 import { Lock, ShieldAlert, UserCheck } from "lucide-react";
 import { useSandboxMode, useSwitchDemoPersona } from "@lib/demo-showcase";
@@ -283,11 +283,7 @@ export function AdminTeamManagement({
             />
             <div className="divide-y divide-spruce-100 dark:divide-spruce-800/80 overflow-x-auto">
               {paginatedAgents.map((agent) => {
-                const activeCount = tickets.filter(
-                  (t) =>
-                    resolveTicketAssigneeId(t.assignee) === agent.id &&
-                    t.status !== "RESOLVED",
-                ).length;
+                const { activeCount } = computeAgentTicketCounts(tickets, agent.id);
                 const isCurrent = currentUser?.email === agent.email;
 
                 return (
