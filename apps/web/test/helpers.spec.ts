@@ -21,6 +21,11 @@ import {
   clearStoredSession,
   interpolateCannedResponse,
   isSafeImageDataUrl,
+  detectUserTimezone,
+  getDetectedTimezoneInfo,
+  formatTicketDateTime,
+  formatTicketDate,
+  formatTimeWithSeconds,
 } from '../src/lib/helpers';
 import type { Ticket } from '../src/components/ticket-list';
 
@@ -603,6 +608,24 @@ describe('Web Helpers & Domain Functions', () => {
       expect(isSafeImageDataUrl('')).toBe(false);
       expect(isSafeImageDataUrl(null)).toBe(false);
       expect(isSafeImageDataUrl(undefined)).toBe(false);
+    });
+  });
+
+  describe('Timezone auto-detection & date formatting', () => {
+    it('detects browser timezone and formats dates consistently with the detected zone', () => {
+      const tz = detectUserTimezone();
+      expect(typeof tz).toBe('string');
+      expect(tz.length).toBeGreaterThan(0);
+
+      const info = getDetectedTimezoneInfo(new Date('2026-11-22T12:00:00.000Z'));
+      expect(info.timeZone).toBe(tz);
+      expect(info.offsetLabel).toMatch(/^UTC([+-]\d+(?::\d{2})?)?$/);
+      expect(info.badgeLabel).toBe(`${info.offsetLabel} / Local`);
+
+      const iso = '2026-11-22T12:00:00.000Z';
+      expect(formatTicketDateTime(iso)).toContain(info.abbr);
+      expect(formatTicketDate(iso)).toBeTruthy();
+      expect(formatTimeWithSeconds(iso)).toContain(info.abbr);
     });
   });
 });

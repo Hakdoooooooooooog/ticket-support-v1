@@ -13,7 +13,7 @@ import {
   authControllerGetAgentsPaginated,
   authControllerListInvitesPaginated,
 } from "@api/endpoints/authentication/authentication";
-import { AuthUser, computeAgentTicketCounts, formatEnumLabel } from "@lib/helpers";
+import { AuthUser, computeAgentTicketCounts, formatEnumLabel, formatTicketDate } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
 import { Lock, ShieldAlert, UserCheck } from "lucide-react";
 import { useSandboxMode, useSwitchDemoPersona } from "@lib/demo-showcase";
@@ -563,7 +563,7 @@ export function AdminTeamManagement({
                               {invite.code}
                             </span>{" "}
                             • Expires{" "}
-                            {new Date(invite.expiresAt).toLocaleDateString()}
+                            {formatTicketDate(invite.expiresAt)}
                           </p>
                         </div>
 

@@ -5,6 +5,8 @@ import {
   formatTicketDateTime,
   formatCommentTime,
   formatLastUpdatedTimestamp,
+  detectUserTimezone,
+  getDetectedTimezoneInfo,
   DISPLAY_TIMEZONE_ABBR,
   DISPLAY_TIMEZONE_LABEL,
 } from '@lib/helpers';
@@ -121,10 +123,12 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
     expect(filtersSrc).not.toContain('<select');
 
     const iso = '2026-11-22T09:30:00.000Z';
-    expect(formatTicketDateTime(iso)).toContain(DISPLAY_TIMEZONE_ABBR);
-    expect(formatCommentTime(iso)).toContain(DISPLAY_TIMEZONE_ABBR);
+    const tzInfo = getDetectedTimezoneInfo(new Date(iso));
+    expect(tzInfo.timeZone).toBe(detectUserTimezone());
+    expect(formatTicketDateTime(iso)).toContain(tzInfo.abbr);
+    expect(formatCommentTime(iso)).toContain(tzInfo.abbr);
     expect(formatLastUpdatedTimestamp(iso)).toContain(DISPLAY_TIMEZONE_ABBR);
-    expect(DISPLAY_TIMEZONE_LABEL).toBe('PHT / UTC+8');
+    expect(DISPLAY_TIMEZONE_LABEL).toContain('/ Local');
   });
 
   it('enforces pointer and disabled cursor states globally on interactive elements', () => {

@@ -6,7 +6,7 @@ import { Button } from "@ui/button";
 import { Textarea } from "@ui/textarea";
 import { ExpandableText } from "@ui/expandable-text";
 import { TEXT_LIMITS } from "@constants/limits.constants";
-import { extractApiErrorMessage } from "@lib/helpers";
+import { extractApiErrorMessage, formatTicketDate } from "@lib/helpers";
 import { useState, type SubmitEvent } from "react";
 
 interface CsatRatingWidgetProps {
@@ -168,7 +168,7 @@ export function CsatRatingWidget({
 
         {ratedAt && (
           <div className="text-[10px] text-spruce-500 dark:text-spruce-400">
-            Feedback recorded on {new Date(ratedAt).toLocaleDateString()}
+            Feedback recorded on {formatTicketDate(ratedAt)}
           </div>
         )}
       </div>

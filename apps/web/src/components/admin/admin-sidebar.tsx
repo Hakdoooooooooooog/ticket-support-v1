@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SlidersHorizontal, Command } from "lucide-react";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
+import { TimezoneBadge } from "@ui/timezone-badge";
 import { APP_VERSION } from "@lib/constants";
 import { AuthUser, getUserDisplayName, getUserInitial } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
@@ -376,6 +377,9 @@ export function AdminSidebar({
 
       {/* Sidebar Footer */}
       <div className="shrink-0 p-3.5 border-t border-spruce-200 dark:border-spruce-800 space-y-2.5 bg-spruce-50/50 dark:bg-spruce-950/50">
+        <div className="flex items-center justify-between gap-2">
+          <TimezoneBadge className="w-full justify-center" />
+        </div>
         <div className="flex items-center justify-between text-xs text-spruce-500">
           <div className="flex items-center gap-2 min-w-0">
             <span className="relative flex h-2 w-2 shrink-0">

@@ -379,12 +379,76 @@ export function formatRelativeTime(dateInput?: string | number | Date | null): s
 }
 
 // ============================================================================
-// 4. Date, Timestamp & Byte Formatting Helpers
+// 4. Date, Timestamp, Timezone Auto-Detection & Byte Formatting Helpers
 // ============================================================================
 
-export const DISPLAY_TIMEZONE = 'Asia/Manila';
-export const DISPLAY_TIMEZONE_ABBR = 'PHT';
-export const DISPLAY_TIMEZONE_LABEL = 'PHT / UTC+8';
+export function detectUserTimezone(): string {
+  try {
+    const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (resolved && typeof resolved === 'string') {
+      return resolved;
+    }
+  } catch {
+    // Fallback to UTC when Intl timezone resolution is unavailable
+  }
+  return 'UTC';
+}
+
+export function getTimezoneOffsetLabel(
+  timeZone: string = detectUserTimezone(),
+  date: Date = new Date(),
+): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'shortOffset',
+    }).formatToParts(date);
+    const tzPart = parts.find((p) => p.type === 'timeZoneName')?.value || 'GMT';
+    return tzPart.replace(/^GMT/, 'UTC');
+  } catch {
+    return 'UTC';
+  }
+}
+
+export function getTimezoneShortAbbr(
+  timeZone: string = detectUserTimezone(),
+  date: Date = new Date(),
+): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'short',
+    }).formatToParts(date);
+    const tzPart = parts.find((p) => p.type === 'timeZoneName')?.value;
+    if (tzPart) {
+      return tzPart.replace(/^GMT/, 'UTC');
+    }
+  } catch {
+    // Fallback to offset label
+  }
+  return getTimezoneOffsetLabel(timeZone, date);
+}
+
+export function getDetectedTimezoneInfo(date: Date = new Date()): {
+  timeZone: string;
+  abbr: string;
+  offsetLabel: string;
+  badgeLabel: string;
+} {
+  const timeZone = detectUserTimezone();
+  const offsetLabel = getTimezoneOffsetLabel(timeZone, date);
+  const abbr = getTimezoneShortAbbr(timeZone, date);
+  return {
+    timeZone,
+    abbr,
+    offsetLabel,
+    badgeLabel: `${offsetLabel} / Local`,
+  };
+}
+
+export const DISPLAY_TIMEZONE = detectUserTimezone();
+export const DISPLAY_TIMEZONE_ABBR = getTimezoneShortAbbr(DISPLAY_TIMEZONE);
+export const DISPLAY_TIMEZONE_LABEL = getDetectedTimezoneInfo().badgeLabel;
 
 export function formatLastUpdatedTimestamp(
   dataUpdatedAt?: number | string | null,
@@ -403,8 +467,10 @@ export function formatLastUpdatedTimestamp(
     return null;
   }
 
+  const timeZone = detectUserTimezone();
+  const abbr = getTimezoneShortAbbr(timeZone, rawTimestamp);
   const formatted = rawTimestamp.toLocaleString(undefined, {
-    timeZone: DISPLAY_TIMEZONE,
+    timeZone,
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -412,33 +478,65 @@ export function formatLastUpdatedTimestamp(
     minute: '2-digit',
     second: '2-digit',
   });
-  return `${formatted} ${DISPLAY_TIMEZONE_ABBR}`;
+  return `${formatted} ${abbr}`;
 }
 
 export function formatTicketDateTime(isoString?: string | null): string {
   if (!isoString) return '';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '';
-  return `${date.toLocaleString(undefined, { timeZone: DISPLAY_TIMEZONE })} ${DISPLAY_TIMEZONE_ABBR}`;
+  const timeZone = detectUserTimezone();
+  const abbr = getTimezoneShortAbbr(timeZone, date);
+  return `${date.toLocaleString(undefined, {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })} ${abbr}`;
 }
 
 export function formatTicketDate(isoString?: string | null): string {
   if (!isoString) return '';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(undefined, { timeZone: DISPLAY_TIMEZONE });
+  const timeZone = detectUserTimezone();
+  return date.toLocaleDateString(undefined, {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 }
 
 export function formatCommentTime(isoString?: string | null): string {
   if (!isoString) return '';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '';
+  const timeZone = detectUserTimezone();
+  const abbr = getTimezoneShortAbbr(timeZone, date);
   const timeStr = date.toLocaleTimeString([], {
-    timeZone: DISPLAY_TIMEZONE,
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
   });
-  return `${timeStr} ${DISPLAY_TIMEZONE_ABBR}`;
+  return `${timeStr} ${abbr}`;
+}
+
+export function formatTimeWithSeconds(isoString?: string | null): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  const timeZone = detectUserTimezone();
+  const abbr = getTimezoneShortAbbr(timeZone, date);
+  const timeStr = date.toLocaleTimeString([], {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  return `${timeStr} ${abbr}`;
 }
 
 export function formatByteSize(bytes?: number | null): string {

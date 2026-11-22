@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
+import { TimezoneBadge } from '@ui/timezone-badge';
 import { NotificationCenter } from '@components/notification-center';
 import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
 import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
@@ -192,6 +193,8 @@ export function AppHeader({
 
         {/* Right Side: Desktop Controls */}
         <div className="hidden md:flex items-center gap-2 shrink-0">
+          <TimezoneBadge className="hidden lg:inline-flex" />
+
           {/* Action: New Ticket */}
           {onOpenReportTicket && (
             <Button
