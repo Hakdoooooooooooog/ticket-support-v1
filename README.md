@@ -1,32 +1,31 @@
 # TicketSupport
 
-*Built by Darenz Jasper Hicap, 2026*
+_Built by Darenz Jasper Hicap, 2026_
 
 TicketSupport is a helpdesk platform that connects customers with IT support teams. It organizes incoming requests into trackable tickets with clear ownership, automated assignment, and transparent status updates.
 
-![TicketSupport IT Service Desk Queue](docs/assets/it-service-desk-queue.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/it-service-desk-queue-dark.jpg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/it-service-desk-queue-light.jpg">
+  <img alt="TicketSupport IT Service Desk Queue" src="docs/assets/it-service-desk-queue.jpg">
+</picture>
 
 ---
 
 ## Key Features
 
-- **Live Ticket Queue**: View and filter active tickets by status, priority, and department. Support agents can claim open tickets with one click.
-- **Fair Auto-Assignment**: Automatically assigns new tickets to available department specialists using round-robin distribution.
-- **Real-Time Updates & Collision Detection**: Shows queue changes instantly and alerts agents when someone else is already viewing or typing on a ticket.
-- **Philippine SLA Tracking**: Calculates response and resolution deadlines against Philippine working hours (`Asia/Manila`, Mon–Fri 8am–5pm), pausing on holidays, off-hours, and when waiting on customer info.
-- **Profile Security & Verification**: Change email addresses or passwords safely using a 6-digit code sent to your inbox. Demo accounts are locked to prevent accidental changes.
-- **Unified System Logs**: Central hub for administrators combining security audit trails, outbound email logs, and bounce reports in one place.
-- **Smart Email Delivery, Debouncing & Online Suppression**: Coalesces rapid ticket updates over a 45-second BullMQ debounce window into multi-message digests, threads replies via `In-Reply-To`/`References` headers, suppresses redundant ticket-update emails when the recipient is already active online via WebSocket (logging them as `SUPPRESSED`), and retries transient failures up to 5 times while flagging hard bounces immediately.
-- **Discord Webhook Notifications**: Sends ticket lifecycle alerts to Discord with thread-per-ticket routing, 10-second burst coalescing into digest embeds, optional PII redaction, and rate-limit retries.
-- **Grouped In-App Notifications**: Coalesces rapid ticket messages into grouped notifications with live unread counts.
-- **Smooth Layouts & Clean Scrollbars**: Floating scrollbars that don't shift content or stutter the screen when opening modals or drawers.
-- **Server-Only Per-Object Attachment Sealing**: Downscales diagnostic screenshots on the client and seals/unseals objects server-side on S3/MinIO via HKDF-SHA256 (`TSENC2`) over authenticated TLS endpoints without shipping encryption keys in browser bundles.
-- **Resilient Data Hydration & Connectivity Bar**: Splits workspace loading into fail-fast critical dependencies (`Promise.all`) and gracefully degraded auxiliary modules (`Promise.allSettled`) with `AbortController` cleanup, concurrency-limited attachment pools, standardized `http-status-codes` errors, and a live offline/slow-network banner with one-click reload.
-- **Scalable Real-Time Sync, Caching & Health Probes**: Uses `@socket.io/redis-adapter` for multi-instance WebSocket scaling, fail-open Redis caching with event-driven eviction, DB-level ticket pagination and SQL aggregations, `X-Request-Id`/`X-Trace-Id` correlation, and `/health/live` + `/health/ready` probes.
-- **Self-Service Deflection**: Recommends troubleshooting articles as customers type their ticket title to answer common questions before submission.
-- **Customer Feedback (CSAT)**: Collects 1–5 star ratings on resolved tickets. Rated tickets are locked from reopening to maintain accurate records.
-- **Customer Ticket Cancellation**: Customers can cancel open tickets anytime before work starts, closing the ticket cleanly and skipping surveys.
-- **Bot Defense & Data Protection**: Protects sign-up and login forms with Cloudflare Turnstile challenges and prevents tampering with security logs at the database level.
+- **Live Ticket Queue & Triage**: Filter paginated queues by status, priority, assignment, or search terms with saved row counts and a quick back-to-top jump. Color-coded ticket cards show 8-character short IDs, unread dots, SLA progress, collapsible long text, and the 3 most recent replies before opening the full drawer.
+- **Fair Auto-Assignment & Workload Tracking**: Assigns new tickets to available department specialists via round-robin routing while keeping active agent workload counts synced across the dashboard and team view.
+- **Real-Time Updates & Collision Detection**: Streams queue changes, status updates, and viewer or typing alerts live so agents avoid duplicate replies, while pausing background polling while the live connection is active.
+- **SLA Timelines, Calendar Workflows & Local Timezones**: Tracks response and resolution deadlines against business hours (`Asia/Manila` by default, pausing on holidays, off-hours, and customer wait states) with visual SLA timelines on every ticket, one-click schedule presets or JSON workflow import/export, and automatic browser timezone detection.
+- **Self-Service Deflection & Ticket Lifecycle**: Recommends ranked troubleshooting articles as customers type their ticket title, lets customers cancel open requests before work starts, and collects 1–5 star CSAT ratings on resolved tickets before locking them.
+- **Smart Email Delivery & Per-Ticket Logs**: Combines rapid ticket updates over a 45-second window into threaded digest emails, skips redundant emails when the recipient is already viewing the ticket online, flags hard bounces immediately while retrying temporary failures, and lets staff inspect or retry delivery from the ticket drawer.
+- **Discord Thread Alerts**: Posts ticket updates into per-ticket Discord threads, grouping rapid messages into summary cards with optional personal data masking and automatic rate-limit retries.
+- **Interactive Demo Sandbox**: Lets visitors switch between Customer, Support Agent, and Admin roles from a floating guide dock, follow an interactive walkthrough checklist, trigger simulated incidents or bounces, and inspect virtual email and webhook feeds without external accounts.
+- **Protected Attachments**: Resizes diagnostic screenshots in the browser before upload and seals files on the server before storing them in S3/MinIO, keeping encryption keys off the client.
+- **Unified System Logs & Operational Controls**: Brings immutable security audit trails, outbound email outbox logs, and template customization with live single- and multi-message previews into one admin view.
+- **Profile Security & Bot Defense**: Protects sign-in and registration with Cloudflare Turnstile and email verification codes, requires a 6-digit inbox code for email or password changes, and locks demo accounts against credential edits.
+- **Resilient Workspace & Layout Comfort**: Loads core queues first so slow secondary widgets never block the screen, surfaces a connection banner with one-click recovery on unstable networks, and uses floating scrollbars with flicker-free theme loading.
 
 ---
 
@@ -59,29 +58,29 @@ Resolution confirmed & CSAT rated
 
 ## Role Permissions
 
-| Capability | Customer | Support Agent | Administrator |
-|:---|:---:|:---:|:---:|
-| Submit tickets & upload encrypted attachments | Yes | Yes | Yes |
-| View & manage own submitted tickets | Yes | Yes | Yes |
-| Cancel own open tickets | Yes | No | No |
-| Reopen unrated resolved/closed tickets | Yes | No | No |
-| Rate completed tickets (1–5 CSAT) | Yes | No | No |
-| Access staff console (`/admin`) | No | Yes | Yes |
-| Claim unassigned tickets & change status | No | Yes | Yes |
-| Use canned responses in replies | No | Yes | Yes |
-| Post private internal staff notes | No | Yes | Yes |
-| View per-ticket email delivery status & retry | No | Yes | Yes |
-| Manage canned response templates | No | No | Yes |
-| View system logs (audit trail & email outbox) | No | No | Yes |
-| Reassign tickets across agents | No | No | Yes |
-| Manage knowledge base articles | No | No | Yes |
-| Invite team members | No | No | Yes |
-| Manage incident banners | No | No | Yes |
-| Configure operational settings (SMTP, Discord, Turnstile) | No | No | Yes |
-| Configure SLA policies & calendars | No | View Only | Yes |
-| View reports & export ticket CSV | No | Yes | Yes |
-| Set notification preferences (In-app / Email) | Yes | Yes | Yes |
-| Update profile email & password via code | Yes | Yes | Yes |
+| Capability                                                | Customer | Support Agent | Administrator |
+| :-------------------------------------------------------- | :------: | :-----------: | :-----------: |
+| Submit tickets & upload encrypted attachments             |    ✓     |       ✓       |       ✓       |
+| View & manage own submitted tickets                       |    ✓     |       ✓       |       ✓       |
+| Cancel own open tickets                                   |    ✓     |       ✗       |       ✗       |
+| Reopen unrated resolved/closed tickets                    |    ✓     |       ✗       |       ✗       |
+| Rate completed tickets (1–5 CSAT)                         |    ✓     |       ✗       |       ✗       |
+| Access staff console (`/admin`)                           |    ✗     |       ✓       |       ✓       |
+| Claim unassigned tickets & change status                  |    ✗     |       ✓       |       ✓       |
+| Use canned responses in replies                           |    ✗     |       ✓       |       ✓       |
+| Post private internal staff notes                         |    ✗     |       ✓       |       ✓       |
+| View per-ticket email delivery status & retry             |    ✗     |       ✓       |       ✓       |
+| Manage canned response templates                          |    ✗     |       ✗       |       ✓       |
+| View system logs (audit trail & email outbox)             |    ✗     |       ✗       |       ✓       |
+| Reassign tickets across agents                            |    ✗     |       ✗       |       ✓       |
+| Manage knowledge base articles                            |    ✗     |       ✗       |       ✓       |
+| Invite team members                                       |    ✗     |       ✗       |       ✓       |
+| Manage incident banners                                   |    ✗     |       ✗       |       ✓       |
+| Configure operational settings (SMTP, Discord, Turnstile) |    ✗     |       ✗       |       ✓       |
+| Configure SLA policies, calendars & workflow presets      |    ✗     |   View Only   |       ✓       |
+| View reports & export ticket CSV                          |    ✗     |       ✓       |       ✓       |
+| Set notification preferences (In-app / Email)             |    ✓     |       ✓       |       ✓       |
+| Update profile email & password via code                  |    ✓     |       ✓       |       ✓       |
 
 ---
 
@@ -99,21 +98,25 @@ This project is a monorepo managed with **Turborepo**:
 ## Quick Start
 
 ### 1. Prerequisites
+
 - **Node.js**: v20 or higher
 - **npm**: v10 or higher
 - **Docker Desktop**: for PostgreSQL, Redis, and MinIO
 
 ### 2. Setup Environment
+
 ```bash
 cp .env.example .env
 ```
 
 ### 3. Start Database, Redis & Storage
+
 ```bash
 docker compose up -d
 ```
 
 ### 4. Install Dependencies & Seed
+
 ```bash
 npm install
 npm run db:setup
@@ -121,6 +124,7 @@ npm run codegen
 ```
 
 ### 5. Start Development Servers
+
 ```bash
 npm run dev
 ```
@@ -132,13 +136,14 @@ npm run dev
 
 ### Default Test Accounts
 
-| Role | Email | Password | URL |
-|:---|:---|:---|:---|
-| **Administrator** | `admin@ticketsupport.local` | `LocalDevAdminPassword123!` | `/admin` |
-| **Support Agent** | `agent@ticketsupport.local` | `LocalDevAgentPassword123!` | `/admin` |
-| **Customer** | `customer@ticketsupport.local` | `LocalDevCustomerPassword123!` | `/portal` |
+| Role              | Email                          | Password                       | URL       |
+| :---------------- | :----------------------------- | :----------------------------- | :-------- |
+| **Administrator** | `admin@ticketsupport.local`    | `LocalDevAdminPassword123!`    | `/admin`  |
+| **Support Agent** | `agent@ticketsupport.local`    | `LocalDevAgentPassword123!`    | `/admin`  |
+| **Customer**      | `customer@ticketsupport.local` | `LocalDevCustomerPassword123!` | `/portal` |
 
 ### 6. Run Tests
+
 ```bash
 # Unit & integration tests
 npm test
@@ -154,4 +159,4 @@ npm run lint
 
 ## License
 
-Proprietary, source-available license. The codebase is publicly viewable for portfolio demonstration and architectural review only. Commercial deployment, redistribution, or offering this software as a service is strictly reserved by the copyright holder (**Darenz Jasper Hicap**). See [LICENSE](LICENSE) for details.
+Licensed under the **PolyForm Noncommercial License 1.0.0** (`PolyForm-Noncommercial-1.0.0`). You may view, study, and evaluate this codebase for noncommercial, educational, and portfolio review purposes, while all commercial rights remain reserved by the author. See [LICENSE](LICENSE) for full terms.
