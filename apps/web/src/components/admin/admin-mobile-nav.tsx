@@ -19,7 +19,6 @@ interface AdminMobileNavProps {
   onClose: () => void;
   unassignedCount: number;
   totalTicketsCount: number;
-  myAssignedCount: number;
   onSelectTicket: (ticketId: string) => void;
   onSignOut: () => void;
 }
@@ -33,7 +32,6 @@ export function AdminMobileNav({
   onClose,
   unassignedCount,
   totalTicketsCount,
-  myAssignedCount,
   onSelectTicket,
   onSignOut,
 }: AdminMobileNavProps) {
@@ -205,7 +203,6 @@ export function AdminMobileNav({
                 >
                   <span>Tickets</span>
                   <span className="text-[10px] font-bold text-spruce-500">
-                    {myAssignedCount > 0 ? `${myAssignedCount} mine · ` : ""}
                     {totalTicketsCount}
                   </span>
                 </button>

@@ -1414,7 +1414,6 @@ function AdminDashboardContent() {
         onSelectSection={setActiveSection}
         unassignedCount={unassignedTickets.length}
         totalTicketsCount={tickets.length}
-        myAssignedCount={myAssignedTickets.length}
         isFetching={isFetching}
         realtimeStatus={realtimeStatus}
         onRefresh={() => refetch()}
@@ -1432,7 +1431,6 @@ function AdminDashboardContent() {
         onClose={() => setIsMobileMenuOpen(false)}
         unassignedCount={unassignedTickets.length}
         totalTicketsCount={tickets.length}
-        myAssignedCount={myAssignedTickets.length}
         onSelectTicket={handleSelectTicket}
         onSignOut={handleSignOut}
       />

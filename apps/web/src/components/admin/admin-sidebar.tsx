@@ -22,7 +22,6 @@ interface AdminSidebarProps {
   onSelectSection: (section: AdminSection) => void;
   unassignedCount: number;
   totalTicketsCount: number;
-  myAssignedCount: number;
   isFetching: boolean;
   realtimeStatus: "connecting" | "connected" | "disconnected" | "error";
   onRefresh: () => void;
@@ -36,7 +35,6 @@ export function AdminSidebar({
   onSelectSection,
   unassignedCount,
   totalTicketsCount,
-  myAssignedCount,
   isFetching,
   realtimeStatus,
   onRefresh,
@@ -123,25 +121,15 @@ export function AdminSidebar({
           }`}
         >
           <span>Tickets</span>
-          <div className="flex items-center gap-1">
-            {myAssignedCount > 0 && (
-              <span
-                title={`${myAssignedCount} assigned to you`}
-                className="px-1.5 py-0.5 text-[10px] rounded-full font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-              >
-                {myAssignedCount} mine
-              </span>
-            )}
-            <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
-                activeSection === "ALL_TICKETS"
-                  ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-spruce-200 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-              }`}
-            >
-              {totalTicketsCount}
-            </span>
-          </div>
+          <span
+            className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
+              activeSection === "ALL_TICKETS"
+                ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
+                : "bg-spruce-200 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
+            }`}
+          >
+            {totalTicketsCount}
+          </span>
         </button>
 
         <button
