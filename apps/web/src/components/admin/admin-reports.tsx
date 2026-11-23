@@ -19,6 +19,41 @@ import { formatTicketDate } from "@lib/helpers";
 import { useState } from "react";
 import { useClientPagination } from "@hooks/use-client-pagination";
 import { PaginationBar } from "@ui/pagination-bar";
+import { useAuthStore } from "@store/auth.store";
+
+type PerformanceTier =
+  | "TOP_PERFORMER"
+  | "STRONG"
+  | "NEEDS_COACHING"
+  | "CALIBRATING";
+
+const TIER_META: Record<
+  PerformanceTier,
+  { label: string; badgeClass: string }
+> = {
+  TOP_PERFORMER: {
+    label: "Top performer",
+    badgeClass: "ts-tag-success",
+  },
+  STRONG: {
+    label: "Strong",
+    badgeClass: "ts-tag-info",
+  },
+  NEEDS_COACHING: {
+    label: "Needs coaching",
+    badgeClass: "ts-tag-warning",
+  },
+  CALIBRATING: {
+    label: "Calibrating",
+    badgeClass: "ts-tag-neutral",
+  },
+};
+
+interface DimensionAverages {
+  responsiveness: number | null;
+  communication: number | null;
+  resolution: number | null;
+}
 
 interface ReportsSummaryData {
   kpis: {
@@ -38,6 +73,9 @@ interface ReportsSummaryData {
   csat: {
     totalRatings: number;
     average: number | null;
+    bayesianAverage: number | null;
+    positiveRate: number | null;
+    dimensions: DimensionAverages;
     distribution: {
       fiveStar: number;
       fourStar: number;
@@ -45,6 +83,14 @@ interface ReportsSummaryData {
       twoStar: number;
       oneStar: number;
     };
+  };
+  sla: {
+    adherenceRate: number | null;
+    firstResponseComplianceRate: number | null;
+    resolutionComplianceRate: number | null;
+    avgFirstResponseMinutes: number | null;
+    avgResolutionMinutes: number | null;
+    reopenRate: number;
   };
   agents: Array<{
     id: string;
@@ -56,11 +102,22 @@ interface ReportsSummaryData {
     assignedCount: number;
     resolvedCount: number;
     csatAverage: number | null;
+    csatBayesian: number | null;
+    csatPositiveRate: number | null;
     csatRatingsCount: number;
+    dimensions?: DimensionAverages;
+    slaAdherenceRate: number | null;
+    firstPassResolutionRate: number | null;
+    avgFirstResponseMinutes: number | null;
+    avgResolutionMinutes: number | null;
+    compositeScore: number | null;
+    performanceTier: PerformanceTier;
   }>;
 }
 
 export function AdminReports() {
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === "ADMIN";
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [priorityFilter, setPriorityFilter] = useState<string>("ALL");
@@ -178,96 +235,115 @@ export function AdminReports() {
     );
   }
 
-  const { kpis, departments, csat, agents } = data;
+  const { kpis, departments, csat, sla } = data;
 
   return (
     <div className="space-y-6">
-      <Card className="border-spruce-200/90 dark:border-spruce-800 bg-white dark:bg-spruce-900/90 text-spruce-950 dark:text-white shadow-sm border-l-4 border-l-spruce-700 dark:border-l-spruce-300">
-        <CardHeader className="pb-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {isAdmin ? (
+        <Card className="border-spruce-200/90 dark:border-spruce-800 bg-white dark:bg-spruce-900/90 text-spruce-950 dark:text-white shadow-sm border-l-4 border-l-spruce-700 dark:border-l-spruce-300">
+          <CardHeader className="pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-lg font-bold text-spruce-950 dark:text-white flex items-center gap-2">
+                  <span>Data export &amp; reporting studio</span>
+                  <Badge className="bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-200 border border-spruce-300/80 dark:border-spruce-700 text-[10px] font-semibold">
+                    RFC 4180 CSV
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-spruce-600 dark:text-spruce-300 text-xs mt-1">
+                  Download raw audit logs, customer survey feedback, and
+                  operational KPI extracts.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={handleDownloadTicketsCsv}
+                  disabled={isExportingTickets}
+                  className="text-xs font-semibold"
+                >
+                  {isExportingTickets
+                    ? "Generating CSV..."
+                    : "Download tickets CSV"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadCsatCsv}
+                  disabled={isExportingCsat}
+                  className="text-xs font-semibold"
+                >
+                  {isExportingCsat
+                    ? "Generating CSV..."
+                    : "Download CSAT feedback CSV"}
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <div className="flex flex-wrap items-center gap-3 text-xs bg-spruce-50/90 dark:bg-spruce-950/60 p-3 rounded-lg border border-spruce-200/90 dark:border-spruce-800">
+              <span className="text-spruce-700 dark:text-spruce-300 font-semibold">
+                Export filter presets:
+              </span>
+              <select
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
+              >
+                <option value="ALL">All departments</option>
+                <option value="TECHNICAL_SUPPORT">Tech support</option>
+                <option value="GENERAL">General scope</option>
+              </select>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="OPEN">Open</option>
+                <option value="IN_PROGRESS">In progress</option>
+                <option value="NEEDS_INFO">Needs info</option>
+                <option value="RESOLVED">Resolved</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+              <select
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+                className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
+              >
+                <option value="ALL">All priorities</option>
+                <option value="URGENT">Urgent</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+            {exportError && (
+              <p className="text-xs text-rose-500 mt-2 font-medium">
+                {exportError}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border-spruce-200/90 dark:border-spruce-800 bg-white dark:bg-spruce-900/90 shadow-xs border-l-4 border-l-spruce-600">
+          <CardContent className="p-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-lg font-bold text-spruce-950 dark:text-white flex items-center gap-2">
-                <span>Data export &amp; reporting studio</span>
-                <Badge className="bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-200 border border-spruce-300/80 dark:border-spruce-700 text-[10px] font-semibold">
-                  RFC 4180 CSV
-                </Badge>
-              </CardTitle>
-              <CardDescription className="text-spruce-600 dark:text-spruce-300 text-xs mt-1">
-                Download raw audit logs, customer survey feedback, and
-                operational KPI extracts.
-              </CardDescription>
+              <h3 className="text-sm font-bold text-spruce-950 dark:text-white">
+                Agent performance &amp; team benchmarks
+              </h3>
+              <p className="text-xs text-spruce-600 dark:text-spruce-300">
+                Displays team-wide CSAT and SLA benchmarks alongside your
+                individual composite performance breakdown.
+              </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={handleDownloadTicketsCsv}
-                disabled={isExportingTickets}
-                className="text-xs font-semibold"
-              >
-                {isExportingTickets
-                  ? "Generating CSV..."
-                  : "Download tickets CSV"}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleDownloadCsatCsv}
-                disabled={isExportingCsat}
-                className="text-xs font-semibold"
-              >
-                {isExportingCsat
-                  ? "Generating CSV..."
-                  : "Download CSAT feedback CSV"}
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="flex flex-wrap items-center gap-3 text-xs bg-spruce-50/90 dark:bg-spruce-950/60 p-3 rounded-lg border border-spruce-200/90 dark:border-spruce-800">
-            <span className="text-spruce-700 dark:text-spruce-300 font-semibold">
-              Export filter presets:
+            <span className="ts-tag-neutral text-[11px] font-medium px-2.5 py-0.5 rounded-full">
+              Scoped view
             </span>
-            <select
-              value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
-            >
-              <option value="ALL">All departments</option>
-              <option value="TECHNICAL_SUPPORT">Tech support</option>
-              <option value="GENERAL">General scope</option>
-            </select>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
-            >
-              <option value="ALL">All statuses</option>
-              <option value="OPEN">Open</option>
-              <option value="IN_PROGRESS">In progress</option>
-              <option value="NEEDS_INFO">Needs info</option>
-              <option value="RESOLVED">Resolved</option>
-              <option value="CLOSED">Closed</option>
-            </select>
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="h-8 rounded-md bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-900 dark:text-white px-2.5 text-xs focus:ring-1 focus:ring-spruce-500 shadow-2xs"
-            >
-              <option value="ALL">All priorities</option>
-              <option value="URGENT">Urgent</option>
-              <option value="HIGH">High</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="LOW">Low</option>
-            </select>
-          </div>
-          {exportError && (
-            <p className="text-xs text-rose-500 mt-2 font-medium">
-              {exportError}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* 2. Executive KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -293,21 +369,26 @@ export function AdminReports() {
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardContent className="p-4 sm:p-5">
             <span className="text-xs font-semibold text-spruce-500">
-              CSAT score
+              CSAT score (Bayesian)
             </span>
-            <div className="mt-1 flex items-baseline justify-between">
+            <div className="mt-1 flex items-baseline justify-between gap-2">
               <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {csat.average ? `${csat.average} ★` : "N/A"}
+                {csat.bayesianAverage ?? csat.average
+                  ? `${csat.bayesianAverage ?? csat.average} ★`
+                  : "N/A"}
               </span>
               <Badge
                 variant="outline"
                 className="text-xs font-medium border-emerald-500/30 text-emerald-600"
               >
-                {csat.totalRatings} reviews
+                {csat.positiveRate !== null
+                  ? `${csat.positiveRate}% 4-5★`
+                  : `${csat.totalRatings} reviews`}
               </Badge>
             </div>
             <p className="text-[11px] text-spruce-500 mt-1">
-              Average score from post-resolution customer surveys
+              Raw avg: {csat.average ? `${csat.average} ★` : "—"} ·{" "}
+              {csat.totalRatings} surveys
             </p>
           </CardContent>
         </Card>
@@ -315,23 +396,32 @@ export function AdminReports() {
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardContent className="p-4 sm:p-5">
             <span className="text-xs font-semibold text-spruce-500">
-              Tech support volume
+              Team SLA adherence
             </span>
-            <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-700 dark:text-spruce-300 tabular-nums">
-                {departments.technicalSupport}
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-800 dark:text-spruce-200 tabular-nums">
+                {sla?.adherenceRate !== null && sla?.adherenceRate !== undefined
+                  ? `${sla.adherenceRate}%`
+                  : "N/A"}
               </span>
               <Badge
                 variant="outline"
                 className="text-xs font-medium border-spruce-500/30 text-spruce-700 dark:text-spruce-300"
               >
-                {kpis.totalTickets > 0
-                  ? `${Math.round((departments.technicalSupport / kpis.totalTickets) * 100)}%`
-                  : "0%"}
+                {sla?.reopenRate ?? 0}% reopen
               </Badge>
             </div>
             <p className="text-[11px] text-spruce-500 mt-1">
-              Dedicated technical support tickets
+              Avg FRT:{" "}
+              {sla?.avgFirstResponseMinutes !== null &&
+              sla?.avgFirstResponseMinutes !== undefined
+                ? `${sla.avgFirstResponseMinutes}m`
+                : "—"}{" "}
+              · Avg res:{" "}
+              {sla?.avgResolutionMinutes !== null &&
+              sla?.avgResolutionMinutes !== undefined
+                ? `${sla.avgResolutionMinutes}m`
+                : "—"}
             </p>
           </CardContent>
         </Card>
@@ -339,23 +429,21 @@ export function AdminReports() {
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardContent className="p-4 sm:p-5">
             <span className="text-xs font-semibold text-spruce-500">
-              General scope volume
+              Department split
             </span>
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-600 dark:text-spruce-400 tabular-nums">
-                {departments.general}
+              <span className="text-2xl sm:text-3xl font-extrabold text-spruce-700 dark:text-spruce-300 tabular-nums">
+                {departments.technicalSupport} / {departments.general}
               </span>
               <Badge
                 variant="outline"
                 className="text-xs font-medium border-spruce-400/30 text-spruce-600 dark:text-spruce-400"
               >
-                {kpis.totalTickets > 0
-                  ? `${Math.round((departments.general / kpis.totalTickets) * 100)}%`
-                  : "0%"}
+                Tech / General
               </Badge>
             </div>
             <p className="text-[11px] text-spruce-500 mt-1">
-              General inquiries and triage requests
+              {kpis.unassignedTickets} currently unassigned
             </p>
           </CardContent>
         </Card>
@@ -365,43 +453,46 @@ export function AdminReports() {
         <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-bold">
-              Department ticket allocation
+              Customer interaction dimensions
             </CardTitle>
             <CardDescription className="text-xs">
-              Breakdown of tickets routed through automated round-robin
-              departments.
+              Post-resolution sub-scores across responsiveness, communication, and
+              fix quality.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1 font-medium">
-                <span>Technical support</span>
-                <span>{departments.technicalSupport} tickets</span>
-              </div>
-              <div className="h-2 rounded-full bg-spruce-100 dark:bg-spruce-800 overflow-hidden">
-                <div
-                  className="h-full bg-spruce-600 dark:bg-spruce-400 transition-all duration-300"
-                  style={{
-                    width: `${kpis.totalTickets > 0 ? (departments.technicalSupport / kpis.totalTickets) * 100 : 0}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1 font-medium">
-                <span>General scope</span>
-                <span>{departments.general} tickets</span>
-              </div>
-              <div className="h-2 rounded-full bg-spruce-100 dark:bg-spruce-800 overflow-hidden">
-                <div
-                  className="h-full bg-spruce-500/80 dark:bg-spruce-500 transition-all duration-300"
-                  style={{
-                    width: `${kpis.totalTickets > 0 ? (departments.general / kpis.totalTickets) * 100 : 0}%`,
-                  }}
-                />
-              </div>
-            </div>
+          <CardContent className="space-y-3 text-xs">
+            {[
+              {
+                label: "Responsiveness (reply speed)",
+                value: csat.dimensions?.responsiveness ?? null,
+              },
+              {
+                label: "Communication (clarity & tone)",
+                value: csat.dimensions?.communication ?? null,
+              },
+              {
+                label: "Resolution quality (fix completeness)",
+                value: csat.dimensions?.resolution ?? null,
+              },
+            ].map((dim) => {
+              const pct = dim.value ? (dim.value / 5) * 100 : 0;
+              return (
+                <div key={dim.label}>
+                  <div className="flex items-center justify-between mb-1 font-medium">
+                    <span>{dim.label}</span>
+                    <span className="tabular-nums font-semibold">
+                      {dim.value ? `${dim.value} / 5.0` : "No ratings yet"}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-spruce-100 dark:bg-spruce-800 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
 
@@ -470,11 +561,12 @@ export function AdminReports() {
       <Card className="border-spruce-200 dark:border-spruce-800 shadow-xs">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-bold">
-            Staff round-robin workload &amp; performance
+            Staff composite performance &amp; scoring
           </CardTitle>
           <CardDescription className="text-xs">
-            Automated round-robin distribution metrics and resolution statistics
-            per support engineer.
+            Weighted score (40% Bayesian interaction CSAT · 30% SLA adherence ·
+            20% First-pass resolution · 10% First response speed). Self-dealt
+            and cancelled tickets are excluded.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
@@ -493,59 +585,97 @@ export function AdminReports() {
             <thead className="bg-spruce-100/60 dark:bg-spruce-900/40 text-spruce-600 dark:text-spruce-400 font-semibold border-y border-spruce-200 dark:border-spruce-800">
               <tr>
                 <th className="py-2.5 px-4">Staff member</th>
-                <th className="py-2.5 px-4">Department</th>
-                <th className="py-2.5 px-4">Assigned tickets</th>
-                <th className="py-2.5 px-4">Resolved count</th>
-                <th className="py-2.5 px-4">CSAT average</th>
-                <th className="py-2.5 px-4">Last round-robin turn</th>
+                <th className="py-2.5 px-4">Score &amp; tier</th>
+                <th className="py-2.5 px-4">Adjusted CSAT</th>
+                <th className="py-2.5 px-4">SLA adherence</th>
+                <th className="py-2.5 px-4">First-pass res.</th>
+                <th className="py-2.5 px-4">Avg FRT</th>
+                <th className="py-2.5 px-4">Assigned / Resolved</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-spruce-100 dark:divide-spruce-800/60">
-              {paginatedStaffAgents.map((agent) => (
-                <tr
-                  key={agent.id}
-                  className="hover:bg-spruce-50/50 dark:hover:bg-spruce-900/20"
-                >
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-spruce-950 dark:text-white">
-                      {agent.fullName}
-                    </div>
-                    <div className="text-[11px] text-spruce-500">
-                      {agent.email}
-                    </div>
-                  </td>
-                  <td className="py-3 px-4">
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-medium border-spruce-300 dark:border-spruce-700"
-                    >
-                      {agent.department === "GENERAL"
-                        ? "General scope"
-                        : "Tech support"}
-                    </Badge>
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-spruce-900 dark:text-spruce-100">
-                    {agent.assignedCount}
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-emerald-600 dark:text-emerald-400">
-                    {agent.resolvedCount}
-                  </td>
-                  <td className="py-3 px-4">
-                    {agent.csatAverage ? (
+              {paginatedStaffAgents.map((agent) => {
+                const tierInfo =
+                  TIER_META[agent.performanceTier] || TIER_META.CALIBRATING;
+                return (
+                  <tr
+                    key={agent.id}
+                    className="hover:bg-spruce-50/50 dark:hover:bg-spruce-900/20"
+                  >
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-spruce-950 dark:text-white">
+                        {agent.fullName}
+                      </div>
+                      <div className="text-[11px] text-spruce-500">
+                        {agent.department === "GENERAL"
+                          ? "General scope"
+                          : "Tech support"}{" "}
+                        · {agent.email}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-spruce-950 dark:text-white tabular-nums">
+                          {agent.compositeScore !== null
+                            ? `${agent.compositeScore}`
+                            : "—"}
+                        </span>
+                        <span
+                          className={`${tierInfo.badgeClass} text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap`}
+                        >
+                          {tierInfo.label}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 tabular-nums">
+                      {agent.csatBayesian || agent.csatAverage ? (
+                        <div>
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                            {agent.csatBayesian ?? agent.csatAverage} ★
+                          </span>
+                          <span className="text-[11px] text-spruce-500 ml-1">
+                            ({agent.csatRatingsCount})
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-spruce-400">—</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 font-semibold tabular-nums">
+                      {agent.slaAdherenceRate !== null &&
+                      agent.slaAdherenceRate !== undefined
+                        ? `${agent.slaAdherenceRate}%`
+                        : "—"}
+                    </td>
+                    <td className="py-3 px-4 font-semibold tabular-nums">
+                      {agent.firstPassResolutionRate !== null &&
+                      agent.firstPassResolutionRate !== undefined
+                        ? `${agent.firstPassResolutionRate}%`
+                        : "—"}
+                    </td>
+                    <td className="py-3 px-4 text-spruce-600 dark:text-spruce-300 tabular-nums">
+                      {agent.avgFirstResponseMinutes !== null &&
+                      agent.avgFirstResponseMinutes !== undefined
+                        ? `${agent.avgFirstResponseMinutes}m`
+                        : "—"}
+                    </td>
+                    <td className="py-3 px-4 tabular-nums">
+                      <span className="font-semibold text-spruce-900 dark:text-spruce-100">
+                        {agent.assignedCount}
+                      </span>{" "}
+                      /{" "}
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        {agent.csatAverage} ★ ({agent.csatRatingsCount})
+                        {agent.resolvedCount}
                       </span>
-                    ) : (
-                      <span className="text-spruce-400">—</span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-spruce-500">
-                    {agent.lastAssignedAt
-                      ? formatTicketDate(agent.lastAssignedAt)
-                      : "Awaiting turn"}
-                  </td>
-                </tr>
-              ))}
+                      <div className="text-[10px] text-spruce-400">
+                        {agent.lastAssignedAt
+                          ? formatTicketDate(agent.lastAssignedAt)
+                          : "Awaiting turn"}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </CardContent>

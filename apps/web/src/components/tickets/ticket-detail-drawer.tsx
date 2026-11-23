@@ -1438,6 +1438,9 @@ export function TicketDetailDrawer({
                     currentUserId={currentUserId}
                     currentUserRole={currentUserRole}
                     initialRating={ticket.csatRating}
+                    initialResponseRating={ticket.csatResponseRating}
+                    initialCommunicationRating={ticket.csatCommunicationRating}
+                    initialResolutionRating={ticket.csatResolutionRating}
                     initialComment={ticket.csatComment}
                     ratedAt={ticket.csatRatedAt}
                   />

@@ -37,6 +37,7 @@ import {
 } from '../common/utils/demo.util.js';
 import { isS3Configured } from '../common/utils/env.util.js';
 import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
+import { RedisCacheService } from '../common/cache/redis-cache.service.js';
 import {
   ACTIVE_TICKET_STATUSES,
   COMMENT_PREFIXES,
@@ -93,6 +94,7 @@ export class TicketsService implements OnModuleInit {
     @Optional() private readonly discordService?: DiscordIntegrationService,
     @Optional() private readonly mailQueueService?: MailQueueService,
     @Optional() private readonly startupTaskRegistry?: StartupTaskRegistry,
+    @Optional() private readonly redisCache?: RedisCacheService,
   ) {}
 
   /**
@@ -2350,11 +2352,32 @@ export class TicketsService implements OnModuleInit {
         );
       }
 
+      const hasStaffComment = Boolean(
+        (existingTicket as any).comments?.some(
+          (c: any) =>
+            !c.isInternal &&
+            (c.author?.role === 'AGENT' || c.author?.role === 'ADMIN'),
+        ),
+      );
+      const hasStaffAssistance = Boolean(
+        (existingTicket as any).assigneeId ||
+          (existingTicket as any).resolvedById ||
+          hasStaffComment,
+      );
+      if (!hasStaffAssistance) {
+        throw new BadRequestException(
+          'Satisfaction ratings can only be submitted on tickets assisted by support staff.',
+        );
+      }
+
       const shouldAutoClose = status === 'RESOLVED';
       const updated = await tx.ticket.update({
         where: { id },
         data: {
           csatRating: dto.rating,
+          csatResponseRating: dto.responseRating ?? null,
+          csatCommunicationRating: dto.communicationRating ?? null,
+          csatResolutionRating: dto.resolutionRating ?? null,
           csatComment: dto.comment?.trim() || null,
           csatRatedAt: new Date(),
           ...(shouldAutoClose
@@ -2367,8 +2390,28 @@ export class TicketsService implements OnModuleInit {
         include: this.standardTicketInclude,
       });
 
+      if (this.auditService) {
+        await this.auditService.record(tx, {
+          actorId: actor?.id ?? null,
+          actorEmail: actor?.email || getDefaultUserActorEmail(),
+          actorRole: actor?.role || 'CUSTOMER',
+          action: 'CSAT_SUBMITTED',
+          entityType: 'Ticket',
+          entityId: id,
+          summary: `Customer submitted ${dto.rating}/5 CSAT feedback on "${(existingTicket as any).title || id}"`,
+          changes: {
+            csatRating: dto.rating,
+            csatResponseRating: dto.responseRating ?? null,
+            csatCommunicationRating: dto.communicationRating ?? null,
+            csatResolutionRating: dto.resolutionRating ?? null,
+          },
+        });
+      }
+
       return { existingTicket, updated, shouldAutoClose };
     });
+
+    await this.redisCache?.evict(['reports:summary']).catch(() => undefined);
 
     const { existingTicket, updated, shouldAutoClose } = commitResult;
     const assigneeId = (existingTicket as { assigneeId?: string | null }).assigneeId;
