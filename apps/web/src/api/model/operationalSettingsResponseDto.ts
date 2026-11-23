@@ -11,6 +11,7 @@ import type { OperationalSettingsResponseDtoEmailTemplates } from './operational
 export interface OperationalSettingsResponseDto {
   id: string;
   maxActiveTicketsPerAgent: number;
+  maxActiveTicketsPerCustomer: number;
   autoAssignEnabled: boolean;
   offHoursSlaDeferralEnabled: boolean;
   autoEscalateOnBreachEnabled: boolean;

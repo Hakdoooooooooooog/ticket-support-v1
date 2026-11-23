@@ -10,6 +10,7 @@ import { DISCORD_WEBHOOK_URL_REGEX } from '../../constants/queues.constants.js';
 
 export const updateOperationalSettingsSchema = z.object({
   maxActiveTicketsPerAgent: z.number().int().min(1).max(50).optional(),
+  maxActiveTicketsPerCustomer: z.number().int().min(1).max(25).optional(),
   autoAssignEnabled: z.boolean().optional(),
   offHoursSlaDeferralEnabled: z.boolean().optional(),
   autoEscalateOnBreachEnabled: z.boolean().optional(),
@@ -234,6 +235,7 @@ export class TestDiscordResponseDto extends createZodDto(testDiscordResponseSche
 export const operationalSettingsResponseSchema = z.object({
   id: z.string(),
   maxActiveTicketsPerAgent: z.number(),
+  maxActiveTicketsPerCustomer: z.number(),
   autoAssignEnabled: z.boolean(),
   offHoursSlaDeferralEnabled: z.boolean(),
   autoEscalateOnBreachEnabled: z.boolean(),

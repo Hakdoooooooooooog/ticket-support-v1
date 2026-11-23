@@ -7,7 +7,6 @@ import type { AuthUser } from '@lib/helpers';
 export type AdminSection =
   | 'DASHBOARD'
   | 'ALL_TICKETS'
-  | 'ASSIGNED_TICKETS'
   | 'TEAM_MANAGEMENT'
   | 'CANNED_RESPONSES'
   | 'REPORTS'
@@ -24,7 +23,8 @@ export interface AdminState {
   // Navigation section & scope state in Zustand
   activeSection: AdminSection;
   assignedScope: 'MINE' | 'ALL_ASSIGNED' | string;
-  assignmentFilter: 'ALL' | 'UNASSIGNED' | 'ASSIGNED';
+  assignmentFilter: 'ALL' | 'UNASSIGNED' | 'MINE' | 'ASSIGNED';
+  slaFilter: 'ALL' | 'AT_RISK';
 
   statusFilter: string;
   priorityFilter: string;
@@ -36,9 +36,10 @@ export interface AdminState {
   followUpPrompt: string;
 
   setAgents: (agents: AuthUser[]) => void;
-  setActiveSection: (section: AdminSection) => void;
+  setActiveSection: (section: AdminSection | 'ASSIGNED_TICKETS') => void;
   setAssignedScope: (scope: 'MINE' | 'ALL_ASSIGNED' | string) => void;
-  setAssignmentFilter: (filter: 'ALL' | 'UNASSIGNED' | 'ASSIGNED') => void;
+  setAssignmentFilter: (filter: 'ALL' | 'UNASSIGNED' | 'MINE' | 'ASSIGNED') => void;
+  setSlaFilter: (filter: 'ALL' | 'AT_RISK') => void;
   setStatusFilter: (statusFilter: string) => void;
   setPriorityFilter: (priorityFilter: string) => void;
   setSearchQuery: (searchQuery: string) => void;
@@ -59,6 +60,7 @@ export const useAdminStore = create<AdminState>()(
       activeSection: 'DASHBOARD',
       assignedScope: 'MINE',
       assignmentFilter: 'ALL',
+      slaFilter: 'ALL',
 
       statusFilter: 'ALL',
       priorityFilter: 'ALL',
@@ -75,11 +77,18 @@ export const useAdminStore = create<AdminState>()(
         });
       },
 
-      setActiveSection: (activeSection: AdminSection) => set({ activeSection }),
+      setActiveSection: (section: AdminSection | 'ASSIGNED_TICKETS') => {
+        if (section === 'ASSIGNED_TICKETS') {
+          set({ activeSection: 'ALL_TICKETS', assignmentFilter: 'MINE', assignedScope: 'MINE' });
+          return;
+        }
+        set({ activeSection: section });
+      },
       setAssignedScope: (assignedScope: 'MINE' | 'ALL_ASSIGNED' | string) =>
         set({ assignedScope }),
-      setAssignmentFilter: (assignmentFilter: 'ALL' | 'UNASSIGNED' | 'ASSIGNED') =>
+      setAssignmentFilter: (assignmentFilter: 'ALL' | 'UNASSIGNED' | 'MINE' | 'ASSIGNED') =>
         set({ assignmentFilter }),
+      setSlaFilter: (slaFilter: 'ALL' | 'AT_RISK') => set({ slaFilter }),
 
       setStatusFilter: (statusFilter: string) => set({ statusFilter }),
       setPriorityFilter: (priorityFilter: string) => set({ priorityFilter }),
@@ -115,6 +124,7 @@ export const useAdminStore = create<AdminState>()(
           statusFilter: 'ALL',
           priorityFilter: 'ALL',
           assignmentFilter: 'ALL',
+          slaFilter: 'ALL',
           searchQuery: '',
         }),
 
@@ -125,6 +135,7 @@ export const useAdminStore = create<AdminState>()(
           activeSection: 'DASHBOARD',
           assignedScope: 'MINE',
           assignmentFilter: 'ALL',
+          slaFilter: 'ALL',
           statusFilter: 'ALL',
           priorityFilter: 'ALL',
           searchQuery: '',
@@ -149,9 +160,13 @@ export const useAdminStore = create<AdminState>()(
         // PRIVACY & SECURITY: Staff directory (names, emails) and internal comment drafts
         // are strictly kept in runtime memory to prevent PII exposure in browser storage.
         // Only non-PII dashboard filters and active navigation section are persisted.
-        activeSection: state.activeSection,
+        activeSection:
+          (state.activeSection as string) === 'ASSIGNED_TICKETS'
+            ? 'ALL_TICKETS'
+            : state.activeSection,
         assignedScope: state.assignedScope,
         assignmentFilter: state.assignmentFilter,
+        slaFilter: state.slaFilter,
         statusFilter: state.statusFilter,
         priorityFilter: state.priorityFilter,
         searchQuery: state.searchQuery,

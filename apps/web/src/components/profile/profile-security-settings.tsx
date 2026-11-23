@@ -43,7 +43,7 @@ import { useSandboxMode, DEMO_PERSONAS } from '@lib/demo-showcase';
 
 // Zod schemas for Profile Email Change
 const requestEmailChangeSchema = z.object({
-  newEmail: z.string().email('Please enter a valid email address.').trim(),
+  newEmail: z.email('Please enter a valid email address.').trim(),
   currentPassword: z.string().min(1, 'Current password is required.'),
 });
 

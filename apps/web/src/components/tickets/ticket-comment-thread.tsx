@@ -69,11 +69,26 @@ export function TicketCommentThread({
 
     const cardTone = comment.isInternal
       ? 'bg-amber-50 dark:bg-amber-500/10 border-dashed border-amber-400/70 text-amber-950 dark:text-amber-100'
-      : parsed.kind === 'FOLLOW_UP'
+      : parsed.kind === 'FOLLOW_UP' || parsed.kind === 'REOPENED'
         ? 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-200'
-        : parsed.kind === 'AMENDMENT' || parsed.kind === 'CUSTOMER_REPLY'
-          ? 'bg-spruce-100/70 dark:bg-spruce-900/60 border-spruce-300 dark:border-spruce-700/80 text-spruce-950 dark:text-spruce-100'
-          : 'bg-white dark:bg-spruce-900/40 border-spruce-200/90 dark:border-spruce-800 text-spruce-950 dark:text-spruce-200';
+        : parsed.kind === 'CANCELLED'
+          ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200/80 dark:border-rose-900/60 text-rose-950 dark:text-rose-200'
+          : parsed.kind === 'CONFIRMED'
+            ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-900/60 text-emerald-950 dark:text-emerald-200'
+            : parsed.kind === 'AMENDMENT' || parsed.kind === 'CUSTOMER_REPLY'
+              ? 'bg-spruce-100/70 dark:bg-spruce-900/60 border-spruce-300 dark:border-spruce-700/80 text-spruce-950 dark:text-spruce-100'
+              : 'bg-white dark:bg-spruce-900/40 border-spruce-200/90 dark:border-spruce-800 text-spruce-950 dark:text-spruce-200';
+
+    const pillVariant =
+      parsed.kind === 'FOLLOW_UP' || parsed.kind === 'REOPENED' || parsed.kind === 'HANDOFF' || parsed.kind === 'OVERRIDE'
+        ? 'pending'
+        : parsed.kind === 'CANCELLED'
+          ? 'failed'
+          : parsed.kind === 'CONFIRMED'
+            ? 'success'
+            : parsed.kind === 'AMENDMENT'
+              ? 'progress'
+              : 'neutral';
 
     return (
       <div key={comment.id} className={`p-3 rounded-lg border text-xs space-y-2 ${cardTone}`}>
@@ -88,20 +103,14 @@ export function TicketCommentThread({
               </span>
             )}
             {comment.isInternal ? (
-              <Badge variant="warning" className="text-[10px] py-0 px-1.5">
-                Internal
+              <Badge variant="pending" className="text-[10px] py-0 px-1.5">
+                {parsed.kind === 'HANDOFF' || parsed.kind === 'OVERRIDE'
+                  ? parsed.badgeLabel
+                  : 'Internal'}
               </Badge>
-            ) : parsed.kind === 'FOLLOW_UP' ? (
-              <Badge variant="warning" className="text-[10px] py-0 px-1.5">
-                Follow-Up
-              </Badge>
-            ) : parsed.kind === 'CUSTOMER_REPLY' ? (
-              <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
-                Customer reply
-              </Badge>
-            ) : parsed.kind === 'AMENDMENT' ? (
-              <Badge variant="default" className="text-[10px] py-0 px-1.5">
-                Details amended
+            ) : parsed.kind !== 'NOTE' ? (
+              <Badge variant={pillVariant} className="text-[10px] py-0 px-1.5">
+                {parsed.badgeLabel}
               </Badge>
             ) : null}
             {isLatest && hasMultiple && (

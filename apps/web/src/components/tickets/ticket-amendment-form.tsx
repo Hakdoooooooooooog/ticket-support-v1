@@ -11,6 +11,7 @@ import {
   EncryptedAttachmentPayload,
 } from "@lib/helpers";
 import { Ticket } from "./ticket-types";
+import { PriorityTag } from "@ui/badge";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { TEXT_LIMITS } from "@constants/limits.constants";
@@ -79,7 +80,7 @@ export function TicketAmendmentForm({
           >
             {showFieldEdit
               ? "Hide Ticket Field Edits"
-              : "Edit Title / Priority / Description"}
+              : "Edit Title / Description"}
           </button>
           <button
             type="button"
@@ -115,19 +116,10 @@ export function TicketAmendmentForm({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Priority</Label>
-                  <select
-                    value={amendPriority}
-                    onChange={(e) =>
-                      setAmendPriority(e.target.value as Ticket["priority"])
-                    }
-                    className="flex h-8 w-full rounded-md border border-spruce-300 bg-white px-2 text-xs text-spruce-900 dark:border-spruce-700 dark:bg-spruce-950 dark:text-spruce-100"
-                  >
-                    <option value="LOW">LOW</option>
-                    <option value="MEDIUM">MEDIUM</option>
-                    <option value="HIGH">HIGH</option>
-                    <option value="URGENT">URGENT</option>
-                  </select>
+                  <Label className="text-xs">Priority (locked)</Label>
+                  <div className="flex h-8 items-center gap-2 rounded-md border border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-950/60 px-2">
+                    <PriorityTag priority={ticket.priority} size="sm" />
+                  </div>
                 </div>
               </div>
 

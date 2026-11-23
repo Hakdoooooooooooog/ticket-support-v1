@@ -60,6 +60,31 @@ export const updateTicketSchema = z.object({
     .max(400)
     .optional()
     .describe('Optional customer amendment summary or admin follow-up request note (max 400 characters)'),
+  resolutionNote: z
+    .string()
+    .trim()
+    .min(15, { message: 'Resolution note must be at least 15 characters long' })
+    .max(800, { message: 'Resolution note cannot exceed 800 characters' })
+    .optional()
+    .describe('Public resolution note recorded when resolving a ticket (15-800 characters)'),
+  confirmEscalationOverride: z
+    .boolean()
+    .optional()
+    .describe('Explicit Admin confirmation required when downgrading an auto-escalated or urgent ticket'),
+  overrideReason: z
+    .string()
+    .trim()
+    .min(15, { message: 'Escalation override reason must be at least 15 characters long' })
+    .max(400)
+    .optional()
+    .describe('Mandatory Admin justification when overriding escalation priority (15-400 characters)'),
+  handoffReason: z
+    .string()
+    .trim()
+    .min(10, { message: 'Handoff reason must be at least 10 characters long' })
+    .max(400)
+    .optional()
+    .describe('Mandatory reason when unassigning or reassigning an active ticket (10-400 characters)'),
   actorId: z
     .string()
     .optional()

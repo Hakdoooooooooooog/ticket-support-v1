@@ -12,5 +12,20 @@ export interface CreateCsatDto {
      * @maximum 5
      */
   rating: number;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  responseRating?: number;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  communicationRating?: number;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  resolutionRating?: number;
   comment?: string | null;
 }

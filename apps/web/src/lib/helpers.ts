@@ -729,7 +729,17 @@ export function resolveAdminQueueDisplayState({
 }
 
 export interface ParsedTimelineComment {
-  kind: 'FOLLOW_UP' | 'CUSTOMER_REPLY' | 'AMENDMENT' | 'NOTE';
+  kind:
+    | 'FOLLOW_UP'
+    | 'CUSTOMER_REPLY'
+    | 'AMENDMENT'
+    | 'REOPENED'
+    | 'CONFIRMED'
+    | 'CANCELLED'
+    | 'HANDOFF'
+    | 'OVERRIDE'
+    | 'ADMIN_CLOSED'
+    | 'NOTE';
   badgeLabel: string;
   cleanText: string;
 }
@@ -739,7 +749,7 @@ export function parseTimelineComment(content: string): ParsedTimelineComment {
   if (trimmed.startsWith('[FOLLOW-UP REQUESTED]')) {
     return {
       kind: 'FOLLOW_UP',
-      badgeLabel: 'Follow-Up Requested',
+      badgeLabel: 'Follow-up',
       cleanText:
         trimmed.replace(/^\[FOLLOW-UP REQUESTED\]\s*/i, '').trim() ||
         'Additional details or screenshot requested.',
@@ -761,6 +771,60 @@ export function parseTimelineComment(content: string): ParsedTimelineComment {
       cleanText:
         trimmed.replace(/^\[CUSTOMER AMENDMENT\]\s*/i, '').trim() ||
         'Submitted updated details.',
+    };
+  }
+  if (trimmed.startsWith('[CUSTOMER RE-OPEN]')) {
+    return {
+      kind: 'REOPENED',
+      badgeLabel: 'Reopened',
+      cleanText:
+        trimmed.replace(/^\[CUSTOMER RE-OPEN\]\s*/i, '').trim() ||
+        'Ticket reopened by customer.',
+    };
+  }
+  if (trimmed.startsWith('[CUSTOMER CONFIRMATION]')) {
+    return {
+      kind: 'CONFIRMED',
+      badgeLabel: 'Confirmed',
+      cleanText:
+        trimmed.replace(/^\[CUSTOMER CONFIRMATION\]\s*/i, '').trim() ||
+        'Customer confirmed resolution.',
+    };
+  }
+  if (trimmed.startsWith('[CUSTOMER CANCELLED]')) {
+    return {
+      kind: 'CANCELLED',
+      badgeLabel: 'Cancelled',
+      cleanText:
+        trimmed.replace(/^\[CUSTOMER CANCELLED\]\s*/i, '').trim() ||
+        'Ticket cancelled by customer.',
+    };
+  }
+  if (trimmed.startsWith('[HANDOFF]')) {
+    return {
+      kind: 'HANDOFF',
+      badgeLabel: 'Handoff',
+      cleanText:
+        trimmed.replace(/^\[HANDOFF\]\s*/i, '').trim() ||
+        'Ticket handed off for reassignment.',
+    };
+  }
+  if (trimmed.startsWith('[ESCALATION OVERRIDE]')) {
+    return {
+      kind: 'OVERRIDE',
+      badgeLabel: 'Override',
+      cleanText:
+        trimmed.replace(/^\[ESCALATION OVERRIDE\]\s*/i, '').trim() ||
+        'Priority escalation overridden by admin.',
+    };
+  }
+  if (trimmed.startsWith('[ADMIN CLOSED]')) {
+    return {
+      kind: 'ADMIN_CLOSED',
+      badgeLabel: 'Admin closed',
+      cleanText:
+        trimmed.replace(/^\[ADMIN CLOSED\]\s*/i, '').trim() ||
+        'Ticket closed by administrator.',
     };
   }
   return {
@@ -839,10 +903,59 @@ export function computeTicketSlaStatus(ticket: Ticket): TicketSlaStatus {
         : `First reply by ${formatTargetResolutionDate(firstRespDueIso)}`
       : null;
 
+  const isCancelled = Boolean(
+    ticket.comments?.some((c) => c.content?.startsWith('[CUSTOMER CANCELLED]')),
+  );
+
+  if (isCancelled) {
+    return {
+      label: 'Cancelled by customer',
+      isBreached: false,
+      isResolved: true,
+      hasSla: false,
+      isMet: false,
+      isPaused: false,
+      isWarning: false,
+      remainingFormatted: 'Cancelled',
+      targetDueAtIso: rawDueIso,
+      firstResponseDueAtIso: firstRespDueIso,
+      targetResolutionText: 'Cancelled',
+      firstResponseText: null,
+      healthPercent: 0,
+      urgencyScore: 0,
+    };
+  }
+
   if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') {
+    const resolvedAtMs = ticket.resolvedAt ? new Date(ticket.resolvedAt).getTime() : NaN;
+    const dueMs = rawDueIso ? new Date(rawDueIso).getTime() : NaN;
+    const wasResolutionBreached =
+      Boolean(ticket.resolutionBreachedAt) ||
+      (!Number.isNaN(resolvedAtMs) && !Number.isNaN(dueMs) && resolvedAtMs > dueMs);
+
     const resolvedAtText = ticket.resolvedAt
       ? `Resolved ${formatTargetResolutionDate(ticket.resolvedAt)}`
       : 'Resolved';
+
+    if (wasResolutionBreached) {
+      return {
+        label: `Resolved after SLA target (${targetHours}h target)`,
+        isBreached: true,
+        isResolved: true,
+        hasSla: true,
+        isMet: false,
+        isPaused: false,
+        isWarning: false,
+        remainingFormatted: 'Resolved late',
+        targetDueAtIso: rawDueIso,
+        firstResponseDueAtIso: firstRespDueIso,
+        targetResolutionText: `${resolvedAtText} (past SLA)`,
+        firstResponseText,
+        healthPercent: 100,
+        urgencyScore: 0,
+      };
+    }
+
     return {
       label: `SLA Met (${targetHours}h target)`,
       isBreached: false,

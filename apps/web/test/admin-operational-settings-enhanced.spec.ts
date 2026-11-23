@@ -8,6 +8,7 @@ describe('Operational Settings & Email Templates Form Schemas', () => {
   it('validates operational settings form values with emailTemplates map', () => {
     const validPayload = {
       maxActiveTicketsPerAgent: 8,
+      maxActiveTicketsPerCustomer: 5,
       autoAssignEnabled: true,
       offHoursSlaDeferralEnabled: true,
       autoEscalateOnBreachEnabled: false,
@@ -73,6 +74,7 @@ describe('Operational Settings & Email Templates Form Schemas', () => {
   it('conditionally requires turnstileSiteKey when turnstileEnabled is true', () => {
     const invalidPayload = {
       maxActiveTicketsPerAgent: 5,
+      maxActiveTicketsPerCustomer: 5,
       autoAssignEnabled: true,
       offHoursSlaDeferralEnabled: true,
       autoEscalateOnBreachEnabled: true,
@@ -130,6 +132,7 @@ describe('Operational Settings & Email Templates Form Schemas', () => {
 
     const parsed = operationalSettingsFormSchema.safeParse({
       maxActiveTicketsPerAgent: 5,
+      maxActiveTicketsPerCustomer: 5,
       autoAssignEnabled: true,
       offHoursSlaDeferralEnabled: true,
       autoEscalateOnBreachEnabled: true,

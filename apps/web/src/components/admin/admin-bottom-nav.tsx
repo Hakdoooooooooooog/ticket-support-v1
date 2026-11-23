@@ -16,6 +16,7 @@ interface AdminBottomNavProps {
   onOpenMobileDrawer: () => void;
   onRefresh: () => void;
   onFilterUnassigned: () => void;
+  onFilterMyAssigned?: () => void;
   onFilterUrgent: () => void;
   onOpenInviteSubtab: () => void;
 }
@@ -30,6 +31,7 @@ export function AdminBottomNav({
   onOpenMobileDrawer,
   onRefresh,
   onFilterUnassigned,
+  onFilterMyAssigned,
   onFilterUrgent,
   onOpenInviteSubtab,
 }: AdminBottomNavProps) {
@@ -141,14 +143,14 @@ export function AdminBottomNav({
           <button
             type="button"
             onClick={() => {
-              onSelectSection("ASSIGNED_TICKETS");
+              if (onFilterMyAssigned) {
+                onFilterMyAssigned();
+              } else {
+                onSelectSection("ALL_TICKETS");
+              }
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className={`flex flex-col items-center justify-center py-1 rounded-xl transition-all ${
-              activeSection === "ASSIGNED_TICKETS"
-                ? "text-spruce-950 dark:text-spruce-100 font-bold"
-                : "text-spruce-400 dark:text-spruce-500 hover:text-spruce-700 dark:hover:text-spruce-300 font-medium"
-            }`}
+            className="flex flex-col items-center justify-center py-1 rounded-xl transition-all text-spruce-400 dark:text-spruce-500 hover:text-spruce-700 dark:hover:text-spruce-300 font-medium"
           >
             <div className="relative">
               <svg
@@ -160,9 +162,7 @@ export function AdminBottomNav({
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeWidth={
-                    activeSection === "ASSIGNED_TICKETS" ? 2.25 : 1.75
-                  }
+                  strokeWidth={1.75}
                   d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                 />
               </svg>
@@ -172,7 +172,7 @@ export function AdminBottomNav({
                 </span>
               )}
             </div>
-            <span className="text-[10px] mt-0.5 tracking-tight">Assigned</span>
+            <span className="text-[10px] mt-0.5 tracking-tight">My queue</span>
           </button>
 
           {/* Tab 5: Full Menu / More Drawer */}

@@ -311,7 +311,11 @@ describe('TicketsService', () => {
 
       expect((prisma.user as any).findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { role: 'AGENT', department: 'TECHNICAL_SUPPORT' },
+          where: {
+            role: 'AGENT',
+            department: 'TECHNICAL_SUPPORT',
+            id: { not: 'user-1' },
+          },
           orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
         }),
       );
@@ -389,7 +393,11 @@ describe('TicketsService', () => {
 
       expect((prisma.user as any).findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { role: 'AGENT', specialties: { has: 'NETWORK' } },
+          where: {
+            role: 'AGENT',
+            specialties: { has: 'NETWORK' },
+            id: { not: 'user-1' },
+          },
         }),
       );
       expect(result.assigneeId).toBe('network-agent-1');
@@ -434,17 +442,33 @@ describe('TicketsService', () => {
         ...mockDbTicket,
         assigneeId: 'agent-1',
       });
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'agent-1',
+        role: 'AGENT',
+        fullName: 'Agent One',
+        email: 'agent@local',
+      } as any);
       prisma.ticket.update.mockResolvedValue({
         ...mockDbTicket,
         assigneeId: 'agent-1',
         status: 'RESOLVED',
       });
 
-      const result = await service.update('ticket-1', { status: 'RESOLVED' } as any);
+      const result = await service.update(
+        'ticket-1',
+        {
+          status: 'RESOLVED',
+          resolutionNote: 'Root cause isolated and permanently resolved.',
+        } as any,
+        { id: 'agent-1', role: 'AGENT' },
+      );
 
       expect(prisma.ticket.update).toHaveBeenCalledWith({
         where: { id: 'ticket-1' },
-        data: { status: 'RESOLVED' },
+        data: expect.objectContaining({
+          status: 'RESOLVED',
+          resolvedById: 'agent-1',
+        }),
         include: expect.any(Object),
       });
       expect(result.status).toBe('RESOLVED');
@@ -883,6 +907,12 @@ describe('TicketsService', () => {
         status: 'CLOSED',
         creatorId: 'user-1',
       });
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        role: 'CUSTOMER',
+        fullName: 'Alice Walker',
+        email: 'creator@example.com',
+      } as any);
 
       prisma.ticket.update.mockResolvedValue({
         ...mockDbTicket,
@@ -891,7 +921,11 @@ describe('TicketsService', () => {
 
       const result = await service.update(
         'ticket-1',
-        { status: 'OPEN' as any },
+        {
+          status: 'OPEN' as any,
+          amendmentNote:
+            '[CUSTOMER RE-OPEN] Issue still persists after service restart.',
+        },
         { id: 'user-1', role: 'CUSTOMER' },
       );
 
@@ -1011,6 +1045,136 @@ describe('TicketsService', () => {
 
       expect(result.id).toBe('ticket-1');
       expect(prisma.comment.create).toHaveBeenCalled();
+    });
+  });
+
+  describe('Workflow Hardening & Safeguards', () => {
+    it('blocks AGENT role from creating tickets on behalf of customers', async () => {
+      await expect(
+        service.create(
+          {
+            title: 'Agent self-created ticket',
+            description: 'Should be rejected for non-customer staff',
+            priority: 'MEDIUM',
+            department: 'TECHNICAL_SUPPORT',
+          } as any,
+          'agent-1',
+          { id: 'agent-1', role: 'AGENT' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('ignores negated urgency phrases during auto-escalation detection', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        role: 'CUSTOMER',
+        fullName: 'Alice Walker',
+        email: 'alice@example.com',
+      });
+      (prisma.user as any).findFirst = vi.fn().mockResolvedValue(null);
+      prisma.ticket.create.mockImplementation(async ({ data }: any) => ({
+        ...mockDbTicket,
+        ...data,
+      }));
+
+      const result = await service.create(
+        {
+          title: 'Calendar formatting glitch',
+          description: 'System is not down and it is not critical, just a typo.',
+          priority: 'LOW',
+          department: 'GENERAL',
+        } as any,
+        'user-1',
+        { id: 'user-1', role: 'CUSTOMER' },
+      );
+
+      expect(result.priority).toBe('LOW');
+      expect(result.autoEscalated).toBe(false);
+    });
+
+    it('rejects customer ticket creation when active unresolved ticket cap is reached', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        role: 'CUSTOMER',
+        fullName: 'Alice Walker',
+        email: 'alice@example.com',
+      });
+      (prisma.ticket as any).count = vi.fn().mockResolvedValue(5);
+
+      await expect(
+        service.create(
+          {
+            title: 'Another laptop monitor request',
+            description: 'Exceeds active ticket threshold for this requester.',
+            priority: 'LOW',
+            department: 'GENERAL',
+          } as any,
+          'user-1',
+          { id: 'user-1', role: 'CUSTOMER' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('forbids self-assignment when assigneeId equals creatorId', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        creatorId: 'agent-1',
+        assigneeId: null,
+        status: 'OPEN',
+      });
+
+      await expect(
+        service.update(
+          'ticket-1',
+          { assigneeId: 'agent-1' } as any,
+          { id: 'agent-1', role: 'AGENT' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('forbids AGENT from downgrading priority and requires override confirmation for ADMIN', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        priority: 'URGENT',
+        autoEscalated: true,
+        assigneeId: 'agent-1',
+      });
+
+      await expect(
+        service.update(
+          'ticket-1',
+          { priority: 'MEDIUM' } as any,
+          { id: 'agent-1', role: 'AGENT' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.update(
+          'ticket-1',
+          { priority: 'MEDIUM' } as any,
+          { id: 'admin-1', role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('blocks CSAT submission when a resolved ticket has zero staff assistance', async () => {
+      prisma.ticket.findUnique.mockResolvedValue({
+        ...mockDbTicket,
+        status: 'RESOLVED',
+        creatorId: 'user-1',
+        assigneeId: null,
+        resolvedById: null,
+        csatRating: null,
+        comments: [],
+      });
+
+      await expect(
+        service.submitCsat(
+          'ticket-1',
+          { rating: 5 },
+          { id: 'user-1', role: 'CUSTOMER' },
+        ),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

@@ -36,7 +36,8 @@ export class ReportsController {
   }
 
   @Get('tickets/csv')
-  @ApiOperation({ summary: 'Export ticket dataset as RFC 4180 CSV' })
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Export ticket dataset as RFC 4180 CSV (Admin only)' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by ticket status' })
   @ApiQuery({ name: 'priority', required: false, description: 'Filter by ticket priority' })
   @ApiQuery({ name: 'department', required: false, description: 'Filter by ticket department' })
@@ -66,7 +67,8 @@ export class ReportsController {
   }
 
   @Get('csat/csv')
-  @ApiOperation({ summary: 'Export CSAT customer survey feedback as RFC 4180 CSV' })
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Export CSAT customer survey feedback as RFC 4180 CSV (Admin only)' })
   @ApiResponse({ status: 200, description: 'CSAT CSV file download' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   async exportCsatCsv(

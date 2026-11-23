@@ -40,9 +40,20 @@ export type PaginatedTicketsResponseDtoItemsItem = {
   autoEscalated?: boolean;
   /** @nullable */
   escalationReason?: string | null;
+  /** @nullable */
+  escalationOverriddenAt?: string | null;
+  /** @nullable */
+  escalationOverriddenById?: string | null;
+  /** @nullable */
+  escalationOverrideReason?: string | null;
+  /** @nullable */
+  resolvedById?: string | null;
   comments?: PaginatedTicketsResponseDtoItemsItemCommentsItem[];
   tags?: unknown[];
   csatRating?: number | null;
+  csatResponseRating?: number | null;
+  csatCommunicationRating?: number | null;
+  csatResolutionRating?: number | null;
   /** @nullable */
   csatComment?: string | null;
   /** @nullable */
@@ -57,6 +68,23 @@ export type PaginatedTicketsResponseDtoItemsItem = {
   resolvedAt?: string | null;
   /** @nullable */
   slaPausedAt?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  slaPauseCount?: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  slaPausedTotalMinutes?: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  reopenCount?: number;
+  /** @nullable */
+  lastReopenedAt?: string | null;
   /** @nullable */
   firstResponseWarnedAt?: string | null;
   /** @nullable */

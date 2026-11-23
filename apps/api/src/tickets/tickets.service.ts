@@ -37,12 +37,21 @@ import {
 } from '../common/utils/demo.util.js';
 import { isS3Configured } from '../common/utils/env.util.js';
 import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
+import { RedisCacheService } from '../common/cache/redis-cache.service.js';
 import {
   ACTIVE_TICKET_STATUSES,
   COMMENT_PREFIXES,
+  CUSTOMER_REOPEN_WINDOW_DAYS,
+  CUSTOMER_TICKET_BURST_LIMIT,
+  CUSTOMER_TICKET_BURST_WINDOW_MS,
   DEFAULT_MAX_ACTIVE_TICKETS_PER_AGENT,
+  DEFAULT_MAX_ACTIVE_TICKETS_PER_CUSTOMER,
+  MAX_CUSTOMER_REOPENS,
+  PRIORITY_RANK,
   SPECIALTY_PATTERNS,
   URGENCY_CRITICAL_KEYWORDS,
+  URGENCY_NEGATION_PREFIX,
+  WORKFLOW_MIN_LENGTHS,
 } from '../constants/tickets.constants.js';
 
 export interface TicketActorContext {
@@ -85,6 +94,7 @@ export class TicketsService implements OnModuleInit {
     @Optional() private readonly discordService?: DiscordIntegrationService,
     @Optional() private readonly mailQueueService?: MailQueueService,
     @Optional() private readonly startupTaskRegistry?: StartupTaskRegistry,
+    @Optional() private readonly redisCache?: RedisCacheService,
   ) {}
 
   /**
@@ -407,15 +417,59 @@ export class TicketsService implements OnModuleInit {
     return this.presentTicket(ticket, actor);
   }
 
+  private stripKnownCommentPrefix(note?: string | null): string {
+    if (!note) return '';
+    return note
+      .trim()
+      .replace(
+        /^\[(?:FOLLOW-UP[^\]]*|CUSTOMER [A-Z-]+|HANDOFF|ESCALATION OVERRIDE|ADMIN CLOSED)\]\s*/i,
+        '',
+      )
+      .trim();
+  }
+
+  private async getActiveTicketCountForCreator(
+    creatorId: string,
+    tx: any,
+  ): Promise<number> {
+    if (typeof tx?.ticket?.count !== 'function') return 0;
+    return tx.ticket.count({
+      where: {
+        creatorId,
+        status: { in: [...ACTIVE_TICKET_STATUSES] },
+      },
+    });
+  }
+
+  private async getActiveTicketCountForAssignee(
+    assigneeId: string,
+    tx: any,
+  ): Promise<number> {
+    if (typeof tx?.ticket?.count !== 'function') return 0;
+    return tx.ticket.count({
+      where: {
+        assigneeId,
+        status: { in: [...ACTIVE_TICKET_STATUSES] },
+      },
+    });
+  }
+
   detectUrgency(title: string, description: string): { isUrgent: boolean; reason: string | null } {
     const text = `${title} ${description}`.toLowerCase();
+    const negationRegex = new RegExp(`${URGENCY_NEGATION_PREFIX}$`, 'i');
 
     for (const kw of URGENCY_CRITICAL_KEYWORDS) {
-      if (text.includes(kw)) {
-        return {
-          isUrgent: true,
-          reason: `Auto-escalated: High-severity keyword detected ("${kw}")`,
-        };
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const kwRegex = new RegExp(`\\b${escaped}\\b`, 'gi');
+      let match: RegExpExecArray | null;
+      while ((match = kwRegex.exec(text)) !== null) {
+        const prefixWindow = text.slice(Math.max(0, match.index - 32), match.index);
+        if (!negationRegex.test(prefixWindow)) {
+          return {
+            isUrgent: true,
+            reason: `Auto-escalated: High-severity keyword detected ("${kw}")`,
+          };
+        }
       }
     }
 
@@ -444,6 +498,7 @@ export class TicketsService implements OnModuleInit {
     department: 'TECHNICAL_SUPPORT' | 'GENERAL',
     tx: any,
     specialty?: string | null,
+    excludeUserId?: string | null,
   ): Promise<{ id: string; fullName: string; email: string } | null> {
     if (!tx?.user?.findFirst && !tx?.user?.findMany) {
       return null;
@@ -473,6 +528,7 @@ export class TicketsService implements OnModuleInit {
         if (!candidates || candidates.length === 0) return null;
 
         const eligible = candidates.filter((c) => {
+          if (excludeUserId && c.id === excludeUserId) return false;
           const load = c._count?.assignedTickets ?? 0;
           return load < maxActiveTickets;
         });
@@ -512,12 +568,14 @@ export class TicketsService implements OnModuleInit {
       };
 
       if (typeof tx.user.findMany === 'function') {
+        const excludeFilter = excludeUserId ? { id: { not: excludeUserId } } : {};
         // 1. Skill-based specialist
         if (specialty) {
           const specialists = await tx.user.findMany({
             where: {
               role: 'AGENT',
               specialties: { has: specialty },
+              ...excludeFilter,
             },
             select: selectFields,
           });
@@ -530,6 +588,7 @@ export class TicketsService implements OnModuleInit {
           where: {
             role: 'AGENT',
             department,
+            ...excludeFilter,
           },
           select: selectFields,
         });
@@ -538,7 +597,7 @@ export class TicketsService implements OnModuleInit {
 
         // 3. General pool active AGENTs
         const generalAgents = await tx.user.findMany({
-          where: { role: 'AGENT' },
+          where: { role: 'AGENT', ...excludeFilter },
           select: selectFields,
         });
         const chosenGeneral = pickLeastLoaded(generalAgents);
@@ -546,33 +605,35 @@ export class TicketsService implements OnModuleInit {
 
         // 4. Fallback: Any active ADMIN
         const admins = await tx.user.findMany({
-          where: { role: 'ADMIN' },
+          where: { role: 'ADMIN', ...excludeFilter },
           select: selectFields,
         });
         return pickLeastLoaded(admins);
       } else {
         // Fallback for mock environments
+        const notCreator = excludeUserId ? { id: { not: excludeUserId } } : {};
         if (specialty) {
           const specialist = await tx.user.findFirst({
             where: {
               role: 'AGENT',
               specialties: { has: specialty },
+              ...notCreator,
             },
             orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
             select: { id: true, fullName: true, email: true },
           });
-          if (specialist) return specialist;
+          if (specialist && specialist.id !== excludeUserId) return specialist;
         }
 
         let nextAgent = await tx.user.findFirst({
-          where: { role: 'AGENT', department },
+          where: { role: 'AGENT', department, ...notCreator },
           orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
           select: { id: true, fullName: true, email: true },
         });
 
         if (!nextAgent) {
           nextAgent = await tx.user.findFirst({
-            where: { role: 'AGENT' },
+            where: { role: 'AGENT', ...notCreator },
             orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
             select: { id: true, fullName: true, email: true },
           });
@@ -580,13 +641,13 @@ export class TicketsService implements OnModuleInit {
 
         if (!nextAgent) {
           nextAgent = await tx.user.findFirst({
-            where: { role: 'ADMIN' },
+            where: { role: 'ADMIN', ...notCreator },
             orderBy: [{ lastAssignedAt: 'asc' }, { createdAt: 'asc' }],
             select: { id: true, fullName: true, email: true },
           });
         }
 
-        return nextAgent;
+        return nextAgent && nextAgent.id !== excludeUserId ? nextAgent : null;
       }
     } catch {
       return null;
@@ -610,18 +671,28 @@ export class TicketsService implements OnModuleInit {
     creatorId?: string,
     actor?: TicketActorContext,
   ): Promise<TicketResponseDto> {
+    if (actor?.role === 'AGENT') {
+      throw new ForbiddenException(
+        'Support agents cannot submit tickets on their own behalf.',
+      );
+    }
     this.assertUploadsEnabled(dto.encryptedAttachment);
     const { record, user, assignedAgent } = await this.runTransaction(async (tx) => {
       const effectiveCreatorId = actor?.id || creatorId || dto.creatorId;
       const user = await this.resolveCreatorUser(effectiveCreatorId, tx);
+      if (user.role === 'AGENT' && !actor) {
+        throw new ForbiddenException(
+          'Support agents cannot submit tickets on their own behalf.',
+        );
+      }
       const createData = TicketMapper.toCreateInput(dto, user.id);
 
       if (typeof tx.ticket.findFirst === 'function') {
         const duplicateActiveTicket = await tx.ticket.findFirst({
           where: {
             creatorId: user.id,
-            title: { equals: createData.title, mode: 'insensitive' },
-            status: { in: ['OPEN', 'IN_PROGRESS'] },
+            title: { equals: createData.title.replace(/\s+/g, ' ').trim(), mode: 'insensitive' },
+            status: { in: [...ACTIVE_TICKET_STATUSES] },
           },
           select: { id: true },
         });
@@ -629,6 +700,40 @@ export class TicketsService implements OnModuleInit {
         if (duplicateActiveTicket) {
           throw new ConflictException(
             'An active ticket with this title already exists for this user',
+          );
+        }
+      }
+
+      if (user.role === 'CUSTOMER' && typeof tx.ticket.count === 'function') {
+        let maxCustomerActive = DEFAULT_MAX_ACTIVE_TICKETS_PER_CUSTOMER;
+        if (this.settingsService) {
+          try {
+            const settings = await this.settingsService.getSettings();
+            maxCustomerActive =
+              (settings as any).maxActiveTicketsPerCustomer ??
+              DEFAULT_MAX_ACTIVE_TICKETS_PER_CUSTOMER;
+          } catch {
+            // fallback to default
+          }
+        }
+
+        const activeCount = await this.getActiveTicketCountForCreator(user.id, tx);
+        if (activeCount >= maxCustomerActive) {
+          throw new BadRequestException(
+            `You already have ${activeCount} active tickets (maximum ${maxCustomerActive}). Please resolve or close an existing ticket before opening another.`,
+          );
+        }
+
+        const burstCutoff = new Date(Date.now() - CUSTOMER_TICKET_BURST_WINDOW_MS);
+        const recentCount = await tx.ticket.count({
+          where: {
+            creatorId: user.id,
+            createdAt: { gte: burstCutoff },
+          },
+        });
+        if (recentCount >= CUSTOMER_TICKET_BURST_LIMIT) {
+          throw new BadRequestException(
+            'Too many tickets submitted in a short period. Please wait a few minutes or update an existing ticket.',
           );
         }
       }
@@ -649,6 +754,7 @@ export class TicketsService implements OnModuleInit {
           (createData as any).department || 'TECHNICAL_SUPPORT',
           tx,
           detectedSpecialty,
+          user.id,
         );
         if (assignedAgent) {
           (createData as any).assigneeId = assignedAgent.id;
@@ -808,6 +914,7 @@ export class TicketsService implements OnModuleInit {
         (existing as any).department || 'TECHNICAL_SUPPORT',
         tx,
         specialty,
+        (existing as any).creatorId,
       );
 
       if (!assignedAgent) {
@@ -989,6 +1096,41 @@ export class TicketsService implements OnModuleInit {
           (existingTicket as any).firstRespondedAt,
           tx,
         );
+      }
+
+      // Auto-resume NEEDS_INFO when customer replies via comment endpoint
+      if (
+        !isInternal &&
+        author.role === 'CUSTOMER' &&
+        (existingTicket as any).status === 'NEEDS_INFO'
+      ) {
+        const resumedStatus = currentAssigneeId ? 'IN_PROGRESS' : 'OPEN';
+        await tx.ticket.update({
+          where: { id: ticketId },
+          data: { status: resumedStatus },
+        });
+        if (this.slaService) {
+          await this.slaService.handleStatusChange(
+            ticketId,
+            'NEEDS_INFO',
+            resumedStatus as any,
+            existingTicket as any,
+            tx,
+          );
+        }
+      }
+
+      // Auto-advance OPEN -> IN_PROGRESS when assigned staff posts a public reply
+      if (
+        !isInternal &&
+        (author.role === 'ADMIN' || author.role === 'AGENT') &&
+        (existingTicket as any).status === 'OPEN' &&
+        currentAssigneeId
+      ) {
+        await tx.ticket.update({
+          where: { id: ticketId },
+          data: { status: 'IN_PROGRESS' },
+        });
       }
 
       const updatedTicket = await tx.ticket.findUnique({
@@ -1173,6 +1315,14 @@ export class TicketsService implements OnModuleInit {
           throw new ForbiddenException('Customers are not permitted to assign tickets');
         }
         if (
+          dto.priority !== undefined &&
+          dto.priority !== (existingTicket as any).priority
+        ) {
+          throw new ForbiddenException(
+            'Customers cannot change ticket priority after submission. Add a follow-up note if urgency has changed.',
+          );
+        }
+        if (
           dto.status !== undefined &&
           dto.status !== 'CLOSED' &&
           dto.status !== 'OPEN' &&
@@ -1185,6 +1335,12 @@ export class TicketsService implements OnModuleInit {
       }
 
       if (dto.assigneeId !== undefined && dto.assigneeId !== null) {
+        if (dto.assigneeId === (existingTicket as any).creatorId) {
+          throw new ForbiddenException(
+            'Staff members cannot be assigned to tickets they created.',
+          );
+        }
+
         const assignee = await tx.user.findUnique({
           where: { id: dto.assigneeId },
           select: { id: true, role: true },
@@ -1217,7 +1373,9 @@ export class TicketsService implements OnModuleInit {
       const isCustomerAction =
         actor?.role === 'CUSTOMER' ||
         Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER AMENDMENT]')) ||
-        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER CANCELLED]'));
+        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER CANCELLED]')) ||
+        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER RE-OPEN]')) ||
+        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER CONFIRMATION]'));
 
       // Closed tickets are finalized and cannot be modified by staff (Admin or Agent)
       if (currentStatus === 'CLOSED' && !isCustomerAction) {
@@ -1246,6 +1404,89 @@ export class TicketsService implements OnModuleInit {
             'Only the assigned support engineer or an administrator can update this ticket.',
           );
         }
+
+        // Enforce per-agent active workload cap on manual self-claim
+        if (isClaiming && existingAssigneeId !== actor.id) {
+          let maxActive = DEFAULT_MAX_ACTIVE_TICKETS_PER_AGENT;
+          if (this.settingsService) {
+            try {
+              const s = await this.settingsService.getSettings();
+              maxActive = s.maxActiveTicketsPerAgent;
+            } catch {}
+          }
+          const agentLoad = await this.getActiveTicketCountForAssignee(actor.id, tx);
+          if (agentLoad >= maxActive) {
+            throw new BadRequestException(
+              `You already have ${agentLoad} active tickets (maximum ${maxActive}). Resolve or hand off an existing ticket before claiming another.`,
+            );
+          }
+          if (dto.status === undefined && currentStatus === 'OPEN') {
+            updateData.status = 'IN_PROGRESS';
+          }
+        }
+
+        // Balanced agent unassignment guard
+        if (dto.assigneeId === null && existingAssigneeId === actor.id) {
+          const isProtectedUrgentOrBreached =
+            (existingTicket as any).priority === 'URGENT' ||
+            Boolean((existingTicket as any).autoEscalated) ||
+            Boolean((existingTicket as any).firstResponseBreachedAt) ||
+            Boolean((existingTicket as any).resolutionBreachedAt);
+          if (isProtectedUrgentOrBreached) {
+            throw new ForbiddenException(
+              'Urgent, auto-escalated, or SLA-breached tickets cannot be unassigned by agents. Contact an administrator for reassignment.',
+            );
+          }
+          const cleanHandoff = this.stripKnownCommentPrefix(dto.handoffReason);
+          if (cleanHandoff.length < WORKFLOW_MIN_LENGTHS.HANDOFF_REASON) {
+            throw new BadRequestException(
+              `Please provide a handoff reason of at least ${WORKFLOW_MIN_LENGTHS.HANDOFF_REASON} characters before releasing this ticket.`,
+            );
+          }
+        }
+
+        // Agents cannot downgrade ticket priority
+        if (
+          dto.priority &&
+          PRIORITY_RANK[dto.priority] <
+            PRIORITY_RANK[(existingTicket as any).priority as keyof typeof PRIORITY_RANK]
+        ) {
+          throw new ForbiddenException(
+            'Support agents cannot downgrade ticket priority. Contact an administrator if reprioritization is needed.',
+          );
+        }
+
+        // Agents cannot close tickets directly — must mark RESOLVED first
+        if (dto.status === 'CLOSED') {
+          throw new ForbiddenException(
+            'Support agents cannot close tickets directly. Mark the ticket as Resolved with a resolution note so the customer can verify.',
+          );
+        }
+      }
+
+      // Admin Escalation Override Safeguard
+      let isEscalationOverride = false;
+      if (
+        dto.priority &&
+        PRIORITY_RANK[dto.priority] <
+          PRIORITY_RANK[(existingTicket as any).priority as keyof typeof PRIORITY_RANK] &&
+        ((existingTicket as any).autoEscalated ||
+          (existingTicket as any).priority === 'URGENT')
+      ) {
+        const cleanOverrideReason = this.stripKnownCommentPrefix(dto.overrideReason);
+        if (
+          !dto.confirmEscalationOverride ||
+          cleanOverrideReason.length < WORKFLOW_MIN_LENGTHS.ESCALATION_OVERRIDE_REASON
+        ) {
+          throw new BadRequestException(
+            `Downgrading an urgent or auto-escalated ticket requires explicit confirmation and a justification of at least ${WORKFLOW_MIN_LENGTHS.ESCALATION_OVERRIDE_REASON} characters.`,
+          );
+        }
+        isEscalationOverride = true;
+        updateData.autoEscalated = false;
+        updateData.escalationOverriddenAt = new Date();
+        updateData.escalationOverriddenById = actor?.id || null;
+        updateData.escalationOverrideReason = cleanOverrideReason;
       }
 
       if (!isCustomerAction && !effectiveAssigneeId) {
@@ -1257,6 +1498,106 @@ export class TicketsService implements OnModuleInit {
             'Ticket must be assigned to an IT agent or administrator before updating status or requesting a follow-up',
           );
         }
+      }
+
+      // NEEDS_INFO loophole guards: require follow-up prompt & customer reply between pauses
+      const targetStatusCandidate = (updateData.status as string | undefined) || dto.status;
+      if (targetStatusCandidate === 'NEEDS_INFO' && currentStatus !== 'NEEDS_INFO') {
+        const cleanFollowUp = this.stripKnownCommentPrefix(dto.amendmentNote);
+        if (cleanFollowUp.length < WORKFLOW_MIN_LENGTHS.FOLLOW_UP_NOTE) {
+          throw new BadRequestException(
+            `Transitioning to Needs Info requires a follow-up prompt of at least ${WORKFLOW_MIN_LENGTHS.FOLLOW_UP_NOTE} characters explaining what details are needed.`,
+          );
+        }
+
+        const commentsList = Array.isArray((existingTicket as any).comments)
+          ? ((existingTicket as any).comments as Array<{
+              content?: string;
+              author?: { role?: string } | null;
+            }>)
+          : [];
+        let lastFollowUpIdx = -1;
+        for (let i = commentsList.length - 1; i >= 0; i--) {
+          if (commentsList[i]?.content?.startsWith(COMMENT_PREFIXES.FOLLOW_UP)) {
+            lastFollowUpIdx = i;
+            break;
+          }
+        }
+        if (lastFollowUpIdx >= 0) {
+          const hasCustomerReplySince = commentsList
+            .slice(lastFollowUpIdx + 1)
+            .some(
+              (c) =>
+                c.author?.role === 'CUSTOMER' ||
+                c.content?.startsWith(COMMENT_PREFIXES.CUSTOMER_REPLY) ||
+                c.content?.startsWith(COMMENT_PREFIXES.CUSTOMER_AMENDMENT),
+            );
+          if (!hasCustomerReplySince) {
+            throw new BadRequestException(
+              'Cannot re-enter Needs Info until the customer has replied to the previous follow-up request.',
+            );
+          }
+        }
+      }
+
+      // RESOLVED guard: require public resolution note (inline or prior staff public comment since creation/reopen)
+      if (targetStatusCandidate === 'RESOLVED' && currentStatus !== 'RESOLVED') {
+        const inlineResNote = dto.resolutionNote?.trim() || '';
+        const hasValidInlineNote =
+          inlineResNote.length >= WORKFLOW_MIN_LENGTHS.RESOLUTION_NOTE;
+        const commentsList = Array.isArray((existingTicket as any).comments)
+          ? ((existingTicket as any).comments as Array<{
+              content?: string;
+              isInternal?: boolean;
+              createdAt?: Date | string;
+              author?: { role?: string } | null;
+            }>)
+          : [];
+        const baselineTs = (existingTicket as any).lastReopenedAt
+          ? new Date((existingTicket as any).lastReopenedAt).getTime()
+          : 0;
+        const hasPriorPublicStaffNote = commentsList.some((c) => {
+          if (c.isInternal) return false;
+          const isStaffAuthor =
+            c.author?.role === 'ADMIN' || c.author?.role === 'AGENT';
+          if (!isStaffAuthor) return false;
+          if (
+            c.content?.startsWith(COMMENT_PREFIXES.FOLLOW_UP) ||
+            c.content?.startsWith(COMMENT_PREFIXES.HANDOFF) ||
+            c.content?.startsWith(COMMENT_PREFIXES.ESCALATION_OVERRIDE)
+          ) {
+            return false;
+          }
+          if (baselineTs > 0 && c.createdAt) {
+            return new Date(c.createdAt).getTime() >= baselineTs;
+          }
+          return true;
+        });
+
+        if (!hasValidInlineNote && !hasPriorPublicStaffNote) {
+          throw new BadRequestException(
+            `Please provide a public resolution note (at least ${WORKFLOW_MIN_LENGTHS.RESOLUTION_NOTE} characters) explaining how the issue was resolved before marking this ticket Resolved.`,
+          );
+        }
+
+        updateData.resolvedById = actor?.id || effectiveAssigneeId || null;
+      }
+
+      // Admin force-close guard (closing directly without RESOLVED)
+      let isAdminForceClose = false;
+      if (
+        !isCustomerAction &&
+        targetStatusCandidate === 'CLOSED' &&
+        currentStatus !== 'RESOLVED' &&
+        currentStatus !== 'CLOSED'
+      ) {
+        const cleanCloseReason = this.stripKnownCommentPrefix(dto.amendmentNote);
+        if (cleanCloseReason.length < WORKFLOW_MIN_LENGTHS.FORCE_CLOSE_REASON) {
+          throw new BadRequestException(
+            `Closing an unresolved ticket directly requires a reason of at least ${WORKFLOW_MIN_LENGTHS.FORCE_CLOSE_REASON} characters.`,
+          );
+        }
+        isAdminForceClose = true;
       }
 
       // If an agent or admin unassigns an active ticket without specifying status, reset status to OPEN
@@ -1276,21 +1617,132 @@ export class TicketsService implements OnModuleInit {
           dto.encryptedAttachment !== undefined ||
           dto.amendmentNote !== undefined);
 
+      const isCustomerCancellingNow =
+        isCustomerAction &&
+        (dto.status === 'CLOSED' ||
+          Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER CANCELLED]'))) &&
+        Boolean(dto.amendmentNote?.trim().startsWith('[CUSTOMER CANCELLED]'));
+
+      if (isCustomerCancellingNow) {
+        if (currentStatus !== 'OPEN' || Boolean((existingTicket as any).firstRespondedAt)) {
+          throw new BadRequestException(
+            'Tickets that are already in progress or have a staff response cannot be cancelled. Please reply or confirm resolution instead.',
+          );
+        }
+      }
+
       if (
         isCustomerAction &&
         (isCustomerAmendment || dto.status === 'OPEN' || dto.status === 'IN_PROGRESS') &&
         (currentStatus === 'NEEDS_INFO' || currentStatus === 'RESOLVED' || currentStatus === 'CLOSED')
       ) {
-        if (hasCsatRating && (currentStatus === 'RESOLVED' || currentStatus === 'CLOSED')) {
-          throw new BadRequestException(
-            'Tickets that have already received a satisfaction rating are finalized and cannot be reopened. Please open a new ticket if you need further assistance.',
+        if (currentStatus === 'RESOLVED' || currentStatus === 'CLOSED') {
+          const wasCancelled = (existingTicket as any).comments?.some((c: any) =>
+            c.content?.startsWith(COMMENT_PREFIXES.CUSTOMER_CANCELLED),
           );
+          if (wasCancelled) {
+            throw new BadRequestException(
+              'Cancelled tickets cannot be reopened. Please submit a new ticket.',
+            );
+          }
+          if (hasCsatRating) {
+            throw new BadRequestException(
+              'Tickets that have already received a satisfaction rating are finalized and cannot be reopened. Please open a new ticket if you need further assistance.',
+            );
+          }
+          const currentReopens = (existingTicket as any).reopenCount ?? 0;
+          if (currentReopens >= MAX_CUSTOMER_REOPENS) {
+            throw new BadRequestException(
+              `This ticket has reached the maximum of ${MAX_CUSTOMER_REOPENS} reopens. Please open a new ticket referencing this request.`,
+            );
+          }
+          const resolvedAtRaw = (existingTicket as any).resolvedAt;
+          if (resolvedAtRaw) {
+            const ageDays =
+              (Date.now() - new Date(resolvedAtRaw).getTime()) / (24 * 60 * 60 * 1000);
+            if (ageDays > CUSTOMER_REOPEN_WINDOW_DAYS) {
+              throw new BadRequestException(
+                `Resolved tickets can only be reopened within ${CUSTOMER_REOPEN_WINDOW_DAYS} days. Please submit a new ticket.`,
+              );
+            }
+          }
+          const cleanReopenReason = this.stripKnownCommentPrefix(dto.amendmentNote);
+          if (cleanReopenReason.length < WORKFLOW_MIN_LENGTHS.REOPEN_REASON) {
+            throw new BadRequestException(
+              `Please provide a reason of at least ${WORKFLOW_MIN_LENGTHS.REOPEN_REASON} characters explaining why this ticket needs to be reopened.`,
+            );
+          }
+          updateData.reopenCount = currentReopens + 1;
+          updateData.lastReopenedAt = new Date();
         }
         updateData.status = existingAssigneeId ? 'IN_PROGRESS' : 'OPEN';
       }
 
       if (dto.status === 'CLOSED' && !(existingTicket as any).resolvedAt) {
         updateData.resolvedAt = new Date();
+      }
+
+      // Create inline public resolution note atomically if supplied
+      if (
+        dto.resolutionNote &&
+        dto.resolutionNote.trim().length >= WORKFLOW_MIN_LENGTHS.RESOLUTION_NOTE &&
+        typeof tx.comment?.create === 'function'
+      ) {
+        const resActor = await this.resolveCreatorUser(
+          actor?.id || dto.actorId || effectiveAssigneeId || (existingTicket as any).creatorId,
+          tx,
+        );
+        await tx.comment.create({
+          data: {
+            ticketId: id,
+            content: dto.resolutionNote.trim(),
+            isInternal: false,
+            authorId: resActor.id,
+          },
+        });
+        if (
+          (resActor.role === 'ADMIN' || resActor.role === 'AGENT') &&
+          !(existingTicket as any).firstRespondedAt
+        ) {
+          updateData.firstRespondedAt = new Date();
+        }
+      }
+
+      // Record internal audit comments for Escalation Override / Handoff
+      if (isEscalationOverride && typeof tx.comment?.create === 'function') {
+        const overrideActor = await this.resolveCreatorUser(
+          actor?.id || (existingTicket as any).creatorId,
+          tx,
+        );
+        await tx.comment.create({
+          data: {
+            ticketId: id,
+            content: `${COMMENT_PREFIXES.ESCALATION_OVERRIDE} Priority changed from ${(existingTicket as any).priority} to ${dto.priority}: ${this.stripKnownCommentPrefix(dto.overrideReason)}`,
+            isInternal: true,
+            authorId: overrideActor.id,
+          },
+        });
+      }
+
+      const isHandoffOrUnassign =
+        dto.assigneeId !== undefined &&
+        dto.assigneeId !== existingAssigneeId &&
+        Boolean(existingAssigneeId) &&
+        Boolean(dto.handoffReason?.trim());
+
+      if (isHandoffOrUnassign && typeof tx.comment?.create === 'function') {
+        const handoffActor = await this.resolveCreatorUser(
+          actor?.id || (existingTicket as any).creatorId,
+          tx,
+        );
+        await tx.comment.create({
+          data: {
+            ticketId: id,
+            content: `${COMMENT_PREFIXES.HANDOFF} ${this.stripKnownCommentPrefix(dto.handoffReason)}`,
+            isInternal: true,
+            authorId: handoffActor.id,
+          },
+        });
       }
 
       const hasCommentPayload = Boolean(dto.amendmentNote || dto.encryptedAttachment);
@@ -1318,6 +1770,9 @@ export class TicketsService implements OnModuleInit {
         let noteContent =
           dto.amendmentNote?.trim() ||
           '[CUSTOMER AMENDMENT] Attached screenshot update.';
+        if (isAdminForceClose && !noteContent.startsWith(COMMENT_PREFIXES.ADMIN_CLOSED)) {
+          noteContent = `${COMMENT_PREFIXES.ADMIN_CLOSED} ${this.stripKnownCommentPrefix(noteContent)}`;
+        }
         if (fieldChanges.length > 0) {
           noteContent = `${noteContent} (${fieldChanges.join(' · ')})`;
         }
@@ -1354,13 +1809,22 @@ export class TicketsService implements OnModuleInit {
         }
 
         if (dto.priority && dto.priority !== (existingTicket as any).priority) {
-          const reprioritized = await this.slaService.applySlaToTicket(
-            id,
-            dto.priority as any,
-            (existingTicket as any).department,
-            (existingTicket as any).createdAt,
-            tx,
-          );
+          const reprioritized =
+            typeof this.slaService.recalculateSlaOnPriorityChange === 'function'
+              ? await this.slaService.recalculateSlaOnPriorityChange(
+                  id,
+                  (existingTicket as any).priority,
+                  dto.priority as any,
+                  existingTicket as any,
+                  tx,
+                )
+              : await this.slaService.applySlaToTicket(
+                  id,
+                  dto.priority as any,
+                  (existingTicket as any).department,
+                  (existingTicket as any).createdAt,
+                  tx,
+                );
           if (reprioritized) {
             updated = { ...updated, ...reprioritized };
           }
@@ -1385,16 +1849,37 @@ export class TicketsService implements OnModuleInit {
           changes.title = { from: (existingTicket as any).title, to: dto.title };
         }
 
-        if (Object.keys(changes).length > 0 || hasCommentPayload) {
+        if (Object.keys(changes).length > 0 || hasCommentPayload || dto.resolutionNote) {
           await this.auditService.record(tx, {
             actorId: actor?.id || (existingTicket as any).creatorId,
             actorEmail: actor?.email || (existingTicket as any).creator?.email || getDefaultUserActorEmail(),
             actorRole: actor?.role || 'CUSTOMER',
-            action: 'TICKET_UPDATED',
+            action: isEscalationOverride
+              ? 'ESCALATION_OVERRIDE'
+              : isAdminForceClose
+                ? 'TICKET_FORCE_CLOSED'
+                : dto.assigneeId === null && existingAssigneeId
+                  ? 'TICKET_UNASSIGNED'
+                  : 'TICKET_UPDATED',
             entityType: 'TICKET',
             entityId: id,
-            summary: `Ticket updated (${Object.keys(changes).join(', ') || 'note added'})`,
-            changes: Object.keys(changes).length > 0 ? changes : null,
+            summary: isEscalationOverride
+              ? `Escalation overridden (${(existingTicket as any).priority} → ${dto.priority}): ${this.stripKnownCommentPrefix(dto.overrideReason).slice(0, 80)}`
+              : isAdminForceClose
+                ? `Ticket force-closed from ${currentStatus}: ${this.stripKnownCommentPrefix(dto.amendmentNote).slice(0, 80)}`
+                : `Ticket updated (${Object.keys(changes).join(', ') || 'note added'})`,
+            changes: {
+              ...changes,
+              ...(isEscalationOverride
+                ? {
+                    originalEscalationReason: (existingTicket as any).escalationReason,
+                    overrideReason: this.stripKnownCommentPrefix(dto.overrideReason),
+                  }
+                : {}),
+              ...(isHandoffOrUnassign
+                ? { handoffReason: this.stripKnownCommentPrefix(dto.handoffReason) }
+                : {}),
+            },
           });
         }
       }
@@ -1867,11 +2352,32 @@ export class TicketsService implements OnModuleInit {
         );
       }
 
+      const hasStaffComment = Boolean(
+        (existingTicket as any).comments?.some(
+          (c: any) =>
+            !c.isInternal &&
+            (c.author?.role === 'AGENT' || c.author?.role === 'ADMIN'),
+        ),
+      );
+      const hasStaffAssistance = Boolean(
+        (existingTicket as any).assigneeId ||
+          (existingTicket as any).resolvedById ||
+          hasStaffComment,
+      );
+      if (!hasStaffAssistance) {
+        throw new BadRequestException(
+          'Satisfaction ratings can only be submitted on tickets assisted by support staff.',
+        );
+      }
+
       const shouldAutoClose = status === 'RESOLVED';
       const updated = await tx.ticket.update({
         where: { id },
         data: {
           csatRating: dto.rating,
+          csatResponseRating: dto.responseRating ?? null,
+          csatCommunicationRating: dto.communicationRating ?? null,
+          csatResolutionRating: dto.resolutionRating ?? null,
           csatComment: dto.comment?.trim() || null,
           csatRatedAt: new Date(),
           ...(shouldAutoClose
@@ -1884,8 +2390,28 @@ export class TicketsService implements OnModuleInit {
         include: this.standardTicketInclude,
       });
 
+      if (this.auditService) {
+        await this.auditService.record(tx, {
+          actorId: actor?.id ?? null,
+          actorEmail: actor?.email || getDefaultUserActorEmail(),
+          actorRole: actor?.role || 'CUSTOMER',
+          action: 'CSAT_SUBMITTED',
+          entityType: 'Ticket',
+          entityId: id,
+          summary: `Customer submitted ${dto.rating}/5 CSAT feedback on "${(existingTicket as any).title || id}"`,
+          changes: {
+            csatRating: dto.rating,
+            csatResponseRating: dto.responseRating ?? null,
+            csatCommunicationRating: dto.communicationRating ?? null,
+            csatResolutionRating: dto.resolutionRating ?? null,
+          },
+        });
+      }
+
       return { existingTicket, updated, shouldAutoClose };
     });
+
+    await this.redisCache?.evict(['reports:summary']).catch(() => undefined);
 
     const { existingTicket, updated, shouldAutoClose } = commitResult;
     const assigneeId = (existingTicket as { assigneeId?: string | null }).assigneeId;

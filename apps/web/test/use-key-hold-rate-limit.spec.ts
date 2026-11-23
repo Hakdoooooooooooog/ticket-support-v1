@@ -33,7 +33,7 @@ describe('Global Keyboard Rate-Limiting, Shortcuts Registry & Settings Store', (
       const categories = new Set(agentShortcuts.map((s) => s.category));
 
       expect(categories.has('Global')).toBe(true);
-      expect(categories.has('Customer Portal')).toBe(true);
+      expect(categories.has('Customer Portal')).toBe(false);
       expect(categories.has('Image Lightbox')).toBe(true);
       expect(categories.has('Agent Console')).toBe(true);
       expect(categories.has('Admin Governance')).toBe(false);

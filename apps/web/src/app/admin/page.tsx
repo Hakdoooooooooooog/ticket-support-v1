@@ -8,7 +8,6 @@ import {
   useCallback,
   useRef,
   type SubmitEvent,
-  ChangeEvent,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -16,7 +15,6 @@ import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
-import { Input } from "@ui/input";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ThemeToggle } from "@components/theme-toggle";
 import { NotificationCenter } from "@components/notification-center";
@@ -27,6 +25,7 @@ import {
   ticketsControllerAddComment,
   ticketsControllerRemove,
 } from "../../api/endpoints/tickets/tickets";
+import type { UpdateTicketDto } from "@api/model";
 import {
   authControllerGetAgents,
   authControllerListInvites,
@@ -41,6 +40,7 @@ import {
   filterTickets,
   sortTicketsByUrgency,
   computeTicketKpis,
+  computeTicketSlaStatus,
   resolveTicketAssigneeId,
   resolveAdminQueueDisplayState,
   compressAndEncryptImageFile,
@@ -51,7 +51,6 @@ import {
 } from "@lib/helpers";
 import type { Ticket } from "@components/ticket-list";
 import { useRealtimeEvents } from "@hooks/use-realtime-events";
-import { useDebounce } from "@hooks/use-debounce";
 import { useAuthStore } from "@store/auth.store";
 import { useTicketsStore } from "@store/tickets.store";
 import { toast } from "@store/toast.store";
@@ -156,7 +155,7 @@ import { Mail, RefreshCw, Loader2, AlertCircle } from "lucide-react";
 const TAB_PARAM_TO_SECTION: Record<string, AdminSection> = {
   dashboard: "DASHBOARD",
   tickets: "ALL_TICKETS",
-  assigned: "ASSIGNED_TICKETS",
+  assigned: "ALL_TICKETS",
   reports: "REPORTS",
   kb: "KNOWLEDGE_BASE",
   canned: "CANNED_RESPONSES",
@@ -173,7 +172,6 @@ const TAB_PARAM_TO_SECTION: Record<string, AdminSection> = {
 const SECTION_TO_TAB_PARAM: Record<AdminSection, string> = {
   DASHBOARD: "dashboard",
   ALL_TICKETS: "tickets",
-  ASSIGNED_TICKETS: "assigned",
   REPORTS: "reports",
   KNOWLEDGE_BASE: "kb",
   CANNED_RESPONSES: "canned",
@@ -223,7 +221,6 @@ function AdminDashboardContent() {
     clearTickets,
     initializeDefaultExpansion,
     toggleTicketExpanded,
-    setAllTicketsExpanded,
     viewedTicketIds,
     markTicketViewed,
     markTicketUnviewed,
@@ -241,6 +238,7 @@ function AdminDashboardContent() {
     activeSection,
     assignedScope,
     assignmentFilter,
+    slaFilter,
     statusFilter,
     priorityFilter,
     searchQuery,
@@ -251,6 +249,7 @@ function AdminDashboardContent() {
     setActiveSection,
     setAssignedScope,
     setAssignmentFilter,
+    setSlaFilter,
     setStatusFilter,
     setPriorityFilter,
     setSearchQuery,
@@ -366,7 +365,11 @@ function AdminDashboardContent() {
         key: '3',
         modifiers: { alt: true },
         repeatable: false,
-        handler: () => setActiveSection('ASSIGNED_TICKETS'),
+        handler: () => {
+          setAssignmentFilter('MINE');
+          setAssignedScope('MINE');
+          setActiveSection('ALL_TICKETS');
+        },
       },
       {
         key: '4',
@@ -444,31 +447,6 @@ function AdminDashboardContent() {
     10,
     [10, 25, 50],
   );
-
-  const [quickSearchInput, setQuickSearchInput] = useState(searchQuery);
-  const debouncedQuickSearch = useDebounce(quickSearchInput, 300);
-  const lastCommittedQuickSearchRef = useRef(searchQuery);
-
-  useEffect(() => {
-    if (searchQuery !== lastCommittedQuickSearchRef.current) {
-      lastCommittedQuickSearchRef.current = searchQuery;
-      setQuickSearchInput(searchQuery);
-    }
-  }, [searchQuery]);
-
-  useEffect(() => {
-    if (activeSection !== "DASHBOARD") {
-      lastCommittedQuickSearchRef.current = searchQuery;
-      return;
-    }
-    if (
-      debouncedQuickSearch === quickSearchInput &&
-      debouncedQuickSearch !== lastCommittedQuickSearchRef.current
-    ) {
-      lastCommittedQuickSearchRef.current = debouncedQuickSearch;
-      setSearchQuery(debouncedQuickSearch);
-    }
-  }, [activeSection, debouncedQuickSearch, quickSearchInput, searchQuery, setSearchQuery]);
 
   // Direct provisioning local state
   const [provisionSuccessMessage, setProvisionSuccessMessage] = useState<
@@ -560,6 +538,10 @@ function AdminDashboardContent() {
       const targetSection = TAB_PARAM_TO_SECTION[tabParam];
       if (!(user?.role === "AGENT" && AGENT_RESTRICTED_SECTIONS.has(targetSection))) {
         setActiveSection(targetSection);
+        if (tabParam === "assigned") {
+          setAssignmentFilter("MINE");
+          setAssignedScope("MINE");
+        }
       }
     }
 
@@ -588,8 +570,18 @@ function AdminDashboardContent() {
     isSwitchingPersona,
     highlightTicket,
     setActiveSection,
+    setAssignedScope,
+    setAssignmentFilter,
     toggleTicketExpanded,
   ]);
+
+  useEffect(() => {
+    if ((activeSection as string) === "ASSIGNED_TICKETS") {
+      setAssignmentFilter("MINE");
+      setAssignedScope("MINE");
+      setActiveSection("ALL_TICKETS");
+    }
+  }, [activeSection, setActiveSection, setAssignedScope, setAssignmentFilter]);
 
   useEffect(() => {
     if (
@@ -656,6 +648,7 @@ function AdminDashboardContent() {
   // Tickets query
   const {
     data: queriedTickets,
+    dataUpdatedAt: ticketsDataUpdatedAt,
     isLoading,
     isFetching,
     refetch,
@@ -670,6 +663,9 @@ function AdminDashboardContent() {
     placeholderData: (previousData) => previousData,
   });
 
+  const [manualSyncedAt, setManualSyncedAt] = useState<number | null>(null);
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
+
   // Reset pagination to page 1 when switching section or changing queue filters
   useEffect(() => {
     setQueuePage(1);
@@ -677,6 +673,7 @@ function AdminDashboardContent() {
     activeSection,
     assignedScope,
     assignmentFilter,
+    slaFilter,
     statusFilter,
     priorityFilter,
     departmentFilter,
@@ -688,7 +685,7 @@ function AdminDashboardContent() {
     status: statusFilter,
     priority: priorityFilter,
     department: departmentFilter,
-    assignment: assignmentFilter,
+    assignment: assignmentFilter === "MINE" ? "ASSIGNED" : assignmentFilter,
     search: searchQuery,
     page: queuePage,
     limit: queueLimit,
@@ -696,9 +693,19 @@ function AdminDashboardContent() {
 
   const tickets = queriedTickets ?? storedTickets;
   const showInitialSkeleton = isLoading && !hasLoadedTickets;
+  const storedUpdatedAtMs = lastUpdatedAt
+    ? new Date(lastUpdatedAt).getTime() || 0
+    : 0;
+  const effectiveLastUpdatedAt =
+    Math.max(
+      storedUpdatedAtMs,
+      ticketsDataUpdatedAt ?? 0,
+      paginatedAllTickets.dataUpdatedAt ?? 0,
+      manualSyncedAt ?? 0,
+    ) || null;
   const formattedLastUpdated = useMemo(
-    () => (lastUpdatedAt ? formatLastUpdatedTimestamp(lastUpdatedAt) : null),
-    [lastUpdatedAt],
+    () => formatLastUpdatedTimestamp(effectiveLastUpdatedAt, lastUpdatedAt),
+    [effectiveLastUpdatedAt, lastUpdatedAt],
   );
 
   useEffect(() => {
@@ -761,14 +768,9 @@ function AdminDashboardContent() {
       payload,
     }: {
       id: string;
-      payload: Partial<Pick<Ticket, "status" | "priority" | "assigneeId">> & {
-        amendmentNote?: string;
-        actorId?: string;
-        encryptedAttachment?: EncryptedAttachmentPayload | null;
-      };
+      payload: UpdateTicketDto;
     }) => {
-      const res = (await ticketsControllerUpdate(id, payload as any)) as any;
-      return res as Ticket;
+      return (await ticketsControllerUpdate(id, payload)) as unknown as Ticket;
     },
     onSuccess: (updatedTicket) => {
       if (updatedTicket?.id) {
@@ -783,6 +785,7 @@ function AdminDashboardContent() {
     onError: (err: unknown, variables) => {
       const message = extractApiErrorMessage(err, "Failed to update ticket");
       setActionErrors((prev) => ({ ...prev, [variables.id]: message }));
+      toast.error(message);
     },
   });
 
@@ -1086,6 +1089,15 @@ function AdminDashboardContent() {
         : [],
     [tickets, user],
   );
+  const atRiskTickets = useMemo(
+    () =>
+      tickets.filter((t) => {
+        if (t.status === "RESOLVED" || t.status === "CLOSED") return false;
+        const sla = computeTicketSlaStatus(t);
+        return sla.isBreached || sla.isWarning;
+      }),
+    [tickets],
+  );
 
   // Compute displayed tickets for active section
   const displayedTickets = useMemo(() => {
@@ -1107,37 +1119,32 @@ function AdminDashboardContent() {
       );
     }
 
-    if (activeSection === "ASSIGNED_TICKETS") {
-      const scoped = allAssignedTickets.filter((t) => {
-        const assigneeId = resolveTicketAssigneeId(t);
-        if (assignedScope === "MINE") {
-          return Boolean(user?.id && assigneeId === user.id);
-        }
-        if (assignedScope === "ALL_ASSIGNED") {
-          return true;
-        }
-        return assigneeId === assignedScope;
-      });
-      return sortTicketsByUrgency(
-        filterTickets(
-          scoped,
-          statusFilter,
-          priorityFilter,
-          searchQuery,
-          departmentFilter,
-        ),
-      );
-    }
-
     if (activeSection === "ALL_TICKETS") {
       const assignmentScoped = tickets.filter((t) => {
-        const hasAssignee = Boolean(resolveTicketAssigneeId(t));
-        if (assignmentFilter === "UNASSIGNED") return !hasAssignee;
-        if (assignmentFilter === "ASSIGNED") return hasAssignee;
+        const assigneeId = resolveTicketAssigneeId(t);
+        if (assignmentFilter === "UNASSIGNED") return !assigneeId;
+        if (assignmentFilter === "MINE") {
+          return Boolean(user?.id && assigneeId === user.id);
+        }
+        if (assignmentFilter === "ASSIGNED") {
+          if (!assigneeId) return false;
+          if (assignedScope && assignedScope !== "ALL_ASSIGNED" && assignedScope !== "MINE") {
+            return assigneeId === assignedScope;
+          }
+          return true;
+        }
         return true;
       });
+      const slaScoped =
+        slaFilter === "AT_RISK"
+          ? assignmentScoped.filter((t) => {
+              if (t.status === "RESOLVED" || t.status === "CLOSED") return false;
+              const sla = computeTicketSlaStatus(t);
+              return sla.isBreached || sla.isWarning;
+            })
+          : assignmentScoped;
       return filterTickets(
-        assignmentScoped,
+        slaScoped,
         statusFilter,
         priorityFilter,
         searchQuery,
@@ -1149,9 +1156,9 @@ function AdminDashboardContent() {
   }, [
     activeSection,
     tickets,
-    allAssignedTickets,
     assignedScope,
     assignmentFilter,
+    slaFilter,
     statusFilter,
     priorityFilter,
     departmentFilter,
@@ -1202,16 +1209,39 @@ function AdminDashboardContent() {
 
   const kpis = useMemo(() => computeTicketKpis(tickets), [tickets]);
 
-  const allExpanded =
-    displayedTickets.length > 0 &&
-    displayedTickets.every((t) => Boolean(expandedTicketIds[t.id]));
-
-  const handleToggleAllAccordions = () => {
-    setAllTicketsExpanded(displayedTickets, !allExpanded);
-  };
-
   const isServerPaginatedView =
-    activeSection === "ALL_TICKETS" && !paginatedAllTickets.isError;
+    activeSection === "ALL_TICKETS" &&
+    assignmentFilter !== "MINE" &&
+    !(assignmentFilter === "ASSIGNED" && assignedScope !== "ALL_ASSIGNED" && assignedScope !== "MINE") &&
+    slaFilter === "ALL" &&
+    !paginatedAllTickets.isError;
+
+  const handleManualSync = async () => {
+    setIsManualSyncing(true);
+    try {
+      await Promise.allSettled([
+        refetch(),
+        ...(activeSection === "ALL_TICKETS" ? [paginatedAllTickets.refetch()] : []),
+        refetchAgents(),
+        queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+        ...(activeSection === "REPORTS"
+          ? [queryClient.refetchQueries({ queryKey: ["reports-summary"] })]
+          : []),
+        ...(activeSection === "AUDIT_LOGS"
+          ? [queryClient.refetchQueries({ queryKey: ["auditLogs"] })]
+          : []),
+        ...(activeSection === "SLA_POLICIES"
+          ? [queryClient.refetchQueries({ queryKey: ["slaPolicies"] })]
+          : []),
+        ...(activeSection === "SETTINGS"
+          ? [queryClient.refetchQueries({ queryKey: ["operationalSettings"] })]
+          : []),
+      ]);
+      setManualSyncedAt(Date.now());
+    } finally {
+      setIsManualSyncing(false);
+    }
+  };
 
   const visibleQueueTickets = useMemo(() => {
     if (isServerPaginatedView) {
@@ -1347,8 +1377,6 @@ function AdminDashboardContent() {
                   markTicketViewed(id);
                 }
               }}
-              currentUserId={user?.id}
-              currentUserRole={user?.role === "AGENT" ? "AGENT" : "ADMIN"}
               showAssignee={true}
               onAssignToMe={
                 !resolveTicketAssigneeId(ticket)
@@ -1386,7 +1414,6 @@ function AdminDashboardContent() {
         onSelectSection={setActiveSection}
         unassignedCount={unassignedTickets.length}
         totalTicketsCount={tickets.length}
-        myAssignedCount={myAssignedTickets.length}
         isFetching={isFetching}
         realtimeStatus={realtimeStatus}
         onRefresh={() => refetch()}
@@ -1404,7 +1431,6 @@ function AdminDashboardContent() {
         onClose={() => setIsMobileMenuOpen(false)}
         unassignedCount={unassignedTickets.length}
         totalTicketsCount={tickets.length}
-        myAssignedCount={myAssignedTickets.length}
         onSelectTicket={handleSelectTicket}
         onSignOut={handleSignOut}
       />
@@ -1488,10 +1514,8 @@ function AdminDashboardContent() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-spruce-200 dark:border-spruce-800 pb-5">
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-spruce-900 dark:text-white">
-                {activeSection === "DASHBOARD" && "IT Service Desk Queue"}
-                {activeSection === "ALL_TICKETS" && "All Customer Tickets"}
-                {activeSection === "ASSIGNED_TICKETS" &&
-                  "Assigned Incidents Queue"}
+                {activeSection === "DASHBOARD" && "IT Service Desk Overview"}
+                {activeSection === "ALL_TICKETS" && "Tickets Queue"}
                 {activeSection === "CANNED_RESPONSES" &&
                   "Canned Responses & Templates"}
                 {activeSection === "TEAM_MANAGEMENT" &&
@@ -1511,11 +1535,9 @@ function AdminDashboardContent() {
               </h1>
               <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-400 mt-1 max-w-xl leading-relaxed">
                 {activeSection === "DASHBOARD" &&
-                  "Monitor live SLA metrics, triage incoming unassigned tickets, and resolve assigned incidents."}
+                  "Monitor live SLA health, review team workload, and triage top priority items."}
                 {activeSection === "ALL_TICKETS" &&
-                  "Browse, filter, and inspect all incoming customer incidents across priorities and statuses."}
-                {activeSection === "ASSIGNED_TICKETS" &&
-                  "Dedicated workspace for support engineers resolving their active queue."}
+                  "Unified workspace to filter, claim, inspect, and resolve customer incidents."}
                 {activeSection === "CANNED_RESPONSES" &&
                   "Create, manage, and interpolate dynamic quick reply templates with variable placeholders."}
                 {activeSection === "TEAM_MANAGEMENT" &&
@@ -1579,14 +1601,23 @@ function AdminDashboardContent() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => refetch()}
-                disabled={isFetching}
-                title={isFetching ? "Syncing tickets..." : "Sync tickets"}
-                aria-label="Sync tickets"
+                data-testid="admin-sync-btn"
+                onClick={() => void handleManualSync()}
+                disabled={isFetching || isManualSyncing}
+                title={
+                  isFetching || isManualSyncing
+                    ? "Syncing workspace..."
+                    : "Sync workspace"
+                }
+                aria-label="Sync workspace"
                 className="h-8 w-8 p-0 shrink-0 text-spruce-700 dark:text-spruce-300"
               >
                 <svg
-                  className={`w-4 h-4 transition-transform ${isFetching ? "animate-spin text-spruce-500 dark:text-spruce-300" : ""}`}
+                  className={`w-4 h-4 transition-transform ${
+                    isFetching || isManualSyncing
+                      ? "animate-spin text-spruce-500 dark:text-spruce-300"
+                      : ""
+                  }`}
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -1643,8 +1674,9 @@ function AdminDashboardContent() {
                   setActiveSection("ALL_TICKETS");
                 }}
                 onFilterMyAssigned={() => {
+                  setAssignmentFilter("MINE");
                   setAssignedScope("MINE");
-                  setActiveSection("ASSIGNED_TICKETS");
+                  setActiveSection("ALL_TICKETS");
                 }}
                 onFilterAllTickets={() => {
                   setAssignmentFilter("ALL");
@@ -1658,30 +1690,30 @@ function AdminDashboardContent() {
                   assignedTickets={allAssignedTickets}
                   currentUserId={user?.id}
                   onViewAllAssigned={() => {
+                    setAssignmentFilter("ASSIGNED");
                     setAssignedScope("ALL_ASSIGNED");
-                    setActiveSection("ASSIGNED_TICKETS");
+                    setActiveSection("ALL_TICKETS");
                   }}
                   onSelectAgentQueue={(scope) => {
+                    setAssignmentFilter("ASSIGNED");
                     setAssignedScope(scope);
-                    setActiveSection("ASSIGNED_TICKETS");
+                    setActiveSection("ALL_TICKETS");
                   }}
                 />
               )}
 
-              {/* Immediate Triage Queue */}
+              {/* Compact Top-5 Needs Attention Preview */}
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-bold text-spruce-900 dark:text-white">
-                      Immediate triage &amp; unassigned queue (
-                      {displayedTickets.length})
+                      Needs attention ({displayedTickets.length})
                     </h2>
                     <p className="text-xs text-spruce-500">
-                      Unassigned customer tickets waiting to be claimed and
-                      high-priority active incidents.
+                      Top urgent and unassigned incidents requiring immediate triage.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {unassignedTickets.length > 0 && (
                       <Button
                         type="button"
@@ -1709,37 +1741,103 @@ function AdminDashboardContent() {
                         Claim next
                       </Button>
                     )}
-                    <Input
-                      data-search-input="true"
-                      placeholder="Quick search triage queue..."
-                      value={quickSearchInput}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                        setQuickSearchInput(e.target.value)
-                      }
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          lastCommittedQuickSearchRef.current = quickSearchInput;
-                          setSearchQuery(quickSearchInput);
-                        }
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setAssignmentFilter("ALL");
+                        setActiveSection("ALL_TICKETS");
                       }}
-                      className="w-full sm:w-56 text-xs h-8"
-                    />
+                      className="text-xs h-8 whitespace-nowrap"
+                    >
+                      Open full Tickets queue &rarr;
+                    </Button>
                   </div>
                 </div>
 
-                {renderTicketList(
-                  'All incoming tickets are currently assigned and triaged! Switch to "Assigned Tickets" or "All Tickets" to view active work.',
+                {displayedTickets.length === 0 ? (
+                  <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/40">
+                    <CardContent className="p-6 text-center text-xs sm:text-sm text-spruce-500">
+                      All urgent and unassigned tickets are triaged. Open the
+                      Tickets queue to inspect ongoing conversations.
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="space-y-2.5">
+                    {displayedTickets.slice(0, 5).map((ticket) => (
+                      <TicketCard
+                        key={ticket.id}
+                        ticket={ticket}
+                        isExpanded={false}
+                        isViewed={Boolean(viewedTicketIds[ticket.id])}
+                        isHighlighted={
+                          highlightedTicketId === ticket.id ||
+                          selectedDrawerTicketId === ticket.id
+                        }
+                        onToggleExpand={(id) => {
+                          markTicketViewed(id);
+                          setSelectedDrawerTicketId(id);
+                          highlightTicket(id);
+                          void ensureTicketAttachmentsLoaded(ticket);
+                        }}
+                        onToggleViewed={(id) => {
+                          if (viewedTicketIds[id]) {
+                            markTicketUnviewed(id);
+                          } else {
+                            markTicketViewed(id);
+                          }
+                        }}
+                        showAssignee={true}
+                        onAssignToMe={
+                          !resolveTicketAssigneeId(ticket)
+                            ? () => {
+                                if (user?.id) {
+                                  updateTicketMutation.mutate({
+                                    id: ticket.id,
+                                    payload: {
+                                      assigneeId: user.id,
+                                      status:
+                                        ticket.status === "OPEN"
+                                          ? "IN_PROGRESS"
+                                          : ticket.status,
+                                    },
+                                  });
+                                }
+                              }
+                            : undefined
+                        }
+                        decryptedAttachments={decryptedAttachments}
+                        onInspectImage={setLightboxImage}
+                      />
+                    ))}
+                    {displayedTickets.length > 5 && (
+                      <div className="pt-1 flex justify-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setAssignmentFilter("UNASSIGNED");
+                            setActiveSection("ALL_TICKETS");
+                          }}
+                          className="text-xs text-spruce-700 dark:text-spruce-300"
+                        >
+                          Showing top 5 of {displayedTickets.length} priority
+                          items · View all in Tickets queue &rarr;
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* SECTION 2: ALL TICKETS */}
+          {/* SECTION 2: UNIFIED TICKETS QUEUE */}
           {activeSection === "ALL_TICKETS" && (
             <div className="space-y-4">
               <AdminTicketFilters
-                mode="ALL_TICKETS"
                 statusFilter={statusFilter}
                 onSelectStatus={setStatusFilter}
                 priorityFilter={priorityFilter}
@@ -1750,47 +1848,25 @@ function AdminDashboardContent() {
                 onSearchChange={setSearchQuery}
                 assignmentFilter={assignmentFilter}
                 onSelectAssignment={setAssignmentFilter}
+                slaFilter={slaFilter}
+                onSelectSlaFilter={setSlaFilter}
                 totalCount={tickets.length}
                 unassignedCount={unassignedTickets.length}
                 allAssignedCount={allAssignedTickets.length}
-              />
-
-              <div className="space-y-3">
-                {renderTicketList(
-                  "No tickets match the current filter criteria.",
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* SECTION 3: ASSIGNED TICKETS */}
-          {activeSection === "ASSIGNED_TICKETS" && (
-            <div className="space-y-4">
-              <AdminTicketFilters
-                mode="ASSIGNED_TICKETS"
-                statusFilter={statusFilter}
-                onSelectStatus={setStatusFilter}
-                priorityFilter={priorityFilter}
-                onSelectPriority={setPriorityFilter}
-                departmentFilter={departmentFilter}
-                onSelectDepartment={setDepartmentFilter}
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
+                atRiskCount={atRiskTickets.length}
                 assignedScope={assignedScope}
                 onSelectAssignedScope={setAssignedScope}
                 agents={agents}
                 currentUserId={user?.id}
                 myAssignedCount={myAssignedTickets.length}
-                allAssignedCount={allAssignedTickets.length}
-                allTickets={allAssignedTickets}
                 isAdmin={isAdmin}
               />
 
               <div className="space-y-3">
                 {renderTicketList(
-                  assignedScope === "MINE"
-                    ? "You do not have any tickets assigned to you matching these filters. Claim a ticket from Dashboard Overview or All Tickets!"
-                    : "No assigned tickets found matching the selected scope and filters.",
+                  assignmentFilter === "MINE"
+                    ? "You do not have any tickets assigned to you matching these filters."
+                    : "No tickets match the current filter criteria.",
                 )}
               </div>
             </div>
@@ -1886,23 +1962,39 @@ function AdminDashboardContent() {
             expandedCommentHistories[activeDrawerTicket.id],
         )}
         onToggleCommentHistory={toggleCommentHistory}
-        onQuickUpdateStatus={(status) => {
+        onQuickUpdateStatus={(status, options) => {
           if (activeDrawerTicket) {
             updateTicketMutation.mutate({
               id: activeDrawerTicket.id,
-              payload: { status },
+              payload: {
+                status,
+                ...(options?.resolutionNote
+                  ? { resolutionNote: options.resolutionNote }
+                  : {}),
+                ...(options?.amendmentNote
+                  ? { amendmentNote: options.amendmentNote }
+                  : {}),
+              },
             });
           }
         }}
-        onQuickUpdatePriority={(priority) => {
+        onQuickUpdatePriority={(priority, options) => {
           if (activeDrawerTicket) {
             updateTicketMutation.mutate({
               id: activeDrawerTicket.id,
-              payload: { priority },
+              payload: {
+                priority,
+                ...(options?.confirmEscalationOverride
+                  ? {
+                      confirmEscalationOverride: true,
+                      overrideReason: options.overrideReason,
+                    }
+                  : {}),
+              },
             });
           }
         }}
-        onQuickAssign={(assigneeId) => {
+        onQuickAssign={(assigneeId, options) => {
           if (activeDrawerTicket) {
             updateTicketMutation.mutate({
               id: activeDrawerTicket.id,
@@ -1910,6 +2002,9 @@ function AdminDashboardContent() {
                 assigneeId: assigneeId || null,
                 ...(assigneeId && activeDrawerTicket.status === "OPEN"
                   ? { status: "IN_PROGRESS" as const }
+                  : {}),
+                ...(options?.handoffReason
+                  ? { handoffReason: options.handoffReason }
                   : {}),
               },
             });
@@ -1985,10 +2080,15 @@ function AdminDashboardContent() {
         myAssignedCount={myAssignedTickets.length}
         urgentCount={kpis.urgentHigh}
         onOpenMobileDrawer={() => setIsMobileMenuOpen(true)}
-        onRefresh={() => refetch()}
+        onRefresh={() => void handleManualSync()}
         onFilterUnassigned={() => {
           setActiveSection("ALL_TICKETS");
           setAssignmentFilter("UNASSIGNED");
+        }}
+        onFilterMyAssigned={() => {
+          setActiveSection("ALL_TICKETS");
+          setAssignmentFilter("MINE");
+          setAssignedScope("MINE");
         }}
         onFilterUrgent={() => {
           setActiveSection("ALL_TICKETS");

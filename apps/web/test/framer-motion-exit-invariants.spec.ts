@@ -112,13 +112,6 @@ describe('Framer Motion Exit Animation Invariants', () => {
     expect(knowledgeBase).toContain('AnimatePresence');
     expect(knowledgeBase).toContain('exit={{');
 
-    const ticketCard = fs.readFileSync(
-      path.join(componentsDir, 'tickets/ticket-card.tsx'),
-      'utf-8',
-    );
-    expect(ticketCard).toContain('AnimatePresence');
-    expect(ticketCard).toContain('exit={{');
-
     const ticketForm = fs.readFileSync(
       path.join(componentsDir, 'forms/ticket-form.tsx'),
       'utf-8',

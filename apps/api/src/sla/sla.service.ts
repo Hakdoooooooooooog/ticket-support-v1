@@ -36,6 +36,10 @@ import {
   SLA_DEFAULT_WARN_PERCENT,
   SLA_SWEEP_BATCH_SIZE,
 } from '../constants/sla.constants.js';
+import {
+  MAX_SLA_EXTENDING_PAUSES,
+  PRIORITY_RANK,
+} from '../constants/tickets.constants.js';
 
 export { OFFICIAL_2026_PH_HOLIDAYS };
 
@@ -222,16 +226,76 @@ export class SlaService implements OnModuleInit {
   }
 
   /**
-   * Handles pause/resume SLA clock behavior during status transitions.
+   * Recalculates SLA due dates on mid-flight priority change without causing
+   * retroactive instant breaches on escalation or clearing historical breaches.
+   */
+  async recalculateSlaOnPriorityChange(
+    ticketId: string,
+    oldPriority: TicketPriority,
+    newPriority: TicketPriority,
+    existingTicket: {
+      department?: Department | null;
+      createdAt?: Date;
+      firstRespondedAt?: Date | null;
+      firstResponseDueAt?: Date | null;
+      resolutionDueAt?: Date | null;
+    },
+    tx: PrismaService = this.prisma,
+  ) {
+    const now = new Date();
+    const isEscalation = PRIORITY_RANK[newPriority] > PRIORITY_RANK[oldPriority];
+    const baseDate = isEscalation ? now : new Date(existingTicket.createdAt || now);
+    const dueDates = await this.calculateTicketDueDates(
+      baseDate,
+      newPriority,
+      existingTicket.department,
+    );
+    if (!dueDates) return null;
+
+    const updateData: Record<string, unknown> = {
+      resolutionDueAt: isEscalation
+        ? dueDates.resolutionDueAt
+        : dueDates.resolutionDueAt.getTime() < now.getTime() &&
+            existingTicket.resolutionDueAt &&
+            new Date(existingTicket.resolutionDueAt).getTime() > now.getTime()
+          ? existingTicket.resolutionDueAt
+          : dueDates.resolutionDueAt,
+    };
+
+    if (!existingTicket.firstRespondedAt) {
+      updateData.firstResponseDueAt = isEscalation
+        ? dueDates.firstResponseDueAt
+        : dueDates.firstResponseDueAt.getTime() < now.getTime() &&
+            existingTicket.firstResponseDueAt &&
+            new Date(existingTicket.firstResponseDueAt).getTime() > now.getTime()
+          ? existingTicket.firstResponseDueAt
+          : dueDates.firstResponseDueAt;
+    }
+
+    return tx.ticket.update({
+      where: { id: ticketId },
+      data: updateData,
+    });
+  }
+
+  /**
+   * Handles pause/resume SLA clock behavior during status transitions,
+   * enforcing pause abuse caps and resetting resolution SLA on valid reopens.
    */
   async handleStatusChange(
     ticketId: string,
     oldStatus: TicketStatus,
     newStatus: TicketStatus,
     existingTicket: {
+      priority?: TicketPriority;
+      department?: Department | null;
       slaPausedAt?: Date | null;
+      slaPauseCount?: number | null;
+      slaPausedTotalMinutes?: number | null;
       firstResponseDueAt?: Date | null;
+      firstRespondedAt?: Date | null;
       resolutionDueAt?: Date | null;
+      resolutionBreachedAt?: Date | null;
       resolvedAt?: Date | null;
     },
     tx: PrismaService = this.prisma,
@@ -239,26 +303,33 @@ export class SlaService implements OnModuleInit {
     const now = new Date();
     const updateData: Record<string, unknown> = {};
 
-    // 1. Entering NEEDS_INFO: pause the SLA clock
+    // 1. Entering NEEDS_INFO: increment pause count and pause clock up to MAX_SLA_EXTENDING_PAUSES
     if (newStatus === TicketStatus.NEEDS_INFO && oldStatus !== TicketStatus.NEEDS_INFO) {
-      if (!existingTicket.slaPausedAt) {
+      const currentPauseCount = existingTicket.slaPauseCount ?? 0;
+      updateData.slaPauseCount = currentPauseCount + 1;
+      const canExtendSla =
+        currentPauseCount < MAX_SLA_EXTENDING_PAUSES &&
+        !existingTicket.resolutionBreachedAt;
+      if (canExtendSla && !existingTicket.slaPausedAt) {
         updateData.slaPausedAt = now;
       }
     }
 
-    // 2. Leaving NEEDS_INFO: resume the SLA clock and push deadlines forward
+    // 2. Leaving NEEDS_INFO: resume the SLA clock and push non-completed deadlines forward
     if (oldStatus === TicketStatus.NEEDS_INFO && newStatus !== TicketStatus.NEEDS_INFO) {
       if (existingTicket.slaPausedAt) {
         const pausedAt = new Date(existingTicket.slaPausedAt);
         const pausedMs = now.getTime() - pausedAt.getTime();
+        let addedPausedMinutes = 0;
+
         if (pausedMs > 0) {
           const policy = await this.findPolicyForTicket(
-            (existingTicket as any).priority || TicketPriority.MEDIUM,
-            (existingTicket as any).department,
+            existingTicket.priority || TicketPriority.MEDIUM,
+            existingTicket.department,
           );
           const is24x7 = Boolean(
             policy?.is24x7 ??
-              ((existingTicket as any).priority === TicketPriority.URGENT),
+              (existingTicket.priority === TicketPriority.URGENT),
           );
           const calendarConfig: CalendarConfig = {
             timezone: policy?.calendar?.timezone || 'Asia/Manila',
@@ -273,7 +344,8 @@ export class SlaService implements OnModuleInit {
           );
 
           if (workingMinutesPaused > 0) {
-            if (existingTicket.firstResponseDueAt) {
+            addedPausedMinutes = workingMinutesPaused;
+            if (existingTicket.firstResponseDueAt && !existingTicket.firstRespondedAt) {
               updateData.firstResponseDueAt = calculateTargetDate(
                 new Date(existingTicket.firstResponseDueAt),
                 workingMinutesPaused,
@@ -290,7 +362,8 @@ export class SlaService implements OnModuleInit {
               );
             }
           } else if (is24x7) {
-            if (existingTicket.firstResponseDueAt) {
+            addedPausedMinutes = Math.max(1, Math.round(pausedMs / 60000));
+            if (existingTicket.firstResponseDueAt && !existingTicket.firstRespondedAt) {
               updateData.firstResponseDueAt = new Date(
                 new Date(existingTicket.firstResponseDueAt).getTime() + pausedMs,
               );
@@ -301,6 +374,11 @@ export class SlaService implements OnModuleInit {
               );
             }
           }
+        }
+
+        if (addedPausedMinutes > 0) {
+          updateData.slaPausedTotalMinutes =
+            (existingTicket.slaPausedTotalMinutes ?? 0) + addedPausedMinutes;
         }
         updateData.slaPausedAt = null;
       }
@@ -314,13 +392,22 @@ export class SlaService implements OnModuleInit {
       updateData.resolvedAt = now;
     }
 
-    // 4. Reopening from RESOLVED or CLOSED: clear resolvedAt
+    // 4. Reopening from RESOLVED or CLOSED: clear resolvedAt and grant fresh resolution window
     if (
       (oldStatus === TicketStatus.RESOLVED || oldStatus === TicketStatus.CLOSED) &&
       newStatus !== TicketStatus.RESOLVED &&
       newStatus !== TicketStatus.CLOSED
     ) {
       updateData.resolvedAt = null;
+      const freshDueDates = await this.calculateTicketDueDates(
+        now,
+        existingTicket.priority || TicketPriority.MEDIUM,
+        existingTicket.department,
+      );
+      if (freshDueDates) {
+        updateData.resolutionDueAt = freshDueDates.resolutionDueAt;
+        updateData.resolutionWarnedAt = null;
+      }
     }
 
     if (Object.keys(updateData).length > 0) {

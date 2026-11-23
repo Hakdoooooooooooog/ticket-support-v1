@@ -54,8 +54,8 @@ export const auditLogFilterSchema = z.object({
   entityId: z.string().optional(),
   actorId: z.string().optional(),
   actorEmail: z.string().optional(),
-  dateFrom: z.string().datetime().optional(),
-  dateTo: z.string().datetime().optional(),
+  dateFrom: z.iso.datetime().optional(),
+  dateTo: z.iso.datetime().optional(),
 });
 
 export class AuditLogFilterDto extends createZodDto(auditLogFilterSchema) {}

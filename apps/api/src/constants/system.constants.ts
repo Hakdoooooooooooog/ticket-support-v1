@@ -8,6 +8,7 @@ export const AUDIT_PURGE_BATCH_SIZE = 5_000;
 export const DEFAULT_SYSTEM_SETTINGS = {
   id: SINGLETON_RECORD_ID,
   maxActiveTicketsPerAgent: 5,
+  maxActiveTicketsPerCustomer: 5,
   autoAssignEnabled: true,
   offHoursSlaDeferralEnabled: true,
   autoEscalateOnBreachEnabled: true,

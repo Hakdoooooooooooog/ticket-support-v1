@@ -73,6 +73,7 @@ import {
 export interface SanitizedOperationalSettings {
   id: string;
   maxActiveTicketsPerAgent: number;
+  maxActiveTicketsPerCustomer: number;
   autoAssignEnabled: boolean;
   offHoursSlaDeferralEnabled: boolean;
   autoEscalateOnBreachEnabled: boolean;
@@ -289,6 +290,7 @@ export class SettingsService implements OnModuleInit {
     return {
       id: raw.id,
       maxActiveTicketsPerAgent: raw.maxActiveTicketsPerAgent,
+      maxActiveTicketsPerCustomer: raw.maxActiveTicketsPerCustomer ?? 5,
       autoAssignEnabled: raw.autoAssignEnabled,
       offHoursSlaDeferralEnabled: raw.offHoursSlaDeferralEnabled,
       autoEscalateOnBreachEnabled: raw.autoEscalateOnBreachEnabled,
@@ -456,6 +458,9 @@ export class SettingsService implements OnModuleInit {
 
     if (dto.maxActiveTicketsPerAgent !== undefined) {
       updateData.maxActiveTicketsPerAgent = dto.maxActiveTicketsPerAgent;
+    }
+    if (dto.maxActiveTicketsPerCustomer !== undefined) {
+      updateData.maxActiveTicketsPerCustomer = dto.maxActiveTicketsPerCustomer;
     }
     if (dto.autoAssignEnabled !== undefined) {
       updateData.autoAssignEnabled = dto.autoAssignEnabled;

@@ -66,10 +66,15 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
       path.resolve(__dirname, '../tickets/ticket-comment-thread.tsx'),
       'utf8',
     );
-    expect(threadSrc).toContain("parsed.kind === 'CUSTOMER_REPLY'");
-    expect(threadSrc).toContain('Customer reply');
-    expect(threadSrc).toContain("parsed.kind === 'AMENDMENT'");
-    expect(threadSrc).toContain('Details amended');
+    const helpersSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../lib/helpers.ts'),
+      'utf8',
+    );
+    expect(helpersSrc).toContain("kind: 'CUSTOMER_REPLY'");
+    expect(helpersSrc).toContain("badgeLabel: 'Customer reply'");
+    expect(helpersSrc).toContain("kind: 'AMENDMENT'");
+    expect(helpersSrc).toContain("badgeLabel: 'Details amended'");
+    expect(threadSrc).toContain("parsed.badgeLabel");
     expect(threadSrc).not.toContain('>Amendment<');
   });
 
@@ -185,7 +190,8 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
       path.resolve(__dirname, '../tickets/ticket-card.tsx'),
       'utf8',
     );
-    expect(cardSrc).toContain('className="flex flex-wrap items-center gap-2 max-w-full"');
+    expect(cardSrc).not.toContain('enableInlineAccordion');
+    expect(cardSrc).toContain('<TicketCardHeader');
 
     const csatSrc = fs.readFileSync(
       path.resolve(__dirname, '../csat-rating-widget.tsx'),
@@ -205,5 +211,36 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
       'utf8',
     );
     expect(demoShowcaseSrc).toContain('/health/live');
+  });
+
+  it('prevents portal redirect workspace-sync cancellation and hides Agent-inaccurate sidebar pills', () => {
+    const portalPageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../app/portal/page.tsx'),
+      'utf8',
+    );
+    expect(portalPageSrc).toContain(
+      'enabled: isSessionVerified && Boolean(user) && user?.role !== "AGENT"',
+    );
+
+    const workspaceSyncSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../hooks/use-workspace-sync.ts'),
+      'utf8',
+    );
+    expect(workspaceSyncSrc).toContain('queryFn: ({ signal: querySignal }) =>');
+    expect(workspaceSyncSrc).toContain('isCanceledRequest(err) && !signal.aborted');
+    expect(workspaceSyncSrc).toContain('queryClient.resetQueries({ queryKey: options.queryKey, exact: true })');
+
+    const sidebarSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-sidebar.tsx'),
+      'utf8',
+    );
+    expect(sidebarSrc).not.toContain('mine');
+    expect(sidebarSrc).toContain('{user?.role === "ADMIN" && (');
+
+    const mobileNavSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-mobile-nav.tsx'),
+      'utf8',
+    );
+    expect(mobileNavSrc).not.toContain('mine');
   });
 });

@@ -14,6 +14,11 @@ export interface UpdateOperationalSettingsDto {
      * @maximum 50
      */
   maxActiveTicketsPerAgent?: number;
+  /**
+     * @minimum 1
+     * @maximum 25
+     */
+  maxActiveTicketsPerCustomer?: number;
   autoAssignEnabled?: boolean;
   offHoursSlaDeferralEnabled?: boolean;
   autoEscalateOnBreachEnabled?: boolean;

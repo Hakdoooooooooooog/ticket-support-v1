@@ -172,10 +172,12 @@ export class TicketsController {
   }
 
   @Post()
+  @Roles('CUSTOMER', 'ADMIN')
   @Serialize(ticketResponseSchema)
   @UsePipes(new ZodValidationPipe(createTicketSchema))
   @ApiOperation({ summary: 'Create a new support ticket' })
   @ApiResponse({ status: 201, description: 'Ticket successfully created' })
+  @ApiResponse({ status: 403, description: 'Support agents cannot submit tickets on their own behalf' })
   create(
     @Body() createTicketDto: CreateTicketDto,
     @Req() req: AuthenticatedRequest,

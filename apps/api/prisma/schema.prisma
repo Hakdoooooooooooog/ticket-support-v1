@@ -84,6 +84,7 @@ model User {
 
   createdTickets    Ticket[]            @relation("CreatedTickets")
   assignedTickets   Ticket[]            @relation("AssignedTickets")
+  resolvedTickets   Ticket[]            @relation("ResolvedTickets")
   comments          Comment[]
   createdInvites    Invite[]            @relation("CreatedInvites")
   notifications     Notification[]      @relation("UserNotifications")
@@ -154,6 +155,9 @@ model Ticket {
 
   autoEscalated            Boolean        @default(false)
   escalationReason         String?
+  escalationOverriddenAt   DateTime?
+  escalationOverriddenById String?
+  escalationOverrideReason String?
 
   creatorId   String
   creator     User           @relation("CreatedTickets", fields: [creatorId], references: [id], onDelete: Cascade)
@@ -161,20 +165,30 @@ model Ticket {
   assigneeId  String?
   assignee    User?          @relation("AssignedTickets", fields: [assigneeId], references: [id], onDelete: SetNull)
 
+  resolvedById String?
+  resolvedBy   User?         @relation("ResolvedTickets", fields: [resolvedById], references: [id], onDelete: SetNull)
+
   comments          Comment[]
   tags              TicketTag[]
   notifications     Notification[]
   emailDeliveryLogs EmailDeliveryLog[]
 
-  csatRating    Int?
-  csatComment   String?
-  csatRatedAt   DateTime?
+  csatRating              Int?
+  csatResponseRating      Int?
+  csatCommunicationRating Int?
+  csatResolutionRating    Int?
+  csatComment             String?
+  csatRatedAt             DateTime?
 
   firstResponseDueAt       DateTime?
   resolutionDueAt          DateTime?
   firstRespondedAt         DateTime?
   resolvedAt               DateTime?
   slaPausedAt              DateTime?
+  slaPauseCount            Int            @default(0)
+  slaPausedTotalMinutes    Int            @default(0)
+  reopenCount              Int            @default(0)
+  lastReopenedAt           DateTime?
   firstResponseWarnedAt    DateTime?
   resolutionWarnedAt       DateTime?
   firstResponseBreachedAt  DateTime?
@@ -426,6 +440,7 @@ model SlaPolicy {
 model SystemSettings {
   id                          String   @id @default("singleton")
   maxActiveTicketsPerAgent    Int      @default(5)
+  maxActiveTicketsPerCustomer Int      @default(5)
   autoAssignEnabled           Boolean  @default(true)
   offHoursSlaDeferralEnabled  Boolean  @default(true)
   autoEscalateOnBreachEnabled Boolean  @default(true)

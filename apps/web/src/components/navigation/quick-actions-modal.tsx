@@ -39,7 +39,7 @@ export function QuickActionsModal({
   const pathname = usePathname();
   const isMounted = useMounted();
   const { user } = useAuthStore();
-  const { setActiveSection } = useAdminStore();
+  const { setActiveSection, setAssignmentFilter } = useAdminStore();
   const { setActiveTab } = usePortalStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,54 +114,56 @@ export function QuickActionsModal({
       },
     });
 
-    // Customer Portal actions
-    actions.push({
-      id: 'report-ticket',
-      title: 'Report a Ticket',
-      subtitle: 'Open the floating quick report composer',
-      icon: PlusCircle,
-      category: 'Customer Portal',
-      keys: ['C'],
-      perform: () => {
-        onClose();
-        if (pathname !== '/portal') {
-          router.push('/portal');
-        }
-        onOpenReportTicket?.();
-      },
-    });
+    // Customer Portal actions (hidden from Agents — Admins and Customers only)
+    if (role !== 'AGENT') {
+      actions.push({
+        id: 'report-ticket',
+        title: 'Report a Ticket',
+        subtitle: 'Open the floating quick report composer',
+        icon: PlusCircle,
+        category: 'Customer Portal',
+        keys: ['C'],
+        perform: () => {
+          onClose();
+          if (pathname !== '/portal') {
+            router.push('/portal');
+          }
+          onOpenReportTicket?.();
+        },
+      });
 
-    actions.push({
-      id: 'portal-kb',
-      title: 'Knowledge Base & FAQs',
-      subtitle: 'Browse self-service guides and troubleshooting articles',
-      icon: BookOpen,
-      category: 'Customer Portal',
-      keys: ['2'],
-      perform: () => {
-        onClose();
-        setActiveTab('knowledge-base');
-        if (pathname !== '/portal') {
-          router.push('/portal');
-        }
-      },
-    });
+      actions.push({
+        id: 'portal-kb',
+        title: 'Knowledge Base & FAQs',
+        subtitle: 'Browse self-service guides and troubleshooting articles',
+        icon: BookOpen,
+        category: 'Customer Portal',
+        keys: ['2'],
+        perform: () => {
+          onClose();
+          setActiveTab('knowledge-base');
+          if (pathname !== '/portal') {
+            router.push('/portal');
+          }
+        },
+      });
 
-    actions.push({
-      id: 'portal-tickets',
-      title: 'My Tickets Queue',
-      subtitle: 'View and track your submitted support requests',
-      icon: Inbox,
-      category: 'Customer Portal',
-      keys: ['1'],
-      perform: () => {
-        onClose();
-        setActiveTab('tickets');
-        if (pathname !== '/portal') {
-          router.push('/portal');
-        }
-      },
-    });
+      actions.push({
+        id: 'portal-tickets',
+        title: 'My Tickets Queue',
+        subtitle: 'View and track your submitted support requests',
+        icon: Inbox,
+        category: 'Customer Portal',
+        keys: ['1'],
+        perform: () => {
+          onClose();
+          setActiveTab('tickets');
+          if (pathname !== '/portal') {
+            router.push('/portal');
+          }
+        },
+      });
+    }
 
     // Agent & Admin Console actions
     if (role === 'AGENT' || role === 'ADMIN') {
@@ -181,13 +183,14 @@ export function QuickActionsModal({
 
       actions.push({
         id: 'admin-all-tickets',
-        title: 'IT Console: All Tickets Queue',
+        title: 'IT Console: Tickets Queue',
         subtitle: 'Browse unassigned, in-progress, and resolved helpdesk queue',
         icon: ShieldCheck,
         category: 'Agent Console',
         keys: ['Alt', '2'],
         perform: () => {
           onClose();
+          setAssignmentFilter('ALL');
           setActiveSection('ALL_TICKETS');
           if (pathname !== '/admin') router.push('/admin');
         },
@@ -196,13 +199,14 @@ export function QuickActionsModal({
       actions.push({
         id: 'admin-assigned',
         title: 'IT Console: Assigned to Me',
-        subtitle: 'Review tickets currently in your personal triage assignment',
+        subtitle: 'Filter Tickets queue to your personal triage assignment',
         icon: ShieldCheck,
         category: 'Agent Console',
         keys: ['Alt', '3'],
         perform: () => {
           onClose();
-          setActiveSection('ASSIGNED_TICKETS');
+          setAssignmentFilter('MINE');
+          setActiveSection('ALL_TICKETS');
           if (pathname !== '/admin') router.push('/admin');
         },
       });
@@ -254,7 +258,7 @@ export function QuickActionsModal({
     }
 
     return actions;
-  }, [user?.role, pathname, onClose, router, onOpenReportTicket, setActiveSection, setActiveTab]);
+  }, [user?.role, pathname, onClose, router, onOpenReportTicket, setActiveSection, setAssignmentFilter, setActiveTab]);
 
   // Filter actions based on search
   const filteredActions = useMemo(() => {

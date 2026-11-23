@@ -522,6 +522,7 @@ async function main() {
       where: { id: 'singleton' },
       update: {
         maxActiveTicketsPerAgent: 5,
+        maxActiveTicketsPerCustomer: 5,
         autoAssignEnabled: true,
         offHoursSlaDeferralEnabled: true,
         autoEscalateOnBreachEnabled: true,
@@ -531,6 +532,7 @@ async function main() {
       create: {
         id: 'singleton',
         maxActiveTicketsPerAgent: 5,
+        maxActiveTicketsPerCustomer: 5,
         autoAssignEnabled: true,
         offHoursSlaDeferralEnabled: true,
         autoEscalateOnBreachEnabled: true,
@@ -889,6 +891,7 @@ async function main() {
         firstRespondedAt: at(-5 * hrMs),
         resolutionDueAt: at(5 * hrMs),
         slaPausedAt: at(-3 * hrMs),
+        slaPauseCount: 1,
       },
       comments: [
         {
@@ -917,6 +920,7 @@ async function main() {
         firstRespondedAt: at(-8 * hrMs),
         resolutionDueAt: at(18 * hrMs),
         slaPausedAt: at(-4 * hrMs),
+        slaPauseCount: 1,
       },
       comments: [
         {
@@ -977,6 +981,7 @@ async function main() {
         department: 'GENERAL',
         creatorId: janeUser.id,
         assigneeId: elenaUser.id,
+        resolvedById: elenaUser.id,
         createdAt: at(-5 * hrMs),
         updatedAt: at(-40 * minMs),
         firstResponseDueAt: at(3 * hrMs),
@@ -996,7 +1001,7 @@ async function main() {
         },
       ],
     },
-    // 6 Historical RESOLVED / CLOSED with CSAT metrics for Analytics
+    // 6 Historical CLOSED tickets with multi-dimensional CSAT metrics for Analytics
     {
       key: 'hist-1',
       data: {
@@ -1007,6 +1012,7 @@ async function main() {
         department: 'GENERAL',
         creatorId: janeUser.id,
         assigneeId: elenaUser.id,
+        resolvedById: elenaUser.id,
         createdAt: at(-6 * dayMs),
         updatedAt: at(-5.5 * dayMs),
         firstResponseDueAt: at(-5 * dayMs),
@@ -1014,10 +1020,21 @@ async function main() {
         resolutionDueAt: at(-3 * dayMs),
         resolvedAt: at(-5.6 * dayMs),
         csatRating: 5,
+        csatResponseRating: 5,
+        csatCommunicationRating: 5,
+        csatResolutionRating: 5,
         csatComment: 'Super fast turnaround before Monday onboarding!',
         csatRatedAt: at(-5.5 * dayMs),
       },
-      comments: [],
+      comments: [
+        {
+          authorId: elenaUser.id,
+          isInternal: false,
+          content:
+            'Assigned GitHub Copilot Business and Figma Organization seats for all 3 new design hires and emailed setup links.',
+          createdAt: at(-5.6 * dayMs),
+        },
+      ],
     },
     {
       key: 'hist-2',
@@ -1029,6 +1046,7 @@ async function main() {
         department: 'TECHNICAL_SUPPORT',
         creatorId: davidUser.id,
         assigneeId: priyaUser.id,
+        resolvedById: priyaUser.id,
         createdAt: at(-5 * dayMs),
         updatedAt: at(-4.4 * dayMs),
         firstResponseDueAt: at(-4.8 * dayMs),
@@ -1036,21 +1054,33 @@ async function main() {
         resolutionDueAt: at(-4.5 * dayMs),
         resolvedAt: at(-4.6 * dayMs),
         csatRating: 5,
+        csatResponseRating: 5,
+        csatCommunicationRating: 5,
+        csatResolutionRating: 5,
         csatComment: 'Zero downtime during key verification, detailed audit trail.',
         csatRatedAt: at(-4.4 * dayMs),
       },
-      comments: [],
+      comments: [
+        {
+          authorId: priyaUser.id,
+          isInternal: false,
+          content:
+            'Completed vault key rotation and SHA-256 object checksum verification across all active buckets with zero failed integrity checks.',
+          createdAt: at(-4.6 * dayMs),
+        },
+      ],
     },
     {
       key: 'hist-3',
       data: {
         title: 'Fix Dual Monitor Flicker on Dell Thunderbolt USB-C Dock',
         description: 'External 4K display blanks out intermittently whenever CPU load spikes.',
-        status: 'RESOLVED',
+        status: 'CLOSED',
         priority: 'MEDIUM',
         department: 'TECHNICAL_SUPPORT',
         creatorId: janeUser.id,
         assigneeId: priyaUser.id,
+        resolvedById: priyaUser.id,
         createdAt: at(-4 * dayMs),
         updatedAt: at(-3.5 * dayMs),
         firstResponseDueAt: at(-3.5 * dayMs),
@@ -1058,10 +1088,21 @@ async function main() {
         resolutionDueAt: at(-3 * dayMs),
         resolvedAt: at(-3.6 * dayMs),
         csatRating: 4,
+        csatResponseRating: 5,
+        csatCommunicationRating: 4,
+        csatResolutionRating: 4,
         csatComment: 'Display firmware update step fixed the 60Hz handshake cleanly.',
         csatRatedAt: at(-3.5 * dayMs),
       },
-      comments: [],
+      comments: [
+        {
+          authorId: priyaUser.id,
+          isInternal: false,
+          content:
+            'Applied the WD22TB4 Thunderbolt dock firmware patch and verified dual 4K@60Hz link stability under sustained CPU load.',
+          createdAt: at(-3.6 * dayMs),
+        },
+      ],
     },
     {
       key: 'hist-4',
@@ -1073,6 +1114,7 @@ async function main() {
         department: 'TECHNICAL_SUPPORT',
         creatorId: davidUser.id,
         assigneeId: samUser.id,
+        resolvedById: samUser.id,
         createdAt: at(-3 * dayMs),
         updatedAt: at(-2.6 * dayMs),
         firstResponseDueAt: at(-2.8 * dayMs),
@@ -1080,21 +1122,33 @@ async function main() {
         resolutionDueAt: at(-2.5 * dayMs),
         resolvedAt: at(-2.7 * dayMs),
         csatRating: 5,
+        csatResponseRating: 5,
+        csatCommunicationRating: 5,
+        csatResolutionRating: 5,
         csatComment: 'Clear explanation of THROTTLE_AUTH_LOGIN_LIMIT isolation!',
         csatRatedAt: at(-2.6 * dayMs),
       },
-      comments: [],
+      comments: [
+        {
+          authorId: samUser.id,
+          isInternal: false,
+          content:
+            'Isolated CI test workers onto dedicated Redis rate-limit keys and documented THROTTLE_AUTH_LOGIN_LIMIT burst settings for parallel suites.',
+          createdAt: at(-2.7 * dayMs),
+        },
+      ],
     },
     {
       key: 'hist-5',
       data: {
         title: 'Outlook Shared Mailbox Permissions Not Updating for Support Alias',
         description: 'Added support-apac alias in Admin Center but Outlook still says Disconnected.',
-        status: 'RESOLVED',
+        status: 'CLOSED',
         priority: 'MEDIUM',
         department: 'GENERAL',
         creatorId: janeUser.id,
         assigneeId: marcoUser.id,
+        resolvedById: marcoUser.id,
         createdAt: at(-2 * dayMs),
         updatedAt: at(-1.6 * dayMs),
         firstResponseDueAt: at(-1.5 * dayMs),
@@ -1102,10 +1156,21 @@ async function main() {
         resolutionDueAt: at(-1 * dayMs),
         resolvedAt: at(-1.7 * dayMs),
         csatRating: 5,
+        csatResponseRating: 4,
+        csatCommunicationRating: 5,
+        csatResolutionRating: 5,
         csatComment: 'Helpful walkthrough even without IT jargon.',
         csatRatedAt: at(-1.6 * dayMs),
       },
-      comments: [],
+      comments: [
+        {
+          authorId: marcoUser.id,
+          isInternal: false,
+          content:
+            'Refreshed Exchange AutoMapping permissions for support-apac and confirmed live Outlook desktop folder sync.',
+          createdAt: at(-1.7 * dayMs),
+        },
+      ],
     },
     {
       key: 'hist-6',
@@ -1117,6 +1182,7 @@ async function main() {
         department: 'TECHNICAL_SUPPORT',
         creatorId: davidUser.id,
         assigneeId: marcoUser.id,
+        resolvedById: marcoUser.id,
         createdAt: at(-1.5 * dayMs),
         updatedAt: at(-1.1 * dayMs),
         firstResponseDueAt: at(-1.45 * dayMs),
@@ -1124,10 +1190,21 @@ async function main() {
         resolutionDueAt: at(-1.2 * dayMs),
         resolvedAt: at(-1.3 * dayMs),
         csatRating: 4,
+        csatResponseRating: 5,
+        csatCommunicationRating: 4,
+        csatResolutionRating: 4,
         csatComment: 'Quick incident mitigation and follow-up telemetry.',
         csatRatedAt: at(-1.1 * dayMs),
       },
-      comments: [],
+      comments: [
+        {
+          authorId: marcoUser.id,
+          isInternal: false,
+          content:
+            'Increased pgbouncer pool_size for the staging read replica and verified zero connection queue timeouts across 10k concurrent queries.',
+          createdAt: at(-1.3 * dayMs),
+        },
+      ],
     },
   ];
 
@@ -1167,6 +1244,7 @@ async function main() {
   const webhookTicket = createdTickets.get('warning-webhook');
   const twoFaTicket = createdTickets.get('needs-info-2fa');
   const resolvedTicket = createdTickets.get('resolved-awaiting-csat');
+  const hist6Ticket = createdTickets.get('hist-6');
 
   const emailLogEntries = [
     {
@@ -1441,6 +1519,26 @@ async function main() {
       summary: 'Marked billing VAT receipt ticket RESOLVED and dispatched CSAT invitation',
       createdAt: at(-40 * minMs),
     },
+    ...(hist6Ticket
+      ? [
+          {
+            actorId: davidUser.id,
+            actorEmail: davidUser.email,
+            actorRole: 'CUSTOMER',
+            action: 'CSAT_SUBMITTED',
+            entityType: 'Ticket',
+            entityId: hist6Ticket.id,
+            summary: `Customer submitted 4/5 CSAT feedback on "${hist6Ticket.title}"`,
+            changes: {
+              csatRating: 4,
+              csatResponseRating: 5,
+              csatCommunicationRating: 4,
+              csatResolutionRating: 4,
+            },
+            createdAt: at(-1.1 * dayMs),
+          },
+        ]
+      : []),
     {
       actorId: adminUser.id,
       actorEmail: adminUser.email,

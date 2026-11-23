@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { isCancelledError } from '@tanstack/react-query';
+import { CancelledError } from '@tanstack/react-query';
 import { StatusCodes, getReasonPhrase } from 'http-status-codes';
 import { create } from 'zustand';
 import { STATUS_DICTIONARY } from './status-dictionary';
@@ -101,7 +101,7 @@ export function isTimeoutError(err: unknown): boolean {
 export function isCanceledRequest(err: unknown): boolean {
   if (!err) return false;
   if (isTimeoutError(err)) return false;
-  if (axios.isCancel(err) || isCancelledError(err)) return true;
+  if (axios.isCancel(err) || err instanceof CancelledError) return true;
   if (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError') {
     return true;
   }

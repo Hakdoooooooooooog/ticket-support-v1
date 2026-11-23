@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
 import { ticketsControllerUpdate } from "../api/endpoints/tickets/tickets";
+import type { UpdateTicketDto } from "@api/model";
 import {
   formatLastUpdatedTimestamp,
   compressAndEncryptImageFile,
@@ -60,7 +61,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     initializeDefaultExpansion,
     toggleTicketExpanded,
     setTicketExpanded,
-    setAllTicketsExpanded,
     markTicketViewed,
     markTicketUnviewed,
     toggleCommentHistory,
@@ -156,20 +156,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   const isError = paginatedQuery.isError;
   const dataUpdatedAt = paginatedQuery.dataUpdatedAt;
 
-  const allExpanded =
-    visiblePageTickets.length > 0 &&
-    visiblePageTickets.every((t) => Boolean(expandedTicketIds[t.id]));
-
-  const toggleExpandAll = () => {
-    const next = !allExpanded;
-    setAllTicketsExpanded(visiblePageTickets, next);
-    if (next) {
-      for (const t of visiblePageTickets) {
-        void ensureTicketAttachmentsLoaded(t);
-      }
-    }
-  };
-
   const formattedLastUpdated = useMemo(() => {
     return formatLastUpdatedTimestamp(dataUpdatedAt, lastUpdatedAt);
   }, [dataUpdatedAt, lastUpdatedAt]);
@@ -180,18 +166,9 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
       payload,
     }: {
       id: string;
-      payload: {
-        title?: string;
-        description?: string;
-        priority?: Ticket["priority"];
-        status?: Ticket["status"];
-        amendmentNote?: string;
-        actorId?: string;
-        encryptedAttachment?: EncryptedAttachmentPayload;
-      };
+      payload: UpdateTicketDto;
     }) => {
-      const res = (await ticketsControllerUpdate(id, payload as any)) as any;
-      return res;
+      return (await ticketsControllerUpdate(id, payload)) as unknown as Ticket;
     },
     onSuccess: (updated) => {
       upsertTicket(updated);
@@ -351,17 +328,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         </div>
 
         <div className="flex items-center gap-2">
-          {visiblePageTickets.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={toggleExpandAll}
-              className="h-8 px-2.5 text-xs text-spruce-700 dark:text-spruce-300 font-medium"
-            >
-              {allExpanded ? "Collapse all" : "Expand all"}
-            </Button>
-          )}
           <Button
             type="button"
             variant="outline"
@@ -467,8 +433,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
           const unread = isTicketUnread(ticket.id, ticket.updatedAt);
           const isViewed = !unread;
           const isHighlighted = highlightedTicketId === ticket.id;
-          const isAmending = amendingTicketId === ticket.id;
-          const isHistoryExpanded = Boolean(expandedCommentHistories[ticket.id]);
 
           return (
             <TicketCard
@@ -483,69 +447,8 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
                   markTicketAsRead(id);
                 }
               }}
-              currentUserId={user?.id}
-              currentUserRole={user?.role}
               decryptedAttachments={decryptedAttachments}
-              loadingAttachmentKeys={loadingAttachmentKeys}
-              hiddenAttachmentKeys={hiddenAttachmentKeys}
-              onToggleAttachmentVisibility={toggleAttachmentVisibility}
               onInspectImage={setLightboxImage}
-              isHistoryExpanded={isHistoryExpanded}
-              onToggleCommentHistory={toggleCommentHistory}
-              isAmending={isAmending}
-              onOpenAmend={openAmendPanel}
-              onCancelAmend={() => setAmendingTicketId(null)}
-              onConfirmResolution={(id) =>
-                amendTicketMutation.mutate({
-                  id,
-                  payload: {
-                    status: "CLOSED",
-                    amendmentNote:
-                      "[CUSTOMER CONFIRMATION] Confirmed issue resolved.",
-                    actorId: user?.id,
-                  },
-                })
-              }
-              onReopenTicket={(id) =>
-                amendTicketMutation.mutate({
-                  id,
-                  payload: {
-                    status: "OPEN",
-                    amendmentNote:
-                      "[CUSTOMER RE-OPEN] Issue still persists after resolution.",
-                    actorId: user?.id,
-                  },
-                })
-              }
-              onCancelTicket={(id) =>
-                amendTicketMutation.mutate({
-                  id,
-                  payload: {
-                    status: "CLOSED",
-                    amendmentNote:
-                      "[CUSTOMER CANCELLED] Ticket cancelled by customer.",
-                    actorId: user?.id,
-                  },
-                })
-              }
-              isResolvingOrReopening={amendTicketMutation.isPending}
-              showFieldEdit={showFieldEdit}
-              setShowFieldEdit={setShowFieldEdit}
-              amendTitle={amendTitle}
-              setAmendTitle={setAmendTitle}
-              amendDescription={amendDescription}
-              setAmendDescription={setAmendDescription}
-              amendPriority={amendPriority}
-              setAmendPriority={setAmendPriority}
-              amendNote={amendNote}
-              setAmendNote={setAmendNote}
-              amendAttachment={amendAttachment}
-              setAmendAttachment={setAmendAttachment}
-              onAmendFileChange={handleAmendFileChange}
-              onSubmitAmend={(e) => handleSubmitAmend(e, ticket)}
-              isSubmittingAmend={amendTicketMutation.isPending}
-              isPreparingAmendImage={isPreparingAmendImage}
-              amendError={amendError}
             />
           );
         })}
@@ -606,12 +509,14 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             },
           })
         }
-        onReopenTicket={(id) =>
+        onReopenTicket={(id, reason) =>
           amendTicketMutation.mutate({
             id,
             payload: {
               status: "OPEN",
-              amendmentNote: "[CUSTOMER RE-OPEN] Issue still persists after resolution.",
+              amendmentNote: `[CUSTOMER RE-OPEN] ${
+                reason?.trim() || "Issue still persists after resolution."
+              }`,
               actorId: user?.id,
             },
           })
