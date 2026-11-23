@@ -25,6 +25,7 @@ import {
   ticketsControllerAddComment,
   ticketsControllerRemove,
 } from "../../api/endpoints/tickets/tickets";
+import type { UpdateTicketDto } from "@api/model";
 import {
   authControllerGetAgents,
   authControllerListInvites,
@@ -767,18 +768,9 @@ function AdminDashboardContent() {
       payload,
     }: {
       id: string;
-      payload: Partial<Pick<Ticket, "status" | "priority" | "assigneeId">> & {
-        amendmentNote?: string;
-        resolutionNote?: string;
-        confirmEscalationOverride?: boolean;
-        overrideReason?: string;
-        handoffReason?: string;
-        actorId?: string;
-        encryptedAttachment?: EncryptedAttachmentPayload | null;
-      };
+      payload: UpdateTicketDto;
     }) => {
-      const res = (await ticketsControllerUpdate(id, payload as any)) as any;
-      return res as Ticket;
+      return (await ticketsControllerUpdate(id, payload)) as unknown as Ticket;
     },
     onSuccess: (updatedTicket) => {
       if (updatedTicket?.id) {

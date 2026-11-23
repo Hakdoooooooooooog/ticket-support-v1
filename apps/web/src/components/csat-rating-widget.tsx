@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ticketsControllerSubmitCsat } from "../api/endpoints/tickets/tickets";
+import type { CreateCsatDto } from "@api/model";
 import { Button } from "@ui/button";
 import { Textarea } from "@ui/textarea";
 import { ExpandableText } from "@ui/expandable-text";
@@ -103,18 +104,8 @@ export function CsatRatingWidget({
     currentUserId === creatorId;
 
   const csatMutation = useMutation({
-    mutationFn: async (payload: {
-      rating: number;
-      responseRating?: number;
-      communicationRating?: number;
-      resolutionRating?: number;
-      comment?: string;
-    }) => {
-      const res = (await ticketsControllerSubmitCsat(
-        ticketId,
-        payload as any,
-      )) as any;
-      return res;
+    mutationFn: async (payload: CreateCsatDto) => {
+      return await ticketsControllerSubmitCsat(ticketId, payload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tickets"] });

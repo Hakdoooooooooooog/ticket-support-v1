@@ -39,6 +39,7 @@ import {
   useSettingsControllerSendTestDiscord,
   getSettingsControllerGetOperationalSettingsQueryKey,
 } from "@api/endpoints/settings/settings";
+import type { UpdateOperationalSettingsDto } from "@api/model";
 import { toast } from "@store/toast.store";
 import { formatRelativeTime } from "@lib/helpers";
 import type { EmailTemplateKey } from "./email-templates-customizer";
@@ -412,7 +413,7 @@ export function AdminOperationalSettings() {
     }
 
     try {
-      const payload: Record<string, unknown> = {
+      const payload: UpdateOperationalSettingsDto = {
         maxActiveTicketsPerAgent: Number(data.maxActiveTicketsPerAgent),
         maxActiveTicketsPerCustomer: Number(data.maxActiveTicketsPerCustomer),
         autoAssignEnabled: data.autoAssignEnabled,
@@ -458,7 +459,7 @@ export function AdminOperationalSettings() {
       }
 
       await updateSettingsMutation.mutateAsync({
-        data: payload as any,
+        data: payload,
       });
 
       queryClient.invalidateQueries({
@@ -547,7 +548,7 @@ export function AdminOperationalSettings() {
     setValue("discordRedactPii", nextValue, { shouldDirty: false });
     try {
       await updateSettingsMutation.mutateAsync({
-        data: { discordRedactPii: nextValue } as any,
+        data: { discordRedactPii: nextValue },
       });
       await queryClient.invalidateQueries({
         queryKey: getSettingsControllerGetOperationalSettingsQueryKey(),

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
 import { ticketsControllerUpdate } from "../api/endpoints/tickets/tickets";
+import type { UpdateTicketDto } from "@api/model";
 import {
   formatLastUpdatedTimestamp,
   compressAndEncryptImageFile,
@@ -165,18 +166,9 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
       payload,
     }: {
       id: string;
-      payload: {
-        title?: string;
-        description?: string;
-        priority?: Ticket["priority"];
-        status?: Ticket["status"];
-        amendmentNote?: string;
-        actorId?: string;
-        encryptedAttachment?: EncryptedAttachmentPayload;
-      };
+      payload: UpdateTicketDto;
     }) => {
-      const res = (await ticketsControllerUpdate(id, payload as any)) as any;
-      return res;
+      return (await ticketsControllerUpdate(id, payload)) as unknown as Ticket;
     },
     onSuccess: (updated) => {
       upsertTicket(updated);
