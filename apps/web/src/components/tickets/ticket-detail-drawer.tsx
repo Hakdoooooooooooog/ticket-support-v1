@@ -26,7 +26,7 @@ import { ExpandableText } from "@ui/expandable-text";
 import { Textarea } from "@ui/textarea";
 import { Input } from "@ui/input";
 import { TEXT_LIMITS } from "@constants/limits.constants";
-import { StatusTag, PriorityTag, DepartmentTag, SlaTag } from "@ui/badge";
+import { StatusTag, PriorityTag, DepartmentTag } from "@ui/badge";
 import {
   DISPLAY_TIMEZONE_LABEL,
   formatShortTicketId,
@@ -35,10 +35,10 @@ import {
   formatRelativeTime,
   getUserInitial,
   getUserDisplayName,
-  computeTicketSlaStatus,
   DecryptedAttachmentResult,
 } from "@lib/helpers";
 import { Ticket } from "./ticket-types";
+import { TicketProgressTracker } from "./ticket-progress-tracker";
 import { TicketCommentThread } from "./ticket-comment-thread";
 import { TicketAttachmentPreview } from "./ticket-attachment-preview";
 import { TicketAmendmentForm } from "./ticket-amendment-form";
@@ -79,7 +79,7 @@ export interface TicketDetailDrawerProps {
   onOpenAmend?: (ticket: Ticket, showFieldEdit: boolean) => void;
   onCancelAmend?: () => void;
   onConfirmResolution?: (ticketId: string) => void;
-  onReopenTicket?: (ticketId: string) => void;
+  onReopenTicket?: (ticketId: string, reason?: string) => void;
   onCancelTicket?: (ticketId: string) => void;
   isResolvingOrReopening?: boolean;
   showFieldEdit?: boolean;
@@ -101,9 +101,18 @@ export interface TicketDetailDrawerProps {
   amendError?: string | null;
 
   // Staff / Admin triage controls
-  onQuickUpdateStatus?: (status: Ticket["status"]) => void;
-  onQuickUpdatePriority?: (priority: Ticket["priority"]) => void;
-  onQuickAssign?: (userId: string) => void;
+  onQuickUpdateStatus?: (
+    status: Ticket["status"],
+    options?: { resolutionNote?: string; amendmentNote?: string },
+  ) => void;
+  onQuickUpdatePriority?: (
+    priority: Ticket["priority"],
+    options?: { confirmEscalationOverride?: boolean; overrideReason?: string },
+  ) => void;
+  onQuickAssign?: (
+    userId: string,
+    options?: { handoffReason?: string },
+  ) => void;
   onAssignToMe?: () => void;
   onAutoAssign?: () => void;
   assigneeOptions?: Array<{ id: string; fullName: string; role: string }>;
@@ -124,12 +133,12 @@ export interface TicketDetailDrawerProps {
   isSendingFollowUp?: boolean;
 }
 
-const STATUS_STEPS: Array<{ key: Ticket["status"]; label: string }> = [
-  { key: "OPEN", label: "Open" },
-  { key: "IN_PROGRESS", label: "In progress" },
-  { key: "RESOLVED", label: "Resolved" },
-  { key: "CLOSED", label: "Closed" },
-];
+const PRIORITY_ORDER: Record<Ticket["priority"], number> = {
+  LOW: 1,
+  MEDIUM: 2,
+  HIGH: 3,
+  URGENT: 4,
+};
 
 export function TicketDetailDrawer({
   ticket: propTicket,
@@ -212,6 +221,14 @@ export function TicketDetailDrawer({
   const [isTypingStaff, setIsTypingStaff] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
+  const [isResolutionPromptOpen, setIsResolutionPromptOpen] = useState(false);
+  const [resolutionPromptText, setResolutionPromptText] = useState("");
+  const [isHandoffPromptOpen, setIsHandoffPromptOpen] = useState(false);
+  const [handoffReasonText, setHandoffReasonText] = useState("");
+  const [pendingAssigneeId, setPendingAssigneeId] = useState<string | null>(null);
+  const [isReopenPromptOpen, setIsReopenPromptOpen] = useState(false);
+  const [reopenReasonText, setReopenReasonText] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const typingTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const { otherViewers, typingAgents, hasCollision } = useTicketPresence({
@@ -270,8 +287,9 @@ export function TicketDetailDrawer({
   // Lock body scroll with gutter preservation when drawer is open
   useBodyScrollLock(isOpen);
 
-  // Reset staff composer when switching tickets
+  // Reset staff & safeguard composers when switching tickets
   useEffect(() => {
+    setNowMs(Date.now());
     setStaffDraft("");
     setIsInternalNote(false);
     setStaffFile(null);
@@ -279,6 +297,13 @@ export function TicketDetailDrawer({
     setFollowUpPromptText("");
     setIsTypingStaff(false);
     setIsEmailLogExpanded(false);
+    setIsResolutionPromptOpen(false);
+    setResolutionPromptText("");
+    setIsHandoffPromptOpen(false);
+    setHandoffReasonText("");
+    setPendingAssigneeId(null);
+    setIsReopenPromptOpen(false);
+    setReopenReasonText("");
   }, [ticket?.id]);
 
   const ticketNavThrottleMs = useShortcutsStore((state) => state.ticketNavThrottleMs);
@@ -351,24 +376,6 @@ export function TicketDetailDrawer({
     return media;
   }, [ticket]);
 
-  const slaStatus = ticket
-    ? computeTicketSlaStatus(ticket)
-    : {
-        label: "",
-        hasSla: false,
-        isBreached: false,
-        isResolved: false,
-        isWarning: false,
-        isMet: false,
-        isPaused: false,
-        remainingFormatted: "",
-        targetDueAtIso: null,
-        firstResponseDueAtIso: null,
-        targetResolutionText: "",
-        firstResponseText: null,
-        healthPercent: 0,
-        urgencyScore: 0,
-      };
   const isCustomer = currentUserRole === "CUSTOMER";
   const isAgentOrAdmin =
     currentUserRole === "ADMIN" || currentUserRole === "AGENT";
@@ -378,15 +385,53 @@ export function TicketDetailDrawer({
   );
   const hasCsatRating = Boolean(ticket?.csatRating != null);
 
-  // Step tracker active index
-  const stepIndex =
-    ticket?.status === "CLOSED"
-      ? 3
-      : ticket?.status === "RESOLVED"
-        ? 2
-        : ticket?.status === "IN_PROGRESS" || ticket?.status === "NEEDS_INFO"
-          ? 1
-          : 0;
+  const hasPublicStaffReplySinceBaseline = Boolean(
+    ticket?.comments?.some((c) => {
+      if (c.isInternal) return false;
+      const isStaffAuthor =
+        c.author?.role === "ADMIN" || c.author?.role === "AGENT";
+      if (!isStaffAuthor) return false;
+      if (
+        c.content?.startsWith("[FOLLOW-UP") ||
+        c.content?.startsWith("[HANDOFF]") ||
+        c.content?.startsWith("[ESCALATION OVERRIDE]")
+      ) {
+        return false;
+      }
+      if (ticket.lastReopenedAt && c.createdAt) {
+        return (
+          new Date(c.createdAt).getTime() >=
+          new Date(ticket.lastReopenedAt).getTime()
+        );
+      }
+      return true;
+    }),
+  );
+
+  const isUrgentOrBreached = Boolean(
+    ticket &&
+      (ticket.priority === "URGENT" ||
+        ticket.autoEscalated ||
+        ticket.firstResponseBreachedAt ||
+        ticket.resolutionBreachedAt),
+  );
+
+  const canCustomerReopen = Boolean(
+    ticket &&
+      isCustomer &&
+      !hasCsatRating &&
+      !isCustomerCancelled &&
+      (ticket.reopenCount ?? 0) < 2 &&
+      (!ticket.resolvedAt ||
+        (nowMs - new Date(ticket.resolvedAt).getTime()) / 86_400_000 <= 7),
+  );
+
+  const canCustomerCancel = Boolean(
+    ticket &&
+      isCustomer &&
+      ticket.status === "OPEN" &&
+      !ticket.firstRespondedAt,
+  );
 
   const handleSendStaffReply = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -501,64 +546,146 @@ export function TicketDetailDrawer({
 
           {/* Staff Triage Action Bar (Admin / Agent) */}
           {isAgentOrAdmin && (
-            <div className="px-5 py-2.5 bg-spruce-50/80 dark:bg-spruce-950/60 border-b border-spruce-200/80 dark:border-spruce-800/80 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-spruce-500 font-medium">Status:</span>
-                {ticket.status === "CLOSED" ? (
-                  <StatusTag status="CLOSED" size="sm" />
-                ) : onQuickUpdateStatus ? (
-                  <select
-                    value={ticket.status}
-                    disabled={!ticket.assigneeId}
-                    title={
-                      !ticket.assigneeId
-                        ? "Claim or assign ticket before updating status"
-                        : undefined
-                    }
-                    onChange={(e) =>
-                      onQuickUpdateStatus(e.target.value as Ticket["status"])
-                    }
-                    className="ts-select h-7 text-xs py-0 px-2 disabled:opacity-50"
-                  >
-                    <option value="OPEN">Open</option>
-                    <option value="IN_PROGRESS">In progress</option>
-                    <option value="NEEDS_INFO">Needs info</option>
-                    <option value="RESOLVED">Resolved</option>
-                    <option value="CLOSED">Closed</option>
-                  </select>
-                ) : (
-                  <StatusTag status={ticket.status} size="sm" />
-                )}
+            <div className="px-5 py-2.5 bg-spruce-50/80 dark:bg-spruce-950/60 border-b border-spruce-200/80 dark:border-spruce-800/80 space-y-2 text-xs shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-spruce-500 font-medium">Status:</span>
+                  {ticket.status === "CLOSED" ? (
+                    <StatusTag status="CLOSED" size="sm" />
+                  ) : onQuickUpdateStatus ? (
+                    <select
+                      value={ticket.status}
+                      disabled={!ticket.assigneeId}
+                      title={
+                        !ticket.assigneeId
+                          ? "Claim or assign ticket before updating status"
+                          : undefined
+                      }
+                      onChange={(e) => {
+                        const nextStatus = e.target.value as Ticket["status"];
+                        if (nextStatus === "NEEDS_INFO" && ticket.status !== "NEEDS_INFO") {
+                          setIsFollowUpComposerOpen(true);
+                          setIsResolutionPromptOpen(false);
+                          return;
+                        }
+                        if (
+                          nextStatus === "RESOLVED" &&
+                          ticket.status !== "RESOLVED" &&
+                          !hasPublicStaffReplySinceBaseline
+                        ) {
+                          setIsResolutionPromptOpen(true);
+                          setIsFollowUpComposerOpen(false);
+                          return;
+                        }
+                        onQuickUpdateStatus(nextStatus);
+                      }}
+                      className="ts-select h-7 text-xs py-0 px-2 disabled:opacity-50"
+                    >
+                      <option value="OPEN">Open</option>
+                      <option value="IN_PROGRESS">In progress</option>
+                      <option value="NEEDS_INFO">Needs info</option>
+                      <option value="RESOLVED">Resolved</option>
+                      {isAdmin && <option value="CLOSED">Closed</option>}
+                    </select>
+                  ) : (
+                    <StatusTag status={ticket.status} size="sm" />
+                  )}
 
-                <span className="text-spruce-500 font-medium ml-1">
-                  Priority:
-                </span>
-                {ticket.status === "CLOSED" ? (
-                  <PriorityTag priority={ticket.priority} size="sm" />
-                ) : onQuickUpdatePriority ? (
-                  <select
-                    value={ticket.priority}
-                    onChange={(e) =>
-                      onQuickUpdatePriority(
-                        e.target.value as Ticket["priority"],
-                      )
-                    }
-                    className="ts-select h-7 text-xs py-0 px-2"
-                  >
-                    <option value="LOW">Low</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HIGH">High</option>
-                    <option value="URGENT">Urgent</option>
-                  </select>
-                ) : (
-                  <PriorityTag priority={ticket.priority} size="sm" />
-                )}
+                  <span className="text-spruce-500 font-medium ml-1">
+                    Priority:
+                  </span>
+                  {ticket.status === "CLOSED" ? (
+                    <PriorityTag priority={ticket.priority} size="sm" />
+                  ) : onQuickUpdatePriority ? (
+                    <select
+                      value={ticket.priority}
+                      onChange={(e) =>
+                        onQuickUpdatePriority(
+                          e.target.value as Ticket["priority"],
+                        )
+                      }
+                      className="ts-select h-7 text-xs py-0 px-2"
+                    >
+                      {(["LOW", "MEDIUM", "HIGH", "URGENT"] as const).map((p) => {
+                        const isDowngrade =
+                          PRIORITY_ORDER[p] < PRIORITY_ORDER[ticket.priority];
+                        return (
+                          <option
+                            key={p}
+                            value={p}
+                            disabled={!isAdmin && isDowngrade}
+                          >
+                            {p.charAt(0) + p.slice(1).toLowerCase()}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  ) : (
+                    <PriorityTag priority={ticket.priority} size="sm" />
+                  )}
 
-                <span className="text-spruce-500 font-medium ml-1">
-                  Assignee:
-                </span>
-                {ticket.status === "CLOSED" ? (
-                  ticket.assignee ? (
+                  <span className="text-spruce-500 font-medium ml-1">
+                    Assignee:
+                  </span>
+                  {ticket.status === "CLOSED" ? (
+                    ticket.assignee ? (
+                      <div
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs min-w-0 max-w-[200px]"
+                        title={getUserDisplayName(ticket.assignee as any)}
+                      >
+                        <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold shrink-0">
+                          {getUserInitial(ticket.assignee as any)}
+                        </span>
+                        <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
+                      </div>
+                    ) : (
+                      <span className="text-spruce-500 font-medium">Unassigned</span>
+                    )
+                  ) : assigneeOptions.length > 0 && onQuickAssign ? (
+                    <select
+                      value={ticket.assigneeId || ""}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        if (
+                          !isAdmin &&
+                          nextVal === "" &&
+                          ticket.assigneeId === currentUserId
+                        ) {
+                          if (isUrgentOrBreached) return;
+                          setPendingAssigneeId("");
+                          setIsHandoffPromptOpen(true);
+                          return;
+                        }
+                        onQuickAssign(nextVal);
+                      }}
+                      title={
+                        assigneeOptions.find((a) => a.id === ticket.assigneeId)
+                          ?.fullName || "Unassigned"
+                      }
+                      className="ts-select h-7 text-xs py-0 px-2 min-w-0 max-w-[190px] sm:max-w-[230px] truncate"
+                    >
+                      <option
+                        value=""
+                        disabled={
+                          !isAdmin &&
+                          Boolean(ticket.assigneeId) &&
+                          isUrgentOrBreached
+                        }
+                      >
+                        {!isAdmin && isUrgentOrBreached && ticket.assigneeId
+                          ? "Unassigned (admin only)"
+                          : "Unassigned"}
+                      </option>
+                      {(isAdmin
+                        ? assigneeOptions
+                        : assigneeOptions.filter((a) => a.id === currentUserId)
+                      ).map((agent) => (
+                        <option key={agent.id} value={agent.id}>
+                          {agent.fullName}
+                        </option>
+                      ))}
+                    </select>
+                  ) : ticket.assignee ? (
                     <div
                       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs min-w-0 max-w-[200px]"
                       title={getUserDisplayName(ticket.assignee as any)}
@@ -569,160 +696,191 @@ export function TicketDetailDrawer({
                       <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
                     </div>
                   ) : (
-                    <span className="text-spruce-500 font-medium">Unassigned</span>
-                  )
-                ) : assigneeOptions.length > 0 && onQuickAssign ? (
-                  <select
-                    value={ticket.assigneeId || ""}
-                    onChange={(e) => onQuickAssign(e.target.value)}
-                    title={
-                      assigneeOptions.find((a) => a.id === ticket.assigneeId)
-                        ?.fullName || "Unassigned"
-                    }
-                    className="ts-select h-7 text-xs py-0 px-2 min-w-0 max-w-[190px] sm:max-w-[230px] truncate"
-                  >
-                    <option value="">Unassigned</option>
-                    {(isAdmin
-                      ? assigneeOptions
-                      : assigneeOptions.filter((a) => a.id === currentUserId)
-                    ).map((agent) => (
-                      <option key={agent.id} value={agent.id}>
-                        {agent.fullName}
-                      </option>
-                    ))}
-                  </select>
-                ) : ticket.assignee ? (
-                  <div
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-spruce-100 dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200 text-xs min-w-0 max-w-[200px]"
-                    title={getUserDisplayName(ticket.assignee as any)}
-                  >
-                    <span className="size-4 rounded-full bg-spruce-300 dark:bg-spruce-600 flex items-center justify-center text-[10px] font-bold shrink-0">
-                      {getUserInitial(ticket.assignee as any)}
+                    <span className="text-amber-600 dark:text-amber-400 font-medium">
+                      Unassigned
                     </span>
-                    <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
-                  </div>
-                ) : (
-                  <span className="text-amber-600 dark:text-amber-400 font-medium">
-                    Unassigned
-                  </span>
-                )}
-              </div>
+                  )}
+                </div>
 
-              <div className="flex items-center gap-1.5">
-                {!ticket.assigneeId && onAssignToMe && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    onClick={onAssignToMe}
-                    className="h-7 text-xs px-2.5"
-                  >
-                    Claim
-                  </Button>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {!ticket.assigneeId && onAssignToMe && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      onClick={onAssignToMe}
+                      className="h-7 text-xs px-2.5"
+                    >
+                      Claim
+                    </Button>
+                  )}
 
-                {!ticket.assigneeId && onAutoAssign && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={onAutoAssign}
-                    className="h-7 text-xs px-2"
-                    title="Auto-assign via round-robin distribution"
-                  >
-                    Auto-assign
-                  </Button>
-                )}
+                  {!ticket.assigneeId && onAutoAssign && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onAutoAssign}
+                      className="h-7 text-xs px-2"
+                      title="Auto-assign via round-robin distribution"
+                    >
+                      Auto-assign
+                    </Button>
+                  )}
 
-                {isAdmin && onDeleteTicket && (
-                  isConfirmingDelete ? (
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={isDeleting}
-                        onClick={() => {
-                          setIsConfirmingDelete(false);
-                          onDeleteTicket(ticket.id);
-                          onClose();
-                        }}
-                        className="h-7 text-xs px-2"
-                      >
-                        Confirm
-                      </Button>
+                  {isAdmin && onDeleteTicket && (
+                    isConfirmingDelete ? (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          disabled={isDeleting}
+                          onClick={() => {
+                            setIsConfirmingDelete(false);
+                            onDeleteTicket(ticket.id);
+                            onClose();
+                          }}
+                          className="h-7 text-xs px-2"
+                        >
+                          Confirm
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setIsConfirmingDelete(false)}
+                          className="h-7 text-xs px-1.5"
+                        >
+                          ✕
+                        </Button>
+                      </div>
+                    ) : (
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => setIsConfirmingDelete(false)}
-                        className="h-7 text-xs px-1.5"
+                        disabled={isDeleting}
+                        onClick={() => setIsConfirmingDelete(true)}
+                        className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1"
+                        title="Delete ticket"
                       >
-                        ✕
+                        <Trash2 className="size-3.5" />
                       </Button>
-                    </div>
-                  ) : (
+                    )
+                  )}
+                </div>
+              </div>
+
+              {/* Inline Resolution Note Safeguard Prompt */}
+              {isResolutionPromptOpen && onQuickUpdateStatus && (
+                <div className="p-2.5 rounded-lg border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/70 dark:bg-emerald-950/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-emerald-900 dark:text-emerald-200">
+                      Public resolution note required (min 15 chars)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsResolutionPromptOpen(false);
+                        setResolutionPromptText("");
+                      }}
+                      className="text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <Textarea
+                    rows={2}
+                    maxLength={TEXT_LIMITS.TICKET_COMMENT_MAX}
+                    value={resolutionPromptText}
+                    onChange={(e) => setResolutionPromptText(e.target.value)}
+                    placeholder="Explain the fix or verification steps for the customer..."
+                    className="text-xs bg-white dark:bg-spruce-950"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-spruce-500">
+                      {resolutionPromptText.trim().length}/15 characters minimum
+                    </span>
                     <Button
                       type="button"
-                      variant="ghost"
                       size="sm"
-                      disabled={isDeleting}
-                      onClick={() => setIsConfirmingDelete(true)}
-                      className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1"
-                      title="Delete ticket"
+                      disabled={resolutionPromptText.trim().length < 15}
+                      onClick={() => {
+                        onQuickUpdateStatus("RESOLVED", {
+                          resolutionNote: resolutionPromptText.trim(),
+                        });
+                        setIsResolutionPromptOpen(false);
+                        setResolutionPromptText("");
+                      }}
+                      className="h-7 text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
                     >
-                      <Trash2 className="size-3.5" />
+                      Resolve with note
                     </Button>
-                  )
-                )}
+                  </div>
+                </div>
+              )}
 
-                <SlaTag ticket={ticket} size="sm" />
-              </div>
+              {/* Inline Agent Handoff Reason Prompt */}
+              {isHandoffPromptOpen && onQuickAssign && (
+                <div className="p-2.5 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50/70 dark:bg-amber-950/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-amber-900 dark:text-amber-200">
+                      Handoff reason required before unassigning (min 10 chars)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsHandoffPromptOpen(false);
+                        setHandoffReasonText("");
+                        setPendingAssigneeId(null);
+                      }}
+                      className="text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <Textarea
+                    rows={2}
+                    maxLength={400}
+                    value={handoffReasonText}
+                    onChange={(e) => setHandoffReasonText(e.target.value)}
+                    placeholder="Explain what has been checked and why this ticket needs reassignment..."
+                    className="text-xs bg-white dark:bg-spruce-950"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-spruce-500">
+                      {handoffReasonText.trim().length}/10 characters minimum
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={handoffReasonText.trim().length < 10}
+                      onClick={() => {
+                        onQuickAssign(pendingAssigneeId ?? "", {
+                          handoffReason: handoffReasonText.trim(),
+                        });
+                        setIsHandoffPromptOpen(false);
+                        setHandoffReasonText("");
+                        setPendingAssigneeId(null);
+                      }}
+                      className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white"
+                    >
+                      Confirm handoff
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
           {/* Scrollable Content Container */}
           <div className="flex-1 overflow-y-auto [overflow-y:overlay] px-5 py-5 space-y-5 overscroll-contain bg-white dark:bg-spruce-900">
-            {/* Customer Progress Steps */}
-            {isCustomer && (
-              <div className="p-3.5 rounded-xl border border-spruce-200/80 dark:border-spruce-800/80 bg-spruce-50/50 dark:bg-spruce-950/40 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-spruce-900 dark:text-spruce-100">
-                    Ticket progress
-                  </span>
-                  <span className="text-spruce-500 font-medium">
-                    Updated {formatRelativeTime(ticket.updatedAt)}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-4 gap-1.5">
-                  {STATUS_STEPS.map((step, idx) => {
-                    const isDone = idx < stepIndex;
-                    const isCurrent = idx === stepIndex;
-                    return (
-                      <div key={step.key} className="space-y-1">
-                        <div
-                          className={`h-1.5 rounded-full transition-colors ${
-                            isDone || isCurrent
-                              ? "bg-spruce-700 dark:bg-spruce-400"
-                              : "bg-spruce-200 dark:bg-spruce-800"
-                          }`}
-                        />
-                        <div
-                          className={`text-[11px] truncate ${
-                            isCurrent
-                              ? "font-semibold text-spruce-900 dark:text-spruce-100"
-                              : "text-spruce-500"
-                          }`}
-                        >
-                          {step.label}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            {/* Unified Lifecycle & SLA Progress Tracker */}
+            <TicketProgressTracker
+              ticket={ticket}
+              currentUserRole={currentUserRole}
+            />
 
             {/* Auto-escalated Alert Notice */}
             {ticket.autoEscalated && (
@@ -762,41 +920,87 @@ export function TicketDetailDrawer({
 
             {/* Resolved Banner & Customer Actions */}
             {ticket.status === "RESOLVED" && (
-              <div className="p-3.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-                  <div className="text-xs space-y-0.5 min-w-0">
-                    <p className="font-semibold">Resolution provided by support</p>
-                    <p className="text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
-                      Please verify if the resolution solved your issue. You may confirm and close, or reopen if you need further help.
-                    </p>
+              <div className="p-3.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/90 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100 space-y-3 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+                    <div className="text-xs space-y-0.5 min-w-0">
+                      <p className="font-semibold">Resolution provided by support</p>
+                      <p className="text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                        Please verify if the resolution solved your issue. You may confirm and close, or reopen if you need further help.
+                      </p>
+                    </div>
                   </div>
+                  {isCustomer && (
+                    <div className="flex flex-wrap items-center justify-end gap-2 max-w-full self-end sm:self-center sm:shrink-0">
+                      {onConfirmResolution && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isResolvingOrReopening}
+                          onClick={() => onConfirmResolution(ticket.id)}
+                          className="h-7 text-xs px-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+                        >
+                          Confirm &amp; close
+                        </Button>
+                      )}
+                      {onReopenTicket && canCustomerReopen && !isReopenPromptOpen && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isResolvingOrReopening}
+                          onClick={() => setIsReopenPromptOpen(true)}
+                          className="h-7 text-xs px-2.5 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+                        >
+                          Not fixed (re-open)
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {isCustomer && (
-                  <div className="flex flex-wrap items-center justify-end gap-2 max-w-full self-end sm:self-center sm:shrink-0">
-                    {onConfirmResolution && (
+
+                {isCustomer && isReopenPromptOpen && onReopenTicket && (
+                  <div className="p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white/90 dark:bg-spruce-950/60 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold">Why does this need another look? (min 10 chars)</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsReopenPromptOpen(false);
+                          setReopenReasonText("");
+                        }}
+                        className="text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <Textarea
+                      rows={2}
+                      maxLength={400}
+                      value={reopenReasonText}
+                      onChange={(e) => setReopenReasonText(e.target.value)}
+                      placeholder="Describe what still isn't working..."
+                      className="text-xs"
+                    />
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-spruce-500">
+                        {reopenReasonText.trim().length}/10 chars · Reopens used: {ticket.reopenCount ?? 0}/2
+                      </span>
                       <Button
                         type="button"
                         size="sm"
-                        disabled={isResolvingOrReopening}
-                        onClick={() => onConfirmResolution(ticket.id)}
-                        className="h-7 text-xs px-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+                        disabled={isResolvingOrReopening || reopenReasonText.trim().length < 10}
+                        onClick={() => {
+                          onReopenTicket(ticket.id, reopenReasonText.trim());
+                          setIsReopenPromptOpen(false);
+                          setReopenReasonText("");
+                        }}
+                        className="h-7 text-xs"
                       >
-                        Confirm &amp; close
+                        Submit reopen
                       </Button>
-                    )}
-                    {onReopenTicket && !hasCsatRating && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isResolvingOrReopening}
-                        onClick={() => onReopenTicket(ticket.id)}
-                        className="h-7 text-xs px-2.5 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
-                      >
-                        Not fixed (re-open)
-                      </Button>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -804,36 +1008,84 @@ export function TicketDetailDrawer({
 
             {/* Closed & Archived Banner */}
             {ticket.status === "CLOSED" && (
-              <div className="p-3.5 rounded-xl bg-spruce-50 dark:bg-spruce-950/50 border border-spruce-200 dark:border-spruce-800 text-spruce-900 dark:text-spruce-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <span className="font-semibold">
-                    {isCustomerCancelled ? "Ticket Cancelled: " : "Closed & archived: "}
-                  </span>
-                  <span className="text-spruce-600 dark:text-spruce-400">
-                    {isCustomerCancelled
-                      ? "This ticket was cancelled by the customer before resolution."
-                      : hasCsatRating
-                        ? "This ticket is closed and finalized with a satisfaction rating."
-                        : "This ticket is resolved and closed."}
-                  </span>
+              <div className="p-3.5 rounded-xl bg-spruce-50 dark:bg-spruce-950/50 border border-spruce-200 dark:border-spruce-800 text-spruce-900 dark:text-spruce-200 text-xs space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <span className="font-semibold">
+                      {isCustomerCancelled ? "Ticket Cancelled: " : "Closed & archived: "}
+                    </span>
+                    <span className="text-spruce-600 dark:text-spruce-400">
+                      {isCustomerCancelled
+                        ? "This ticket was cancelled by the customer before resolution."
+                        : hasCsatRating
+                          ? "This ticket is closed and finalized with a satisfaction rating."
+                          : !canCustomerReopen && isCustomer
+                            ? "Reopen window ended or limit reached — please submit a new ticket if needed."
+                            : "This ticket is resolved and closed."}
+                    </span>
+                  </div>
+                  {canCustomerReopen && onReopenTicket && !isReopenPromptOpen && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isResolvingOrReopening}
+                      onClick={() => setIsReopenPromptOpen(true)}
+                      className="h-7 text-xs px-2.5 shrink-0"
+                    >
+                      Re-open ticket
+                    </Button>
+                  )}
                 </div>
-                {isCustomer && !hasCsatRating && !isCustomerCancelled && onReopenTicket && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isResolvingOrReopening}
-                    onClick={() => onReopenTicket(ticket.id)}
-                    className="h-7 text-xs px-2.5 shrink-0"
-                  >
-                    Re-open ticket
-                  </Button>
+
+                {isCustomer && isReopenPromptOpen && onReopenTicket && (
+                  <div className="p-2.5 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/70 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold">Reopen reason (min 10 chars)</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsReopenPromptOpen(false);
+                          setReopenReasonText("");
+                        }}
+                        className="text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <Textarea
+                      rows={2}
+                      maxLength={400}
+                      value={reopenReasonText}
+                      onChange={(e) => setReopenReasonText(e.target.value)}
+                      placeholder="Describe why this closed ticket needs to be reopened..."
+                      className="text-xs"
+                    />
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-spruce-500">
+                        {reopenReasonText.trim().length}/10 chars · Reopens used: {ticket.reopenCount ?? 0}/2
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isResolvingOrReopening || reopenReasonText.trim().length < 10}
+                        onClick={() => {
+                          onReopenTicket(ticket.id, reopenReasonText.trim());
+                          setIsReopenPromptOpen(false);
+                          setReopenReasonText("");
+                        }}
+                        className="h-7 text-xs"
+                      >
+                        Submit reopen
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
 
-            {/* Open Ticket Cancellation for Customer */}
-            {ticket.status === "OPEN" && isCustomer && onCancelTicket && (
+            {/* Open Ticket Cancellation for Customer (only before first staff response) */}
+            {canCustomerCancel && onCancelTicket && (
               <div className="p-3 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-white/70 dark:bg-spruce-950/30 flex items-center justify-between gap-3 text-xs">
                 <span className="text-spruce-600 dark:text-spruce-400">
                   Ticket submitted and queued for specialist triage.
@@ -904,55 +1156,6 @@ export function TicketDetailDrawer({
                     Write reply
                   </button>
                 )}
-              </div>
-            )}
-
-            {/* Resolution Timeline & SLA Health */}
-            {slaStatus.hasSla && (
-              <div className="p-3.5 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white/80 dark:bg-spruce-950/40 space-y-2.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-spruce-800 dark:text-spruce-100 font-semibold">
-                    <Clock className="size-4 shrink-0 text-spruce-500" />
-                    <span>
-                      {slaStatus.isMet
-                        ? slaStatus.targetResolutionText
-                        : slaStatus.isPaused
-                          ? "Resolution clock paused while awaiting customer reply"
-                          : `Expected resolution: ${slaStatus.targetResolutionText}`}
-                    </span>
-                  </div>
-                  <SlaTag ticket={ticket} size="sm" />
-                </div>
-
-                {!slaStatus.isMet && (
-                  <div className="space-y-1">
-                    <div className="w-full h-1.5 rounded-full bg-spruce-200/80 dark:bg-spruce-800 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          slaStatus.isBreached
-                            ? "bg-rose-500"
-                            : slaStatus.isWarning
-                              ? "bg-amber-500"
-                              : slaStatus.isPaused
-                                ? "bg-slate-400"
-                                : "bg-spruce-600 dark:bg-spruce-300"
-                        }`}
-                        style={{ width: `${Math.max(6, slaStatus.healthPercent)}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-spruce-500 dark:text-spruce-400">
-                  {slaStatus.firstResponseText && (
-                    <span>{slaStatus.firstResponseText}</span>
-                  )}
-                  {slaStatus.targetDueAtIso && !slaStatus.isMet && (
-                    <span className="font-mono">
-                      Deadline: {formatTicketDateTime(slaStatus.targetDueAtIso)}
-                    </span>
-                  )}
-                </div>
               </div>
             )}
 
@@ -1379,27 +1582,35 @@ export function TicketDetailDrawer({
                       placeholder="Specify what additional details or log files you need from the customer..."
                       className="text-xs border-amber-300 dark:border-amber-700 bg-white dark:bg-spruce-950"
                     />
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setIsFollowUpComposerOpen(false)}
-                        className="h-7 text-xs"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={isSendingFollowUp}
-                        onClick={handleSendFollowUp}
-                        className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white font-semibold"
-                      >
-                        {isSendingFollowUp
-                          ? "Sending request..."
-                          : "Send follow-up request"}
-                      </Button>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                        {followUpPromptText.trim().length}/15 characters minimum
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setIsFollowUpComposerOpen(false)}
+                          className="h-7 text-xs"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={
+                            isSendingFollowUp ||
+                            followUpPromptText.trim().length < 15
+                          }
+                          onClick={handleSendFollowUp}
+                          className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+                        >
+                          {isSendingFollowUp
+                            ? "Sending request..."
+                            : "Send follow-up request"}
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 )}

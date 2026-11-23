@@ -606,12 +606,14 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             },
           })
         }
-        onReopenTicket={(id) =>
+        onReopenTicket={(id, reason) =>
           amendTicketMutation.mutate({
             id,
             payload: {
               status: "OPEN",
-              amendmentNote: "[CUSTOMER RE-OPEN] Issue still persists after resolution.",
+              amendmentNote: `[CUSTOMER RE-OPEN] ${
+                reason?.trim() || "Issue still persists after resolution."
+              }`,
               actorId: user?.id,
             },
           })

@@ -763,6 +763,10 @@ function AdminDashboardContent() {
       id: string;
       payload: Partial<Pick<Ticket, "status" | "priority" | "assigneeId">> & {
         amendmentNote?: string;
+        resolutionNote?: string;
+        confirmEscalationOverride?: boolean;
+        overrideReason?: string;
+        handoffReason?: string;
         actorId?: string;
         encryptedAttachment?: EncryptedAttachmentPayload | null;
       };
@@ -783,6 +787,7 @@ function AdminDashboardContent() {
     onError: (err: unknown, variables) => {
       const message = extractApiErrorMessage(err, "Failed to update ticket");
       setActionErrors((prev) => ({ ...prev, [variables.id]: message }));
+      toast.error(message);
     },
   });
 
@@ -1886,23 +1891,39 @@ function AdminDashboardContent() {
             expandedCommentHistories[activeDrawerTicket.id],
         )}
         onToggleCommentHistory={toggleCommentHistory}
-        onQuickUpdateStatus={(status) => {
+        onQuickUpdateStatus={(status, options) => {
           if (activeDrawerTicket) {
             updateTicketMutation.mutate({
               id: activeDrawerTicket.id,
-              payload: { status },
+              payload: {
+                status,
+                ...(options?.resolutionNote
+                  ? { resolutionNote: options.resolutionNote }
+                  : {}),
+                ...(options?.amendmentNote
+                  ? { amendmentNote: options.amendmentNote }
+                  : {}),
+              },
             });
           }
         }}
-        onQuickUpdatePriority={(priority) => {
+        onQuickUpdatePriority={(priority, options) => {
           if (activeDrawerTicket) {
             updateTicketMutation.mutate({
               id: activeDrawerTicket.id,
-              payload: { priority },
+              payload: {
+                priority,
+                ...(options?.confirmEscalationOverride
+                  ? {
+                      confirmEscalationOverride: true,
+                      overrideReason: options.overrideReason,
+                    }
+                  : {}),
+              },
             });
           }
         }}
-        onQuickAssign={(assigneeId) => {
+        onQuickAssign={(assigneeId, options) => {
           if (activeDrawerTicket) {
             updateTicketMutation.mutate({
               id: activeDrawerTicket.id,
@@ -1910,6 +1931,9 @@ function AdminDashboardContent() {
                 assigneeId: assigneeId || null,
                 ...(assigneeId && activeDrawerTicket.status === "OPEN"
                   ? { status: "IN_PROGRESS" as const }
+                  : {}),
+                ...(options?.handoffReason
+                  ? { handoffReason: options.handoffReason }
                   : {}),
               },
             });

@@ -52,8 +52,15 @@ export interface Ticket {
   attachmentStorageType?: string | null;
   autoEscalated?: boolean;
   escalationReason?: string | null;
+  escalationOverriddenAt?: string | null;
+  escalationOverriddenById?: string | null;
+  escalationOverrideReason?: string | null;
+  resolvedById?: string | null;
   comments?: TicketComment[];
   csatRating?: number | null;
+  csatResponseRating?: number | null;
+  csatCommunicationRating?: number | null;
+  csatResolutionRating?: number | null;
   csatComment?: string | null;
   csatRatedAt?: string | null;
   firstResponseDueAt?: string | null;
@@ -61,6 +68,10 @@ export interface Ticket {
   firstRespondedAt?: string | null;
   resolvedAt?: string | null;
   slaPausedAt?: string | null;
+  slaPauseCount?: number;
+  slaPausedTotalMinutes?: number;
+  reopenCount?: number;
+  lastReopenedAt?: string | null;
   firstResponseWarnedAt?: string | null;
   resolutionWarnedAt?: string | null;
   firstResponseBreachedAt?: string | null;

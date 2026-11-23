@@ -194,7 +194,11 @@ export function SlaTag({ ticket, size = "sm", className, ...props }: SlaTagProps
   let IconComponent = Clock;
   let label = slaStatus.remainingFormatted || "SLA active";
 
-  if (slaStatus.isBreached) {
+  if (slaStatus.isResolved && slaStatus.isBreached) {
+    variant = "pending";
+    IconComponent = AlertTriangle;
+    label = "Resolved late";
+  } else if (slaStatus.isBreached) {
     variant = "failed";
     IconComponent = XCircle;
     label = "SLA breached";
