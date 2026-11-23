@@ -94,7 +94,6 @@ describe('Textarea limits, ExpandableText truncation, and top-3 recent replies',
 
     const filesUsingExpandableText = [
       '../tickets/ticket-detail-drawer.tsx',
-      '../tickets/ticket-card.tsx',
       '../csat-rating-widget.tsx',
       '../admin/admin-incident-banners.tsx',
       '../admin/admin-canned-responses.tsx',

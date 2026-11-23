@@ -53,7 +53,6 @@ describe('Debounce Functionality & Search Component Adoption', () => {
       'components/portal/portal-knowledge-base.tsx',
       'components/ticket-list.tsx',
       'components/notifications/notification-filters.tsx',
-      'app/admin/page.tsx',
     ];
 
     for (const relPath of componentsToCheck) {

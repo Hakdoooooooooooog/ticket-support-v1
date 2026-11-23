@@ -66,10 +66,15 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
       path.resolve(__dirname, '../tickets/ticket-comment-thread.tsx'),
       'utf8',
     );
-    expect(threadSrc).toContain("parsed.kind === 'CUSTOMER_REPLY'");
-    expect(threadSrc).toContain('Customer reply');
-    expect(threadSrc).toContain("parsed.kind === 'AMENDMENT'");
-    expect(threadSrc).toContain('Details amended');
+    const helpersSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../lib/helpers.ts'),
+      'utf8',
+    );
+    expect(helpersSrc).toContain("kind: 'CUSTOMER_REPLY'");
+    expect(helpersSrc).toContain("badgeLabel: 'Customer reply'");
+    expect(helpersSrc).toContain("kind: 'AMENDMENT'");
+    expect(helpersSrc).toContain("badgeLabel: 'Details amended'");
+    expect(threadSrc).toContain("parsed.badgeLabel");
     expect(threadSrc).not.toContain('>Amendment<');
   });
 

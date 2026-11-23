@@ -245,7 +245,7 @@ describe('Web Helpers & Domain Functions', () => {
       const content = '[FOLLOW-UP REQUESTED] Please attach your network trace logs.';
       const parsed = parseTimelineComment(content);
       expect(parsed.kind).toBe('FOLLOW_UP');
-      expect(parsed.badgeLabel).toBe('Follow-Up Requested');
+      expect(parsed.badgeLabel).toBe('Follow-up');
       expect(parsed.cleanText).toBe('Please attach your network trace logs.');
     });
 

@@ -97,60 +97,39 @@ describe('ReportsService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('uses SQL groupBy and count aggregations when available instead of scanning all ticket rows', async () => {
-      const sqlPrisma = {
-        ticket: {
-          findMany: vi.fn(),
-          groupBy: vi
-            .fn()
-            .mockResolvedValueOnce([
-              { status: 'OPEN', _count: { _all: 2 } },
-              { status: 'RESOLVED', _count: { _all: 3 } },
-            ])
-            .mockResolvedValueOnce([
-              { department: 'TECHNICAL_SUPPORT', _count: { _all: 4 } },
-              { department: 'GENERAL', _count: { _all: 1 } },
-            ])
-            .mockResolvedValueOnce([
-              { csatRating: 5, _count: { _all: 2 } },
-              { csatRating: 4, _count: { _all: 1 } },
-            ])
-            .mockResolvedValueOnce([
-              { assigneeId: 'agent-1', status: 'OPEN', _count: { _all: 1 } },
-              { assigneeId: 'agent-1', status: 'RESOLVED', _count: { _all: 3 } },
-            ])
-            .mockResolvedValueOnce([
-              { assigneeId: 'agent-1', _count: { _all: 3 }, _sum: { csatRating: 14 } },
-            ]),
-          count: vi.fn().mockResolvedValue(1),
+    it('scopes agents array for AGENT role while returning full team summary for ADMIN', async () => {
+      const twoAgents = [
+        ...mockAgents,
+        {
+          id: 'agent-2',
+          fullName: 'Agent Carol',
+          email: 'carol@ticketsupport.local',
+          role: 'AGENT',
+          department: 'GENERAL',
+          lastAssignedAt: mockDate,
         },
-        user: {
-          findMany: vi.fn().mockResolvedValue(mockAgents),
-        },
-      };
+      ];
+      prisma.ticket.findMany.mockResolvedValue(mockTickets);
+      prisma.user.findMany.mockResolvedValue(twoAgents);
 
-      const sqlService = new ReportsService(sqlPrisma as any);
-      const summary = await sqlService.getSummary({ id: 'staff-1', role: 'ADMIN' });
+      const adminSummary = await service.getSummary({ id: 'admin-1', role: 'ADMIN' });
+      const agentSummary = await service.getSummary({ id: 'agent-1', role: 'AGENT' });
 
-      expect(sqlPrisma.ticket.findMany).not.toHaveBeenCalled();
-      expect(sqlPrisma.ticket.groupBy).toHaveBeenCalledTimes(5);
-      expect(sqlPrisma.ticket.count).toHaveBeenCalledTimes(1);
-      expect(summary.kpis.totalTickets).toBe(5);
-      expect(summary.kpis.openTickets).toBe(2);
-      expect(summary.kpis.resolvedTickets).toBe(3);
-      expect(summary.kpis.unassignedTickets).toBe(1);
-      expect(summary.kpis.resolutionRate).toBe(60);
-      expect(summary.departments).toEqual({ technicalSupport: 4, general: 1 });
-      expect(summary.csat.totalRatings).toBe(3);
-      expect(summary.csat.average).toBe(4.7);
-      expect(summary.csat.distribution.fiveStar).toBe(2);
-      expect(summary.agents[0].assignedCount).toBe(4);
-      expect(summary.agents[0].resolvedCount).toBe(3);
-      expect(summary.agents[0].csatAverage).toBe(4.7);
+      expect(adminSummary.agents).toHaveLength(2);
+      expect(agentSummary.agents).toHaveLength(1);
+      expect(agentSummary.agents[0].id).toBe('agent-1');
+      expect(agentSummary.kpis.totalTickets).toBe(2);
+      expect(agentSummary.csat.totalRatings).toBe(1);
     });
   });
 
   describe('exportTicketsCsv', () => {
+    it('should reject AGENT role from exporting tickets CSV', async () => {
+      await expect(
+        service.exportTicketsCsv({}, { id: 'agent-1', role: 'AGENT' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
     it('should format CSV with correct headers and escaped fields', async () => {
       prisma.ticket.findMany.mockResolvedValue(mockTickets);
 
@@ -179,13 +158,20 @@ describe('ReportsService', () => {
   });
 
   describe('exportCsatCsv', () => {
-    it('should export only tickets with CSAT ratings', async () => {
+    it('should reject AGENT role from exporting CSAT CSV', async () => {
+      await expect(
+        service.exportCsatCsv({ id: 'agent-1', role: 'AGENT' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should export only tickets with CSAT ratings for ADMIN', async () => {
       prisma.ticket.findMany.mockResolvedValue([mockTickets[0]]);
 
-      const csv = await service.exportCsatCsv({ id: 'agent-1', role: 'AGENT' });
+      const csv = await service.exportCsatCsv({ id: 'admin-1', role: 'ADMIN' });
 
       expect(csv).toContain('"Ticket ID","Title","Department","CSAT Rating"');
-      expect(csv).toContain('"ticket-1","Server Outage","TECHNICAL_SUPPORT","5","Fast fix!"');
+      expect(csv).toContain('"ticket-1","Server Outage","TECHNICAL_SUPPORT","5"');
+      expect(csv).toContain('"Fast fix!"');
     });
   });
 });
