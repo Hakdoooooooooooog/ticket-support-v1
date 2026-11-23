@@ -212,4 +212,35 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
     );
     expect(demoShowcaseSrc).toContain('/health/live');
   });
+
+  it('prevents portal redirect workspace-sync cancellation and hides Agent-inaccurate sidebar pills', () => {
+    const portalPageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../app/portal/page.tsx'),
+      'utf8',
+    );
+    expect(portalPageSrc).toContain(
+      'enabled: isSessionVerified && Boolean(user) && user?.role !== "AGENT"',
+    );
+
+    const workspaceSyncSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../hooks/use-workspace-sync.ts'),
+      'utf8',
+    );
+    expect(workspaceSyncSrc).toContain('queryFn: ({ signal: querySignal }) =>');
+    expect(workspaceSyncSrc).toContain('isCanceledRequest(err) && !signal.aborted');
+    expect(workspaceSyncSrc).toContain('queryClient.resetQueries({ queryKey: options.queryKey, exact: true })');
+
+    const sidebarSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-sidebar.tsx'),
+      'utf8',
+    );
+    expect(sidebarSrc).not.toContain('mine');
+    expect(sidebarSrc).toContain('{user?.role === "ADMIN" && (');
+
+    const mobileNavSrc = fs.readFileSync(
+      path.resolve(__dirname, '../admin/admin-mobile-nav.tsx'),
+      'utf8',
+    );
+    expect(mobileNavSrc).not.toContain('mine');
+  });
 });

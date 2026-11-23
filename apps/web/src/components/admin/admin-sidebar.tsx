@@ -207,15 +207,17 @@ export function AdminSidebar({
           }`}
         >
           <span>Reports &amp; CSAT</span>
-          <span
-            className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-              activeSection === "REPORTS"
-                ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-            }`}
-          >
-            Export
-          </span>
+          {user?.role === "ADMIN" && (
+            <span
+              className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
+                activeSection === "REPORTS"
+                  ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
+                  : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
+              }`}
+            >
+              Export
+            </span>
+          )}
         </button>
 
         {user?.role === "ADMIN" && (

@@ -256,9 +256,11 @@ export function AdminMobileNav({
                   }`}
                 >
                   <span>Reports &amp; CSAT</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                    Export
-                  </span>
+                  {user?.role === "ADMIN" && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
+                      Export
+                    </span>
+                  )}
                 </button>
 
                 {user?.role === "ADMIN" && (

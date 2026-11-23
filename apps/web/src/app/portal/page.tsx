@@ -71,7 +71,7 @@ export default function CustomerPortalPage() {
     retryModule,
   } = useWorkspaceSync({
     scope: "portal",
-    enabled: isSessionVerified && Boolean(user),
+    enabled: isSessionVerified && Boolean(user) && user?.role !== "AGENT",
   });
 
   const [isReportDrawerOpen, setIsReportDrawerOpen] = useState(false);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useQueryClient, onlineManager, isCancelledError } from '@tanstack/react-query';
+import { useQueryClient, onlineManager } from '@tanstack/react-query';
 import {
   ticketsControllerFindAll,
   ticketsControllerFindPaginated,
@@ -50,7 +50,7 @@ const MODULE_QUERY_KEY_MAP: Record<string, readonly unknown[]> = {
  */
 export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
   const queryClient = useQueryClient();
-  const { user, accessToken, ensureSessionVerified } = useAuthStore();
+  const { user, ensureSessionVerified } = useAuthStore();
   const scopeControllerRef = useRef<AbortController | null>(null);
 
   const [syncPhase, setSyncPhase] = useState<'idle' | 'syncing' | 'ready' | 'core-error'>('idle');
@@ -68,8 +68,9 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
 
       if (isManualResync) {
         setIsResyncing(true);
-        if (accessToken) {
-          const sock = getRealtimeSocket(accessToken);
+        const activeToken = useAuthStore.getState().accessToken;
+        if (activeToken) {
+          const sock = getRealtimeSocket(activeToken);
           if (!sock.connected) {
             sock.connect();
           }
@@ -84,12 +85,17 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
           signal: AbortSignal,
           options: Parameters<typeof queryClient.fetchQuery<TData>>[0],
         ): Promise<TData> => {
+          const existingState = queryClient.getQueryState(options.queryKey);
+          if (existingState?.status === 'error' && isCanceledRequest(existingState.error)) {
+            queryClient.resetQueries({ queryKey: options.queryKey, exact: true });
+          }
           try {
             return await queryClient.fetchQuery<TData>(options);
           } catch (err) {
             // If a sibling QueryObserver unmounted (StrictMode or tab switch) and cancelled
             // the shared query while our hydration scope is still live, re-fetch cleanly once.
-            if (isCancelledError(err) && !signal.aborted) {
+            if (isCanceledRequest(err) && !signal.aborted) {
+              queryClient.resetQueries({ queryKey: options.queryKey, exact: true });
               return queryClient.fetchQuery<TData>(options);
             }
             throw err;
@@ -103,7 +109,8 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
             run: (signal) =>
               fetchQueryResilient(signal, {
                 queryKey: ['incident-banners', 'active'],
-                queryFn: () => incidentBannersControllerFindActive({ signal }, signal),
+                queryFn: ({ signal: querySignal }) =>
+                  incidentBannersControllerFindActive({ signal: querySignal }, querySignal),
                 staleTime: isManualResync ? 0 : 60_000,
               }),
           },
@@ -113,10 +120,10 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
             run: (signal) =>
               fetchQueryResilient<NotificationListResponse>(signal, {
                 queryKey: ['notifications', user?.id || 'me'],
-                queryFn: () =>
+                queryFn: ({ signal: querySignal }) =>
                   notificationsControllerGetMyNotifications(
-                    { signal },
-                    signal,
+                    { signal: querySignal },
+                    querySignal,
                   ) as unknown as Promise<NotificationListResponse>,
                 staleTime: isManualResync ? 0 : 30_000,
               }),
@@ -130,8 +137,11 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
             run: (signal) =>
               fetchQueryResilient<AuthUser[]>(signal, {
                 queryKey: ['agents'],
-                queryFn: () =>
-                  authControllerGetAgents({ signal }, signal) as unknown as Promise<AuthUser[]>,
+                queryFn: ({ signal: querySignal }) =>
+                  authControllerGetAgents(
+                    { signal: querySignal },
+                    querySignal,
+                  ) as unknown as Promise<AuthUser[]>,
                 staleTime: isManualResync ? 0 : 60_000,
               }),
           };
@@ -141,7 +151,8 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
             run: (signal) =>
               fetchQueryResilient(signal, {
                 queryKey: ['/canned-responses'],
-                queryFn: () => cannedResponsesControllerFindAll({ signal }, signal),
+                queryFn: ({ signal: querySignal }) =>
+                  cannedResponsesControllerFindAll({ signal: querySignal }, querySignal),
                 staleTime: isManualResync ? 0 : 5 * 60_000,
               }),
           };
@@ -171,20 +182,22 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
               scope === 'portal'
                 ? fetchQueryResilient(signal, {
                     queryKey: ['tickets', 'paginated', { page: '1', limit: '10' }],
-                    queryFn: () =>
+                    queryFn: ({ signal: querySignal }) =>
                       ticketsControllerFindPaginated(
                         { page: '1', limit: '10' },
-                        { signal },
-                        signal,
+                        { signal: querySignal },
+                        querySignal,
                       ),
                     staleTime: isManualResync ? 0 : 30_000,
                   })
                 : fetchQueryResilient<Ticket[]>(signal, {
                     queryKey: ['tickets'],
-                    queryFn: () =>
-                      ticketsControllerFindAll(undefined, { signal }, signal) as unknown as Promise<
-                        Ticket[]
-                      >,
+                    queryFn: ({ signal: querySignal }) =>
+                      ticketsControllerFindAll(
+                        undefined,
+                        { signal: querySignal },
+                        querySignal,
+                      ) as unknown as Promise<Ticket[]>,
                     staleTime: isManualResync ? 0 : 30_000,
                   }),
           ],
@@ -212,7 +225,7 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
         }
       }
     },
-    [accessToken, enabled, ensureSessionVerified, queryClient, scope, user?.id],
+    [enabled, ensureSessionVerified, queryClient, scope, user?.id],
   );
 
   useEffect(() => {
