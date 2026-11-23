@@ -692,6 +692,7 @@ describe('TicketSupport API (e2e)', () => {
         .send({
           assigneeId: agent.id,
           status: 'RESOLVED',
+          resolutionNote: 'Verified fix and confirmed service restoration for E2E.',
         })
         .expect(200);
 
@@ -699,7 +700,10 @@ describe('TicketSupport API (e2e)', () => {
       const reopenRes = await request(app.getHttpServer())
         .patch(`/tickets/${unratedTicketId}`)
         .set('Authorization', `Bearer ${customerToken}`)
-        .send({ status: 'OPEN' })
+        .send({
+          status: 'OPEN',
+          amendmentNote: '[CUSTOMER RE-OPEN] Issue is still occurring after restart.',
+        })
         .expect(200);
 
       expect(['OPEN', 'IN_PROGRESS']).toContain(reopenRes.body.status);
