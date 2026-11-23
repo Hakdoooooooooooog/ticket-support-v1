@@ -14,11 +14,12 @@ TicketSupport is a helpdesk platform that connects customers with IT support tea
 
 ## Key Features
 
-- **Live Ticket Queue & Triage**: Filter paginated queues by status, priority, assignment, or search terms with saved row counts and a quick back-to-top jump. Color-coded ticket cards show 8-character short IDs, unread dots, SLA progress, collapsible long text, and the 3 most recent replies before opening the full drawer.
-- **Fair Auto-Assignment & Workload Tracking**: Assigns new tickets to available department specialists via round-robin routing while keeping active agent workload counts synced across the dashboard and team view.
+- **Live Ticket Queue & Triage**: Filter a unified paginated `Tickets` queue by status, priority, assignment scope (`All`, `Unassigned`, `Assigned to me`, `All assigned`), SLA risk (`At risk / Breached SLA`), or search terms, paired with a compact top-5 Dashboard `Needs attention` view, saved row counts, and a quick back-to-top jump. Color-coded ticket cards show 8-character short IDs, unread dots, collapsible long text, and recent replies before opening the detail drawer.
+- **Fair Auto-Assignment & Workload Tracking**: Assigns new tickets to available department specialists via round-robin routing while keeping active agent workload counts and manual workspace sync timestamps updated across the dashboard and team view.
 - **Real-Time Updates & Collision Detection**: Streams queue changes, status updates, and viewer or typing alerts live so agents avoid duplicate replies, while pausing background polling while the live connection is active.
-- **SLA Timelines, Calendar Workflows & Local Timezones**: Tracks response and resolution deadlines against business hours (`Asia/Manila` by default, pausing on holidays, off-hours, and customer wait states) with visual SLA timelines on every ticket, one-click schedule presets or JSON workflow import/export, and automatic browser timezone detection.
-- **Self-Service Deflection & Ticket Lifecycle**: Recommends ranked troubleshooting articles as customers type their ticket title, lets customers cancel open requests before work starts, and collects 1–5 star CSAT ratings on resolved tickets before locking them.
+- **Unified Lifecycle & SLA Progress**: Tracks first-response and resolution deadlines against business hours (`Asia/Manila` by default, pausing on holidays, off-hours, and customer wait states) inside a unified 4-stage lifecycle and SLA progress tracker with accurate outcome tags (`Resolved late`, `Cancelled by customer`), one-click schedule presets or JSON workflow import/export, and automatic browser timezone detection.
+- **Self-Service Deflection & Workflow Safeguards**: Recommends ranked troubleshooting articles as customers type their ticket title, enforces active/burst/duplicate ticket caps, locks customer ticket priority post-submission, limits customer cancellation to pre-response open tickets and reopens to bounded 7-day windows (max 2, with a reason), and enforces staff resolution notes, handoff reasons, max 2 `NEEDS_INFO` pauses, and audited admin escalation overrides or force-closures.
+- **Multi-Dimensional CSAT & Composite Agent Scoring**: Collects immutable 1–5 star ratings (`Overall` plus optional `Responsiveness`, `Communication`, and `Resolution quality` dimensions) on staff-assisted resolved tickets with mandatory written feedback on 1–2★ ratings, powering Bayesian CSAT, SLA adherence, first-pass resolution rate, composite agent scores, and role-scoped analytics reports.
 - **Smart Email Delivery & Per-Ticket Logs**: Combines rapid ticket updates over a 45-second window into threaded digest emails, skips redundant emails when the recipient is already viewing the ticket online, flags hard bounces immediately while retrying temporary failures, and lets staff inspect or retry delivery from the ticket drawer.
 - **Discord Thread Alerts**: Posts ticket updates into per-ticket Discord threads, grouping rapid messages into summary cards with optional personal data masking and automatic rate-limit retries.
 - **Interactive Demo Sandbox**: Lets visitors switch between Customer, Support Agent, and Admin roles from a floating guide dock, follow an interactive walkthrough checklist, trigger simulated incidents or bounces, and inspect virtual email and webhook feeds without external accounts.
@@ -51,36 +52,37 @@ Agent investigates & resolves
    ▼
 Resolution confirmed & CSAT rated
    │
-   └─► Customer rates 1–5 stars ──► Ticket locked & archived
+   └─► Customer submits 1–5 star CSAT ──► Rating locked & archived
 ```
 
 ---
 
 ## Role Permissions
 
-| Capability                                                | Customer | Support Agent | Administrator |
-| :-------------------------------------------------------- | :------: | :-----------: | :-----------: |
-| Submit tickets & upload encrypted attachments             |    ✓     |       ✓       |       ✓       |
-| View & manage own submitted tickets                       |    ✓     |       ✓       |       ✓       |
-| Cancel own open tickets                                   |    ✓     |       ✗       |       ✗       |
-| Reopen unrated resolved/closed tickets                    |    ✓     |       ✗       |       ✗       |
-| Rate completed tickets (1–5 CSAT)                         |    ✓     |       ✗       |       ✗       |
-| Access staff console (`/admin`)                           |    ✗     |       ✓       |       ✓       |
-| Claim unassigned tickets & change status                  |    ✗     |       ✓       |       ✓       |
-| Use canned responses in replies                           |    ✗     |       ✓       |       ✓       |
-| Post private internal staff notes                         |    ✗     |       ✓       |       ✓       |
-| View per-ticket email delivery status & retry             |    ✗     |       ✓       |       ✓       |
-| Manage canned response templates                          |    ✗     |       ✗       |       ✓       |
-| View system logs (audit trail & email outbox)             |    ✗     |       ✗       |       ✓       |
-| Reassign tickets across agents                            |    ✗     |       ✗       |       ✓       |
-| Manage knowledge base articles                            |    ✗     |       ✗       |       ✓       |
-| Invite team members                                       |    ✗     |       ✗       |       ✓       |
-| Manage incident banners                                   |    ✗     |       ✗       |       ✓       |
-| Configure operational settings (SMTP, Discord, Turnstile) |    ✗     |       ✗       |       ✓       |
-| Configure SLA policies, calendars & workflow presets      |    ✗     |   View Only   |       ✓       |
-| View reports & export ticket CSV                          |    ✗     |       ✓       |       ✓       |
-| Set notification preferences (In-app / Email)             |    ✓     |       ✓       |       ✓       |
-| Update profile email & password via code                  |    ✓     |       ✓       |       ✓       |
+| Capability                                                     | Customer | Support Agent | Administrator |
+| :------------------------------------------------------------- | :------: | :-----------: | :-----------: |
+| Submit tickets & upload protected attachments                  |    ✓     |       ✗       |       ✓       |
+| View & manage own submitted tickets                            |    ✓     |       ✗       |       ✓       |
+| Cancel own open tickets (before first staff response)          |    ✓     |       ✗       |       ✗       |
+| Reopen unrated resolved tickets (within 7 days, max 2)         |    ✓     |       ✗       |       ✗       |
+| Rate staff-assisted resolved tickets (multi-dimensional CSAT)  |    ✓     |       ✗       |       ✗       |
+| Access staff console (`/admin`) & unified `Tickets` queue      |    ✗     |       ✓       |       ✓       |
+| Claim unassigned tickets & update active status                |    ✗     |       ✓       |       ✓       |
+| Use canned responses in replies                                |    ✗     |       ✓       |       ✓       |
+| Post private internal staff notes                              |    ✗     |       ✓       |       ✓       |
+| View per-ticket email delivery status & retry                  |    ✗     |       ✓       |       ✓       |
+| Manage canned response templates                               |    ✗     |       ✗       |       ✓       |
+| View & filter system logs (audit trail & email outbox)         |    ✗     |       ✗       |       ✓       |
+| Reassign tickets, override escalations & force-close           |    ✗     |       ✗       |       ✓       |
+| Manage knowledge base articles                                 |    ✗     |       ✗       |       ✓       |
+| Invite team members                                            |    ✗     |       ✗       |       ✓       |
+| Manage incident banners                                        |    ✗     |       ✗       |       ✓       |
+| Configure operational settings (SMTP, Discord, Turnstile, caps)|    ✗     |       ✗       |       ✓       |
+| Configure SLA policies, calendars & workflow presets           |    ✗     |   View Only   |       ✓       |
+| View performance reports (scoped for agents; full for admins)  |    ✗     |       ✓       |       ✓       |
+| Export ticket & performance reports (CSV)                      |    ✗     |       ✗       |       ✓       |
+| Set notification preferences (In-app / Email)                  |    ✓     |       ✓       |       ✓       |
+| Update profile email & password via code                       |    ✓     |       ✓       |       ✓       |
 
 ---
 
