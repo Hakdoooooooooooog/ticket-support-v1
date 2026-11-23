@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { Providers } from "@app/providers";
 import {
@@ -96,6 +98,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const isVercelDeployment = process.env.VERCEL === "1";
+
   return (
     <html
       lang="en"
@@ -123,6 +127,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           `}
         </Script>
         <Providers>{children}</Providers>
+        {isVercelDeployment ? (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        ) : null}
       </body>
     </html>
   );

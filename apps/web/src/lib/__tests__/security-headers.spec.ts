@@ -33,6 +33,7 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     expect(directives['script-src']).toBeDefined();
     expect(directives['script-src']).not.toContain("'unsafe-eval'");
     expect(directives['script-src']).toContain('https://challenges.cloudflare.com');
+    expect(directives['script-src']).toContain('https://va.vercel-scripts.com');
 
     expect(directives['connect-src']).toBeDefined();
     expect(directives['connect-src']).not.toMatch(/\bhttps:\b/);
@@ -41,6 +42,13 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     expect(directives['connect-src']).toContain('https://challenges.cloudflare.com');
     expect(directives['connect-src']).toContain('https://ticketsupport-api.onrender.com');
     expect(directives['connect-src']).toContain('wss://ticketsupport-api.onrender.com');
+    expect(directives['connect-src']).toContain('https://va.vercel-scripts.com');
+    expect(directives['connect-src']).toContain('https://vitals.vercel-insights.com');
+  });
+
+  it('excludes /_vercel observability routes from proxy.ts matcher', async () => {
+    const { config } = await import('../../proxy');
+    expect(config.matcher[0]).toContain('_vercel');
   });
 
   it('tightens netlify.toml CSP and preserves X-Frame-Options: DENY', () => {
