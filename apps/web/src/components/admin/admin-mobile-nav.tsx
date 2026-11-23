@@ -203,27 +203,10 @@ export function AdminMobileNav({
                       : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                   }`}
                 >
-                  <span>All tickets</span>
+                  <span>Tickets</span>
                   <span className="text-[10px] font-bold text-spruce-500">
+                    {myAssignedCount > 0 ? `${myAssignedCount} mine · ` : ""}
                     {totalTicketsCount}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectSection("ASSIGNED_TICKETS");
-                    onClose();
-                  }}
-                  className={`w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold ${
-                    activeSection === "ASSIGNED_TICKETS"
-                      ? "bg-spruce-100 text-spruce-950 font-bold border-l-4 border-l-spruce-700 dark:bg-spruce-300 dark:text-spruce-950 dark:border-l-0"
-                      : "text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
-                  }`}
-                >
-                  <span>Assigned tickets</span>
-                  <span className="text-[10px] font-bold text-spruce-500">
-                    {myAssignedCount}
                   </span>
                 </button>
 
@@ -381,18 +364,20 @@ export function AdminMobileNav({
                   </button>
                 )}
 
-                <div className="pt-2 border-t border-spruce-200 dark:border-spruce-800">
-                  <Link
-                    href="/portal"
-                    onClick={onClose}
-                    className="w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
-                  >
-                    <span>Customer portal</span>
-                    <span className="text-[10px] font-semibold text-spruce-400">
-                      Portal
-                    </span>
-                  </Link>
-                </div>
+                {user?.role === "ADMIN" && (
+                  <div className="pt-2 border-t border-spruce-200 dark:border-spruce-800">
+                    <Link
+                      href="/portal"
+                      onClick={onClose}
+                      className="w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
+                    >
+                      <span>Customer portal</span>
+                      <span className="text-[10px] font-semibold text-spruce-400">
+                        Portal
+                      </span>
+                    </Link>
+                  </div>
+                )}
               </nav>
             </div>
 

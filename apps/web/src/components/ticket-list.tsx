@@ -60,7 +60,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
     initializeDefaultExpansion,
     toggleTicketExpanded,
     setTicketExpanded,
-    setAllTicketsExpanded,
     markTicketViewed,
     markTicketUnviewed,
     toggleCommentHistory,
@@ -155,20 +154,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
   const isFetching = paginatedQuery.isFetching;
   const isError = paginatedQuery.isError;
   const dataUpdatedAt = paginatedQuery.dataUpdatedAt;
-
-  const allExpanded =
-    visiblePageTickets.length > 0 &&
-    visiblePageTickets.every((t) => Boolean(expandedTicketIds[t.id]));
-
-  const toggleExpandAll = () => {
-    const next = !allExpanded;
-    setAllTicketsExpanded(visiblePageTickets, next);
-    if (next) {
-      for (const t of visiblePageTickets) {
-        void ensureTicketAttachmentsLoaded(t);
-      }
-    }
-  };
 
   const formattedLastUpdated = useMemo(() => {
     return formatLastUpdatedTimestamp(dataUpdatedAt, lastUpdatedAt);
@@ -351,17 +336,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         </div>
 
         <div className="flex items-center gap-2">
-          {visiblePageTickets.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={toggleExpandAll}
-              className="h-8 px-2.5 text-xs text-spruce-700 dark:text-spruce-300 font-medium"
-            >
-              {allExpanded ? "Collapse all" : "Expand all"}
-            </Button>
-          )}
           <Button
             type="button"
             variant="outline"
@@ -467,8 +441,6 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
           const unread = isTicketUnread(ticket.id, ticket.updatedAt);
           const isViewed = !unread;
           const isHighlighted = highlightedTicketId === ticket.id;
-          const isAmending = amendingTicketId === ticket.id;
-          const isHistoryExpanded = Boolean(expandedCommentHistories[ticket.id]);
 
           return (
             <TicketCard
@@ -483,69 +455,8 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
                   markTicketAsRead(id);
                 }
               }}
-              currentUserId={user?.id}
-              currentUserRole={user?.role}
               decryptedAttachments={decryptedAttachments}
-              loadingAttachmentKeys={loadingAttachmentKeys}
-              hiddenAttachmentKeys={hiddenAttachmentKeys}
-              onToggleAttachmentVisibility={toggleAttachmentVisibility}
               onInspectImage={setLightboxImage}
-              isHistoryExpanded={isHistoryExpanded}
-              onToggleCommentHistory={toggleCommentHistory}
-              isAmending={isAmending}
-              onOpenAmend={openAmendPanel}
-              onCancelAmend={() => setAmendingTicketId(null)}
-              onConfirmResolution={(id) =>
-                amendTicketMutation.mutate({
-                  id,
-                  payload: {
-                    status: "CLOSED",
-                    amendmentNote:
-                      "[CUSTOMER CONFIRMATION] Confirmed issue resolved.",
-                    actorId: user?.id,
-                  },
-                })
-              }
-              onReopenTicket={(id) =>
-                amendTicketMutation.mutate({
-                  id,
-                  payload: {
-                    status: "OPEN",
-                    amendmentNote:
-                      "[CUSTOMER RE-OPEN] Issue still persists after resolution.",
-                    actorId: user?.id,
-                  },
-                })
-              }
-              onCancelTicket={(id) =>
-                amendTicketMutation.mutate({
-                  id,
-                  payload: {
-                    status: "CLOSED",
-                    amendmentNote:
-                      "[CUSTOMER CANCELLED] Ticket cancelled by customer.",
-                    actorId: user?.id,
-                  },
-                })
-              }
-              isResolvingOrReopening={amendTicketMutation.isPending}
-              showFieldEdit={showFieldEdit}
-              setShowFieldEdit={setShowFieldEdit}
-              amendTitle={amendTitle}
-              setAmendTitle={setAmendTitle}
-              amendDescription={amendDescription}
-              setAmendDescription={setAmendDescription}
-              amendPriority={amendPriority}
-              setAmendPriority={setAmendPriority}
-              amendNote={amendNote}
-              setAmendNote={setAmendNote}
-              amendAttachment={amendAttachment}
-              setAmendAttachment={setAmendAttachment}
-              onAmendFileChange={handleAmendFileChange}
-              onSubmitAmend={(e) => handleSubmitAmend(e, ticket)}
-              isSubmittingAmend={amendTicketMutation.isPending}
-              isPreparingAmendImage={isPreparingAmendImage}
-              amendError={amendError}
             />
           );
         })}

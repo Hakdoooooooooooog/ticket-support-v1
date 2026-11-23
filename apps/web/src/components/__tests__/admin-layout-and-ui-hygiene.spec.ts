@@ -185,7 +185,8 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
       path.resolve(__dirname, '../tickets/ticket-card.tsx'),
       'utf8',
     );
-    expect(cardSrc).toContain('className="flex flex-wrap items-center gap-2 max-w-full"');
+    expect(cardSrc).not.toContain('enableInlineAccordion');
+    expect(cardSrc).toContain('<TicketCardHeader');
 
     const csatSrc = fs.readFileSync(
       path.resolve(__dirname, '../csat-rating-widget.tsx'),

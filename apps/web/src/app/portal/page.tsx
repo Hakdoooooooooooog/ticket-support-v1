@@ -124,6 +124,12 @@ export default function CustomerPortalPage() {
   }, [handleSelectTicket]);
 
   useEffect(() => {
+    if (isSessionVerified && user?.role === "AGENT") {
+      router.replace("/admin");
+    }
+  }, [isSessionVerified, user?.role, router]);
+
+  useEffect(() => {
     if (useAuthStore.getState().isSigningOut || (isSessionVerified && user)) {
       return;
     }
@@ -145,7 +151,7 @@ export default function CustomerPortalPage() {
     return null;
   }
 
-  if (!user?.fullName || isVerifyingSession || !isSessionVerified) {
+  if (!user?.fullName || isVerifyingSession || !isSessionVerified || user.role === "AGENT") {
     return (
       <ContextualLoader
         context={
@@ -172,7 +178,7 @@ export default function CustomerPortalPage() {
         onSelectTicket={handleSelectTicket}
         onOpenReportTicket={() => setIsReportDrawerOpen(true)}
         titleBadge="Customer portal"
-        showAdminSwitch={user?.role === "ADMIN" || user?.role === "AGENT"}
+        showAdminSwitch={user?.role === "ADMIN"}
       />
 
       <main className="flex-1 py-5 sm:py-8 pb-24 sm:pb-24 px-3 sm:px-6 lg:px-8 overflow-x-hidden">

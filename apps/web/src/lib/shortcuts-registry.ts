@@ -66,14 +66,14 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
     actionId: 'FOCUS_SEARCH',
   },
 
-  // 2. Customer Portal (USER, AGENT, ADMIN) - active on /portal
+  // 2. Customer Portal (USER, ADMIN) - active on /portal
   {
     id: 'portal-my-tickets',
     label: 'Switch to My Tickets',
     description: 'Go to My Tickets view',
     keys: ['1'],
     category: 'Customer Portal',
-    allowedRoles: ['USER', 'AGENT', 'ADMIN'],
+    allowedRoles: ['USER', 'ADMIN'],
     activeRoutes: ['/portal'],
     repeatable: false,
     actionId: 'PORTAL_TAB_TICKETS',
@@ -84,7 +84,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
     description: 'Browse helpful self-service articles and FAQs',
     keys: ['2'],
     category: 'Customer Portal',
-    allowedRoles: ['USER', 'AGENT', 'ADMIN'],
+    allowedRoles: ['USER', 'ADMIN'],
     activeRoutes: ['/portal'],
     repeatable: false,
     actionId: 'PORTAL_TAB_KB',
@@ -95,7 +95,7 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
     description: 'Open quick report ticket drawer',
     keys: ['C'],
     category: 'Customer Portal',
-    allowedRoles: ['USER', 'AGENT', 'ADMIN'],
+    allowedRoles: ['USER', 'ADMIN'],
     activeRoutes: ['/portal'],
     repeatable: false,
     actionId: 'OPEN_REPORT_TICKET',
@@ -210,8 +210,8 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   },
   {
     id: 'agent-view-all-tickets',
-    label: 'All tickets view',
-    description: 'View full helpdesk queue',
+    label: 'Tickets queue',
+    description: 'Open unified helpdesk tickets queue',
     keys: ['Alt', '2'],
     category: 'Agent Console',
     allowedRoles: ['AGENT', 'ADMIN'],
@@ -222,13 +222,13 @@ export const SHORTCUTS_CATALOG: ShortcutItem[] = [
   {
     id: 'agent-view-assigned',
     label: 'My assigned tickets',
-    description: 'Filter queue to tickets assigned to me',
+    description: 'Filter unified queue to tickets assigned to me',
     keys: ['Alt', '3'],
     category: 'Agent Console',
     allowedRoles: ['AGENT', 'ADMIN'],
     activeRoutes: ['/admin'],
     repeatable: false,
-    actionId: 'ADMIN_SECTION_ASSIGNED_TICKETS',
+    actionId: 'ADMIN_SECTION_MY_TICKETS',
   },
   {
     id: 'agent-view-canned',

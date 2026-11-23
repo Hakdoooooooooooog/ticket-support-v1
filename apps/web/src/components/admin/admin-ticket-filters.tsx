@@ -1,17 +1,13 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Card, CardContent } from '@ui/card';
-import { Button } from '@ui/button';
 import { Input } from '@ui/input';
 import { FilterSelect } from '@ui/filter-select';
-import { AuthUser, resolveTicketAssigneeId, formatEnumLabel } from '@lib/helpers';
-import type { Ticket } from '@components/ticket-list';
+import { AuthUser, formatEnumLabel } from '@lib/helpers';
 import { Search, X } from 'lucide-react';
 import { useDebounce } from '@hooks/use-debounce';
 
 interface AdminTicketFiltersProps {
-  mode: 'ALL_TICKETS' | 'ASSIGNED_TICKETS';
   statusFilter: string;
   onSelectStatus: (status: string) => void;
   priorityFilter: string;
@@ -21,23 +17,24 @@ interface AdminTicketFiltersProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
 
-  assignmentFilter?: 'ALL' | 'UNASSIGNED' | 'ASSIGNED';
-  onSelectAssignment?: (filter: 'ALL' | 'UNASSIGNED' | 'ASSIGNED') => void;
+  assignmentFilter?: 'ALL' | 'UNASSIGNED' | 'MINE' | 'ASSIGNED';
+  onSelectAssignment?: (filter: 'ALL' | 'UNASSIGNED' | 'MINE' | 'ASSIGNED') => void;
+  slaFilter?: 'ALL' | 'AT_RISK';
+  onSelectSlaFilter?: (filter: 'ALL' | 'AT_RISK') => void;
   totalCount?: number;
   unassignedCount?: number;
   allAssignedCount?: number;
+  atRiskCount?: number;
 
   assignedScope?: string;
   onSelectAssignedScope?: (scope: string) => void;
   agents?: AuthUser[];
   currentUserId?: string;
   myAssignedCount?: number;
-  allTickets?: Ticket[];
   isAdmin?: boolean;
 }
 
 export function AdminTicketFilters({
-  mode,
   statusFilter,
   onSelectStatus,
   priorityFilter,
@@ -48,15 +45,17 @@ export function AdminTicketFilters({
   onSearchChange,
   assignmentFilter = 'ALL',
   onSelectAssignment,
+  slaFilter = 'ALL',
+  onSelectSlaFilter,
   totalCount = 0,
   unassignedCount = 0,
   allAssignedCount = 0,
-  assignedScope = 'MINE',
+  atRiskCount = 0,
+  assignedScope = 'ALL_ASSIGNED',
   onSelectAssignedScope,
   agents = [],
   currentUserId,
   myAssignedCount = 0,
-  allTickets = [],
   isAdmin = true,
 }: AdminTicketFiltersProps) {
   const [localSearch, setLocalSearch] = useState(searchQuery);
@@ -93,57 +92,48 @@ export function AdminTicketFilters({
 
   const statuses = ['ALL', 'OPEN', 'IN_PROGRESS', 'NEEDS_INFO', 'RESOLVED', 'CLOSED'] as const;
 
+  const otherAgents = agents.filter((a) => a.id !== currentUserId);
+
   return (
     <div className="ts-filter-bar p-3.5 sm:p-4 space-y-3">
-      {mode === 'ASSIGNED_TICKETS' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-spruce-200/70 dark:border-spruce-800/70">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={assignedScope === 'MINE' ? 'default' : 'outline'}
-              onClick={() => onSelectAssignedScope?.('MINE')}
-              className="text-xs h-7"
-            >
-              Assigned to me ({myAssignedCount})
-            </Button>
-            {isAdmin && (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={assignedScope === 'ALL_ASSIGNED' ? 'default' : 'outline'}
-                  onClick={() => onSelectAssignedScope?.('ALL_ASSIGNED')}
-                  className="text-xs h-7"
-                >
-                  All assigned tickets ({allAssignedCount})
-                </Button>
-                {agents
-                  .filter((a) => a.id !== currentUserId)
-                  .map((agent) => {
-                    const count = allTickets.filter(
-                      (t) => resolveTicketAssigneeId(t) === agent.id,
-                    ).length;
-                    return (
-                      <Button
-                        key={agent.id}
-                        type="button"
-                        size="sm"
-                        variant={assignedScope === agent.id ? 'default' : 'ghost'}
-                        onClick={() => onSelectAssignedScope?.(agent.id)}
-                        className="text-xs h-7"
-                      >
-                        {agent.fullName} ({count})
-                      </Button>
-                    );
-                  })}
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onSelectAssignment &&
+            (
+              [
+                { id: 'ALL', label: `All (${totalCount})` },
+                { id: 'UNASSIGNED', label: `Unassigned (${unassignedCount})` },
+                { id: 'MINE', label: `Assigned to me (${myAssignedCount})` },
+                { id: 'ASSIGNED', label: `All assigned (${allAssignedCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  onSelectAssignment(tab.id);
+                  if (tab.id === 'MINE') onSelectAssignedScope?.('MINE');
+                  else if (tab.id === 'ASSIGNED') onSelectAssignedScope?.('ALL_ASSIGNED');
+                }}
+                className={`ts-filter-chip ${assignmentFilter === tab.id ? 'active' : ''}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+
+          {onSelectSlaFilter && (
+            <button
+              type="button"
+              onClick={() =>
+                onSelectSlaFilter(slaFilter === 'AT_RISK' ? 'ALL' : 'AT_RISK')
+              }
+              className={`ts-filter-chip ${slaFilter === 'AT_RISK' ? 'active' : ''}`}
+            >
+              At risk / Breached SLA ({atRiskCount})
+            </button>
+          )}
+        </div>
+
         <div className="flex flex-wrap gap-1.5">
           {statuses.map((status) => (
             <button
@@ -152,31 +142,10 @@ export function AdminTicketFilters({
               onClick={() => onSelectStatus(status)}
               className={`ts-filter-chip ${statusFilter === status ? 'active' : ''}`}
             >
-              {status === 'ALL' ? 'All' : formatEnumLabel(status)}
+              {status === 'ALL' ? 'All statuses' : formatEnumLabel(status)}
             </button>
           ))}
         </div>
-
-        {mode === 'ALL_TICKETS' && onSelectAssignment && (
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                { id: 'ALL', label: `All (${totalCount})` },
-                { id: 'UNASSIGNED', label: `Unassigned (${unassignedCount})` },
-                { id: 'ASSIGNED', label: `Assigned (${allAssignedCount})` },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onSelectAssignment(tab.id)}
-                className={`ts-filter-chip ${assignmentFilter === tab.id ? 'active' : ''}`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between pt-2.5 border-t border-spruce-200/70 dark:border-spruce-800/70">
@@ -204,17 +173,31 @@ export function AdminTicketFilters({
               { value: 'LOW', label: 'Low only' },
             ]}
           />
+
+          {isAdmin &&
+            assignmentFilter === 'ASSIGNED' &&
+            otherAgents.length > 0 &&
+            onSelectAssignedScope && (
+              <FilterSelect
+                ariaLabel="Filter by assigned agent"
+                value={assignedScope}
+                onChange={(val) => onSelectAssignedScope(val)}
+                options={[
+                  { value: 'ALL_ASSIGNED', label: 'All assigned staff' },
+                  ...agents.map((a) => ({
+                    value: a.id,
+                    label: a.fullName,
+                  })),
+                ]}
+              />
+            )}
         </div>
 
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-spruce-400" />
           <Input
             data-search-input="true"
-            placeholder={
-              mode === 'ALL_TICKETS'
-                ? 'Search tickets by #ID, title, description...'
-                : 'Search assigned tickets by #ID, title...'
-            }
+            placeholder="Search tickets by #ID, title, description..."
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             onKeyDown={(e) => {

@@ -122,37 +122,26 @@ export function AdminSidebar({
               : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
           }`}
         >
-          <span>All tickets</span>
-          <span
-            className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
-              activeSection === "ALL_TICKETS"
-                ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                : "bg-spruce-200 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-            }`}
-          >
-            {totalTicketsCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectSection("ASSIGNED_TICKETS")}
-          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition-all ${
-            activeSection === "ASSIGNED_TICKETS"
-              ? "bg-spruce-100/90 text-spruce-950 font-bold border-l-4 border-l-spruce-700 shadow-xs dark:bg-spruce-300 dark:text-spruce-950 dark:border-l-0 dark:shadow-sm"
-              : "text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100/70 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 font-medium"
-          }`}
-        >
-          <span>Assigned tickets</span>
-          <span
-            className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
-              activeSection === "ASSIGNED_TICKETS"
-                ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                : "bg-spruce-100 dark:bg-spruce-700 dark:text-spruce-200 text-spruce-800"
-            }`}
-          >
-            {myAssignedCount}
-          </span>
+          <span>Tickets</span>
+          <div className="flex items-center gap-1">
+            {myAssignedCount > 0 && (
+              <span
+                title={`${myAssignedCount} assigned to you`}
+                className="px-1.5 py-0.5 text-[10px] rounded-full font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+              >
+                {myAssignedCount} mine
+              </span>
+            )}
+            <span
+              className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
+                activeSection === "ALL_TICKETS"
+                  ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
+                  : "bg-spruce-200 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
+              }`}
+            >
+              {totalTicketsCount}
+            </span>
+          </div>
         </button>
 
         <button
@@ -363,15 +352,17 @@ export function AdminSidebar({
             </span>
           </Link>
 
-          <Link
-            href="/portal"
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
-          >
-            <span>Customer portal</span>
-            <span className="text-[10px] font-medium text-spruce-400">
-              Portal &rarr;
-            </span>
-          </Link>
+          {user?.role === "ADMIN" && (
+            <Link
+              href="/portal"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
+            >
+              <span>Customer portal</span>
+              <span className="text-[10px] font-medium text-spruce-400">
+                Portal &rarr;
+              </span>
+            </Link>
+          )}
         </div>
       </nav>
 
