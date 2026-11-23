@@ -33,7 +33,7 @@ export const backendEnvSchema = z.object({
     .refine((v) => !v?.trim() || v.trim().length >= 32, {
       message: 'ATTACHMENT_ENCRYPTION_KEY must be at least 32 characters when set',
     }),
-  FRONTEND_URL: z.string().url(),
+  FRONTEND_URL: z.url(),
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),

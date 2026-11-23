@@ -83,20 +83,20 @@ export function useWorkspaceSync({ scope, enabled }: WorkspaceSyncOptions) {
       try {
         const fetchQueryResilient = async <TData>(
           signal: AbortSignal,
-          options: Parameters<typeof queryClient.fetchQuery<TData>>[0],
+          options: Parameters<typeof queryClient.query<TData>>[0],
         ): Promise<TData> => {
           const existingState = queryClient.getQueryState(options.queryKey);
           if (existingState?.status === 'error' && isCanceledRequest(existingState.error)) {
             queryClient.resetQueries({ queryKey: options.queryKey, exact: true });
           }
           try {
-            return await queryClient.fetchQuery<TData>(options);
+            return await queryClient.query<TData>(options);
           } catch (err) {
             // If a sibling QueryObserver unmounted (StrictMode or tab switch) and cancelled
             // the shared query while our hydration scope is still live, re-fetch cleanly once.
             if (isCanceledRequest(err) && !signal.aborted) {
               queryClient.resetQueries({ queryKey: options.queryKey, exact: true });
-              return queryClient.fetchQuery<TData>(options);
+              return queryClient.query<TData>(options);
             }
             throw err;
           }

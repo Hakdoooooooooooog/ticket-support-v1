@@ -80,7 +80,7 @@ export interface LightboxControllerState {
   isShiftHeld: boolean;
   isAltHeld: boolean;
   isSpaceHeld: boolean;
-  isDraggingRef: React.MutableRefObject<boolean>;
+  isDraggingRef: React.RefObject<boolean>;
   containerRef: React.RefObject<HTMLDivElement | null>;
   config: LightboxControlsConfig;
   zoomIn: (e?: React.MouseEvent | KeyboardEvent) => void;

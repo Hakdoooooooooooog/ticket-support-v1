@@ -71,12 +71,9 @@ export function ThemeToggle({
       }
     };
 
-    if (mql.addEventListener) {
+    if (typeof mql.addEventListener === "function") {
       mql.addEventListener("change", handleSystemChange);
       return () => mql.removeEventListener("change", handleSystemChange);
-    } else if (mql.addListener) {
-      mql.addListener(handleSystemChange);
-      return () => mql.removeListener(handleSystemChange);
     }
   }, [applyTheme]);
 
