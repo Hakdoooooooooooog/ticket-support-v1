@@ -476,9 +476,10 @@ export function TicketDetailDrawer({
   };
 
   return (
-    <AnimatePresence>
-      {isVisible && ticket && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+    <>
+      <AnimatePresence>
+        {isVisible && ticket && (
+          <div key="ticket-detail-drawer-root" className="fixed inset-0 z-50 flex justify-end">
           {/* Backdrop (rendered behind panel at z-0) */}
           <motion.div
             key="drawer-backdrop"
@@ -1835,21 +1836,22 @@ export function TicketDetailDrawer({
         </motion.div>
       </div>
       )}
-      <EscalationOverrideModal
-        isOpen={Boolean(pendingOverridePriority)}
-        ticket={ticket}
-        targetPriority={pendingOverridePriority}
-        onConfirm={(overrideReason) => {
-          if (pendingOverridePriority && onQuickUpdatePriority) {
-            onQuickUpdatePriority(pendingOverridePriority, {
-              confirmEscalationOverride: true,
-              overrideReason,
-            });
-          }
-          setPendingOverridePriority(null);
-        }}
-        onCancel={() => setPendingOverridePriority(null)}
-      />
     </AnimatePresence>
+    <EscalationOverrideModal
+      isOpen={Boolean(pendingOverridePriority)}
+      ticket={ticket}
+      targetPriority={pendingOverridePriority}
+      onConfirm={(overrideReason) => {
+        if (pendingOverridePriority && onQuickUpdatePriority) {
+          onQuickUpdatePriority(pendingOverridePriority, {
+            confirmEscalationOverride: true,
+            overrideReason,
+          });
+        }
+        setPendingOverridePriority(null);
+      }}
+      onCancel={() => setPendingOverridePriority(null)}
+    />
+    </>
   );
 }
