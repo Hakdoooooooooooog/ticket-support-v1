@@ -67,6 +67,8 @@ export function proxy(request: NextRequest) {
     'https://challenges.cloudflare.com',
     'https://ticketsupport-api.onrender.com',
     'wss://ticketsupport-api.onrender.com',
+    'https://va.vercel-scripts.com',
+    'https://vitals.vercel-insights.com',
     ...(isProduction
       ? []
       : [
@@ -126,8 +128,8 @@ export function proxy(request: NextRequest) {
   }
 
   const scriptSrc = isProduction
-    ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com";
+    ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://va.vercel-scripts.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://va.vercel-scripts.com";
 
   const cspHeader = [
     "default-src 'self'",
@@ -166,8 +168,9 @@ export const config = {
      * 1. /api routes
      * 2. /_next/static (static build artifacts)
      * 3. /_next/image (image optimization cache)
-     * 4. Static public & metadata assets (favicon, icon, manifest, robots, sitemap, social thumbnails)
+     * 4. /_vercel (Vercel Web Analytics & Speed Insights endpoints)
+     * 5. Static public & metadata assets (favicon, icon, manifest, robots, sitemap, social thumbnails)
      */
-    '/((?!api|_next/static|_next/image|favicon\\.ico|icon\\.svg|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|og-thumbnail\\.png|og-thumbnail\\.jpg|og-light\\.jpg|og-dark\\.jpg).*)',
+    '/((?!api|_next/static|_next/image|_vercel|favicon\\.ico|icon\\.svg|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|og-thumbnail\\.png|og-thumbnail\\.jpg|og-light\\.jpg|og-dark\\.jpg).*)',
   ],
 };
