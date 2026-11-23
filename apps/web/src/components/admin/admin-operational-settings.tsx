@@ -64,6 +64,7 @@ const WebhookSandboxPanel = dynamic(
 export const operationalSettingsFormSchema = z
   .object({
     maxActiveTicketsPerAgent: z.number().int().min(1).max(50),
+    maxActiveTicketsPerCustomer: z.number().int().min(1).max(25),
     autoAssignEnabled: z.boolean(),
     offHoursSlaDeferralEnabled: z.boolean(),
     autoEscalateOnBreachEnabled: z.boolean(),
@@ -183,6 +184,7 @@ export function AdminOperationalSettings() {
     resolver: zodResolver(operationalSettingsFormSchema),
     defaultValues: {
       maxActiveTicketsPerAgent: 5,
+      maxActiveTicketsPerCustomer: 5,
       autoAssignEnabled: true,
       offHoursSlaDeferralEnabled: true,
       autoEscalateOnBreachEnabled: true,
@@ -218,6 +220,7 @@ export function AdminOperationalSettings() {
       const s = rawSettings as any;
       reset({
         maxActiveTicketsPerAgent: s.maxActiveTicketsPerAgent ?? 5,
+        maxActiveTicketsPerCustomer: s.maxActiveTicketsPerCustomer ?? 5,
         autoAssignEnabled: s.autoAssignEnabled ?? true,
         offHoursSlaDeferralEnabled: s.offHoursSlaDeferralEnabled ?? true,
         autoEscalateOnBreachEnabled: s.autoEscalateOnBreachEnabled ?? true,
@@ -256,6 +259,8 @@ export function AdminOperationalSettings() {
   const isTurnstileEnabled = Boolean(watch("turnstileEnabled"));
   const isSmtpEnabled = Boolean(watch("smtpEnabled"));
   const isDiscordEnabled = Boolean(watch("discordEnabled"));
+  const isAutoEscalateEnabled = Boolean(watch("autoEscalateOnBreachEnabled"));
+  const [isAutoEscalateConfirmOpen, setIsAutoEscalateConfirmOpen] = useState(false);
   const discordWebhookUrlValue = watch("discordWebhookUrl") || "";
   const discordChannelIdValue = watch("discordChannelId") || "";
   const emailTemplatesValue = watch("emailTemplates") || {};
@@ -311,7 +316,9 @@ export function AdminOperationalSettings() {
     dirtyFields.emailTemplates,
   );
   const isWorkloadDirty = Boolean(
-    dirtyFields.maxActiveTicketsPerAgent || dirtyFields.autoAssignEnabled,
+    dirtyFields.maxActiveTicketsPerAgent ||
+      dirtyFields.maxActiveTicketsPerCustomer ||
+      dirtyFields.autoAssignEnabled,
   );
   const isSlaDirty = Boolean(
     dirtyFields.offHoursSlaDeferralEnabled ||
@@ -335,6 +342,7 @@ export function AdminOperationalSettings() {
       const s = rawSettings as any;
       reset({
         maxActiveTicketsPerAgent: s.maxActiveTicketsPerAgent ?? 5,
+        maxActiveTicketsPerCustomer: s.maxActiveTicketsPerCustomer ?? 5,
         autoAssignEnabled: s.autoAssignEnabled ?? true,
         offHoursSlaDeferralEnabled: s.offHoursSlaDeferralEnabled ?? true,
         autoEscalateOnBreachEnabled: s.autoEscalateOnBreachEnabled ?? true,
@@ -406,6 +414,7 @@ export function AdminOperationalSettings() {
     try {
       const payload: Record<string, unknown> = {
         maxActiveTicketsPerAgent: Number(data.maxActiveTicketsPerAgent),
+        maxActiveTicketsPerCustomer: Number(data.maxActiveTicketsPerCustomer),
         autoAssignEnabled: data.autoAssignEnabled,
         offHoursSlaDeferralEnabled: data.offHoursSlaDeferralEnabled,
         autoEscalateOnBreachEnabled: data.autoEscalateOnBreachEnabled,
@@ -774,9 +783,40 @@ export function AdminOperationalSettings() {
                 </div>
                 <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
                   Upper bound for concurrent active tickets (&apos;OPEN&apos;,
-                  &apos;IN_PROGRESS&apos;, &apos;WAITING_ON_CUSTOMER&apos;)
+                  &apos;IN_PROGRESS&apos;, &apos;NEEDS_INFO&apos;)
                   assigned to a single support engineer. Once reached, excess
                   tickets fall back to the unassigned triage queue.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-spruce-100 dark:border-spruce-800">
+                <Label
+                  htmlFor="maxActiveTicketsPerCustomer"
+                  className="text-xs font-semibold"
+                >
+                  Maximum Active Tickets Per Customer
+                </Label>
+                <div className="mt-1.5 max-w-xs">
+                  <Input
+                    id="maxActiveTicketsPerCustomer"
+                    type="number"
+                    min={1}
+                    max={25}
+                    {...register("maxActiveTicketsPerCustomer", {
+                      valueAsNumber: true,
+                    })}
+                    className="h-8 text-xs font-mono"
+                    required
+                  />
+                  {errors.maxActiveTicketsPerCustomer?.message && (
+                    <p className="text-[11px] text-rose-600">
+                      {errors.maxActiveTicketsPerCustomer.message}
+                    </p>
+                  )}
+                </div>
+                <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
+                  Caps how many unresolved tickets one customer can keep open
+                  simultaneously (1–25) to prevent queue flooding and SLA noise.
                 </p>
               </div>
 
@@ -848,26 +888,73 @@ export function AdminOperationalSettings() {
                 />
               </div>
 
-              <div className="flex items-start justify-between gap-4 pt-3 border-t border-spruce-100 dark:border-spruce-800">
-                <div className="space-y-0.5">
-                  <Label
-                    htmlFor="autoEscalateOnBreachEnabled"
-                    className="text-xs font-semibold cursor-pointer"
-                  >
-                    Auto-Escalate on First Response Breach
-                  </Label>
-                  <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
-                    Automatically escalates ticket priority (Low &rarr; Medium
-                    &rarr; High) upon first response SLA breach to expedite
-                    resolution.
-                  </p>
+              <div className="pt-3 border-t border-spruce-100 dark:border-spruce-800 space-y-2.5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-0.5">
+                    <Label
+                      htmlFor="autoEscalateOnBreachEnabled"
+                      className="text-xs font-semibold cursor-pointer"
+                    >
+                      Auto-Escalate on First Response Breach
+                    </Label>
+                    <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                      Automatically escalates ticket priority (Low &rarr; Medium
+                      &rarr; High) upon first response SLA breach to expedite
+                      resolution.
+                    </p>
+                  </div>
+                  <input
+                    id="autoEscalateOnBreachEnabled"
+                    type="checkbox"
+                    checked={isAutoEscalateEnabled}
+                    onChange={(e) => {
+                      const nextChecked = e.target.checked;
+                      if (!nextChecked && isAutoEscalateEnabled) {
+                        setIsAutoEscalateConfirmOpen(true);
+                        return;
+                      }
+                      setIsAutoEscalateConfirmOpen(false);
+                      setValue("autoEscalateOnBreachEnabled", nextChecked, {
+                        shouldDirty: true,
+                      });
+                    }}
+                    className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
+                  />
                 </div>
-                <input
-                  id="autoEscalateOnBreachEnabled"
-                  type="checkbox"
-                  {...register("autoEscalateOnBreachEnabled")}
-                  className="size-4 rounded border-spruce-300 text-spruce-600 focus:ring-spruce-500 mt-0.5 cursor-pointer"
-                />
+
+                {isAutoEscalateConfirmOpen && (
+                  <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50/80 dark:bg-amber-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                      Disabling automatic escalation means breached tickets will
+                      no longer be bumped automatically. Confirm this policy change?
+                    </p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setIsAutoEscalateConfirmOpen(false)}
+                        className="h-7 text-xs"
+                      >
+                        Keep enabled
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => {
+                          setValue("autoEscalateOnBreachEnabled", false, {
+                            shouldDirty: true,
+                          });
+                          setIsAutoEscalateConfirmOpen(false);
+                        }}
+                        className="h-7 text-xs font-semibold"
+                      >
+                        Disable auto-escalation
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

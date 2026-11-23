@@ -42,6 +42,7 @@ import { TicketProgressTracker } from "./ticket-progress-tracker";
 import { TicketCommentThread } from "./ticket-comment-thread";
 import { TicketAttachmentPreview } from "./ticket-attachment-preview";
 import { TicketAmendmentForm } from "./ticket-amendment-form";
+import { EscalationOverrideModal } from "./escalation-override-modal";
 import { CsatRatingWidget } from "@components/csat-rating-widget";
 import { CannedResponsesMenu } from "@components/canned-responses-menu";
 import { useTicketPresence } from "@hooks/use-ticket-presence";
@@ -228,6 +229,11 @@ export function TicketDetailDrawer({
   const [pendingAssigneeId, setPendingAssigneeId] = useState<string | null>(null);
   const [isReopenPromptOpen, setIsReopenPromptOpen] = useState(false);
   const [reopenReasonText, setReopenReasonText] = useState("");
+  const [pendingOverridePriority, setPendingOverridePriority] = useState<
+    Ticket["priority"] | null
+  >(null);
+  const [isForceClosePromptOpen, setIsForceClosePromptOpen] = useState(false);
+  const [forceCloseReasonText, setForceCloseReasonText] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const typingTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -566,6 +572,7 @@ export function TicketDetailDrawer({
                         if (nextStatus === "NEEDS_INFO" && ticket.status !== "NEEDS_INFO") {
                           setIsFollowUpComposerOpen(true);
                           setIsResolutionPromptOpen(false);
+                          setIsForceClosePromptOpen(false);
                           return;
                         }
                         if (
@@ -574,6 +581,18 @@ export function TicketDetailDrawer({
                           !hasPublicStaffReplySinceBaseline
                         ) {
                           setIsResolutionPromptOpen(true);
+                          setIsFollowUpComposerOpen(false);
+                          setIsForceClosePromptOpen(false);
+                          return;
+                        }
+                        if (
+                          isAdmin &&
+                          nextStatus === "CLOSED" &&
+                          ticket.status !== "RESOLVED" &&
+                          ticket.status !== "CLOSED"
+                        ) {
+                          setIsForceClosePromptOpen(true);
+                          setIsResolutionPromptOpen(false);
                           setIsFollowUpComposerOpen(false);
                           return;
                         }
@@ -599,11 +618,22 @@ export function TicketDetailDrawer({
                   ) : onQuickUpdatePriority ? (
                     <select
                       value={ticket.priority}
-                      onChange={(e) =>
-                        onQuickUpdatePriority(
-                          e.target.value as Ticket["priority"],
-                        )
-                      }
+                      onChange={(e) => {
+                        const nextPriority = e.target
+                          .value as Ticket["priority"];
+                        const isDowngrade =
+                          PRIORITY_ORDER[nextPriority] <
+                          PRIORITY_ORDER[ticket.priority];
+                        if (
+                          isAdmin &&
+                          isDowngrade &&
+                          (ticket.autoEscalated || ticket.priority === "URGENT")
+                        ) {
+                          setPendingOverridePriority(nextPriority);
+                          return;
+                        }
+                        onQuickUpdatePriority(nextPriority);
+                      }}
                       className="ts-select h-7 text-xs py-0 px-2"
                     >
                       {(["LOW", "MEDIUM", "HIGH", "URGENT"] as const).map((p) => {
@@ -653,6 +683,17 @@ export function TicketDetailDrawer({
                         ) {
                           if (isUrgentOrBreached) return;
                           setPendingAssigneeId("");
+                          setIsHandoffPromptOpen(true);
+                          return;
+                        }
+                        if (
+                          isAdmin &&
+                          Boolean(ticket.assigneeId) &&
+                          nextVal !== ticket.assigneeId &&
+                          (ticket.status === "IN_PROGRESS" ||
+                            ticket.status === "NEEDS_INFO")
+                        ) {
+                          setPendingAssigneeId(nextVal);
                           setIsHandoffPromptOpen(true);
                           return;
                         }
@@ -821,12 +862,64 @@ export function TicketDetailDrawer({
                 </div>
               )}
 
-              {/* Inline Agent Handoff Reason Prompt */}
+              {/* Inline Admin Force-Close Safeguard Prompt */}
+              {isForceClosePromptOpen && onQuickUpdateStatus && (
+                <div className="p-2.5 rounded-lg border border-rose-300 dark:border-rose-700/80 bg-rose-50/70 dark:bg-rose-950/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-rose-900 dark:text-rose-200">
+                      Administrative close reason required (min 10 chars)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsForceClosePromptOpen(false);
+                        setForceCloseReasonText("");
+                      }}
+                      className="text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <Textarea
+                    rows={2}
+                    maxLength={400}
+                    value={forceCloseReasonText}
+                    onChange={(e) => setForceCloseReasonText(e.target.value)}
+                    placeholder="Document why this ticket is being closed without going through Resolved..."
+                    className="text-xs bg-white dark:bg-spruce-950"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-spruce-500">
+                      {forceCloseReasonText.trim().length}/10 characters minimum
+                    </span>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={forceCloseReasonText.trim().length < 10}
+                      onClick={() => {
+                        onQuickUpdateStatus("CLOSED", {
+                          amendmentNote: forceCloseReasonText.trim(),
+                        });
+                        setIsForceClosePromptOpen(false);
+                        setForceCloseReasonText("");
+                      }}
+                      className="h-7 text-xs font-semibold"
+                    >
+                      Force close ticket
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Inline Agent / Admin Handoff Reason Prompt */}
               {isHandoffPromptOpen && onQuickAssign && (
                 <div className="p-2.5 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50/70 dark:bg-amber-950/40 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-amber-900 dark:text-amber-200">
-                      Handoff reason required before unassigning (min 10 chars)
+                      {pendingAssigneeId
+                        ? "Reassignment handoff note (min 10 chars)"
+                        : "Handoff reason required before unassigning (min 10 chars)"}
                     </span>
                     <button
                       type="button"
@@ -1156,6 +1249,25 @@ export function TicketDetailDrawer({
                     Write reply
                   </button>
                 )}
+              </div>
+            )}
+
+            {/* Escalation Override Audit Banner */}
+            {ticket.escalationOverriddenAt && (
+              <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/30 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <span className="font-semibold text-amber-900 dark:text-amber-200">
+                    Escalation override recorded
+                  </span>
+                  {ticket.escalationOverrideReason && (
+                    <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                      {ticket.escalationOverrideReason}
+                    </p>
+                  )}
+                </div>
+                <span className="text-[10px] text-amber-700 dark:text-amber-300 font-medium">
+                  {formatTicketDate(ticket.escalationOverriddenAt)}
+                </span>
               </div>
             )}
 
@@ -1723,6 +1835,21 @@ export function TicketDetailDrawer({
         </motion.div>
       </div>
       )}
+      <EscalationOverrideModal
+        isOpen={Boolean(pendingOverridePriority)}
+        ticket={ticket}
+        targetPriority={pendingOverridePriority}
+        onConfirm={(overrideReason) => {
+          if (pendingOverridePriority && onQuickUpdatePriority) {
+            onQuickUpdatePriority(pendingOverridePriority, {
+              confirmEscalationOverride: true,
+              overrideReason,
+            });
+          }
+          setPendingOverridePriority(null);
+        }}
+        onCancel={() => setPendingOverridePriority(null)}
+      />
     </AnimatePresence>
   );
 }

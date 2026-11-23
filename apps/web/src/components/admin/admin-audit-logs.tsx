@@ -242,6 +242,12 @@ export function AdminAuditLogs() {
             </option>
             <option value="TICKET_CREATED">Ticket created</option>
             <option value="TICKET_UPDATED">Ticket updated</option>
+            <option value="TICKET_UNASSIGNED">Ticket unassigned</option>
+            <option value="TICKET_FORCE_CLOSED">Ticket force closed</option>
+            <option value="ESCALATION_OVERRIDE">Escalation overridden</option>
+            <option value="CSAT_SUBMITTED">CSAT submitted</option>
+            <option value="SLA_WARNING_TRIGGERED">SLA warning triggered</option>
+            <option value="SLA_BREACH_TRIGGERED">SLA breach triggered</option>
             <option value="TICKET_DELETED">Ticket deleted</option>
             <option value="AUDIT_SETTINGS_UPDATED">
               Audit settings updated

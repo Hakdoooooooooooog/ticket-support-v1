@@ -384,7 +384,7 @@ export const ticketsControllerCreate = (
 
 export const getTicketsControllerCreateMutationKey = () => ['ticketsControllerCreate'] as const;
 
-export const getTicketsControllerCreateMutationOptions = <TError = unknown,
+export const getTicketsControllerCreateMutationOptions = <TError = void,
     TContext = unknown>(queryClient: QueryClient, options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerCreate>>, TError,TicketsControllerCreateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
 ): UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerCreate>>, TError,TicketsControllerCreateMutationVariables, TContext> => {
 
@@ -418,11 +418,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TicketsControllerCreateMutationResult = NonNullable<Awaited<ReturnType<typeof ticketsControllerCreate>>>
     export type TicketsControllerCreateMutationBody = CreateTicketDto
-    export type TicketsControllerCreateMutationError = unknown
+    export type TicketsControllerCreateMutationError = void
     export type TicketsControllerCreateMutationVariables = {data: CreateTicketDto}
 
     /** @summary Create a new support ticket */
-export const useTicketsControllerCreate = <TError = unknown,
+export const useTicketsControllerCreate = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ticketsControllerCreate>>, TError,TicketsControllerCreateMutationVariables, TContext>, skipInvalidation?: boolean, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof ticketsControllerCreate>>,

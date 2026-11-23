@@ -39,6 +39,26 @@ export interface UpdateTicketDto {
      * @maxLength 400
      */
   amendmentNote?: string;
+  /**
+     * Public resolution note recorded when resolving a ticket (15-800 characters)
+     * @minLength 15
+     * @maxLength 800
+     */
+  resolutionNote?: string;
+  /** Explicit Admin confirmation required when downgrading an auto-escalated or urgent ticket */
+  confirmEscalationOverride?: boolean;
+  /**
+     * Mandatory Admin justification when overriding escalation priority (15-400 characters)
+     * @minLength 15
+     * @maxLength 400
+     */
+  overrideReason?: string;
+  /**
+     * Mandatory reason when unassigning or reassigning an active ticket (10-400 characters)
+     * @minLength 10
+     * @maxLength 400
+     */
+  handoffReason?: string;
   /** Optional User ID performing the amendment or follow-up request */
   actorId?: string;
 }
