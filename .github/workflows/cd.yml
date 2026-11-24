@@ -1,6 +1,12 @@
 name: CD
 
 on:
+  workflow_run:
+    workflows: ['CI']
+    types:
+      - completed
+    branches:
+      - main
   push:
     tags:
       - 'v*.*.*'
@@ -21,43 +27,237 @@ on:
         type: boolean
         required: false
         default: false
+      publish_ghcr:
+        description: 'Build & Push Docker Images to GHCR'
+        type: boolean
+        required: false
+        default: false
       dry_run:
-        description: 'Dry run (build only, do not trigger deploy hooks)'
+        description: 'Dry run (skip deploy hooks and Sentry release)'
         type: boolean
         required: false
         default: false
 
 concurrency:
-  group: cd-release-${{ github.ref }}
+  group: cd-production
   cancel-in-progress: false
 
 permissions:
   contents: read
   packages: write
+  checks: read
 
 jobs:
-  build-and-push:
-    name: Build & Push Images to GHCR
+  gate-and-prepare:
+    name: Verify CI Gate & Prepare Release
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.tag }}
+      proceed: ${{ steps.gate.outputs.proceed }}
+      sha: ${{ steps.gate.outputs.sha }}
+      version: ${{ steps.gate.outputs.version }}
+      should_publish_ghcr: ${{ steps.gate.outputs.should_publish_ghcr }}
+      should_deploy_render: ${{ steps.gate.outputs.should_deploy_render }}
+      should_deploy_vercel: ${{ steps.gate.outputs.should_deploy_vercel }}
+      should_deploy_netlify: ${{ steps.gate.outputs.should_deploy_netlify }}
+      dry_run: ${{ steps.gate.outputs.dry_run }}
     steps:
-      - name: Checkout Code Repository
+      - name: Evaluate CI Gate & Release Metadata
+        id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_EVENT: ${{ github.event.workflow_run.event }}
+          WORKFLOW_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW_SHA: ${{ github.event.workflow_run.head_sha }}
+          GITHUB_SHA_VAL: ${{ github.sha }}
+          GITHUB_REF_VAL: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          INPUT_RENDER: ${{ github.event.inputs.deploy_render }}
+          INPUT_VERCEL: ${{ github.event.inputs.deploy_vercel }}
+          INPUT_NETLIFY: ${{ github.event.inputs.deploy_netlify }}
+          INPUT_GHCR: ${{ github.event.inputs.publish_ghcr }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          PROCEED="true"
+          TARGET_SHA="$GITHUB_SHA_VAL"
+          PUBLISH_GHCR="false"
+          DEPLOY_RENDER="true"
+          DEPLOY_VERCEL="true"
+          DEPLOY_NETLIFY="false"
+          DRY_RUN="false"
+
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            TARGET_SHA="$WORKFLOW_SHA"
+            if [ "$WORKFLOW_EVENT" != "push" ] || [ "$WORKFLOW_BRANCH" != "main" ]; then
+              echo "Skipping CD: CI workflow_run event='$WORKFLOW_EVENT' branch='$WORKFLOW_BRANCH' is not a push to main."
+              PROCEED="false"
+            elif [ "$WORKFLOW_CONCLUSION" != "success" ]; then
+              echo "Skipping CD: CI workflow_run concluded with '$WORKFLOW_CONCLUSION'."
+              PROCEED="false"
+            fi
+            VERSION="sha-${TARGET_SHA:0:7}"
+          elif [ "$EVENT_NAME" = "push" ] && [[ "$GITHUB_REF_VAL" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_VAL#refs/tags/}"
+            PUBLISH_GHCR="true"
+            echo "Checking CI Pipeline Status Gate for tagged commit $TARGET_SHA..."
+            CI_STATUS=$(gh api "repos/$REPO/commits/$TARGET_SHA/check-runs" --jq '[.check_runs[] | select(.name == "CI Pipeline Status Gate") | .conclusion] | .[0] // "missing"')
+            if [ "$CI_STATUS" != "success" ]; then
+              echo "::error ::Tagged commit $TARGET_SHA does not have a passing 'CI Pipeline Status Gate' check run (status: $CI_STATUS)."
+              exit 1
+            fi
+            echo "✅ Verified CI Pipeline Status Gate passed for $TARGET_SHA."
+          else
+            VERSION="manual-${TARGET_SHA:0:7}"
+            DEPLOY_RENDER="${INPUT_RENDER:-true}"
+            DEPLOY_VERCEL="${INPUT_VERCEL:-true}"
+            DEPLOY_NETLIFY="${INPUT_NETLIFY:-false}"
+            PUBLISH_GHCR="${INPUT_GHCR:-false}"
+            DRY_RUN="${INPUT_DRY_RUN:-false}"
+          fi
+
+          if [ "$PROCEED" != "true" ]; then
+            DEPLOY_RENDER="false"
+            DEPLOY_VERCEL="false"
+            DEPLOY_NETLIFY="false"
+            PUBLISH_GHCR="false"
+          fi
+
+          echo "proceed=$PROCEED" >> "$GITHUB_OUTPUT"
+          echo "sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "should_publish_ghcr=$PUBLISH_GHCR" >> "$GITHUB_OUTPUT"
+          echo "should_deploy_render=$DEPLOY_RENDER" >> "$GITHUB_OUTPUT"
+          echo "should_deploy_vercel=$DEPLOY_VERCEL" >> "$GITHUB_OUTPUT"
+          echo "should_deploy_netlify=$DEPLOY_NETLIFY" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          echo "Prepared CD gate: proceed=$PROCEED version=$VERSION sha=$TARGET_SHA ghcr=$PUBLISH_GHCR dry_run=$DRY_RUN"
+
+  deploy-render:
+    name: Deploy Backend API to Render
+    needs: gate-and-prepare
+    if: needs.gate-and-prepare.outputs.should_deploy_render == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        shell: bash
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DRY_RUN: ${{ needs.gate-and-prepare.outputs.dry_run }}
+          RELEASE_VERSION: ${{ needs.gate-and-prepare.outputs.version }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run enabled: Skipping Render deploy hook trigger."
+            echo "ℹ️ Render deployment skipped (dry run)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -z "$RENDER_HOOK" ]; then
+            echo "::notice ::RENDER_DEPLOY_HOOK_URL secret is not configured. Render backend deployment was skipped."
+            echo "### ⚠️ Render Backend Deploy Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "No \`RENDER_DEPLOY_HOOK_URL\` secret is configured in **Repository Settings > Secrets > Actions**." >> "$GITHUB_STEP_SUMMARY"
+            echo "See [docs/deployment.md](docs/deployment.md) for setup instructions." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "Triggering Render deployment webhook for $RELEASE_VERSION..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$RENDER_HOOK")
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✅ Render deployment successfully triggered (HTTP $HTTP_STATUS)!"
+            echo "### ✅ Render Backend Deployed" >> "$GITHUB_STEP_SUMMARY"
+            echo "Triggered Render deploy hook for release \`$RELEASE_VERSION\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "❌ Error: Failed to trigger Render deploy hook. Received HTTP $HTTP_STATUS."
+            exit 1
+          fi
+
+  deploy-vercel:
+    name: Deploy Frontend Web to Vercel
+    needs: gate-and-prepare
+    if: needs.gate-and-prepare.outputs.should_deploy_vercel == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel Deploy Hook
+        shell: bash
+        env:
+          VERCEL_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          DRY_RUN: ${{ needs.gate-and-prepare.outputs.dry_run }}
+          RELEASE_VERSION: ${{ needs.gate-and-prepare.outputs.version }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run enabled: Skipping Vercel deploy hook trigger."
+            echo "ℹ️ Vercel deployment skipped (dry run)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -z "$VERCEL_HOOK" ]; then
+            echo "::notice ::VERCEL_DEPLOY_HOOK_URL secret is not configured. Vercel frontend deployment was skipped."
+            echo "### ⚠️ Vercel Frontend Deploy Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "No \`VERCEL_DEPLOY_HOOK_URL\` secret is configured in **Repository Settings > Secrets > Actions**." >> "$GITHUB_STEP_SUMMARY"
+            echo "See [docs/deployment.md](docs/deployment.md) for setup instructions." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "Triggering Vercel deploy hook for $RELEASE_VERSION..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$VERCEL_HOOK")
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✅ Vercel deployment successfully triggered (HTTP $HTTP_STATUS)!"
+            echo "### ✅ Vercel Frontend Deployed" >> "$GITHUB_STEP_SUMMARY"
+            echo "Triggered Vercel deploy hook for release \`$RELEASE_VERSION\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "❌ Error: Failed to trigger Vercel deploy hook. Received HTTP $HTTP_STATUS."
+            exit 1
+          fi
+
+  deploy-netlify:
+    name: Deploy Frontend Web to Netlify (Paused)
+    needs: gate-and-prepare
+    if: needs.gate-and-prepare.outputs.should_deploy_netlify == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Netlify Deploy Hook
+        shell: bash
+        env:
+          NETLIFY_HOOK: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
+          DRY_RUN: ${{ needs.gate-and-prepare.outputs.dry_run }}
+          RELEASE_VERSION: ${{ needs.gate-and-prepare.outputs.version }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run enabled: Skipping Netlify deploy hook trigger."
+            echo "ℹ️ Netlify deployment skipped (dry run)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -z "$NETLIFY_HOOK" ]; then
+            echo "::notice ::NETLIFY_DEPLOY_HOOK_URL secret is not configured. Netlify frontend deployment was skipped."
+            echo "### ⚠️ Netlify Frontend Deploy Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "No \`NETLIFY_DEPLOY_HOOK_URL\` secret is configured in **Repository Settings > Secrets > Actions**." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "Triggering Netlify build hook..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" "$NETLIFY_HOOK")
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✅ Netlify build successfully triggered (HTTP $HTTP_STATUS)!"
+            echo "### ✅ Netlify Frontend Deployed" >> "$GITHUB_STEP_SUMMARY"
+            echo "Triggered Netlify build hook for release \`$RELEASE_VERSION\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "❌ Error: Failed to trigger Netlify deploy hook. Received HTTP $HTTP_STATUS."
+            exit 1
+          fi
+
+  build-and-push:
+    name: Build & Push Images to GHCR
+    needs: gate-and-prepare
+    if: needs.gate-and-prepare.outputs.proceed == 'true' && needs.gate-and-prepare.outputs.should_publish_ghcr == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Release Commit
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.gate-and-prepare.outputs.sha }}
           fetch-depth: 0
-
-      - name: Determine Release Version
-        id: version
-        shell: bash
-        run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-          else
-            TAG="manual-${GITHUB_SHA::7}"
-          fi
-          echo "tag=${TAG}" >> $GITHUB_OUTPUT
-          echo "Building release version: ${TAG}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -75,9 +275,9 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}/ticketsupport-api
           tags: |
-            type=raw,value=${{ steps.version.outputs.tag }}
+            type=raw,value=${{ needs.gate-and-prepare.outputs.version }}
             type=raw,value=latest
-            type=sha,prefix=sha-
+            type=raw,value=sha-${{ needs.gate-and-prepare.outputs.sha }}
 
       - name: Build & Push Backend API Image
         uses: docker/build-push-action@v6
@@ -96,9 +296,9 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}/ticketsupport-web
           tags: |
-            type=raw,value=${{ steps.version.outputs.tag }}
+            type=raw,value=${{ needs.gate-and-prepare.outputs.version }}
             type=raw,value=latest
-            type=sha,prefix=sha-
+            type=raw,value=sha-${{ needs.gate-and-prepare.outputs.sha }}
 
       - name: Build & Push Frontend Web Image
         uses: docker/build-push-action@v6
@@ -110,130 +310,20 @@ jobs:
           labels: ${{ steps.meta-web.outputs.labels }}
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:3001' }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=${{ vars.NEXT_PUBLIC_SENTRY_ENVIRONMENT || 'production' }}
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ needs.gate-and-prepare.outputs.sha }}
+            NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE=${{ vars.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE || '0.2' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  deploy-render:
-    name: Deploy Backend API to Render
-    needs: build-and-push
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_render == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Render Deploy Hook
-        shell: bash
-        env:
-          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-          DRY_RUN: ${{ github.event.inputs.dry_run }}
-        run: |
-          if [ "$DRY_RUN" = "true" ]; then
-            echo "Dry run enabled: Skipping Render deploy hook trigger."
-            echo "ℹ️ Render deployment skipped (dry run)." >> $GITHUB_STEP_SUMMARY
-            exit 0
-          fi
-
-          if [ -z "$RENDER_HOOK" ]; then
-            echo "::notice ::RENDER_DEPLOY_HOOK_URL secret is not configured. Render backend deployment was skipped."
-            echo "### ⚠️ Render Backend Deploy Skipped" >> $GITHUB_STEP_SUMMARY
-            echo "Docker image was published to GHCR successfully, but no Render Deploy Hook is configured." >> $GITHUB_STEP_SUMMARY
-            echo "To enable automatic deployment, add \`RENDER_DEPLOY_HOOK_URL\` in **Repository Settings > Secrets > Actions**." >> $GITHUB_STEP_SUMMARY
-            echo "See [docs/deployment.md](docs/deployment.md) for full instructions." >> $GITHUB_STEP_SUMMARY
-            exit 0
-          fi
-
-          echo "Triggering Render deployment webhook..."
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$RENDER_HOOK")
-          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
-            echo "✅ Render deployment successfully triggered (HTTP $HTTP_STATUS)!"
-            echo "### ✅ Render Backend Deployed" >> $GITHUB_STEP_SUMMARY
-            echo "Triggered Render build successfully for version \`${{ needs.build-and-push.outputs.version }}\`." >> $GITHUB_STEP_SUMMARY
-          else
-            echo "❌ Error: Failed to trigger Render deploy hook. Received HTTP $HTTP_STATUS."
-            exit 1
-          fi
-
-  deploy-vercel:
-    name: Deploy Frontend Web to Vercel
-    needs: build-and-push
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.deploy_vercel == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Vercel Deploy Hook
-        shell: bash
-        env:
-          VERCEL_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
-          DRY_RUN: ${{ github.event.inputs.dry_run }}
-        run: |
-          if [ "$DRY_RUN" = "true" ]; then
-            echo "Dry run enabled: Skipping Vercel deploy hook trigger."
-            echo "ℹ️ Vercel deployment skipped (dry run)." >> $GITHUB_STEP_SUMMARY
-            exit 0
-          fi
-
-          if [ -z "$VERCEL_HOOK" ]; then
-            echo "::notice ::VERCEL_DEPLOY_HOOK_URL secret is not configured. Vercel frontend deployment was skipped."
-            echo "### ⚠️ Vercel Frontend Deploy Skipped" >> $GITHUB_STEP_SUMMARY
-            echo "Docker image was published to GHCR successfully, but no Vercel Deploy Hook is configured." >> $GITHUB_STEP_SUMMARY
-            echo "To enable automatic deployment, add \`VERCEL_DEPLOY_HOOK_URL\` in **Repository Settings > Secrets > Actions**." >> $GITHUB_STEP_SUMMARY
-            echo "See [docs/deployment.md](docs/deployment.md) for full instructions." >> $GITHUB_STEP_SUMMARY
-            exit 0
-          fi
-
-          echo "Triggering Vercel deploy hook..."
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$VERCEL_HOOK")
-          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
-            echo "✅ Vercel deployment successfully triggered (HTTP $HTTP_STATUS)!"
-            echo "### ✅ Vercel Frontend Deployed" >> $GITHUB_STEP_SUMMARY
-            echo "Triggered Vercel deploy hook successfully for version \`${{ needs.build-and-push.outputs.version }}\`." >> $GITHUB_STEP_SUMMARY
-          else
-            echo "❌ Error: Failed to trigger Vercel deploy hook. Received HTTP $HTTP_STATUS."
-            exit 1
-          fi
-
-  deploy-netlify:
-    name: Deploy Frontend Web to Netlify (Paused)
-    needs: build-and-push
-    # Paused by default while Vercel is primary; opt in manually via workflow_dispatch (deploy_netlify=true)
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_netlify == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Netlify Deploy Hook
-        shell: bash
-        env:
-          NETLIFY_HOOK: ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
-          DRY_RUN: ${{ github.event.inputs.dry_run }}
-        run: |
-          if [ "$DRY_RUN" = "true" ]; then
-            echo "Dry run enabled: Skipping Netlify deploy hook trigger."
-            echo "ℹ️ Netlify deployment skipped (dry run)." >> $GITHUB_STEP_SUMMARY
-            exit 0
-          fi
-
-          if [ -z "$NETLIFY_HOOK" ]; then
-            echo "::notice ::NETLIFY_DEPLOY_HOOK_URL secret is not configured. Netlify frontend deployment was skipped."
-            echo "### ⚠️ Netlify Frontend Deploy Skipped" >> $GITHUB_STEP_SUMMARY
-            echo "Docker image was published to GHCR successfully, but no Netlify Build Hook is configured." >> $GITHUB_STEP_SUMMARY
-            echo "To enable automatic deployment, add \`NETLIFY_DEPLOY_HOOK_URL\` in **Repository Settings > Secrets > Actions**." >> $GITHUB_STEP_SUMMARY
-            echo "See [docs/deployment.md](docs/deployment.md) for full instructions." >> $GITHUB_STEP_SUMMARY
-            exit 0
-          fi
-
-          echo "Triggering Netlify build hook..."
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" "$NETLIFY_HOOK")
-          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
-            echo "✅ Netlify build successfully triggered (HTTP $HTTP_STATUS)!"
-            echo "### ✅ Netlify Frontend Deployed" >> $GITHUB_STEP_SUMMARY
-            echo "Triggered Netlify build hook successfully for version \`${{ needs.build-and-push.outputs.version }}\`." >> $GITHUB_STEP_SUMMARY
-          else
-            echo "❌ Error: Failed to trigger Netlify deploy hook. Received HTTP $HTTP_STATUS."
-            exit 1
-          fi
-
   verify-deployment-health:
     name: Verify Deployed Service Health
-    needs: [deploy-render, deploy-vercel, deploy-netlify]
+    needs: [gate-and-prepare, deploy-render, deploy-vercel, deploy-netlify]
     if: >-
       always() &&
-      (github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true') &&
+      needs.gate-and-prepare.outputs.proceed == 'true' &&
+      needs.gate-and-prepare.outputs.dry_run != 'true' &&
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
@@ -249,10 +339,13 @@ jobs:
             exit 0
           fi
 
+          echo "Waiting 20s for provider build/rollout propagation before polling..."
+          sleep 20
+
           wait_for_health() {
             local label="$1"
             local url="$2"
-            local attempts=18
+            local attempts=24
             local delay=10
             for i in $(seq 1 $attempts); do
               HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$url" || true)
@@ -275,22 +368,85 @@ jobs:
             wait_for_health "Frontend Web Liveness" "$WEB_HEALTH_URL"
           fi
 
+  sentry-release:
+    name: Create & Finalize Sentry Releases
+    needs: [gate-and-prepare, verify-deployment-health]
+    if: >-
+      always() &&
+      needs.gate-and-prepare.outputs.proceed == 'true' &&
+      needs.gate-and-prepare.outputs.dry_run != 'true' &&
+      needs.gate-and-prepare.result == 'success' &&
+      (needs.verify-deployment-health.result == 'success' || needs.verify-deployment-health.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Sentry Release Configuration
+        id: check
+        shell: bash
+        env:
+          HAS_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+          ORG_SLUG: ${{ vars.SENTRY_ORG }}
+          API_PROJ: ${{ vars.SENTRY_PROJECT_API }}
+          WEB_PROJ: ${{ vars.SENTRY_PROJECT_WEB }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ] || [ -z "$ORG_SLUG" ] || { [ -z "$API_PROJ" ] && [ -z "$WEB_PROJ" ]; }; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice ::Sentry release tracking skipped (set SENTRY_AUTH_TOKEN secret and SENTRY_ORG + SENTRY_PROJECT_API/SENTRY_PROJECT_WEB vars to enable)."
+            echo "ℹ️ Sentry release tracking skipped (credentials/variables not configured)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout Full Git History for Commit Association
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate-and-prepare.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Publish Backend Sentry Release (ticketsupport-api)
+        if: steps.check.outputs.enabled == 'true' && vars.SENTRY_PROJECT_API != ''
+        uses: getsentry/action-release@v3
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT_API }}
+        with:
+          environment: production
+          version: ${{ needs.gate-and-prepare.outputs.sha }}
+          set_commits: auto
+
+      - name: Publish Frontend Sentry Release (ticketsupport-web)
+        if: steps.check.outputs.enabled == 'true' && vars.SENTRY_PROJECT_WEB != ''
+        uses: getsentry/action-release@v3
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT_WEB }}
+        with:
+          environment: production
+          version: ${{ needs.gate-and-prepare.outputs.sha }}
+          set_commits: auto
+
   cd-summary:
     name: CD Pipeline Summary
-    needs: [build-and-push, deploy-render, deploy-vercel, deploy-netlify, verify-deployment-health]
+    needs: [gate-and-prepare, deploy-render, deploy-vercel, deploy-netlify, build-and-push, verify-deployment-health, sentry-release]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Summarize CD Release
         run: |
-          echo "## 🚀 Continuous Delivery Pipeline Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Stage | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          echo "| GHCR Image Build & Push | \`${{ needs.build-and-push.result }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Render Backend Deploy | \`${{ needs.deploy-render.result }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Vercel Frontend Deploy | \`${{ needs.deploy-vercel.result }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Netlify Frontend Deploy | \`${{ needs.deploy-netlify.result }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Post-Deploy Health Verification | \`${{ needs.verify-deployment-health.result }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Images published to GitHub Container Registry under \`ghcr.io/${{ github.repository }}\`." >> $GITHUB_STEP_SUMMARY
+          echo "## 🚀 CI-Gated Continuous Delivery Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Trigger**: \`${{ github.event_name }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Release Version**: \`${{ needs.gate-and-prepare.outputs.version }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Commit SHA**: \`${{ needs.gate-and-prepare.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Stage | Status |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| :--- | :--- |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| CI Gate & Metadata | \`${{ needs.gate-and-prepare.result }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Render Backend Deploy | \`${{ needs.deploy-render.result }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Vercel Frontend Deploy | \`${{ needs.deploy-vercel.result }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Netlify Frontend Deploy | \`${{ needs.deploy-netlify.result }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| GHCR Image Build & Push | \`${{ needs.build-and-push.result }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Post-Deploy Health Verification | \`${{ needs.verify-deployment-health.result }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Sentry Release & Deploy Marker | \`${{ needs.sentry-release.result }}\` |" >> "$GITHUB_STEP_SUMMARY"

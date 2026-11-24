@@ -126,10 +126,11 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     15_000,
   );
 
-  it('configures apps/web/vercel.json with monorepo install/build commands and Edge security headers', () => {
+  it('configures apps/web/vercel.json with monorepo install/build commands, gated main deploys, and Edge security headers', () => {
     const vercelJsonPath = path.resolve(process.cwd(), 'vercel.json');
     const vercelConfig = JSON.parse(fs.readFileSync(vercelJsonPath, 'utf8')) as {
       framework?: string;
+      git?: { deploymentEnabled?: Record<string, boolean> | boolean };
       installCommand?: string;
       buildCommand?: string;
       headers?: Array<{
@@ -139,6 +140,7 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     };
 
     expect(vercelConfig.framework).toBe('nextjs');
+    expect(vercelConfig.git).toEqual({ deploymentEnabled: { main: false } });
     expect(vercelConfig.installCommand).toBe('cd ../.. && npm ci');
     expect(vercelConfig.buildCommand).toBe('npm run build');
 
