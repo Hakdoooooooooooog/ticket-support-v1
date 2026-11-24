@@ -1,5 +1,6 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
@@ -13,6 +14,7 @@ export default function RouteErrorBoundary({
   reset: () => void;
 }) {
   useEffect(() => {
+    Sentry.captureException(error);
     console.error('Unhandled route error boundary caught:', error?.digest || 'client-error');
   }, [error]);
 

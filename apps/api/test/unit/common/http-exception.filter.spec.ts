@@ -1,4 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { captureExceptionMock, withScopeMock } = vi.hoisted(() => ({
+  captureExceptionMock: vi.fn(),
+  withScopeMock: vi.fn(),
+}));
+
+vi.mock('@sentry/nestjs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sentry/nestjs')>();
+  return {
+    ...actual,
+    captureException: captureExceptionMock,
+    withScope: withScopeMock,
+  };
+});
+
 import {
   BadRequestException,
   ForbiddenException,
@@ -163,5 +178,48 @@ describe('ApiExceptionFilter', () => {
 
     const payload = jsonMock.mock.calls[0][0];
     expect(payload.message).toBe(`${ReasonPhrases.NOT_FOUND}: Resource does not exist.`);
+  });
+
+  it('reports 500 Internal Server Error to Sentry with traceId and opaque user id only, while ignoring 4xx errors', () => {
+    captureExceptionMock.mockReset();
+    withScopeMock.mockReset();
+
+    const { host: clientErrHost } = createMockHost({
+      method: 'GET',
+      originalUrl: '/tickets/missing',
+    });
+    filter.catch(new NotFoundException('Ticket not found'), clientErrHost);
+    expect(captureExceptionMock).not.toHaveBeenCalled();
+
+    let capturedUser: unknown;
+    const capturedTags: Record<string, unknown> = {};
+    withScopeMock.mockImplementation((cb: any) => {
+      const fakeScope = {
+        setTag: (k: string, v: unknown) => {
+          capturedTags[k] = v;
+        },
+        setUser: (u: unknown) => {
+          capturedUser = u;
+        },
+        setContext: () => {},
+      };
+      return cb(fakeScope);
+    });
+
+    const { host: serverErrHost } = createMockHost({
+      method: 'POST',
+      originalUrl: '/tickets',
+      user: { id: 'usr_99', email: 'alice@example.com', role: 'AGENT' },
+    });
+    const boom = new Error('Unexpected database pool failure');
+    filter.catch(boom, serverErrHost);
+
+    expect(captureExceptionMock).toHaveBeenCalledTimes(1);
+    expect(captureExceptionMock).toHaveBeenCalledWith(boom);
+    expect(capturedUser).toEqual({ id: 'usr_99' });
+    expect(capturedTags['user.role']).toBe('AGENT');
+    expect(capturedTags.service).toBe('ticketsupport-api');
+    expect(String(capturedTags.traceId)).toMatch(/^tr_/);
+    expect(String(capturedTags.requestId)).toMatch(/^req_/);
   });
 });

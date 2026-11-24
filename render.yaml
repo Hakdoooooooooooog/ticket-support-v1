@@ -23,6 +23,8 @@ services:
     name: ticketsupport-api
     runtime: node
     plan: free
+    branch: main
+    autoDeployTrigger: off
     healthCheckPath: /health/ready
     buildCommand: npm ci --include=dev && npm run db:generate --workspace=api && npm run build --workspace=api
     startCommand: npm run db:migrate --workspace=api && npm run db:seed --workspace=api && npm run start:prod --workspace=api
@@ -76,3 +78,10 @@ services:
         value: ""
       - key: SENDGRID_API_KEY
         value: ""
+      # Optional Sentry observability (isolated backend project)
+      - key: SENTRY_API_DSN
+        value: ""
+      - key: SENTRY_API_ENVIRONMENT
+        value: production
+      - key: SENTRY_API_TRACES_SAMPLE_RATE
+        value: "0.2"

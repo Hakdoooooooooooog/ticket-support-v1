@@ -1,7 +1,38 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+
+const optionalHttpsUrlSchema = z
+  .string()
+  .optional()
+  .refine(
+    (v) => {
+      const trimmed = v?.trim();
+      if (!trimmed) return true;
+      try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "Must be a valid https:// URL when set" },
+  );
+
+const optionalSampleRateSchema = z
+  .string()
+  .optional()
+  .refine(
+    (v) => {
+      const trimmed = v?.trim();
+      if (!trimmed) return true;
+      const rate = Number(trimmed);
+      return Number.isFinite(rate) && rate >= 0 && rate <= 1;
+    },
+    { message: "Must be a number between 0 and 1 when set" },
+  );
 
 const frontendEnvSchema = z
   .object({
@@ -10,6 +41,11 @@ const frontendEnvSchema = z
     NEXT_PUBLIC_WS_URL: z.string().trim().optional(),
     NEXT_PUBLIC_DEMO_MODE: z.enum(["true", "false"]).optional(),
     NEXT_PUBLIC_UPLOADS_ENABLED: z.enum(["true", "false"]).optional(),
+    NEXT_PUBLIC_SENTRY_DSN: optionalHttpsUrlSchema,
+    SENTRY_WEB_DSN: optionalHttpsUrlSchema,
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: z.string().optional(),
+    NEXT_PUBLIC_SENTRY_RELEASE: z.string().optional(),
+    NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: optionalSampleRateSchema,
   })
   .superRefine((data, ctx) => {
     const api = data.NEXT_PUBLIC_API_URL.trim();
@@ -128,6 +164,17 @@ validateFrontendEnv({
   NEXT_PUBLIC_WS_URL: rootPublicEnv.NEXT_PUBLIC_WS_URL ?? process.env.NEXT_PUBLIC_WS_URL,
   NEXT_PUBLIC_DEMO_MODE: rootPublicEnv.NEXT_PUBLIC_DEMO_MODE,
   NEXT_PUBLIC_UPLOADS_ENABLED: rootPublicEnv.NEXT_PUBLIC_UPLOADS_ENABLED,
+  NEXT_PUBLIC_SENTRY_DSN:
+    rootPublicEnv.NEXT_PUBLIC_SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN,
+  SENTRY_WEB_DSN: process.env.SENTRY_WEB_DSN,
+  NEXT_PUBLIC_SENTRY_ENVIRONMENT:
+    rootPublicEnv.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
+    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+  NEXT_PUBLIC_SENTRY_RELEASE:
+    rootPublicEnv.NEXT_PUBLIC_SENTRY_RELEASE ?? process.env.NEXT_PUBLIC_SENTRY_RELEASE,
+  NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE:
+    rootPublicEnv.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE ??
+    process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
 });
 
 const nextConfig: NextConfig = {
@@ -220,4 +267,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT_WEB,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+    deleteSourcemapsAfterUpload: true,
+  },
+});

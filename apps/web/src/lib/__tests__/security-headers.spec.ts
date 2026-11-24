@@ -59,9 +59,21 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     expect(directives['connect-src']).toContain('https://vitals.vercel-insights.com');
   });
 
-  it('excludes /_vercel observability routes from proxy.ts matcher', async () => {
+  it('excludes /_vercel observability and /monitoring Sentry tunnel routes from proxy.ts matcher', async () => {
     const { config } = await import('../../proxy');
     expect(config.matcher[0]).toContain('_vercel');
+    expect(config.matcher[0]).toContain('monitoring');
+  });
+
+  it('allows configured NEXT_PUBLIC_SENTRY_DSN origin in connect-src without wildcarding', () => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+    process.env.NEXT_PUBLIC_SENTRY_DSN = 'https://public123@o456.ingest.us.sentry.io/789';
+    const req = new NextRequest('https://ticketsupport.vercel.app/');
+    const res = proxy(req);
+    const csp = res.headers.get('Content-Security-Policy') || '';
+
+    expect(csp).toContain('https://o456.ingest.us.sentry.io');
+    expect(csp).not.toContain('*.sentry.io');
   });
 
   it('tightens netlify.toml CSP and preserves X-Frame-Options: DENY', () => {
@@ -114,10 +126,11 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     15_000,
   );
 
-  it('configures apps/web/vercel.json with monorepo install/build commands and Edge security headers', () => {
+  it('configures apps/web/vercel.json with monorepo install/build commands, gated main deploys, and Edge security headers', () => {
     const vercelJsonPath = path.resolve(process.cwd(), 'vercel.json');
     const vercelConfig = JSON.parse(fs.readFileSync(vercelJsonPath, 'utf8')) as {
       framework?: string;
+      git?: { deploymentEnabled?: Record<string, boolean> | boolean };
       installCommand?: string;
       buildCommand?: string;
       headers?: Array<{
@@ -127,6 +140,7 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     };
 
     expect(vercelConfig.framework).toBe('nextjs');
+    expect(vercelConfig.git).toEqual({ deploymentEnabled: { main: false } });
     expect(vercelConfig.installCommand).toBe('cd ../.. && npm ci');
     expect(vercelConfig.buildCommand).toBe('npm run build');
 
