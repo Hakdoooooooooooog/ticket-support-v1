@@ -19,6 +19,12 @@ import { ConnectivityBar } from "@components/navigation/connectivity-bar";
 import { HelpGuidesSkeleton } from "@components/portal/help-guides-skeleton";
 import { useWorkspaceSync } from "@hooks/use-workspace-sync";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useShortcutsStore } from "@store/shortcuts.store";
+import {
+  bindingToKeyMatcher,
+  resolveShortcutIsSequence,
+  resolveShortcutKeys,
+} from "@lib/shortcuts-registry";
 
 const PortalKnowledgeBase = dynamic(
   () =>
@@ -79,6 +85,10 @@ export default function CustomerPortalPage() {
   const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<
     string | null
   >(null);
+  const customBindings = useShortcutsStore((s) => s.customBindings);
+  const portalMyTicketsKeys = resolveShortcutKeys('portal-my-tickets', customBindings);
+  const portalKbKeys = resolveShortcutKeys('portal-knowledge-base', customBindings);
+  const portalReportKeys = resolveShortcutKeys('portal-report-ticket', customBindings);
 
   // Portal keyboard shortcuts for route /portal
   useKeyHoldRateLimit({
@@ -86,17 +96,26 @@ export default function CustomerPortalPage() {
     activeRoutes: ['/portal'],
     shortcuts: [
       {
-        key: '1',
+        ...bindingToKeyMatcher(
+          portalMyTicketsKeys,
+          resolveShortcutIsSequence('portal-my-tickets', customBindings),
+        ),
         repeatable: false,
         handler: () => setActiveTab('tickets'),
       },
       {
-        key: '2',
+        ...bindingToKeyMatcher(
+          portalKbKeys,
+          resolveShortcutIsSequence('portal-knowledge-base', customBindings),
+        ),
         repeatable: false,
         handler: () => setActiveTab('knowledge-base'),
       },
       {
-        key: 'c',
+        ...bindingToKeyMatcher(
+          portalReportKeys,
+          resolveShortcutIsSequence('portal-report-ticket', customBindings),
+        ),
         repeatable: false,
         handler: () => setIsReportDrawerOpen(true),
       },

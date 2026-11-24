@@ -10,15 +10,32 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
+  RotateCcw,
 } from 'lucide-react';
 import { AppHeader } from '@components/navigation/app-header';
 import { ConnectivityBar } from '@components/navigation/connectivity-bar';
 import { ContextualLoader } from '@ui/contextual-loader';
+import { Button } from '@ui/button';
+import { ShortcutKeys } from '@ui/shortcut-keys';
 import { useAuthStore } from '@store/auth.store';
+import { useShortcutsStore } from '@store/shortcuts.store';
 import { useRealtimeEvents } from '@hooks/use-realtime-events';
+import { useClientPlatform } from '@hooks/use-client-platform';
 import { useUploadsEnabled } from '@hooks/use-uploads-enabled';
 import { getUserDisplayName, getUserInitial } from '@lib/helpers';
-import { getScopedShortcuts, ShortcutItem } from '@lib/shortcuts-registry';
+import {
+  formatShortcutCompact,
+  getPlatformLabel,
+  type PlatformPreference,
+} from '@lib/platform';
+import {
+  findShortcutConflict,
+  getScopedShortcuts,
+  keyboardEventToBindingKeys,
+  resolveShortcutIsSequence,
+  resolveShortcutKeys,
+  type ShortcutItem,
+} from '@lib/shortcuts-registry';
 import {
   useUserNotificationPreferences,
   useUpdateUserNotificationPreferences,
@@ -42,6 +59,25 @@ export default function SettingsPage() {
   } = useAuthStore();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
+  const [capturingShortcutId, setCapturingShortcutId] = useState<string | null>(null);
+  const [remapFeedback, setRemapFeedback] = useState<{
+    id: string;
+    type: 'error';
+    message: string;
+  } | null>(null);
+
+  const { detectedPlatform, effectivePlatform } = useClientPlatform();
+  const shortcutsEnabled = useShortcutsStore((s) => s.shortcutsEnabled);
+  const disableSingleKeyShortcuts = useShortcutsStore(
+    (s) => s.disableSingleKeyShortcuts,
+  );
+  const platformOverride = useShortcutsStore((s) => s.platformOverride);
+  const customBindings = useShortcutsStore((s) => s.customBindings);
+  const updateShortcutSettings = useShortcutsStore((s) => s.updateSettings);
+  const setPlatformOverride = useShortcutsStore((s) => s.setPlatformOverride);
+  const setCustomBinding = useShortcutsStore((s) => s.setCustomBinding);
+  const resetCustomBinding = useShortcutsStore((s) => s.resetCustomBinding);
+  const resetAllShortcutSettings = useShortcutsStore((s) => s.resetToDefaults);
 
   // Verify auth session
   useEffect(() => {
@@ -105,6 +141,76 @@ export default function SettingsPage() {
       toast.error('Failed to update event notification preference');
     }
   };
+
+  useEffect(() => {
+    if (!capturingShortcutId) return;
+
+    const handleCaptureKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.key === 'Escape') {
+        setCapturingShortcutId(null);
+        setRemapFeedback(null);
+        return;
+      }
+
+      const capturedKeys = keyboardEventToBindingKeys(e);
+      if (!capturedKeys) {
+        if (
+          e.key !== 'Control' &&
+          e.key !== 'Meta' &&
+          e.key !== 'Alt' &&
+          e.key !== 'Shift'
+        ) {
+          setRemapFeedback({
+            id: capturingShortcutId,
+            type: 'error',
+            message: 'Browser-reserved or unsupported key combination. Try another key.',
+          });
+        }
+        return;
+      }
+
+      const conflict = findShortcutConflict(
+        capturingShortcutId,
+        capturedKeys,
+        role,
+        customBindings,
+      );
+      if (conflict) {
+        setRemapFeedback({
+          id: capturingShortcutId,
+          type: 'error',
+          message: `Conflicts with "${conflict.label}" (${formatShortcutCompact(
+            resolveShortcutKeys(conflict.id, customBindings),
+            effectivePlatform,
+            resolveShortcutIsSequence(conflict.id, customBindings),
+          )}).`,
+        });
+        return;
+      }
+
+      setCustomBinding(capturingShortcutId, capturedKeys);
+      setCapturingShortcutId(null);
+      setRemapFeedback(null);
+      toast.success(
+        `Updated shortcut to ${formatShortcutCompact(capturedKeys, effectivePlatform)}.`,
+      );
+    };
+
+    window.addEventListener('keydown', handleCaptureKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', handleCaptureKeyDown, { capture: true });
+    };
+  }, [
+    capturingShortcutId,
+    role,
+    customBindings,
+    effectivePlatform,
+    setCustomBinding,
+  ]);
 
   if (isSigningOut) {
     return null;
@@ -275,6 +381,150 @@ export default function SettingsPage() {
           {/* TAB 1: SHORTCUTS */}
           {activeTab === 'shortcuts' && (
             <div className="space-y-6">
+              {/* OS Keycap & WCAG 2.1.4 Controls */}
+              <div className="p-5 sm:p-6 rounded-xl border border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-spruce-950 dark:text-white">
+                      Keyboard &amp; OS Preferences
+                    </h2>
+                    <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
+                      Detected OS:{' '}
+                      <span suppressHydrationWarning className="font-semibold text-spruce-800 dark:text-spruce-200">
+                        {getPlatformLabel(detectedPlatform)}
+                      </span>
+                    </p>
+                  </div>
+
+                  {(Object.keys(customBindings).length > 0 ||
+                    !shortcutsEnabled ||
+                    disableSingleKeyShortcuts ||
+                    platformOverride !== 'auto') && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        resetAllShortcutSettings();
+                        setCapturingShortcutId(null);
+                        setRemapFeedback(null);
+                        toast.success('Keyboard shortcuts restored to defaults.');
+                      }}
+                      className="h-7 text-xs gap-1.5"
+                    >
+                      <RotateCcw className="size-3" />
+                      <span>Reset all defaults</span>
+                    </Button>
+                  )}
+                </div>
+
+                {/* Keycap layout selector */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-spruce-100 dark:border-spruce-800/60">
+                  <div>
+                    <p className="text-xs font-semibold text-spruce-900 dark:text-white">
+                      Modifier key display
+                    </p>
+                    <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                      Show Ctrl / Alt (Windows/Linux) or ⌘ / ⌥ (macOS). Stored locally only.
+                    </p>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Modifier key display layout"
+                    className="inline-flex items-center p-0.5 rounded-lg bg-spruce-100 dark:bg-spruce-800 border border-spruce-200 dark:border-spruce-700 self-start sm:self-auto"
+                  >
+                    {(
+                      [
+                        { id: 'auto', label: 'Auto' },
+                        { id: 'windows', label: 'Windows / Linux' },
+                        { id: 'mac', label: 'macOS' },
+                      ] as ReadonlyArray<{ id: PlatformPreference; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={platformOverride === opt.id}
+                        onClick={() => setPlatformOverride(opt.id)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          platformOverride === opt.id
+                            ? 'bg-white dark:bg-spruce-950 text-spruce-950 dark:text-white shadow-2xs'
+                            : 'text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Global Enable & WCAG 2.1.4 Single-Key Safeguard */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-spruce-100 dark:border-spruce-800/60">
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/70 dark:border-spruce-800">
+                    <div>
+                      <p className="text-xs font-semibold text-spruce-900 dark:text-white">
+                        Enable keyboard shortcuts
+                      </p>
+                      <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                        Esc remains active for dismissing dialogs.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={shortcutsEnabled}
+                      aria-label="Enable keyboard shortcuts"
+                      onClick={() =>
+                        updateShortcutSettings({ shortcutsEnabled: !shortcutsEnabled })
+                      }
+                      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                        shortcutsEnabled
+                          ? 'bg-spruce-700 dark:bg-spruce-400'
+                          : 'bg-spruce-300 dark:bg-spruce-700'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block size-4 rounded-full bg-white dark:bg-spruce-950 shadow-xs transition-transform ${
+                          shortcutsEnabled ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/70 dark:border-spruce-800">
+                    <div>
+                      <p className="text-xs font-semibold text-spruce-900 dark:text-white">
+                        Disable single-key shortcuts
+                      </p>
+                      <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
+                        Keep modifier shortcuts active while ignoring bare keys.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={disableSingleKeyShortcuts}
+                      aria-label="Disable single-key shortcuts"
+                      onClick={() =>
+                        updateShortcutSettings({
+                          disableSingleKeyShortcuts: !disableSingleKeyShortcuts,
+                        })
+                      }
+                      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors cursor-pointer ${
+                        disableSingleKeyShortcuts
+                          ? 'bg-spruce-700 dark:bg-spruce-400'
+                          : 'bg-spruce-300 dark:bg-spruce-700'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block size-4 rounded-full bg-white dark:bg-spruce-950 shadow-xs transition-transform ${
+                          disableSingleKeyShortcuts ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               {Object.entries(categorizedShortcuts).map(([category, items]) => (
                 <div
                   key={category}
@@ -285,31 +535,97 @@ export default function SettingsPage() {
                   </h2>
 
                   <div className="divide-y divide-spruce-100 dark:divide-spruce-800/60">
-                    {items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4"
-                      >
-                        <div className="min-w-0 pr-2">
-                          <p className="text-xs sm:text-sm font-medium text-spruce-900 dark:text-white">
-                            {item.label}
-                          </p>
-                          <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
-                            {item.description}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {item.keys.map((k) => (
-                            <kbd
-                              key={k}
-                              className="font-mono text-[11px] px-2 py-0.5 rounded bg-spruce-100 dark:bg-spruce-800 border border-spruce-300/80 dark:border-spruce-700 font-semibold text-spruce-800 dark:text-spruce-200 shadow-2xs"
+                    {items.map((item) => {
+                      const effectiveKeys = resolveShortcutKeys(item.id, customBindings);
+                      const effectiveIsSeq = resolveShortcutIsSequence(item.id, customBindings);
+                      const isCustomized = Boolean(customBindings[item.id]);
+                      const isCapturing = capturingShortcutId === item.id;
+                      const rowError =
+                        remapFeedback && remapFeedback.id === item.id
+                          ? remapFeedback.message
+                          : null;
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="py-3 first:pt-0 last:pb-0 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="min-w-0 pr-2 flex-1">
+                              <div className="flex items-center gap-2">
+                                <p className="text-xs sm:text-sm font-medium text-spruce-900 dark:text-white">
+                                  {item.label}
+                                </p>
+                                {isCustomized && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800">
+                                    Custom
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-spruce-500 dark:text-spruce-400 mt-0.5">
+                                {item.description}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {isCapturing ? (
+                                <span
+                                  role="status"
+                                  aria-live="polite"
+                                  className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 border border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 animate-pulse"
+                                >
+                                  Press new keys (Esc to cancel)
+                                </span>
+                              ) : (
+                                <ShortcutKeys
+                                  keys={effectiveKeys}
+                                  isSequence={effectiveIsSeq}
+                                  kbdClassName="px-2 py-0.5 text-[11px]"
+                                />
+                              )}
+
+                              {item.remappable && (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRemapFeedback(null);
+                                      setCapturingShortcutId(isCapturing ? null : item.id);
+                                    }}
+                                    className="px-2 py-1 rounded text-[11px] font-semibold border border-spruce-200 dark:border-spruce-700 text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors cursor-pointer"
+                                  >
+                                    {isCapturing ? 'Cancel' : 'Edit'}
+                                  </button>
+                                  {isCustomized && !isCapturing && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        resetCustomBinding(item.id);
+                                        setRemapFeedback(null);
+                                        toast.success(`Reset "${item.label}" to default.`);
+                                      }}
+                                      aria-label={`Reset ${item.label} shortcut to default`}
+                                      className="px-2 py-1 rounded text-[11px] font-medium text-spruce-500 hover:text-spruce-900 dark:hover:text-white hover:underline cursor-pointer"
+                                    >
+                                      Reset
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {rowError && (
+                            <p
+                              role="alert"
+                              className="text-[11px] font-medium text-rose-600 dark:text-rose-400"
                             >
-                              {k}
-                            </kbd>
-                          ))}
+                              {rowError}
+                            </p>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ))}

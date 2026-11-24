@@ -29,6 +29,8 @@ import {
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
+import { useClientPlatform } from "@hooks/use-client-platform";
+import { formatShortcutCompact } from "@lib/platform";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { TEXT_LIMITS } from "@constants/limits.constants";
 import { SAMPLE_TICKET_SCENARIOS } from "@constants/sandbox.constants";
@@ -96,6 +98,8 @@ const PRIORITIES = [
 export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFormProps) {
   const { isSandboxEnabled } = useSandboxMode();
   const { uploadsEnabled } = useUploadsEnabled();
+  const { effectivePlatform } = useClientPlatform();
+  const pasteShortcutLabel = formatShortcutCompact(["Mod", "V"], effectivePlatform);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [encryptedAttachment, setEncryptedAttachment] =
     useState<EncryptedAttachmentPayload | null>(null);
@@ -576,8 +580,8 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
             What happened?
           </Label>
           {uploadsEnabled && (
-            <span className="text-[11px] text-spruce-400">
-              Paste a screenshot with Ctrl+V
+            <span suppressHydrationWarning className="text-[11px] text-spruce-400">
+              Paste a screenshot with {pasteShortcutLabel}
             </span>
           )}
         </div>
@@ -652,11 +656,11 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
             >
               <div className="flex flex-col items-center gap-1 text-xs text-spruce-600 dark:text-spruce-400">
                 <UploadCloud className="size-5 text-spruce-500" />
-                <span className="hidden sm:inline">
-                  Click to browse or drop screenshot here (or paste with Ctrl+V)
+                <span suppressHydrationWarning className="hidden sm:inline">
+                  Click to browse or drop screenshot here (or paste with {pasteShortcutLabel})
                 </span>
-                <span className="sm:hidden">
-                  Tap to attach screenshot (or paste Ctrl+V)
+                <span suppressHydrationWarning className="sm:hidden">
+                  Tap to attach screenshot (or paste {pasteShortcutLabel})
                 </span>
               </div>
             </div>

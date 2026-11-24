@@ -13,7 +13,7 @@ import {
   X,
   Bell,
   SlidersHorizontal,
-  Command,
+  Keyboard,
   Search,
   ChevronDown,
 } from 'lucide-react';
@@ -22,8 +22,17 @@ import { ThemeToggle } from '@components/theme-toggle';
 import { TimezoneBadge } from '@ui/timezone-badge';
 import { NotificationCenter } from '@components/notification-center';
 import { DemoShowcaseDock } from '@components/demo/demo-showcase-dock';
+import { ShortcutKeys } from '@ui/shortcut-keys';
 import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
 import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
+import { useClientPlatform } from '@hooks/use-client-platform';
+import { useShortcutsStore } from '@store/shortcuts.store';
+import {
+  bindingToKeyMatcher,
+  resolveShortcutIsSequence,
+  resolveShortcutKeys,
+} from '@lib/shortcuts-registry';
+import { formatShortcutAriaLabel, formatShortcutCompact } from '@lib/platform';
 import { useConnectivityStore } from '@lib/http-transport';
 import {
   REALTIME_INDICATOR_DOT_CLASSES,
@@ -63,28 +72,49 @@ export function AppHeader({
   const router = useRouter();
   const isOnline = useConnectivityStore((s) => s.isOnline);
   const realtimeTone = resolveRealtimeIndicator(isOnline, realtimeStatus);
+  const { effectivePlatform } = useClientPlatform();
+  const customBindings = useShortcutsStore((s) => s.customBindings);
+
+  const quickActionsKeys = resolveShortcutKeys('global-quick-actions', customBindings);
+  const quickActionsIsSeq = resolveShortcutIsSequence('global-quick-actions', customBindings);
+  const settingsKeys = resolveShortcutKeys('global-settings', customBindings);
+  const settingsIsSeq = resolveShortcutIsSequence('global-settings', customBindings);
+  const focusSearchKeys = resolveShortcutKeys('global-focus-search', customBindings);
+  const focusSearchIsSeq = resolveShortcutIsSequence('global-focus-search', customBindings);
+  const newTicketKeys = resolveShortcutKeys('portal-report-ticket', customBindings);
+  const newTicketCompact = formatShortcutCompact(newTicketKeys, effectivePlatform);
+  const quickActionsCompact = formatShortcutCompact(
+    quickActionsKeys,
+    effectivePlatform,
+    quickActionsIsSeq,
+  );
+  const quickActionsAria = formatShortcutAriaLabel(
+    quickActionsKeys,
+    effectivePlatform,
+    quickActionsIsSeq,
+  );
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
-  // Global listener for Cmd+K / Ctrl+K, G S sequence (Settings), and / (focus search)
+  // Global listener for quick actions, G S sequence (Settings), and search focus
   useKeyHoldRateLimit({
     enabled: true,
     shortcuts: [
       {
-        key: 'k',
-        modifiers: { ctrlOrMeta: true },
+        ...bindingToKeyMatcher(quickActionsKeys, quickActionsIsSeq),
         repeatable: false,
         handler: () => setIsQuickActionsOpen((prev) => !prev),
       },
       {
-        sequence: ['g', 's'],
+        ...bindingToKeyMatcher(settingsKeys, settingsIsSeq),
         repeatable: false,
         handler: () => router.push('/settings'),
       },
       {
-        key: '/',
+        ...bindingToKeyMatcher(focusSearchKeys, focusSearchIsSeq),
         repeatable: false,
         handler: (e) => {
           const inputs = Array.from(
@@ -203,8 +233,8 @@ export function AppHeader({
               size="sm"
               onClick={onOpenReportTicket}
               className="ts-btn-primary h-8 px-3 text-xs gap-1.5 shadow-2xs cursor-pointer"
-              title="New ticket (C)"
-              aria-label="New ticket (C)"
+              title={`New ticket (${newTicketCompact})`}
+              aria-label={`New ticket (${formatShortcutAriaLabel(newTicketKeys, effectivePlatform)})`}
             >
               <PlusCircle className="size-3.5 shrink-0" />
               <span>New ticket</span>
@@ -216,14 +246,17 @@ export function AppHeader({
             type="button"
             onClick={() => setIsQuickActionsOpen(true)}
             className="h-8 px-2.5 sm:px-3 text-xs flex items-center gap-2 rounded-lg border border-spruce-200 dark:border-spruce-800 bg-spruce-50/70 dark:bg-spruce-900/60 hover:bg-spruce-100 dark:hover:bg-spruce-800 text-spruce-500 dark:text-spruce-400 hover:text-spruce-800 dark:hover:text-spruce-200 transition-colors shadow-2xs cursor-pointer"
-            title="Search or quick actions (⌘K)"
-            aria-label="Search or quick actions (⌘K)"
+            title={`Search or quick actions (${quickActionsCompact})`}
+            aria-label={`Search or quick actions (${quickActionsAria})`}
           >
             <Search className="size-3.5 shrink-0" />
             <span className="hidden xl:inline text-xs font-normal">Search or action...</span>
-            <kbd className="hidden sm:inline-flex font-mono text-[10px] px-1.5 py-0.2 rounded bg-white dark:bg-spruce-800 border border-spruce-200 dark:border-spruce-700 text-spruce-600 dark:text-spruce-300 font-semibold shadow-2xs">
-              ⌘K
-            </kbd>
+            <ShortcutKeys
+              keys={quickActionsKeys}
+              isSequence={quickActionsIsSeq}
+              compact
+              className="hidden sm:inline-flex"
+            />
           </button>
 
           <div className="h-4 w-px bg-spruce-200 dark:bg-spruce-800 mx-1" />
@@ -308,7 +341,12 @@ export function AppHeader({
                           <SlidersHorizontal className="size-3.5 text-spruce-500 group-hover:text-spruce-700 dark:group-hover:text-spruce-200" />
                           <span>Settings</span>
                         </div>
-                        <kbd className="font-mono text-[10px] text-spruce-400 opacity-70">G S</kbd>
+                        <ShortcutKeys
+                          keys={settingsKeys}
+                          isSequence={settingsIsSeq}
+                          compact
+                          kbdClassName="text-[10px] text-spruce-500 bg-transparent border-0 shadow-none px-0"
+                        />
                       </Link>
 
                       {showAdminSwitch && (user?.role === 'ADMIN' || user?.role === 'AGENT') && (
@@ -486,8 +524,10 @@ export function AppHeader({
                   }}
                   className="w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-xs font-semibold border border-spruce-200 dark:border-spruce-700 hover:bg-spruce-50 dark:hover:bg-spruce-800 text-spruce-900 dark:text-spruce-100 transition-colors"
                 >
-                  <Command className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
-                  <span>Quick actions (⌘K)</span>
+                  <Keyboard className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" aria-hidden="true" />
+                  <span suppressHydrationWarning>
+                    Quick actions ({quickActionsCompact})
+                  </span>
                 </button>
               </div>
 

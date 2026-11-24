@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useId } from 'react';
+import { useShortcutsStore } from '@store/shortcuts.store';
 
 export interface KeyShortcutModifiers {
   shift?: boolean;
@@ -178,7 +179,15 @@ export function useKeyHoldRateLimit({
     if (!enabled) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Never intercept active IME composition events (CJK/dead-key input)
+      if (e.isComposing || e.keyCode === 229) {
+        return;
+      }
+
       updateModifiersFromEvent(e, false);
+
+      const { shortcutsEnabled, disableSingleKeyShortcuts } =
+        useShortcutsStore.getState();
 
       // Check if typing in form controls
       const target = e.target as HTMLElement | null;
@@ -205,9 +214,15 @@ export function useKeyHoldRateLimit({
       const codeKey = e.code;
       const path = currentPathnameRef.current;
       const now = Date.now();
+      const isEscapeEvent = rawKey === 'Escape' || codeKey === 'Escape';
+
+      // WCAG 2.1.2: Escape must remain available even when shortcuts are disabled
+      if (!shortcutsEnabled && !isEscapeEvent) {
+        return;
+      }
 
       // Track sequence keypresses when not typing in form inputs and no meta/ctrl modifiers
-      if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey && !disableSingleKeyShortcuts) {
         if (now - sequenceBufferRef.current.lastTime > 1500) {
           sequenceBufferRef.current.keys = [];
         }
@@ -224,18 +239,30 @@ export function useKeyHoldRateLimit({
       for (let i = 0; i < activeList.length; i++) {
         const binding = activeList[i];
 
+        const bindingIsEscape =
+          binding.key !== undefined &&
+          (Array.isArray(binding.key)
+            ? binding.key.some((k) => k.toLowerCase() === 'escape' || k.toLowerCase() === 'esc')
+            : binding.key.toLowerCase() === 'escape' || binding.key.toLowerCase() === 'esc');
+
+        if (!shortcutsEnabled && !bindingIsEscape) {
+          continue;
+        }
+
+        // WCAG 2.1.4: When single-key shortcuts are disabled, skip base-layer unmodified character/sequence bindings
+        if (
+          disableSingleKeyShortcuts &&
+          priority === 'base' &&
+          !bindingIsEscape &&
+          !binding.modifiers?.ctrlOrMeta &&
+          !binding.modifiers?.alt
+        ) {
+          continue;
+        }
+
         // 1. Check form control typing guard
         if (isInput && !allowInInputs && !binding.allowInInputs) {
-          // Allow Escape to dismiss dialogs even when an input has focus
-          const isEscapeKey =
-            rawKey === 'Escape' ||
-            codeKey === 'Escape' ||
-            (binding.key &&
-              (Array.isArray(binding.key)
-                ? binding.key.some((k) => k.toLowerCase() === 'escape' || k.toLowerCase() === 'esc')
-                : binding.key.toLowerCase() === 'escape' || binding.key.toLowerCase() === 'esc'));
-
-          if (!isEscapeKey) {
+          if (!bindingIsEscape || !isEscapeEvent) {
             continue;
           }
         }
@@ -257,8 +284,9 @@ export function useKeyHoldRateLimit({
           if (!matchesRoute) continue;
         }
 
-        // 4. Match keys or sequence
+        // 4. Match keys or sequence (supporting e.code for macOS Option/Alt dead-keys)
         let isKeyMatch = false;
+        const usesAltModifier = Boolean(binding.modifiers?.alt);
         if (binding.sequence && binding.sequence.length > 0) {
           const seq = binding.sequence.map((k) => k.toLowerCase());
           const buf = sequenceBufferRef.current.keys;
@@ -276,6 +304,11 @@ export function useKeyHoldRateLimit({
               return rawKey === ' ' || codeKey === 'Space';
             }
             if (k.length === 1) {
+              if (usesAltModifier) {
+                if (/^[a-z]$/i.test(k) && codeKey === `Key${k.toUpperCase()}`) return true;
+                if (/^[0-9]$/.test(k) && codeKey === `Digit${k}`) return true;
+                if (k === '/' && codeKey === 'Slash') return true;
+              }
               return rawKey === k || lowerKey === k.toLowerCase();
             }
             return rawKey === k || lowerKey === k.toLowerCase() || codeKey === k;
@@ -284,7 +317,7 @@ export function useKeyHoldRateLimit({
 
         if (!isKeyMatch) continue;
 
-        // 4. Check modifier requirements
+        // 4b. Check modifier requirements
         if (binding.modifiers) {
           const { shift, alt, ctrlOrMeta, exact } = binding.modifiers;
           if (shift !== undefined && e.shiftKey !== shift) continue;
@@ -295,6 +328,9 @@ export function useKeyHoldRateLimit({
             if (alt === undefined && e.altKey) continue;
             if (ctrlOrMeta === undefined && (e.ctrlKey || e.metaKey)) continue;
           }
+        } else if (!bindingIsEscape) {
+          // Guard plain single-key shortcuts so OS/browser combos (Ctrl+C, Cmd+R) never misfire
+          if (e.ctrlKey || e.metaKey || e.altKey) continue;
         }
 
         // 5. DISCRETE ACTION GUARD: block infinite OS key-repeat loops

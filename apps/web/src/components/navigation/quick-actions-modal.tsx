@@ -15,14 +15,21 @@ import {
   ShieldCheck,
   Bell,
   Sparkles,
-  Command,
   ArrowRight,
 } from 'lucide-react';
 import { useAuthStore } from '@store/auth.store';
-import { useAdminStore, AdminSection } from '@store/admin.store';
+import { useAdminStore } from '@store/admin.store';
 import { usePortalStore } from '@store/portal.store';
-import { getScopedShortcuts, ShortcutItem } from '@lib/shortcuts-registry';
+import { useShortcutsStore } from '@store/shortcuts.store';
+import {
+  getScopedShortcuts,
+  resolveShortcutIsSequence,
+  resolveShortcutKeys,
+  ShortcutItem,
+} from '@lib/shortcuts-registry';
 import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
+import { IconButton } from '@ui/icon-button';
+import { ShortcutKeys } from '@ui/shortcut-keys';
 
 export interface QuickActionsModalProps {
   isOpen: boolean;
@@ -41,17 +48,30 @@ export function QuickActionsModal({
   const { user } = useAuthStore();
   const { setActiveSection, setAssignmentFilter } = useAdminStore();
   const { setActiveTab } = usePortalStore();
+  const customBindings = useShortcutsStore((s) => s.customBindings);
+  const disableSingleKeyShortcuts = useShortcutsStore((s) => s.disableSingleKeyShortcuts);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  // Focus input when opened
+  const quickActionsKeys = resolveShortcutKeys('global-quick-actions', customBindings);
+  const quickActionsIsSeq = resolveShortcutIsSequence('global-quick-actions', customBindings);
+
+  // Capture caller focus on open and restore it cleanly on close
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       setSearchQuery('');
-      setTimeout(() => {
+      setSelectedIndex(0);
+      const timer = setTimeout(() => {
         inputRef.current?.focus();
       }, 50);
+      return () => clearTimeout(timer);
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
     }
   }, [isOpen]);
 
@@ -80,22 +100,26 @@ export function QuickActionsModal({
     const role = user?.role || 'USER';
     const actions: Array<{
       id: string;
+      shortcutId?: string;
       title: string;
       subtitle: string;
       icon: any;
       category: string;
       keys?: string[];
+      isSequence?: boolean;
       perform: () => void;
     }> = [];
 
     // Global actions
     actions.push({
       id: 'settings',
+      shortcutId: 'global-settings',
       title: 'Settings',
       subtitle: 'View your profile and keyboard shortcuts',
       icon: SlidersHorizontal,
       category: 'Global',
-      keys: ['G', 'S'],
+      keys: resolveShortcutKeys('global-settings', customBindings),
+      isSequence: resolveShortcutIsSequence('global-settings', customBindings),
       perform: () => {
         onClose();
         router.push('/settings');
@@ -118,11 +142,13 @@ export function QuickActionsModal({
     if (role !== 'AGENT') {
       actions.push({
         id: 'report-ticket',
-        title: 'Report a Ticket',
-        subtitle: 'Open the floating quick report composer',
+        shortcutId: 'portal-report-ticket',
+        title: 'New ticket',
+        subtitle: 'Open quick ticket composer drawer',
         icon: PlusCircle,
         category: 'Customer Portal',
-        keys: ['C'],
+        keys: resolveShortcutKeys('portal-report-ticket', customBindings),
+        isSequence: resolveShortcutIsSequence('portal-report-ticket', customBindings),
         perform: () => {
           onClose();
           if (pathname !== '/portal') {
@@ -134,11 +160,13 @@ export function QuickActionsModal({
 
       actions.push({
         id: 'portal-kb',
-        title: 'Knowledge Base & FAQs',
-        subtitle: 'Browse self-service guides and troubleshooting articles',
+        shortcutId: 'portal-knowledge-base',
+        title: 'Help guides',
+        subtitle: 'Browse self-service guides and FAQs',
         icon: BookOpen,
         category: 'Customer Portal',
-        keys: ['2'],
+        keys: resolveShortcutKeys('portal-knowledge-base', customBindings),
+        isSequence: resolveShortcutIsSequence('portal-knowledge-base', customBindings),
         perform: () => {
           onClose();
           setActiveTab('knowledge-base');
@@ -150,11 +178,13 @@ export function QuickActionsModal({
 
       actions.push({
         id: 'portal-tickets',
-        title: 'My Tickets Queue',
+        shortcutId: 'portal-my-tickets',
+        title: 'My requests',
         subtitle: 'View and track your submitted support requests',
         icon: Inbox,
         category: 'Customer Portal',
-        keys: ['1'],
+        keys: resolveShortcutKeys('portal-my-tickets', customBindings),
+        isSequence: resolveShortcutIsSequence('portal-my-tickets', customBindings),
         perform: () => {
           onClose();
           setActiveTab('tickets');
@@ -169,11 +199,13 @@ export function QuickActionsModal({
     if (role === 'AGENT' || role === 'ADMIN') {
       actions.push({
         id: 'admin-dashboard',
+        shortcutId: 'agent-view-dashboard',
         title: 'IT Console: Dashboard Overview',
         subtitle: 'Triage metrics, response SLAs, and urgent queue summary',
         icon: ShieldCheck,
         category: 'Agent Console',
-        keys: ['Alt', '1'],
+        keys: resolveShortcutKeys('agent-view-dashboard', customBindings),
+        isSequence: resolveShortcutIsSequence('agent-view-dashboard', customBindings),
         perform: () => {
           onClose();
           setActiveSection('DASHBOARD');
@@ -183,11 +215,13 @@ export function QuickActionsModal({
 
       actions.push({
         id: 'admin-all-tickets',
+        shortcutId: 'agent-view-all-tickets',
         title: 'IT Console: Tickets Queue',
         subtitle: 'Browse unassigned, in-progress, and resolved helpdesk queue',
         icon: ShieldCheck,
         category: 'Agent Console',
-        keys: ['Alt', '2'],
+        keys: resolveShortcutKeys('agent-view-all-tickets', customBindings),
+        isSequence: resolveShortcutIsSequence('agent-view-all-tickets', customBindings),
         perform: () => {
           onClose();
           setAssignmentFilter('ALL');
@@ -198,11 +232,13 @@ export function QuickActionsModal({
 
       actions.push({
         id: 'admin-assigned',
+        shortcutId: 'agent-view-assigned',
         title: 'IT Console: Assigned to Me',
         subtitle: 'Filter Tickets queue to your personal triage assignment',
         icon: ShieldCheck,
         category: 'Agent Console',
-        keys: ['Alt', '3'],
+        keys: resolveShortcutKeys('agent-view-assigned', customBindings),
+        isSequence: resolveShortcutIsSequence('agent-view-assigned', customBindings),
         perform: () => {
           onClose();
           setAssignmentFilter('MINE');
@@ -213,11 +249,13 @@ export function QuickActionsModal({
 
       actions.push({
         id: 'admin-canned',
+        shortcutId: 'agent-view-canned',
         title: 'IT Console: Canned Responses',
         subtitle: 'Manage macro responses and quick reply templates',
         icon: Sparkles,
         category: 'Agent Console',
-        keys: ['Alt', '4'],
+        keys: resolveShortcutKeys('agent-view-canned', customBindings),
+        isSequence: resolveShortcutIsSequence('agent-view-canned', customBindings),
         perform: () => {
           onClose();
           setActiveSection('CANNED_RESPONSES');
@@ -230,11 +268,13 @@ export function QuickActionsModal({
     if (role === 'ADMIN') {
       actions.push({
         id: 'admin-banners',
+        shortcutId: 'admin-outage-banners',
         title: 'Admin: Service Outage Banners',
         subtitle: 'Schedule and publish global system alert banners',
         icon: ShieldCheck,
         category: 'Admin Governance',
-        keys: ['Alt', '7'],
+        keys: resolveShortcutKeys('admin-outage-banners', customBindings),
+        isSequence: resolveShortcutIsSequence('admin-outage-banners', customBindings),
         perform: () => {
           onClose();
           setActiveSection('INCIDENT_BANNERS');
@@ -244,11 +284,13 @@ export function QuickActionsModal({
 
       actions.push({
         id: 'admin-audit',
+        shortcutId: 'admin-audit-logs',
         title: 'Admin: Security Audit Logs',
         subtitle: 'Inspect system activity and security logs',
         icon: ShieldCheck,
         category: 'Admin Governance',
-        keys: ['Alt', '9'],
+        keys: resolveShortcutKeys('admin-audit-logs', customBindings),
+        isSequence: resolveShortcutIsSequence('admin-audit-logs', customBindings),
         perform: () => {
           onClose();
           setActiveSection('AUDIT_LOGS');
@@ -258,7 +300,7 @@ export function QuickActionsModal({
     }
 
     return actions;
-  }, [user?.role, pathname, onClose, router, onOpenReportTicket, setActiveSection, setAssignmentFilter, setActiveTab]);
+  }, [user?.role, customBindings, pathname, onClose, router, onOpenReportTicket, setActiveSection, setAssignmentFilter, setActiveTab]);
 
   // Filter actions based on search
   const filteredActions = useMemo(() => {
@@ -291,6 +333,7 @@ export function QuickActionsModal({
         <div
           role="dialog"
           aria-modal="true"
+          aria-label="Quick actions and keyboard shortcuts"
           className="fixed inset-0 z-50 flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-6 select-none"
         >
           {/* Backdrop Scrim */}
@@ -318,13 +361,39 @@ export function QuickActionsModal({
               <input
                 ref={inputRef}
                 type="text"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="quick-actions-listbox"
+                aria-activedescendant={
+                  filteredActions[selectedIndex]
+                    ? `quick-action-${filteredActions[selectedIndex].id}`
+                    : undefined
+                }
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSelectedIndex(0);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
                     onClose();
+                    return;
+                  }
+                  if (filteredActions.length === 0) return;
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setSelectedIndex((prev) => (prev + 1) % filteredActions.length);
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setSelectedIndex(
+                      (prev) => (prev - 1 + filteredActions.length) % filteredActions.length,
+                    );
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const chosen = filteredActions[selectedIndex] || filteredActions[0];
+                    chosen?.perform();
                   }
                 }}
                 placeholder="Type a command, action, or shortcut... (Esc to close)"
@@ -333,14 +402,13 @@ export function QuickActionsModal({
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-spruce-200/80 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-300 dark:border-spruce-700">
                 {user?.role || 'USER'}
               </span>
-              <button
-                type="button"
+              <IconButton
+                label="Close quick actions"
+                size="sm"
                 onClick={onClose}
-                className="p-1 rounded text-spruce-400 hover:text-spruce-600 dark:hover:text-spruce-200"
-                title="Close"
               >
                 <X className="size-4" />
-              </button>
+              </IconButton>
             </div>
 
             {/* Scrollable Body */}
@@ -351,17 +419,31 @@ export function QuickActionsModal({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-spruce-400 dark:text-spruce-500">
                     Quick Actions ({filteredActions.length})
                   </span>
-                  <span className="text-[11px] text-spruce-400">Press action to execute</span>
+                  <span className="text-[11px] text-spruce-400">↑/↓ select • Enter to run</span>
                 </div>
-                <div className="space-y-1">
-                  {filteredActions.map((action) => {
+                <div
+                  id="quick-actions-listbox"
+                  role="listbox"
+                  aria-label="Quick actions"
+                  className="space-y-1"
+                >
+                  {filteredActions.map((action, idx) => {
                     const Icon = action.icon;
+                    const isSelected = idx === selectedIndex;
                     return (
                       <button
                         key={action.id}
+                        id={`quick-action-${action.id}`}
                         type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onMouseEnter={() => setSelectedIndex(idx)}
                         onClick={action.perform}
-                        className="w-full flex items-center justify-between p-2 rounded-lg text-left hover:bg-spruce-100/80 dark:hover:bg-spruce-800/70 transition-colors group cursor-pointer"
+                        className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition-colors group cursor-pointer ${
+                          isSelected
+                            ? 'bg-spruce-100 dark:bg-spruce-800/90 ring-1 ring-spruce-300 dark:ring-spruce-600'
+                            : 'hover:bg-spruce-100/80 dark:hover:bg-spruce-800/70'
+                        }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="p-1.5 rounded-md bg-spruce-100 text-spruce-700 dark:bg-spruce-800 dark:text-spruce-300 group-hover:bg-spruce-700 group-hover:text-white transition-colors shrink-0">
@@ -377,14 +459,13 @@ export function QuickActionsModal({
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0 pl-2">
-                          {action.keys?.map((k) => (
-                            <kbd
-                              key={k}
-                              className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-spruce-950 border border-spruce-200 dark:border-spruce-700 text-spruce-700 dark:text-spruce-300 shadow-2xs"
-                            >
-                              {k}
-                            </kbd>
-                          ))}
+                          {action.keys && action.keys.length > 0 && (
+                            <ShortcutKeys
+                              keys={action.keys}
+                              isSequence={action.isSequence}
+                              compact
+                            />
+                          )}
                           <ArrowRight className="size-3.5 text-spruce-400 group-hover:translate-x-0.5 transition-transform" />
                         </div>
                       </button>
@@ -397,7 +478,7 @@ export function QuickActionsModal({
               <div className="pt-3">
                 <div className="flex items-center justify-between mb-2.5 px-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-spruce-400 dark:text-spruce-500">
-                    Keyboard Shortcuts
+                    Keyboard Shortcuts{disableSingleKeyShortcuts ? ' (single-key paused)' : ''}
                   </span>
                   <button
                     type="button"
@@ -405,9 +486,9 @@ export function QuickActionsModal({
                       onClose();
                       router.push('/settings');
                     }}
-                    className="text-[11px] text-spruce-600 dark:text-spruce-400 hover:underline flex items-center gap-1"
+                    className="text-[11px] text-spruce-600 dark:text-spruce-400 hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <span>View all in Settings</span>
+                    <span>Customize in Settings</span>
                     <ArrowRight className="size-3" />
                   </button>
                 </div>
@@ -419,26 +500,25 @@ export function QuickActionsModal({
                         {category}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {items.map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex items-center justify-between gap-2 p-2 rounded-md bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/60 dark:border-spruce-800/60 text-xs"
-                          >
-                            <span className="text-spruce-800 dark:text-spruce-200 truncate" title={item.description}>
-                              {item.label}
-                            </span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {item.keys.map((k) => (
-                                <kbd
-                                  key={k}
-                                  className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-700 text-spruce-800 dark:text-spruce-200"
-                                >
-                                  {k}
-                                </kbd>
-                              ))}
+                        {items.map((item) => {
+                          const effectiveKeys = resolveShortcutKeys(item.id, customBindings);
+                          const effectiveIsSeq = resolveShortcutIsSequence(item.id, customBindings);
+                          return (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 p-2 rounded-md bg-spruce-50/70 dark:bg-spruce-950/40 border border-spruce-200/60 dark:border-spruce-800/60 text-xs"
+                            >
+                              <span className="text-spruce-800 dark:text-spruce-200 truncate" title={item.description}>
+                                {item.label}
+                              </span>
+                              <ShortcutKeys
+                                keys={effectiveKeys}
+                                isSequence={effectiveIsSeq}
+                                kbdClassName="bg-white dark:bg-spruce-900 text-[10px]"
+                              />
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -449,10 +529,17 @@ export function QuickActionsModal({
             {/* Footer Bar */}
             <div className="px-4 py-2 border-t border-spruce-200 dark:border-spruce-800 bg-spruce-50/60 dark:bg-spruce-950/60 flex items-center justify-between text-[11px] text-spruce-500">
               <span className="flex items-center gap-1.5">
-                <Command className="size-3.5" />
-                <span><kbd className="font-mono text-white bg-spruce-800 dark:bg-spruce-700 px-1 rounded">⌘K</kbd> / <kbd className="font-mono text-white bg-spruce-800 dark:bg-spruce-700 px-1 rounded">Ctrl+K</kbd> opens this modal anywhere</span>
+                <ShortcutKeys
+                  keys={quickActionsKeys}
+                  isSequence={quickActionsIsSeq}
+                  compact
+                />
+                <span>opens quick actions anywhere</span>
               </span>
-              <span><kbd className="font-mono">Esc</kbd> to close</span>
+              <span className="flex items-center gap-1">
+                <ShortcutKeys keys={['Esc']} compact />
+                <span>to close</span>
+              </span>
             </div>
           </motion.div>
         </div>

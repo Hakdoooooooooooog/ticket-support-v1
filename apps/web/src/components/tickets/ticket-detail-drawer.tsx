@@ -52,6 +52,7 @@ import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useShortcutsStore } from "@store/shortcuts.store";
 import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
+import { ShortcutKeys } from "@ui/shortcut-keys";
 
 export interface TicketDetailDrawerProps {
   ticket: Ticket | null;
@@ -554,8 +555,9 @@ export function TicketDetailDrawer({
 
             <div className="flex items-center gap-2">
               {isAgentOrAdmin && (
-                <span className="hidden sm:inline-flex items-center gap-1 text-[10px] text-spruce-500 dark:text-spruce-400 bg-spruce-100/80 dark:bg-spruce-800/70 px-2 py-0.5 rounded border border-spruce-200 dark:border-spruce-700/80 font-mono">
-                  <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">J</kbd>/<kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">K</kbd> nav • <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">Esc</kbd> close
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] text-spruce-500 dark:text-spruce-400 bg-spruce-100/80 dark:bg-spruce-800/70 px-2 py-0.5 rounded border border-spruce-200 dark:border-spruce-700/80 font-mono">
+                  <ShortcutKeys keys={["J", "K"]} kbdClassName="text-[10px] px-1 py-0 bg-white dark:bg-spruce-900" /> nav •{" "}
+                  <ShortcutKeys keys={["Esc"]} kbdClassName="text-[10px] px-1 py-0 bg-white dark:bg-spruce-900" /> close
                 </span>
               )}
               <IconButton
