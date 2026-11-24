@@ -54,8 +54,8 @@ describe('Root .env Loading & Monorepo Start Command Invariants', () => {
     const apiPkgPath = path.resolve(process.cwd(), '../../apps/api/package.json');
     const content = JSON.parse(fs.readFileSync(apiPkgPath, 'utf8'));
 
-    expect(content.scripts.start).toBe('node dist/main');
-    expect(content.scripts['start:prod']).toBe('node dist/main');
+    expect(content.scripts.start).toBe('node --import ./dist/instrument.js dist/main.js');
+    expect(content.scripts['start:prod']).toBe('node --import ./dist/instrument.js dist/main.js');
   });
 
   it('verifies apps/web package.json defines standalone production start script', () => {

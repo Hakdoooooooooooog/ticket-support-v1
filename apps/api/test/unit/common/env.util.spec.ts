@@ -176,5 +176,37 @@ describe('env.util', () => {
         errorSpy.mockRestore();
       }
     });
+
+    it('accepts empty or valid SENTRY_API_* variables and rejects invalid DSN or sample rate', () => {
+      expect(() =>
+        validateBackendEnv({
+          ...validEnv,
+          SENTRY_API_DSN: '',
+          SENTRY_API_TRACES_SAMPLE_RATE: '',
+        }),
+      ).not.toThrow();
+
+      expect(() =>
+        validateBackendEnv({
+          ...validEnv,
+          SENTRY_API_DSN: 'https://public@o123.ingest.sentry.io/456',
+          SENTRY_API_ENVIRONMENT: 'production',
+          SENTRY_API_TRACES_SAMPLE_RATE: '0.25',
+        }),
+      ).not.toThrow();
+
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(() =>
+          validateBackendEnv({ ...validEnv, SENTRY_API_DSN: 'http://insecure.example.com/1' }),
+        ).toThrow(/Backend environment validation failed/);
+
+        expect(() =>
+          validateBackendEnv({ ...validEnv, SENTRY_API_TRACES_SAMPLE_RATE: '1.5' }),
+        ).toThrow(/Backend environment validation failed/);
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
   });
 });

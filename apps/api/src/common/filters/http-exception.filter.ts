@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { StatusCodes, ReasonPhrases, getReasonPhrase } from 'http-status-codes';
+import * as Sentry from '@sentry/nestjs';
 import type { Request, Response } from 'express';
 import {
   redactPii,
@@ -189,6 +190,31 @@ export class ApiExceptionFilter implements ExceptionFilter {
         auditFields.join(' | '),
         exception instanceof Error ? scrubInlinePii(exception.stack || '') : undefined,
       );
+
+      const reqUser = (req as Request & { user?: { id?: string; sub?: string; role?: string } })
+        .user;
+      Sentry.withScope((scope) => {
+        scope.setTag('service', 'ticketsupport-api');
+        scope.setTag('traceId', traceId);
+        scope.setTag('requestId', requestId);
+        scope.setTag('http.method', req.method);
+        scope.setTag('http.status_code', String(statusCode));
+        scope.setTag('driverCode', driverCode);
+        if (reqUser?.role) {
+          scope.setTag('user.role', String(reqUser.role));
+        }
+        const opaqueUserId = reqUser?.id ?? reqUser?.sub;
+        if (opaqueUserId) {
+          scope.setUser({ id: String(opaqueUserId) });
+        }
+        scope.setContext('request_meta', {
+          method: req.method,
+          path: routePath,
+        });
+        Sentry.captureException(
+          exception instanceof Error ? exception : new Error(scrubInlinePii(rawDiagnostic)),
+        );
+      });
     } else {
       this.logger.warn(auditFields.join(' | '));
     }

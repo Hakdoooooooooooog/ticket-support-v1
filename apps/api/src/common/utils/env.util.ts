@@ -44,6 +44,36 @@ export const backendEnvSchema = z.object({
   DEMO_MODE: z.enum(['true', 'false']).optional().default('false'),
   COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).optional().default('lax'),
   COOKIE_SECURE: z.coerce.boolean().optional().default(false),
+  SENTRY_API_DSN: z
+    .string()
+    .optional()
+    .refine(
+      (v) => {
+        const trimmed = v?.trim();
+        if (!trimmed) return true;
+        try {
+          const parsed = new URL(trimmed);
+          return parsed.protocol === 'https:';
+        } catch {
+          return false;
+        }
+      },
+      { message: 'SENTRY_API_DSN must be a valid https:// URL when set' },
+    ),
+  SENTRY_API_ENVIRONMENT: z.string().optional(),
+  SENTRY_API_RELEASE: z.string().optional(),
+  SENTRY_API_TRACES_SAMPLE_RATE: z
+    .string()
+    .optional()
+    .refine(
+      (v) => {
+        const trimmed = v?.trim();
+        if (!trimmed) return true;
+        const rate = Number(trimmed);
+        return Number.isFinite(rate) && rate >= 0 && rate <= 1;
+      },
+      { message: 'SENTRY_API_TRACES_SAMPLE_RATE must be a number between 0 and 1' },
+    ),
 }).superRefine((data, ctx) => {
   const endpoint = data.S3_ENDPOINT?.trim();
   const accessKey = (data.S3_ACCESS_KEY || data.S3_ACCESS_KEY_ID)?.trim();

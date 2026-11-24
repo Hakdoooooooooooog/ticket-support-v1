@@ -1,3 +1,5 @@
+import './instrument.js';
+import * as Sentry from '@sentry/nestjs';
 import { loadEnvCascade, resolveCorsOrigins, validateBackendEnv } from './common/utils/env.util.js';
 
 // Resolve and load .env cascade before anything else
@@ -41,7 +43,13 @@ async function bootstrap() {
 
   // Assign X-Request-Id / X-Trace-Id before guards, pipes, interceptors, and routes run
   app.use((req: Request, res: Response, next: NextFunction) => {
-    ensureCorrelationHeaders(req as Request & CorrelatedRequest, res);
+    const { requestId, traceId } = ensureCorrelationHeaders(
+      req as Request & CorrelatedRequest,
+      res,
+    );
+    const scope = Sentry.getIsolationScope();
+    scope.setTag('requestId', requestId);
+    scope.setTag('traceId', traceId);
     next();
   });
 
@@ -121,7 +129,9 @@ async function bootstrap() {
     console.log(`OpenAPI JSON spec: http://localhost:${port}/api-json`);
   }
 }
-bootstrap().catch((err) => {
+bootstrap().catch(async (err) => {
+  Sentry.captureException(err);
+  await Sentry.flush(2000).catch(() => undefined);
   console.error(`Backend API failed to start: ${formatNetworkError(err)}`);
   process.exit(1);
 });
