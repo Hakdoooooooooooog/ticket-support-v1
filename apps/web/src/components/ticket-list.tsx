@@ -3,6 +3,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
+import { IconButton } from "@ui/icon-button";
+import { QueryState } from "@ui/query-state";
 import { ticketsControllerUpdate } from "../api/endpoints/tickets/tickets";
 import type { UpdateTicketDto } from "@api/model";
 import {
@@ -26,7 +28,7 @@ import { TicketListSkeleton } from "./tickets/ticket-row-skeleton";
 import { TicketPaginationBar } from "./tickets/ticket-pagination-bar";
 import { usePaginatedTickets } from "@hooks/use-paginated-tickets";
 import { usePreferredPageSize } from "@hooks/use-preferred-page-size";
-import { useState, useEffect, useMemo, ChangeEvent, type SubmitEvent } from "react";
+import { useState, useEffect, useMemo, useRef, ChangeEvent, type SubmitEvent } from "react";
 import { Search, RefreshCw, X } from "lucide-react";
 import { useDebounce } from "@hooks/use-debounce";
 
@@ -71,20 +73,37 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
 
   const [activeDrawerTicketId, setActiveDrawerTicketId] = useState<string | null>(null);
   const [localSearch, setLocalSearch] = useState(portalSearchQuery);
-  const debouncedSearch = useDebounce(localSearch, 300);
+  const debouncedSearch = useDebounce(localSearch, 250);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastCommittedSearchRef = useRef(portalSearchQuery);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = usePreferredPageSize("portal:tickets", 10, [10, 25, 50]);
 
   useEffect(() => {
-    setLocalSearch(portalSearchQuery);
+    if (portalSearchQuery !== lastCommittedSearchRef.current) {
+      lastCommittedSearchRef.current = portalSearchQuery;
+      setLocalSearch(portalSearchQuery);
+      setPage(1);
+    }
   }, [portalSearchQuery]);
 
   useEffect(() => {
-    if (debouncedSearch !== portalSearchQuery) {
+    if (
+      debouncedSearch === localSearch &&
+      debouncedSearch !== lastCommittedSearchRef.current
+    ) {
+      lastCommittedSearchRef.current = debouncedSearch;
       setPortalSearchQuery(debouncedSearch);
       setPage(1);
     }
-  }, [debouncedSearch, setPortalSearchQuery, portalSearchQuery]);
+  }, [debouncedSearch, localSearch, setPortalSearchQuery]);
+
+  const commitSearchImmediately = (nextValue: string) => {
+    lastCommittedSearchRef.current = nextValue;
+    setLocalSearch(nextValue);
+    setPortalSearchQuery(nextValue);
+    setPage(1);
+  };
   const [amendingTicketId, setAmendingTicketId] = useState<string | null>(null);
   const [showFieldEdit, setShowFieldEdit] = useState(false);
   const [amendTitle, setAmendTitle] = useState("");
@@ -301,7 +320,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
       <div className="flex flex-wrap justify-between items-center gap-2">
         <div className="space-y-0.5">
           <h2 className="text-xl font-bold tracking-tight text-spruce-950 dark:text-white">
-            Active tickets
+            All requests
           </h2>
           {formattedLastUpdated && (
             <p
@@ -328,8 +347,7 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
+          <IconButton
             variant="outline"
             size="sm"
             onClick={() => {
@@ -337,11 +355,10 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             }}
             disabled={paginatedQuery.isFetching}
             title={paginatedQuery.isFetching ? "Refreshing tickets..." : "Refresh tickets"}
-            aria-label="Refresh tickets"
-            className="h-8 w-8 p-0 shrink-0 text-spruce-700 dark:text-spruce-300"
+            label="Refresh tickets"
           >
             <RefreshCw className={`size-3.5 ${paginatedQuery.isFetching ? "animate-spin" : ""}`} />
-          </Button>
+          </IconButton>
         </div>
       </div>
 
@@ -349,30 +366,36 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-spruce-400" />
         <Input
+          ref={searchInputRef}
           data-search-input="true"
           placeholder="Search tickets by #ID, title, or description..."
           value={localSearch}
           onChange={(e) => setLocalSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commitSearchImmediately(localSearch);
+            }
+          }}
           className="ts-input pl-9 pr-8 text-xs h-9"
         />
         {localSearch && (
-          <button
-            type="button"
-            onClick={() => {
-              setLocalSearch('');
-              setPortalSearchQuery('');
-            }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 transition-colors"
+          <IconButton
+            size="xs"
+            label="Clear ticket search"
             title="Clear search query"
+            onClick={() => {
+              commitSearchImmediately("");
+              searchInputRef.current?.focus();
+            }}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2"
           >
             <X className="size-3.5" />
-          </button>
+          </IconButton>
         )}
       </div>
 
-      {showInitialSkeleton && <TicketListSkeleton count={4} />}
-
-      {isSearchWafBlocked && (
+      {isSearchWafBlocked ? (
         <div
           role="alert"
           data-testid="portal-search-waf-error"
@@ -384,75 +407,81 @@ export function TicketList({ onSelectDrawerTicket, selectedTicketId }: TicketLis
             variant="outline"
             size="sm"
             onClick={() => {
-              setLocalSearch("");
-              setPortalSearchQuery("");
-              setPage(1);
+              commitSearchImmediately("");
+              searchInputRef.current?.focus();
             }}
             className="h-7 px-2.5 text-xs shrink-0"
           >
             Clear search
           </Button>
         </div>
-      )}
-
-      {isError && !isSearchWafBlocked && (
-        <div
-          role="alert"
-          className="p-4 rounded-xl text-sm bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/80"
+      ) : (
+        <QueryState
+          isPending={showInitialSkeleton}
+          isFetching={isFetching && !paginatedQuery.isPlaceholderData}
+          isError={isError}
+          isEmpty={visiblePageTickets.length === 0}
+          skeleton={<TicketListSkeleton count={4} />}
+          errorFallback={
+            <div
+              role="alert"
+              className="p-4 rounded-xl text-sm bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/80"
+            >
+              Unable to load tickets right now. Please try refreshing the page.
+            </div>
+          }
+          emptyFallback={
+            <div className="text-center py-12 border border-dashed rounded-xl bg-spruce-50/50 dark:bg-spruce-900/20 border-spruce-300 dark:border-spruce-800">
+              <p className="text-sm text-spruce-600 dark:text-spruce-400">
+                {portalSearchQuery.trim()
+                  ? `No tickets match "${portalSearchQuery.trim()}". Try adjusting your search term.`
+                  : "You have not submitted any tickets yet. Use the form to submit your first request."}
+              </p>
+            </div>
+          }
         >
-          Unable to load tickets right now. Please try refreshing the page.
-        </div>
+          <TicketPaginationBar
+            page={page}
+            limit={limit}
+            total={totalCount}
+            totalPages={totalPages}
+            isFetching={paginatedQuery.isFetching && paginatedQuery.isPlaceholderData}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
+
+          <div className="space-y-3">
+            {visiblePageTickets.map((ticket) => {
+              const isExpanded = Boolean(expandedTicketIds[ticket.id]);
+              const unread = isTicketUnread(ticket.id, ticket.updatedAt);
+              const isViewed = !unread;
+              const isHighlighted = highlightedTicketId === ticket.id;
+
+              return (
+                <TicketCard
+                  key={ticket.id}
+                  ticket={ticket}
+                  isExpanded={isExpanded}
+                  isViewed={isViewed}
+                  isHighlighted={isHighlighted}
+                  onToggleExpand={handleToggleExpand}
+                  showCreator={false}
+                  onToggleViewed={(id) => {
+                    if (unread) {
+                      markTicketAsRead(id);
+                    }
+                  }}
+                  decryptedAttachments={decryptedAttachments}
+                  onInspectImage={setLightboxImage}
+                />
+              );
+            })}
+          </div>
+        </QueryState>
       )}
-
-      {!showInitialSkeleton && !isError && visiblePageTickets.length === 0 && (
-        <div className="text-center py-12 border border-dashed rounded-xl bg-spruce-50/50 dark:bg-spruce-900/20 border-spruce-300 dark:border-spruce-800">
-          <p className="text-sm text-spruce-600 dark:text-spruce-400">
-            {portalSearchQuery
-              ? `No tickets match "${portalSearchQuery}". Try adjusting your search term.`
-              : "You have not submitted any tickets yet. Use the form to submit your first request."}
-          </p>
-        </div>
-      )}
-
-      <TicketPaginationBar
-        page={page}
-        limit={limit}
-        total={totalCount}
-        totalPages={totalPages}
-        isFetching={paginatedQuery.isFetching && paginatedQuery.isPlaceholderData}
-        onPageChange={(nextPage) => setPage(nextPage)}
-        onLimitChange={(nextLimit) => {
-          setLimit(nextLimit);
-          setPage(1);
-        }}
-      />
-
-      <div className="space-y-3">
-        {visiblePageTickets.map((ticket) => {
-          const isExpanded = Boolean(expandedTicketIds[ticket.id]);
-          const unread = isTicketUnread(ticket.id, ticket.updatedAt);
-          const isViewed = !unread;
-          const isHighlighted = highlightedTicketId === ticket.id;
-
-          return (
-            <TicketCard
-              key={ticket.id}
-              ticket={ticket}
-              isExpanded={isExpanded}
-              isViewed={isViewed}
-              isHighlighted={isHighlighted}
-              onToggleExpand={handleToggleExpand}
-              onToggleViewed={(id) => {
-                if (unread) {
-                  markTicketAsRead(id);
-                }
-              }}
-              decryptedAttachments={decryptedAttachments}
-              onInspectImage={setLightboxImage}
-            />
-          );
-        })}
-      </div>
 
       {/* Slide-over Ticket Detail Drawer */}
       <TicketDetailDrawer

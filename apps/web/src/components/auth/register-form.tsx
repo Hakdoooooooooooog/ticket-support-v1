@@ -272,7 +272,7 @@ export function RegisterForm({
         }
       })}
     >
-      <fieldset disabled={isFormLocked} className="disabled:opacity-65">
+      <fieldset disabled={isFormLocked}>
       <CardContent className="space-y-4">
         <AnimatePresence mode="wait">
           {error ? (

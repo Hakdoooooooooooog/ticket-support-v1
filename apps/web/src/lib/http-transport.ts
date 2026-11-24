@@ -12,11 +12,14 @@ export interface ConnectivityState {
   isOnline: boolean;
   isDegradedLatency: boolean;
   isRealtimeActive: boolean;
+  consecutiveRestFailures: number;
   lastStatus: number | null;
   cooldownUntil: number | null;
   setOnline: (online: boolean) => void;
   setDegradedLatency: (degraded: boolean) => void;
   setRealtimeActive: (active: boolean) => void;
+  recordRestSuccess: () => void;
+  recordRestFailure: () => void;
   setCooldown: (durationMs: number) => void;
   resetNotices: () => void;
 }
@@ -26,16 +29,27 @@ export const useConnectivityStore = create<ConnectivityState>((set) => ({
   isOnline: true,
   isDegradedLatency: false,
   isRealtimeActive: false,
+  consecutiveRestFailures: 0,
   lastStatus: null,
   cooldownUntil: null,
 
   setOnline: (isOnline) =>
     set((s) => ({
       isOnline,
+      consecutiveRestFailures: isOnline ? 0 : s.consecutiveRestFailures,
       isDegradedLatency: isOnline ? s.isDegradedLatency : false,
     })),
   setDegradedLatency: (isDegradedLatency) => set({ isDegradedLatency }),
   setRealtimeActive: (isRealtimeActive) => set({ isRealtimeActive }),
+  recordRestSuccess: () =>
+    set({
+      consecutiveRestFailures: 0,
+      isOnline: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+    }),
+  recordRestFailure: () =>
+    set((s) => ({
+      consecutiveRestFailures: s.consecutiveRestFailures + 1,
+    })),
   setCooldown: (durationMs) =>
     set({
       lastStatus: StatusCodes.TOO_MANY_REQUESTS,
@@ -44,6 +58,7 @@ export const useConnectivityStore = create<ConnectivityState>((set) => ({
   resetNotices: () =>
     set({
       isDegradedLatency: false,
+      consecutiveRestFailures: 0,
       lastStatus: null,
       cooldownUntil: null,
     }),
@@ -217,6 +232,11 @@ export async function requestResource<T = unknown>(
     });
 
     if (!response.ok) {
+      if (response.status >= 502) {
+        useConnectivityStore.getState().recordRestFailure();
+      } else {
+        useConnectivityStore.getState().recordRestSuccess();
+      }
       const backoffMs = resolveBackoffMs(response.headers);
       if (response.status === StatusCodes.TOO_MANY_REQUESTS && backoffMs) {
         useConnectivityStore.getState().setCooldown(backoffMs);
@@ -255,6 +275,8 @@ export async function requestResource<T = unknown>(
       });
     }
 
+    useConnectivityStore.getState().recordRestSuccess();
+
     if (response.status === StatusCodes.NO_CONTENT) {
       return undefined as T;
     }
@@ -263,8 +285,13 @@ export async function requestResource<T = unknown>(
     if (responseFormat === 'blob') return (await response.blob()) as unknown as T;
     return (await response.json()) as T;
   } catch (err) {
-    if (!isCanceledRequest(err) && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      useConnectivityStore.getState().setOnline(false);
+    if (!isCanceledRequest(err)) {
+      if (!(err instanceof TransportError)) {
+        useConnectivityStore.getState().recordRestFailure();
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        useConnectivityStore.getState().setOnline(false);
+      }
     }
     throw err;
   } finally {

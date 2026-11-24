@@ -54,12 +54,15 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  // 2. Attach Edge Security Headers
-  const response = NextResponse.next();
+  // 2. Attach Edge Security Headers with per-request cryptographic nonce CSP
+  const nonceBytes = new Uint8Array(16);
+  crypto.getRandomValues(nonceBytes);
+  const nonce = btoa(String.fromCharCode(...nonceBytes));
 
-  // Resolve S3 / MinIO, WebSocket, and API origins for CSP directives
+  // Resolve S3 / MinIO, CDN, WebSocket, and API origins for CSP directives
   const isProduction = process.env.NODE_ENV === 'production';
   const s3Endpoint = process.env.S3_ENDPOINT?.trim();
+  const cdnUrl = process.env.NEXT_PUBLIC_CDN_URL?.trim();
   const wsUrl = process.env.NEXT_PUBLIC_WS_URL?.trim();
 
   const connectSources = new Set<string>([
@@ -102,7 +105,7 @@ export function proxy(request: NextRequest) {
     "'self'",
     'data:',
     'blob:',
-    'https:',
+    'https://ticketsupport-api.onrender.com',
     ...(isProduction
       ? []
       : [
@@ -113,23 +116,18 @@ export function proxy(request: NextRequest) {
         ]),
   ]);
 
-  if (s3Endpoint) {
-    try {
-      const s3Url = new URL(s3Endpoint);
-      imgSources.add(s3Url.origin);
-    } catch {}
-  }
-
-  if (apiUrl) {
-    try {
-      const parsedApi = new URL(apiUrl);
-      imgSources.add(parsedApi.origin);
-    } catch {}
+  for (const candidate of [s3Endpoint, apiUrl, cdnUrl]) {
+    if (candidate) {
+      try {
+        const parsed = new URL(candidate);
+        imgSources.add(parsed.origin);
+      } catch {}
+    }
   }
 
   const scriptSrc = isProduction
-    ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://va.vercel-scripts.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://va.vercel-scripts.com";
+    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com https://va.vercel-scripts.com`
+    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://challenges.cloudflare.com https://va.vercel-scripts.com`;
 
   const cspHeader = [
     "default-src 'self'",
@@ -145,6 +143,16 @@ export function proxy(request: NextRequest) {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; ');
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', cspHeader);
+
+  const response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 
   response.headers.set('Content-Security-Policy', cspHeader);
   response.headers.set('X-Frame-Options', 'DENY');

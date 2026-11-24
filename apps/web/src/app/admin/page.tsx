@@ -15,6 +15,7 @@ import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
+import { IconButton } from "@ui/icon-button";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ThemeToggle } from "@components/theme-toggle";
 import { NotificationCenter } from "@components/notification-center";
@@ -274,6 +275,8 @@ function AdminDashboardContent() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [systemLogsTab, setSystemLogsTab] = useState<"audit" | "email" | "system">("audit");
+  const [focusedTicketIndex, setFocusedTicketIndex] = useState<number>(-1);
+  const [autoFocusDrawerReply, setAutoFocusDrawerReply] = useState(false);
 
   const isAdmin = user?.role === "ADMIN";
   const { data: emailLogsData } = useEmailDeliveryLogs(undefined, {
@@ -1263,6 +1266,141 @@ function AdminDashboardContent() {
     ? paginatedAllTickets.isLoading
     : showInitialSkeleton;
 
+  // Reset keyboard focus index when queue filters/page change
+  useEffect(() => {
+    setFocusedTicketIndex(-1);
+  }, [
+    activeSection,
+    queuePage,
+    statusFilter,
+    priorityFilter,
+    departmentFilter,
+    assignmentFilter,
+    slaFilter,
+    searchQuery,
+  ]);
+
+  // Admin Tickets queue keyboard triage: J/K move focus, Enter opens, C claims, R replies
+  useEffect(() => {
+    if (
+      activeSection !== "ALL_TICKETS" ||
+      Boolean(activeDrawerTicket) ||
+      isQuickActionsOpen ||
+      isMobileMenuOpen
+    ) {
+      return;
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (visibleQueueTickets.length === 0) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === "j") {
+        e.preventDefault();
+        setFocusedTicketIndex((prev) => {
+          const next =
+            prev < 0 ? 0 : Math.min(prev + 1, visibleQueueTickets.length - 1);
+          const ticket = visibleQueueTickets[next];
+          if (ticket) {
+            document
+              .getElementById(`ticket-${ticket.id}`)
+              ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (lower === "k") {
+        e.preventDefault();
+        setFocusedTicketIndex((prev) => {
+          const next = prev <= 0 ? 0 : prev - 1;
+          const ticket = visibleQueueTickets[next];
+          if (ticket) {
+            document
+              .getElementById(`ticket-${ticket.id}`)
+              ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          }
+          return next;
+        });
+        return;
+      }
+
+      const activeTicket =
+        focusedTicketIndex >= 0
+          ? visibleQueueTickets[focusedTicketIndex]
+          : visibleQueueTickets[0];
+      if (!activeTicket) return;
+
+      if (e.key === "Enter" && focusedTicketIndex >= 0) {
+        e.preventDefault();
+        markTicketViewed(activeTicket.id);
+        setSelectedDrawerTicketId(activeTicket.id);
+        highlightTicket(activeTicket.id);
+        void ensureTicketAttachmentsLoaded(activeTicket);
+        return;
+      }
+
+      if (lower === "c" && focusedTicketIndex >= 0) {
+        e.preventDefault();
+        const existingAssignee = resolveTicketAssigneeId(activeTicket);
+        if (existingAssignee) {
+          toast.info("This ticket is already assigned.");
+          return;
+        }
+        if (user?.id) {
+          updateTicketMutation.mutate({
+            id: activeTicket.id,
+            payload: {
+              assigneeId: user.id,
+              status:
+                activeTicket.status === "OPEN"
+                  ? "IN_PROGRESS"
+                  : activeTicket.status,
+            },
+          });
+          toast.success(`Claimed ticket ${formatShortTicketId(activeTicket.id)}.`);
+        }
+        return;
+      }
+
+      if (lower === "r" && focusedTicketIndex >= 0) {
+        e.preventDefault();
+        markTicketViewed(activeTicket.id);
+        setSelectedDrawerTicketId(activeTicket.id);
+        highlightTicket(activeTicket.id);
+        void ensureTicketAttachmentsLoaded(activeTicket);
+        setAutoFocusDrawerReply(true);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    activeSection,
+    activeDrawerTicket,
+    isQuickActionsOpen,
+    isMobileMenuOpen,
+    visibleQueueTickets,
+    focusedTicketIndex,
+    user?.id,
+    markTicketViewed,
+    highlightTicket,
+    ensureTicketAttachmentsLoaded,
+    updateTicketMutation,
+  ]);
+
   const isQueueFetching = isServerPaginatedView
     ? paginatedAllTickets.isFetching
     : isFetching;
@@ -1354,12 +1492,13 @@ function AdminDashboardContent() {
         />
 
         <div className="space-y-2.5">
-          {visibleQueueTickets.map((ticket) => (
+          {visibleQueueTickets.map((ticket, index) => (
             <TicketCard
               key={ticket.id}
               ticket={ticket}
               isExpanded={false}
               isViewed={Boolean(viewedTicketIds[ticket.id])}
+              isKeyboardFocused={focusedTicketIndex === index}
               isHighlighted={
                 highlightedTicketId === ticket.id ||
                 selectedDrawerTicketId === ticket.id
@@ -1521,7 +1660,7 @@ function AdminDashboardContent() {
                 {activeSection === "TEAM_MANAGEMENT" &&
                   "IT Support Team & Staff Invitations"}
                 {activeSection === "REPORTS" &&
-                  "Reports & CSAT Analytics Studio"}
+                  "Reports & CSAT"}
                 {activeSection === "KNOWLEDGE_BASE" &&
                   "Knowledge Base & Troubleshooting Guides"}
                 {activeSection === "INCIDENT_BANNERS" &&
@@ -1543,7 +1682,7 @@ function AdminDashboardContent() {
                 {activeSection === "TEAM_MANAGEMENT" &&
                   "Invite-only access: invite support engineers, generate secure claim links, and manage staff accounts."}
                 {activeSection === "REPORTS" &&
-                  "Executive service desk metrics, technical support vs general department volumes, customer satisfaction (CSAT), and RFC 4180 CSV exports."}
+                  "SLA adherence, department volume, customer satisfaction, and CSV exports."}
                 {activeSection === "KNOWLEDGE_BASE" &&
                   "Author, preview in Markdown, publish self-service deflection guides, and monitor helpful ratings across departments."}
                 {activeSection === "INCIDENT_BANNERS" &&
@@ -1553,7 +1692,7 @@ function AdminDashboardContent() {
                 {activeSection === "SLA_POLICIES" &&
                   "Configure first-response and resolution SLA targets, business hours, and operational escalation rules."}
                 {activeSection === "SETTINGS" &&
-                  "Manage platform operational toggles, outbound SMTP delivery, and service integrations."}
+                  "Configure ticket limits, outbound email delivery, and service integrations."}
               </p>
             </div>
 
@@ -1597,20 +1736,18 @@ function AdminDashboardContent() {
                 <ThemeToggle />
                 <NotificationCenter onSelectTicket={handleSelectTicket} />
               </div>
-              <Button
-                type="button"
+              <IconButton
                 variant="outline"
                 size="sm"
                 data-testid="admin-sync-btn"
                 onClick={() => void handleManualSync()}
                 disabled={isFetching || isManualSyncing}
+                label="Sync workspace"
                 title={
                   isFetching || isManualSyncing
                     ? "Syncing workspace..."
                     : "Sync workspace"
                 }
-                aria-label="Sync workspace"
-                className="h-8 w-8 p-0 shrink-0 text-spruce-700 dark:text-spruce-300"
               >
                 <svg
                   className={`w-4 h-4 transition-transform ${
@@ -1629,7 +1766,7 @@ function AdminDashboardContent() {
                     d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                   />
                 </svg>
-              </Button>
+              </IconButton>
             </div>
           </div>
 
@@ -1940,7 +2077,10 @@ function AdminDashboardContent() {
         onClose={() => {
           setSelectedDrawerTicketId(null);
           highlightTicket("");
+          setAutoFocusDrawerReply(false);
         }}
+        autoFocusReply={autoFocusDrawerReply}
+        onConsumeAutoFocusReply={() => setAutoFocusDrawerReply(false)}
         onPrevTicket={handlePrevDrawerTicket}
         onNextTicket={handleNextDrawerTicket}
         hasPrev={currentDrawerIndex > 0}

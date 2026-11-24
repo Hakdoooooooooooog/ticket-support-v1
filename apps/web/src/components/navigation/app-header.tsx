@@ -21,6 +21,7 @@ import { Button } from '@ui/button';
 import { ThemeToggle } from '@components/theme-toggle';
 import { TimezoneBadge } from '@ui/timezone-badge';
 import { NotificationCenter } from '@components/notification-center';
+import { DemoShowcaseDock } from '@components/demo/demo-showcase-dock';
 import { AuthUser, getUserDisplayName, getUserInitial, cn } from '@lib/helpers';
 import { useKeyHoldRateLimit } from '@hooks/use-key-hold-rate-limit';
 import { useConnectivityStore } from '@lib/http-transport';
@@ -227,8 +228,9 @@ export function AppHeader({
 
           <div className="h-4 w-px bg-spruce-200 dark:bg-spruce-800 mx-1" />
 
-          {/* Utilities: Theme & Notifications */}
-          <div className="flex items-center gap-1">
+          {/* Utilities: Demo Guide, Theme & Notifications */}
+          <div className="flex items-center gap-1.5">
+            <DemoShowcaseDock variant="header" />
             <ThemeToggle />
             {onSelectTicket && <NotificationCenter onSelectTicket={onSelectTicket} />}
           </div>
@@ -288,12 +290,9 @@ export function AppHeader({
                           </p>
                         </div>
                       </div>
-                      <div className="mt-2.5 flex items-center justify-between">
+                      <div className="mt-2.5">
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
                           {roleLabel}
-                        </span>
-                        <span className="text-[10px] text-spruce-400 font-mono">
-                          {user?.role || 'USER'}
                         </span>
                       </div>
                     </div>
@@ -360,6 +359,8 @@ export function AppHeader({
               <span>New ticket</span>
             </Button>
           )}
+
+          <DemoShowcaseDock variant="header" />
 
           {onSelectTicket && <NotificationCenter onSelectTicket={onSelectTicket} />}
 

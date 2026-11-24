@@ -131,6 +131,7 @@ validateFrontendEnv({
 });
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   output:
     process.env.NETLIFY === "true" || process.env.VERCEL === "1"
       ? undefined
@@ -144,8 +145,6 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },
-  cacheComponents: true,
-  partialPrefetching: true,
   async rewrites() {
     if (process.env.NETLIFY === "true") {
       return [];

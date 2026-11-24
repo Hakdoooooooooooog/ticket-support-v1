@@ -121,7 +121,7 @@ export function LoginForm({
       })}
     >
       <CardContent className="space-y-4">
-        <fieldset disabled={isFormLocked} className="space-y-4 disabled:opacity-65">
+        <fieldset disabled={isFormLocked} className="space-y-4">
         <AnimatePresence mode="wait">
           {error ? (
             <motion.div
@@ -219,7 +219,7 @@ export function LoginForm({
       </CardContent>
 
       <CardFooter className="flex flex-col gap-4">
-        <fieldset disabled={isFormLocked} className="w-full disabled:opacity-65">
+        <fieldset disabled={isFormLocked} className="w-full">
           <Button
             type="submit"
             className="w-full h-11"

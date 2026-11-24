@@ -99,12 +99,24 @@ export function TicketProgressTracker({
     currentUserRole,
   );
 
+  const isCustomer = currentUserRole === "CUSTOMER";
+  const hasPublicComment = (ticket.comments?.length ?? 0) > 0;
+  const visibleFirstResponseText =
+    slaStatus.firstResponseText &&
+    (!isCustomer ||
+      hasPublicComment ||
+      !slaStatus.firstResponseText.toLowerCase().includes("first reply sent"))
+      ? slaStatus.firstResponseText
+      : null;
+
   const headlineText = isCustomerCancelled
     ? "Request cancelled before resolution"
     : slaStatus.isResolved
       ? slaStatus.targetResolutionText
       : slaStatus.isPaused
-        ? "SLA paused while awaiting customer details"
+        ? isCustomer
+          ? "Waiting on your reply"
+          : "SLA paused while awaiting customer details"
         : slaStatus.hasSla
           ? `Target resolution: ${slaStatus.targetResolutionText}`
           : `Updated ${formatRelativeTime(ticket.updatedAt)}`;
@@ -130,12 +142,14 @@ export function TicketProgressTracker({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span
-            className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${nextOwner.toneClass}`}
-          >
-            {nextOwner.text}
-          </span>
-          {slaStatus.hasSla && !isCustomerCancelled && (
+          {!isCustomer && (
+            <span
+              className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${nextOwner.toneClass}`}
+            >
+              {nextOwner.text}
+            </span>
+          )}
+          {slaStatus.hasSla && !isCustomerCancelled && !isCustomer && (
             <SlaTag ticket={ticket} size="sm" />
           )}
         </div>
@@ -189,13 +203,13 @@ export function TicketProgressTracker({
       {!isCustomerCancelled && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-spruce-500 dark:text-spruce-400">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-            {slaStatus.firstResponseText && (
-              <span>{slaStatus.firstResponseText}</span>
+            {visibleFirstResponseText && (
+              <span>{visibleFirstResponseText}</span>
             )}
-            {(ticket.slaPauseCount ?? 0) > 0 && (
+            {!isCustomer && (ticket.slaPauseCount ?? 0) > 0 && (
               <span>· Pauses used: {ticket.slaPauseCount}/2</span>
             )}
-            {(ticket.reopenCount ?? 0) > 0 && (
+            {!isCustomer && (ticket.reopenCount ?? 0) > 0 && (
               <span>· Reopened: {ticket.reopenCount}/2</span>
             )}
           </div>

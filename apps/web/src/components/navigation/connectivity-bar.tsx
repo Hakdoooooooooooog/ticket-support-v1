@@ -27,21 +27,50 @@ const MODULE_LABELS: Record<string, string> = {
 export function ConnectivityBar({
   degradedModules = [],
   isResyncing = false,
+  realtimeStatus,
   onResync,
   onRetryModule,
 }: ConnectivityBarProps) {
   const isOnline = useConnectivityStore((s) => s.isOnline);
   const isDegradedLatency = useConnectivityStore((s) => s.isDegradedLatency);
+  const consecutiveRestFailures = useConnectivityStore((s) => s.consecutiveRestFailures);
 
   const hasDegradedModules = degradedModules.length > 0;
+  const isEffectiveOffline = !isOnline || consecutiveRestFailures >= 2;
+  const showMajorBanner = shouldShowConnectivityBar({
+    isOnline: !isEffectiveOffline,
+    isDegradedLatency,
+    degradedModuleCount: degradedModules.length,
+  });
 
-  if (
-    !shouldShowConnectivityBar({
-      isOnline,
-      isDegradedLatency,
-      degradedModuleCount: degradedModules.length,
-    })
-  ) {
+  if (!showMajorBanner) {
+    if (realtimeStatus === 'disconnected') {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="live-updates-paused-notice"
+          className="w-full rounded-lg border border-spruce-200 dark:border-spruce-800 bg-spruce-50/80 dark:bg-spruce-900/50 px-3.5 py-2 text-xs text-spruce-700 dark:text-spruce-300 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-block size-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+            <span>
+              <strong>Live updates paused</strong> — auto-refreshing in the background.
+            </span>
+          </div>
+          {onResync && (
+            <button
+              type="button"
+              disabled={isResyncing}
+              onClick={onResync}
+              className="text-[11px] font-semibold text-spruce-700 dark:text-spruce-200 hover:underline disabled:text-slate-500 cursor-pointer"
+            >
+              {isResyncing ? 'Refreshing...' : 'Refresh now'}
+            </button>
+          )}
+        </div>
+      );
+    }
     return null;
   }
 
@@ -54,7 +83,7 @@ export function ConnectivityBar({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          {!isOnline ? (
+          {isEffectiveOffline ? (
             <>
               <WifiOff className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <span>

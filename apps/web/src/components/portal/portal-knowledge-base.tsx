@@ -1,20 +1,20 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { X } from "lucide-react";
 import {
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
 } from "@ui/card";
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
-import { Badge } from "@ui/badge";
+import { IconButton } from "@ui/icon-button";
+import { QueryState } from "@ui/query-state";
 import { ExpandableText } from "@ui/expandable-text";
+import { HelpGuidesSkeleton } from "./help-guides-skeleton";
 import {
   KNOWLEDGE_BASE_ARTICLES,
   searchKnowledgeBaseArticles,
@@ -23,8 +23,8 @@ import {
   submitArticleFeedback,
   KnowledgeArticle,
 } from "@lib/knowledge-base";
-import { usePortalStore, PortalDepartmentFilter } from "@store/portal.store";
-import { useState, useEffect } from "react";
+import { usePortalStore } from "@store/portal.store";
+import { useState, useEffect, useRef } from "react";
 import { useDebounce } from "@hooks/use-debounce";
 import {
   COLLECTION_PAGE_SIZE_OPTIONS,
@@ -49,7 +49,9 @@ export function PortalKnowledgeBase() {
 
   const [copiedArticleId, setCopiedArticleId] = useState<string | null>(null);
   const [localSearch, setLocalSearch] = useState(knowledgeSearchQuery);
-  const debouncedSearch = useDebounce(localSearch, 300);
+  const debouncedSearch = useDebounce(localSearch, 250);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastCommittedSearchRef = useRef(knowledgeSearchQuery);
   const [guidePage, setGuidePage] = useState<number>(1);
   const [guideLimit, setGuideLimit] = usePreferredPageSize(
     "portal:kb",
@@ -58,21 +60,36 @@ export function PortalKnowledgeBase() {
   );
 
   useEffect(() => {
-    setLocalSearch(knowledgeSearchQuery);
+    if (knowledgeSearchQuery !== lastCommittedSearchRef.current) {
+      lastCommittedSearchRef.current = knowledgeSearchQuery;
+      setLocalSearch(knowledgeSearchQuery);
+      setGuidePage(1);
+    }
   }, [knowledgeSearchQuery]);
 
   useEffect(() => {
-    if (debouncedSearch !== knowledgeSearchQuery) {
+    if (
+      debouncedSearch === localSearch &&
+      debouncedSearch !== lastCommittedSearchRef.current
+    ) {
+      lastCommittedSearchRef.current = debouncedSearch;
       setKnowledgeSearchQuery(debouncedSearch);
       setGuidePage(1);
     }
-  }, [debouncedSearch, setKnowledgeSearchQuery, knowledgeSearchQuery]);
+  }, [debouncedSearch, localSearch, setKnowledgeSearchQuery]);
+
+  const commitSearchImmediately = (nextValue: string) => {
+    lastCommittedSearchRef.current = nextValue;
+    setLocalSearch(nextValue);
+    setKnowledgeSearchQuery(nextValue);
+    setGuidePage(1);
+  };
 
   useEffect(() => {
     setGuidePage(1);
   }, [departmentFilter]);
 
-  const { data: paginatedServerKb, isFetching } =
+  const { data: paginatedServerKb, isPending, isFetching, isError, isPlaceholderData } =
     useQuery<PaginatedKnowledgeArticlesResponse>({
       queryKey: [
         "knowledge-base-articles",
@@ -138,7 +155,7 @@ export function PortalKnowledgeBase() {
           };
         }
       },
-      placeholderData: (prev) => prev,
+      placeholderData: keepPreviousData,
       staleTime: 60 * 1000,
     });
 
@@ -202,24 +219,33 @@ export function PortalKnowledgeBase() {
             {/* Search Input */}
             <div className="relative w-full md:w-80">
               <Input
+                ref={searchInputRef}
                 data-search-input="true"
                 type="text"
                 placeholder="Search solutions (e.g. VPN, SSO, Invoice)..."
                 value={localSearch}
                 onChange={(e) => setLocalSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitSearchImmediately(localSearch);
+                  }
+                }}
                 className="pr-8 text-xs sm:text-sm"
               />
               {localSearch && (
-                <button
-                  type="button"
+                <IconButton
+                  size="xs"
+                  label="Clear guide search"
+                  title="Clear search filter"
                   onClick={() => {
-                    setLocalSearch("");
-                    setKnowledgeSearchQuery("");
+                    commitSearchImmediately("");
+                    searchInputRef.current?.focus();
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 text-xs"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2"
                 >
-                  ✕
-                </button>
+                  <X className="size-3.5" />
+                </IconButton>
               )}
             </div>
           </div>
@@ -260,32 +286,47 @@ export function PortalKnowledgeBase() {
                   : "bg-spruce-100 text-spruce-700 hover:bg-spruce-200 dark:bg-spruce-800 dark:text-spruce-300 dark:hover:bg-spruce-700"
               }`}
             >
-              General scope ({generalCount})
+              General ({generalCount})
             </button>
           </div>
         </CardContent>
       </Card>
 
       {/* Articles List */}
-      {filteredArticles.length === 0 ? (
-        <Card className="p-8 text-center bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800">
-          <p className="text-sm font-semibold text-spruce-900 dark:text-spruce-100">
-            No matching guides found for &quot;{knowledgeSearchQuery}&quot;
-          </p>
-          <p className="text-xs text-spruce-600 dark:text-spruce-400 mt-1">
-            Try broadening your search term or switch to the tickets tab to file
-            a direct support request.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setKnowledgeSearchQuery("")}
-            className="mt-4"
-          >
-            Clear Search Filter
-          </Button>
-        </Card>
-      ) : (
+      <QueryState
+        isPending={isPending}
+        isFetching={isFetching && !isPlaceholderData}
+        isError={isError}
+        isEmpty={filteredArticles.length === 0}
+        skeleton={<HelpGuidesSkeleton />}
+        emptyFallback={
+          <Card className="p-8 text-center bg-white dark:bg-spruce-900/90 border border-spruce-200 dark:border-spruce-800">
+            <p className="text-sm font-semibold text-spruce-900 dark:text-spruce-100">
+              {knowledgeSearchQuery.trim()
+                ? `No matching guides found for "${knowledgeSearchQuery.trim()}"`
+                : "No guides available in this category"}
+            </p>
+            <p className="text-xs text-spruce-600 dark:text-spruce-400 mt-1">
+              Try broadening your search term or switch to My requests to submit
+              a support ticket.
+            </p>
+            {(knowledgeSearchQuery.trim() || departmentFilter !== "ALL") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  commitSearchImmediately("");
+                  setDepartmentFilter("ALL");
+                  searchInputRef.current?.focus();
+                }}
+                className="mt-4"
+              >
+                Clear search filter
+              </Button>
+            )}
+          </Card>
+        }
+      >
         <div className="space-y-4">
           <PaginationBar
             page={guidePage}
@@ -327,8 +368,8 @@ export function PortalKnowledgeBase() {
                         }`}
                       >
                         {article.department === "TECHNICAL_SUPPORT"
-                          ? "Technical Support"
-                          : "General Scope"}
+                          ? "Technical support"
+                          : "General"}
                       </span>
                       <span className="text-[11px] font-mono text-spruce-500 dark:text-spruce-400">
                         {article.readTime}
@@ -479,7 +520,7 @@ export function PortalKnowledgeBase() {
           })}
           </div>
         </div>
-      )}
+      </QueryState>
     </div>
   );
 }

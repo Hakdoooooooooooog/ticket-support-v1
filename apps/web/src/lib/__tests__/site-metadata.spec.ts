@@ -1,10 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { ResolvingMetadata } from "next";
 
-vi.mock("next/cache", () => ({
-  cacheLife: vi.fn(),
-}));
-
 import {
   DEFAULT_SITE_DESCRIPTION,
   DEFAULT_SITE_TITLE,

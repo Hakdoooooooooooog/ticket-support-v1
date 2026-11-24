@@ -5,6 +5,7 @@ import { StatusTag } from '@ui/badge';
 import {
   formatShortTicketId,
   formatRelativeTime,
+  formatShortStaffName,
   getUserInitial,
   getUserDisplayName,
   computeTicketSlaStatus,
@@ -19,6 +20,7 @@ export interface TicketCardHeaderProps {
   isViewed?: boolean;
   onToggleExpand: (id: string) => void;
   showAssignee?: boolean;
+  showCreator?: boolean;
   onAssignToMe?: () => void;
   decryptedAttachments?: Record<string, DecryptedAttachmentResult>;
   onInspectImage?: (payload: DecryptedAttachmentResult) => void;
@@ -71,6 +73,7 @@ export function TicketCardHeader({
   isViewed = true,
   onToggleExpand,
   showAssignee = false,
+  showCreator = true,
   onAssignToMe,
 }: TicketCardHeaderProps) {
   const slaStatus = computeTicketSlaStatus(ticket);
@@ -130,8 +133,12 @@ export function TicketCardHeader({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-spruce-500 dark:text-spruce-400">
-              <span>{ticket.creator?.fullName || 'Customer'}</span>
-              <span>·</span>
+              {showCreator && (
+                <>
+                  <span>{ticket.creator?.fullName || 'Customer'}</span>
+                  <span>·</span>
+                </>
+              )}
               <span>{formatRelativeTime(ticket.updatedAt || ticket.createdAt)}</span>
 
               {showAssignee && (
@@ -145,7 +152,9 @@ export function TicketCardHeader({
                       <span className="size-4 rounded-full bg-spruce-200 dark:bg-spruce-700 flex items-center justify-center text-[9px] font-bold shrink-0">
                         {getUserInitial(ticket.assignee as any)}
                       </span>
-                      <span className="truncate">{getUserDisplayName(ticket.assignee as any)}</span>
+                      <span className="truncate">
+                        {formatShortStaffName(getUserDisplayName(ticket.assignee as any))}
+                      </span>
                     </span>
                   ) : (
                     onAssignToMe && (

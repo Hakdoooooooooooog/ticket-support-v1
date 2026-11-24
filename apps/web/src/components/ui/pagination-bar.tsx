@@ -219,12 +219,6 @@ export function PaginationBar({
             </strong>{' '}
             {itemLabel}
           </span>
-
-          {safeTotalPages > 1 && (
-            <span className="inline-flex items-center rounded-md bg-spruce-100/90 dark:bg-spruce-800/80 px-2 py-0.5 text-[11px] font-medium text-spruce-700 dark:text-spruce-300 tabular-nums">
-              Page {safePage} / {safeTotalPages}
-            </span>
-          )}
         </div>
       </nav>
   );

@@ -1,5 +1,4 @@
 import { cache } from "react";
-import { cacheLife } from "next/cache";
 import type { Metadata, ResolvingMetadata } from "next";
 
 export const DEFAULT_SITE_URL = "https://ticketsupport-helpdesk.netlify.app";
@@ -140,14 +139,11 @@ export interface SiteRuntimeMetadataConfig {
 
 /**
  * Memoized & cached runtime metadata fetcher following Next.js 16
- * `generateMetadata` + React `cache()` + `'use cache'` patterns.
+ * `generateMetadata` + React `cache()` + ISR `next.revalidate` patterns.
  * Returns only plain serializable primitives.
  */
 export const getSiteRuntimeMetadataConfig = cache(
   async (): Promise<SiteRuntimeMetadataConfig> => {
-    "use cache";
-    cacheLife("minutes");
-
     const lastModifiedIso = new Date().toISOString();
     const fallbackDemo =
       process.env.NEXT_PUBLIC_DEMO_MODE?.trim().toLowerCase() === "true" ||
@@ -168,6 +164,7 @@ export const getSiteRuntimeMetadataConfig = cache(
       const response = await fetch(`${apiBase}/auth/security-config`, {
         headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(2500),
+        next: { revalidate: 300 },
       });
       if (!response.ok) {
         return {

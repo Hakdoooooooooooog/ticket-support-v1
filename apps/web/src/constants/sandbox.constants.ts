@@ -16,7 +16,7 @@ export const DEMO_PERSONAS: DemoPersonaMeta[] = [
     roleLabel: 'Customer',
     role: 'CUSTOMER',
     category: 'portal',
-    tagline: 'Submit requests, check KB answers, and rate resolved tickets',
+    tagline: 'Submit tickets, read guides, and rate fixes.',
   },
   {
     email: 'agent@ticketsupport.local',
@@ -25,7 +25,7 @@ export const DEMO_PERSONAS: DemoPersonaMeta[] = [
     roleLabel: 'Support Agent',
     role: 'AGENT',
     category: 'operations',
-    tagline: 'Triage incidents, post internal notes, and apply canned replies',
+    tagline: 'Triage incidents, post notes, and send replies.',
   },
   {
     email: 'elena@ticketsupport.local',
@@ -34,7 +34,7 @@ export const DEMO_PERSONAS: DemoPersonaMeta[] = [
     roleLabel: 'Billing Agent',
     role: 'AGENT',
     category: 'portal',
-    tagline: 'Handle billing inquiries, quotes, and customer follow-ups',
+    tagline: 'Handle billing inquiries and follow-ups.',
   },
   {
     email: 'admin@ticketsupport.local',
@@ -43,7 +43,7 @@ export const DEMO_PERSONAS: DemoPersonaMeta[] = [
     roleLabel: 'Admin',
     role: 'ADMIN',
     category: 'operations',
-    tagline: 'Configure SLA policies, reports, audit logs, and sandboxes',
+    tagline: 'Manage SLA policies, reports, and settings.',
   },
 ];
 

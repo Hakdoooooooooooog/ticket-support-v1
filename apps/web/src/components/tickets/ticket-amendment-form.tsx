@@ -154,38 +154,34 @@ export function TicketAmendmentForm({
         />
       </div>
 
-      <div className="space-y-1">
-        <Label className="text-xs">
-          Attach Screenshot to This Message (Optional)
-        </Label>
-        {!uploadsEnabled ? (
-          <p className="text-[11px] text-spruce-500 dark:text-spruce-400">
-            {UPLOADS_DISABLED_MESSAGE}
-          </p>
-        ) : (
+      {uploadsEnabled && (
+        <div className="space-y-1">
+          <Label className="text-xs">
+            Attach Screenshot to This Message (Optional)
+          </Label>
           <Input
             type="file"
             accept="image/*"
             onChange={onFileChange}
             className="h-8 text-xs cursor-pointer"
           />
-        )}
-        {amendAttachment && (
-          <div className="flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 pt-0.5">
-            <span>
-              Attached to message: {amendAttachment.fileName} (
-              {formatByteSize(amendAttachment.originalSize)})
-            </span>
-            <button
-              type="button"
-              onClick={() => setAmendAttachment(null)}
-              className="text-red-500 hover:underline"
-            >
-              Remove
-            </button>
-          </div>
-        )}
-      </div>
+          {amendAttachment && (
+            <div className="flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 pt-0.5">
+              <span>
+                Attached to message: {amendAttachment.fileName} (
+                {formatByteSize(amendAttachment.originalSize)})
+              </span>
+              <button
+                type="button"
+                onClick={() => setAmendAttachment(null)}
+                className="text-red-500 hover:underline"
+              >
+                Remove
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="flex justify-end gap-2">
         <Button

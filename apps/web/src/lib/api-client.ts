@@ -116,6 +116,7 @@ apiClient.interceptors.request.use(
 
 apiClient.interceptors.response.use(
   (response) => {
+    useConnectivityStore.getState().recordRestSuccess();
     const startedAt = (response.config as TimedAxiosConfig)?._startedAt;
     if (startedAt) {
       const elapsed = Date.now() - startedAt;
@@ -139,6 +140,13 @@ apiClient.interceptors.response.use(
   async (error: AxiosError) => {
     if (axios.isCancel(error) || error.code === 'ERR_CANCELED' || (error.config as any)?.signal?.aborted) {
       return Promise.reject(error);
+    }
+
+    const status = error.response?.status;
+    if (!status || status >= 502) {
+      useConnectivityStore.getState().recordRestFailure();
+    } else if (status < 500) {
+      useConnectivityStore.getState().recordRestSuccess();
     }
 
     const originalRequest = error.config as TimedAxiosConfig | undefined;

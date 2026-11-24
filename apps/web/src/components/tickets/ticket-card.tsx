@@ -18,6 +18,8 @@ export interface TicketCardProps {
   decryptedAttachments?: Record<string, DecryptedAttachmentResult>;
   onInspectImage?: (payload: DecryptedAttachmentResult) => void;
   showAssignee?: boolean;
+  showCreator?: boolean;
+  isKeyboardFocused?: boolean;
   onAssignToMe?: () => void;
 }
 
@@ -31,6 +33,8 @@ export function TicketCard({
   decryptedAttachments = {},
   onInspectImage,
   showAssignee = false,
+  showCreator = true,
+  isKeyboardFocused = false,
   onAssignToMe,
 }: TicketCardProps) {
   const slaStatus = computeTicketSlaStatus(ticket);
@@ -38,7 +42,11 @@ export function TicketCard({
   return (
     <Card
       id={`ticket-${ticket.id}`}
-      className={`overflow-hidden transition-all duration-150 ts-card ${getTicketCardBorderClasses(
+      className={`overflow-hidden transition-all duration-150 ts-card ${
+        isKeyboardFocused
+          ? "ring-2 ring-spruce-500 dark:ring-spruce-300 ring-offset-1 ring-offset-white dark:ring-offset-spruce-950"
+          : ""
+      } ${getTicketCardBorderClasses(
         {
           isHighlighted,
           isViewed,
@@ -55,6 +63,7 @@ export function TicketCard({
         isViewed={isViewed}
         onToggleExpand={onToggleExpand}
         showAssignee={showAssignee}
+        showCreator={showCreator}
         onAssignToMe={onAssignToMe}
         decryptedAttachments={decryptedAttachments}
         onInspectImage={onInspectImage}

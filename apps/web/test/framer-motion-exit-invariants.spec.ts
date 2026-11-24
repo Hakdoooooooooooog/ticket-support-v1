@@ -126,7 +126,7 @@ describe('Framer Motion Exit Animation Invariants', () => {
       'utf-8',
     );
     expect(toaster).toContain("from 'sonner'");
-    expect(toaster).toContain('position="bottom-center"');
+    expect(toaster).toContain('position="bottom-right"');
 
     const turnstileWidget = fs.readFileSync(
       path.join(componentsDir, 'auth/turnstile-widget.tsx'),

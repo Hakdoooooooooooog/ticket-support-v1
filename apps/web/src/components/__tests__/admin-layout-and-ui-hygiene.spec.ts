@@ -27,7 +27,7 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
     expect(dockSrc).not.toContain('login-email');
     expect(dockSrc).not.toContain('bottom-4 right-4');
     expect(dockSrc).toContain('ticketsupport:overlay-change');
-    expect(dockSrc).toContain('lg:left-[17rem]');
+    expect(dockSrc).toContain('variant?: "sidebar" | "header"');
   });
 
   it('renders a single Operational System Settings heading and single Save button (D-25)', () => {
@@ -111,7 +111,7 @@ describe('Admin layout, DOM hygiene, copy & timezone formatting (D-09, D-11, D-1
       path.resolve(__dirname, '../demo/landing-showcase-panel.tsx'),
       'utf8',
     );
-    expect(showcaseSrc).toContain('(enabled in full deployments)');
+    expect(showcaseSrc).not.toContain('enabled in full deployments');
 
     const appHeaderSrc = fs.readFileSync(
       path.resolve(__dirname, '../navigation/app-header.tsx'),

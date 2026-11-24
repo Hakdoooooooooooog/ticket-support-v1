@@ -21,7 +21,9 @@ export function BackToTopCta() {
     let rafId: number | null = null;
     const evaluateScroll = () => {
       rafId = null;
-      const shouldShow = window.scrollY > SCROLL_THRESHOLD_PX;
+      const isLongPage =
+        document.documentElement.scrollHeight > window.innerHeight * 1.75;
+      const shouldShow = isLongPage && window.scrollY > SCROLL_THRESHOLD_PX;
       setVisible((prev) => (prev === shouldShow ? prev : shouldShow));
     };
 

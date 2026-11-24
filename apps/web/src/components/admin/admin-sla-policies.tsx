@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@ui/card';
 import { Button } from '@ui/button';
+import { IconButton } from '@ui/icon-button';
 import { Badge, PriorityTag } from '@ui/badge';
 import { Input } from '@ui/input';
 import { TimezoneBadge } from '@ui/timezone-badge';
@@ -16,6 +17,7 @@ import {
   Sparkles,
   Check,
   Globe,
+  X,
 } from 'lucide-react';
 import {
   formatEnumLabel,
@@ -492,7 +494,6 @@ export function AdminSlaPolicies() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <TimezoneBadge />
           <input
             ref={fileInputRef}
             type="file"
@@ -619,14 +620,9 @@ export function AdminSlaPolicies() {
               className="p-3 rounded-xl border border-spruce-200/90 dark:border-spruce-800 bg-white dark:bg-spruce-900/50 flex flex-col justify-between gap-2.5"
             >
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-spruce-900 dark:text-white">
-                    {preset.label}
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded ts-tag-outline">
-                    {preset.badge}
-                  </span>
-                </div>
+                <span className="text-xs font-bold text-spruce-900 dark:text-white block">
+                  {preset.label}
+                </span>
                 <p className="text-[11px] text-spruce-500 dark:text-spruce-400 leading-snug">
                   {preset.description}
                 </p>
@@ -681,12 +677,9 @@ export function AdminSlaPolicies() {
                     }`}
                   >
                     <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-                      <div className="flex items-center gap-2">
-                        <PriorityTag priority={policy.priority} />
-                        <CardTitle className="text-sm font-bold text-spruce-950 dark:text-white">
-                          {policy.name}
-                        </CardTitle>
-                      </div>
+                      <CardTitle className="text-sm font-bold text-spruce-950 dark:text-white">
+                        {policy.name}
+                      </CardTitle>
                       <Badge variant={policy.enabled ? 'outline' : 'secondary'} className="text-[10px]">
                         {policy.enabled ? 'Active' : 'Disabled'}
                       </Badge>
@@ -770,15 +763,13 @@ export function AdminSlaPolicies() {
                     <h3 className="text-base font-bold text-spruce-950 dark:text-white">
                       Edit SLA policy ({formatEnumLabel(activePolicy?.priority || '')})
                     </h3>
-                    <Button
-                      type="button"
-                      variant="ghost"
+                    <IconButton
+                      label="Close modal"
                       size="sm"
                       onClick={() => setEditingPolicy(null)}
-                      className="h-8 w-8 p-0"
                     >
-                      ✕
-                    </Button>
+                      <X className="size-4" />
+                    </IconButton>
                   </div>
 
                   <form onSubmit={handleSavePolicy} className="space-y-4">

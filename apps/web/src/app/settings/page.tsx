@@ -16,6 +16,7 @@ import { ConnectivityBar } from '@components/navigation/connectivity-bar';
 import { ContextualLoader } from '@ui/contextual-loader';
 import { useAuthStore } from '@store/auth.store';
 import { useRealtimeEvents } from '@hooks/use-realtime-events';
+import { useUploadsEnabled } from '@hooks/use-uploads-enabled';
 import { getUserDisplayName, getUserInitial } from '@lib/helpers';
 import { getScopedShortcuts, ShortcutItem } from '@lib/shortcuts-registry';
 import {
@@ -30,6 +31,7 @@ type SettingsTab = 'shortcuts' | 'notifications' | 'profile';
 export default function SettingsPage() {
   const router = useRouter();
   const { status: realtimeStatus } = useRealtimeEvents();
+  const { uploadsEnabled } = useUploadsEnabled();
   const {
     user,
     isSessionVerified,
@@ -139,13 +141,15 @@ export default function SettingsPage() {
     },
     {
       key: 'TICKET_NOTE_POSTED',
-      title: 'Support Replies & Staff Notes',
-      desc: 'Get notified as soon as an IT engineer updates your ticket.',
+      title: 'Support replies',
+      desc: 'Get notified as soon as an agent replies to your ticket.',
     },
     {
       key: 'TICKET_FOLLOW_UP_REQUESTED',
-      title: 'Action Required: Diagnostic Info Requests',
-      desc: 'Alerts when support engineers need clarification or screenshots.',
+      title: 'Action required: reply requested',
+      desc: uploadsEnabled
+        ? 'Alerts when support needs extra details or screenshots.'
+        : 'Alerts when support needs extra details from you.',
     },
     {
       key: 'TICKET_STATUS_CHANGED',
@@ -401,9 +405,6 @@ export default function SettingsPage() {
                     <h2 className="text-base font-bold text-spruce-900 dark:text-white truncate">
                       {getUserDisplayName(user, 'User')}
                     </h2>
-                    <p className="text-xs text-spruce-500 dark:text-spruce-400 truncate">
-                      {user?.email}
-                    </p>
                     <div className="mt-1">
                       <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 border border-spruce-200 dark:border-spruce-700">
                         {roleLabel}

@@ -38,8 +38,9 @@ export function Toaster() {
   return (
     <SonnerToaster
       theme={theme}
-      position="bottom-center"
+      position="bottom-right"
       visibleToasts={MAX_VISIBLE_TOASTS}
+      duration={3000}
       richColors
       closeButton
       expand={false}

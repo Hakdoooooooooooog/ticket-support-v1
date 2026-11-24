@@ -155,6 +155,6 @@ describe('Demo Accounts Showcase Security Guard', () => {
     );
     expect(profileSrc).toContain('useSandboxMode');
     expect(profileSrc).toContain('DEMO_PERSONAS');
-    expect(profileSrc).toContain('Demo Account Credentials Protected');
+    expect(profileSrc).toContain('locked in demo mode');
   });
 });
