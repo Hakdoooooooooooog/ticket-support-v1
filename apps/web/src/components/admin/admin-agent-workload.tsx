@@ -25,7 +25,7 @@ export function AdminAgentWorkload({
 
   return (
     <Card className="border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-900/60 shadow-sm">
-      <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between">
+      <CardHeader className="p-4 pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-xs font-bold text-spruce-700 dark:text-spruce-200">
           IT support team workload
         </CardTitle>

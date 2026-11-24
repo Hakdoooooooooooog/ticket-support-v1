@@ -9,7 +9,12 @@ import { SettingsService } from '../../settings/settings.service.js';
 import { RealtimeService } from '../../realtime/realtime.service.js';
 import { WebhookSandboxFeedService } from './webhook-sandbox-feed.service.js';
 import { isDemoSandboxEnforced } from '../../common/utils/demo.util.js';
-import { createThrottledErrorNotifier, formatNetworkError } from '../../common/utils/error.util.js';
+import {
+  createThrottledErrorNotifier,
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+} from '../../common/utils/error.util.js';
 import {
   DISCORD_PRIORITY_COLORS,
   DISCORD_QUEUE_CONFIG,
@@ -130,9 +135,17 @@ export class DiscordIntegrationService implements OnModuleInit {
   onModuleInit(): void {
     if (this.discordQueue && typeof this.discordQueue.on === 'function') {
       this.discordQueue.on('error', (err) => {
+        if (isTransientConnectionError(err)) {
+          reportDependencyOutage(
+            'redis',
+            this.logger,
+            'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+          );
+          return;
+        }
         this.logQueueErrorThrottled(
           'discord-queue-error',
-          `Discord delivery queue unavailable (${formatNetworkError(err)}); direct fallback active.`,
+          `Discord delivery queue error (${formatNetworkError(err)}); direct fallback active.`,
         );
       });
     }

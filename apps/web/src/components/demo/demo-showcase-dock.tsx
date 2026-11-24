@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronUp,
@@ -56,10 +57,12 @@ function getPageHints(pathname: string): readonly string[] {
 
 export interface DemoShowcaseDockProps {
   variant?: "sidebar" | "header";
+  allowInsideOverlay?: boolean;
 }
 
 export function DemoShowcaseDock({
   variant = "sidebar",
+  allowInsideOverlay = false,
 }: DemoShowcaseDockProps) {
   const pathname = usePathname() || "/";
   const router = useRouter();
@@ -72,6 +75,7 @@ export function DemoShowcaseDock({
   const [hasMounted, setHasMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const [activeTab, setActiveTab] = useState<DockTab>("roles");
   const [runningSim, setRunningSim] = useState<string | null>(null);
   const [isSimCoolingDown, setIsSimCoolingDown] = useState(false);
@@ -80,26 +84,43 @@ export function DemoShowcaseDock({
   >(() => new Set());
   const simCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setHasMounted(true);
     setCompletedSteps(readCompletedChecklistSteps());
     setIsOverlayOpen(Boolean(document.documentElement.dataset.overlayOpen));
+
+    const compactMql = window.matchMedia("(max-width: 639px)");
+    setIsCompactViewport(compactMql.matches);
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      setIsCompactViewport(event.matches);
+    };
+    if (typeof compactMql.addEventListener === "function") {
+      compactMql.addEventListener("change", handleViewportChange);
+    }
+
     const syncChecklist = () => {
       setCompletedSteps(readCompletedChecklistSteps());
     };
     const handleOverlayChange = (event: Event) => {
       const custom = event as CustomEvent<{ isOpen?: boolean }>;
-      setIsOverlayOpen(
+      const overlayActive =
         typeof custom.detail?.isOpen === "boolean"
           ? custom.detail.isOpen
-          : Boolean(document.documentElement.dataset.overlayOpen),
-      );
+          : Boolean(document.documentElement.dataset.overlayOpen);
+      setIsOverlayOpen(overlayActive);
+      if (overlayActive && !allowInsideOverlay) {
+        setIsOpen(false);
+      }
     };
     window.addEventListener(DOM_EVENTS.SANDBOX_STEP_COMPLETED, syncChecklist);
     window.addEventListener("ticketsupport:overlay-change", handleOverlayChange);
     return () => {
+      if (typeof compactMql.removeEventListener === "function") {
+        compactMql.removeEventListener("change", handleViewportChange);
+      }
       window.removeEventListener(
         DOM_EVENTS.SANDBOX_STEP_COMPLETED,
         syncChecklist,
@@ -109,7 +130,7 @@ export function DemoShowcaseDock({
         handleOverlayChange,
       );
     };
-  }, []);
+  }, [allowInsideOverlay]);
 
   useEffect(() => {
     return () => {
@@ -121,10 +142,16 @@ export function DemoShowcaseDock({
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (dockRef.current && !dockRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      const targetNode = e.target as Node | null;
+      if (!targetNode) return;
+      if (
+        dockRef.current?.contains(targetNode) ||
+        panelRef.current?.contains(targetNode)
+      ) {
+        return;
       }
+      setIsOpen(false);
     };
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -134,9 +161,11 @@ export function DemoShowcaseDock({
       }
     };
     document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside, { passive: true });
     window.addEventListener("keydown", handleEscape);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
       window.removeEventListener("keydown", handleEscape);
     };
   }, [isOpen]);
@@ -224,23 +253,21 @@ export function DemoShowcaseDock({
     }
   };
 
-  const panelPositionClass =
-    variant === "sidebar"
-      ? "absolute bottom-full left-0 mb-2 w-[300px] max-w-[calc(100vw-2rem)] z-50"
-      : "absolute right-0 top-full mt-2 w-[300px] max-w-[calc(100vw-2rem)] z-50";
+  const shouldUsePortal = isCompactViewport || allowInsideOverlay;
+  const panelPositionClass = shouldUsePortal
+    ? "fixed inset-x-3 bottom-4 z-[80] max-h-[80dvh] overflow-y-auto sm:max-w-md sm:mx-auto"
+    : variant === "sidebar"
+      ? "absolute bottom-full left-0 mb-2 w-[300px] max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-y-auto z-50"
+      : "absolute right-0 top-full mt-2 w-[300px] max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-y-auto z-50";
 
-  return (
+  const panelNode = isOpen ? (
     <div
-      ref={dockRef}
-      className={`relative ${variant === "sidebar" ? "w-full" : "inline-flex items-center"} ${
-        isOverlayOpen ? "opacity-50 pointer-events-none" : "opacity-100"
-      }`}
+      ref={panelRef}
+      data-testid="demo-showcase-panel"
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      className={`${panelPositionClass} rounded-2xl border border-spruce-200 dark:border-spruce-700 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl p-3.5 space-y-3 text-left`}
     >
-      {isOpen && (
-        <div
-          data-testid="demo-showcase-panel"
-          className={`${panelPositionClass} rounded-2xl border border-spruce-200 dark:border-spruce-700 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl p-3.5 space-y-3 text-left`}
-        >
           {/* Compact Header */}
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -562,6 +589,31 @@ export function DemoShowcaseDock({
             </div>
           )}
         </div>
+  ) : null;
+
+  return (
+    <div
+      ref={dockRef}
+      className={`relative ${variant === "sidebar" ? "w-full" : "inline-flex items-center"} ${
+        isOverlayOpen && !allowInsideOverlay ? "opacity-50 pointer-events-none" : "opacity-100"
+      }`}
+    >
+      {isOpen && (
+        shouldUsePortal && typeof document !== "undefined" ? (
+          createPortal(
+            <>
+              <div
+                aria-hidden="true"
+                onClick={() => setIsOpen(false)}
+                className="fixed inset-0 z-[75] bg-spruce-950/35 backdrop-blur-[1px]"
+              />
+              {panelNode}
+            </>,
+            document.body,
+          )
+        ) : (
+          panelNode
+        )
       )}
 
       {/* Docked Trigger Button */}
@@ -569,21 +621,27 @@ export function DemoShowcaseDock({
         ref={triggerRef}
         type="button"
         data-testid="demo-showcase-toggle"
+        aria-label="Demo Guide"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         className={
           variant === "sidebar"
             ? "w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
-            : "h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/60 transition-colors cursor-pointer shrink-0"
+            : "h-8 inline-flex items-center gap-1.5 px-2 sm:px-2.5 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/60 transition-colors cursor-pointer shrink-0"
         }
       >
-        <span className="inline-flex items-center gap-2 min-w-0">
+        <span className="inline-flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span className="size-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
-          <span className="truncate">
-            {variant === "sidebar" && displayFirstName
-              ? `Demo Guide · ${displayFirstName}`
-              : "Demo Guide"}
-          </span>
+          {variant === "sidebar" ? (
+            <span className="truncate">
+              {displayFirstName ? `Demo Guide · ${displayFirstName}` : "Demo Guide"}
+            </span>
+          ) : (
+            <>
+              <span className="sm:hidden">Demo</span>
+              <span className="hidden sm:inline">Demo Guide</span>
+            </>
+          )}
         </span>
         {isOpen ? (
           variant === "sidebar" ? (

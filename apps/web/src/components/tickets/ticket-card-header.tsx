@@ -177,9 +177,9 @@ export function TicketCardHeader({
         </div>
 
         {/* Right Side: Single Status Pill + Target Resolution Readout + SLA Health Bar */}
-        <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-spruce-100/70 dark:border-spruce-800/60 sm:border-0">
-          <div className="flex flex-col items-start sm:items-end gap-1 min-w-[140px]">
-            <div className={`inline-flex items-center gap-1 text-[11px] leading-none ${resolutionToneClass}`}>
+        <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-spruce-100/70 dark:border-spruce-800/60 sm:border-0">
+          <div className="flex flex-col items-start sm:items-end gap-1 min-w-0 flex-1 sm:flex-initial sm:min-w-[140px]">
+            <div className={`inline-flex items-center gap-1 text-[11px] leading-none max-w-full ${resolutionToneClass}`}>
               {slaStatus.isBreached ? (
                 <AlertTriangle className="size-3 shrink-0" />
               ) : slaStatus.isPaused ? (
@@ -189,7 +189,7 @@ export function TicketCardHeader({
               ) : (
                 <Clock className="size-3 shrink-0" />
               )}
-              <span className="truncate max-w-[200px]">
+              <span className="truncate max-w-full sm:max-w-[200px]">
                 {slaStatus.isBreached
                   ? `${slaStatus.remainingFormatted}`
                   : slaStatus.targetResolutionText}
@@ -198,7 +198,7 @@ export function TicketCardHeader({
 
             {!slaStatus.isMet && (
               <div
-                className="w-28 h-1.5 rounded-full bg-spruce-200/80 dark:bg-spruce-800 overflow-hidden"
+                className="w-24 sm:w-28 h-1.5 rounded-full bg-spruce-200/80 dark:bg-spruce-800 overflow-hidden"
                 title={slaStatus.label}
               >
                 <div
@@ -209,7 +209,9 @@ export function TicketCardHeader({
             )}
           </div>
 
-          <StatusTag status={ticket.status} size="sm" />
+          <div className="shrink-0">
+            <StatusTag status={ticket.status} size="sm" />
+          </div>
 
           <ChevronRight className="size-4 text-spruce-400 dark:text-spruce-500 hidden sm:block" />
         </div>

@@ -6,7 +6,12 @@ import {
   DiscordJobPayload,
   DiscordRateLimitError,
 } from './discord-integration.service.js';
-import { createThrottledErrorNotifier, formatNetworkError } from '../../common/utils/error.util.js';
+import {
+  createThrottledErrorNotifier,
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+} from '../../common/utils/error.util.js';
 import { QUEUE_NAMES } from '../../constants/queues.constants.js';
 
 @Processor(QUEUE_NAMES.DISCORD_DELIVERY, { concurrency: 1 })
@@ -23,9 +28,17 @@ export class DiscordDeliveryProcessor extends WorkerHost {
 
   @OnWorkerEvent('error')
   onWorkerError(err: Error) {
+    if (isTransientConnectionError(err)) {
+      reportDependencyOutage(
+        'redis',
+        this.logger,
+        'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+      );
+      return;
+    }
     this.logWorkerErrorThrottled(
       'discord-worker-error',
-      `Discord queue worker connection error (${formatNetworkError(err)}); waiting for broker recovery.`,
+      `Discord queue worker error: ${formatNetworkError(err)}`,
     );
   }
 

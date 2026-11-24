@@ -255,7 +255,7 @@ export default function CustomerPortalPage() {
           <PortalQuickStats />
 
           {/* Module Tab Navigation with Animated Indicator */}
-          <div className="border-b border-spruce-200 dark:border-spruce-800">
+          <div className="border-b border-spruce-200 dark:border-spruce-800 overflow-x-auto">
             <nav
               className="-mb-px flex space-x-4 sm:space-x-8 relative min-w-max"
               aria-label="Portal Navigation Tabs"

@@ -42,15 +42,15 @@ export function AdminMobileNav({
 
   return (
     <>
-      <div className="lg:hidden sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-md px-3 sm:px-4 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="lg:hidden sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-md px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <IconButton
             variant="outline"
             size="md"
             label={isOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={isOpen}
             onClick={onToggleOpen}
-            className="border-spruce-200 dark:border-spruce-800/80"
+            className="border-spruce-200 dark:border-spruce-800/80 shrink-0"
           >
             {isOpen ? (
               <svg
@@ -85,15 +85,16 @@ export function AdminMobileNav({
           <div className="w-7 h-7 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs shadow-sm shrink-0">
             TS
           </div>
-          <span className="font-extrabold text-base tracking-tight text-spruce-900 dark:text-white">
+          <span className="font-extrabold text-sm sm:text-base tracking-tight text-spruce-900 dark:text-white truncate">
             TicketSupport
           </span>
-          <span className="hidden xs:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded bg-spruce-100 text-spruce-800 dark:bg-spruce-800/80 dark:text-spruce-300 border border-spruce-300/60 dark:border-spruce-700 whitespace-nowrap">
+          <span className="hidden sm:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded bg-spruce-100 text-spruce-800 dark:bg-spruce-800/80 dark:text-spruce-300 border border-spruce-300/60 dark:border-spruce-700 whitespace-nowrap shrink-0">
             IT console
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <DemoShowcaseDock variant="header" />
           <ThemeToggle />
           <NotificationCenter onSelectTicket={onSelectTicket} />
         </div>
@@ -352,7 +353,7 @@ export function AdminMobileNav({
             </div>
 
             <div className="p-4 border-t border-spruce-200 dark:border-spruce-800 shrink-0 bg-white dark:bg-spruce-950 space-y-2">
-              <DemoShowcaseDock variant="sidebar" />
+              <DemoShowcaseDock variant="sidebar" allowInsideOverlay />
               <Button
                 type="button"
                 variant="outline"

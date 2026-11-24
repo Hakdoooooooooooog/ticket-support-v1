@@ -5,7 +5,12 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { STARTUP_TASK_RETRY_DELAYS_MS } from '../../constants/system.constants.js';
-import { formatNetworkError, isTransientConnectionError } from '../utils/error.util.js';
+import {
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+  reportDependencyRecovery,
+} from '../utils/error.util.js';
 
 export interface StartupTaskDefinition {
   name: string;
@@ -63,9 +68,13 @@ export class StartupTaskRegistry implements OnApplicationBootstrap, OnModuleDest
         } catch (err) {
           const reason = formatNetworkError(err);
           if (isTransientConnectionError(err)) {
-            this.logger.warn(
-              `Startup task "${name}" deferred (${reason}); will retry automatically when database is reachable.`,
+            const remainingCount = this.tasks.size - this.completed.size;
+            reportDependencyOutage(
+              'database',
+              this.logger,
+              `Database unreachable during startup; ${remainingCount} initialization task(s) deferred until connected.`,
             );
+            break;
           } else {
             this.logger.warn(`Startup task "${name}" failed: ${reason}`);
           }
@@ -75,8 +84,15 @@ export class StartupTaskRegistry implements OnApplicationBootstrap, OnModuleDest
       const allComplete = this.completed.size === this.tasks.size;
       if (!allComplete && !this.isDestroyed) {
         this.scheduleRetry();
-      } else if (allComplete && this.retryAttempt > 0) {
-        this.logger.log('All deferred startup initialization tasks completed successfully.');
+      } else if (allComplete) {
+        const loggedRecovery = reportDependencyRecovery(
+          'database',
+          this.logger,
+          'Database reachable; all deferred startup initialization tasks completed.',
+        );
+        if (!loggedRecovery && this.retryAttempt > 0) {
+          this.logger.log('All deferred startup initialization tasks completed successfully.');
+        }
       }
       return allComplete;
     } finally {

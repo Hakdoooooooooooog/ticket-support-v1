@@ -5,7 +5,13 @@ import {
   THROTTLE_KEY_PREFIXES,
   THROTTLE_MEMORY_PRUNE_THRESHOLD,
 } from '../../constants/cache.constants.js';
-import { createThrottledErrorNotifier, formatNetworkError } from '../utils/error.util.js';
+import {
+  createThrottledErrorNotifier,
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+  reportDependencyRecovery,
+} from '../utils/error.util.js';
 
 export interface ThrottlerStorageRecord {
   totalHits: number;
@@ -39,6 +45,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
         });
         this.redis.on('ready', () => {
           this.isConnected = true;
+          reportDependencyRecovery('redis', this.logger, 'Redis connection restored.');
         });
         this.redis.on('close', () => {
           this.isConnected = false;
@@ -48,9 +55,17 @@ export class RedisThrottlerStorage implements ThrottlerStorage, OnModuleDestroy 
         });
         this.redis.on('error', (err) => {
           this.isConnected = false;
+          if (isTransientConnectionError(err)) {
+            reportDependencyOutage(
+              'redis',
+              this.logger,
+              'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+            );
+            return;
+          }
           this.logThrottled(
             'throttler-redis',
-            `Rate-limiter Redis unavailable (${formatNetworkError(err)}); using in-memory fallback.`,
+            `Rate-limiter Redis error (${formatNetworkError(err)}); using in-memory fallback.`,
           );
         });
         this.redis.connect().catch(() => {

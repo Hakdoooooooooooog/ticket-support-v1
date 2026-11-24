@@ -6,7 +6,12 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { BullModule } from '@nestjs/bullmq';
 import { AppThrottlerGuard } from './common/throttler/app-throttler.guard.js';
 import { resolveEnvFilePaths } from './common/utils/env.util.js';
-import { createThrottledErrorNotifier, formatNetworkError } from './common/utils/error.util.js';
+import {
+  createThrottledErrorNotifier,
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+} from './common/utils/error.util.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { HealthController } from './health/health.controller.js';
@@ -73,19 +78,26 @@ const logBullThrottled = createThrottledErrorNotifier(
             enableReadyCheck: false,
             retryStrategy: (times: number) => {
               const delay = Math.min(times * 1_000, 15_000);
-              if (times === 1 || times % 5 === 0) {
-                logBullThrottled(
-                  'bullmq-retry',
-                  `Redis queue broker unreachable; retrying connection in ${Math.round(delay / 1000)}s.`,
-                );
-              }
+              reportDependencyOutage(
+                'redis',
+                bullLogger,
+                'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+              );
               return delay;
             },
             reconnectOnError: (err: Error) => {
-              logBullThrottled(
-                'bullmq-reconnect',
-                `Redis queue connection error (${formatNetworkError(err)}); reconnecting.`,
-              );
+              if (isTransientConnectionError(err)) {
+                reportDependencyOutage(
+                  'redis',
+                  bullLogger,
+                  'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+                );
+              } else {
+                logBullThrottled(
+                  'bullmq-reconnect',
+                  `Redis queue connection error (${formatNetworkError(err)}); reconnecting.`,
+                );
+              }
               return true;
             },
             ...(isTls ? { tls: {} } : {}),
