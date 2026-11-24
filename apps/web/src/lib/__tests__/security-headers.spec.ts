@@ -12,14 +12,19 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     vi.resetModules();
   });
 
-  it('tightens production CSP in proxy.ts and sets X-Frame-Options: DENY', () => {
+  it('tightens production CSP in proxy.ts with per-request nonce and sets X-Frame-Options: DENY', () => {
     (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
-    const req = new NextRequest('https://ticketsupport-helpdesk.netlify.app/');
-    const res = proxy(req);
+    const req1 = new NextRequest('https://ticketsupport-helpdesk.netlify.app/');
+    const req2 = new NextRequest('https://ticketsupport-helpdesk.netlify.app/');
+    const res = proxy(req1);
+    const res2 = proxy(req2);
 
     expect(res.headers.get('X-Frame-Options')).toBe('DENY');
 
     const csp = res.headers.get('Content-Security-Policy') || '';
+    const csp2 = res2.headers.get('Content-Security-Policy') || '';
+    expect(csp).not.toBe(csp2);
+
     const directives = Object.fromEntries(
       csp.split(';').map((part) => {
         const trimmed = part.trim();
@@ -31,9 +36,17 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     );
 
     expect(directives['script-src']).toBeDefined();
+    expect(directives['script-src']).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
+    expect(directives['script-src']).toContain("'strict-dynamic'");
+    expect(directives['script-src']).not.toContain("'unsafe-inline'");
     expect(directives['script-src']).not.toContain("'unsafe-eval'");
     expect(directives['script-src']).toContain('https://challenges.cloudflare.com');
     expect(directives['script-src']).toContain('https://va.vercel-scripts.com');
+
+    expect(directives['img-src']).toBeDefined();
+    expect(directives['img-src']).not.toMatch(/(?:^|\s)https:(?:\s|$)/);
+    expect(directives['img-src']).toContain("'self'");
+    expect(directives['img-src']).toContain('https://ticketsupport-api.onrender.com');
 
     expect(directives['connect-src']).toBeDefined();
     expect(directives['connect-src']).not.toMatch(/\bhttps:\b/);
@@ -69,6 +82,8 @@ describe('Security headers & auth route redirects (D-04, D-17)', () => {
     async () => {
       (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
       const { default: nextConfig } = await import('../../../next.config');
+
+      expect(nextConfig.poweredByHeader).toBe(false);
 
       const redirects = await nextConfig.redirects?.();
       expect(redirects).toEqual(

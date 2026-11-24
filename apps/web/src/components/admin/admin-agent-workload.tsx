@@ -3,7 +3,7 @@
 import { Card, CardHeader, CardTitle, CardContent } from '@ui/card';
 import { Button } from '@ui/button';
 import { Badge } from '@ui/badge';
-import { AuthUser, computeAgentTicketCounts, formatEnumLabel } from '@lib/helpers';
+import { AuthUser, computeAgentTicketCounts, formatEnumLabel, formatShortStaffName, getUserInitial } from '@lib/helpers';
 import type { Ticket } from '@components/ticket-list';
 
 interface AdminAgentWorkloadProps {
@@ -52,13 +52,19 @@ export function AdminAgentWorkload({
               className="p-3 rounded-lg border border-spruce-200 dark:border-spruce-700/80 bg-spruce-50/70 dark:bg-spruce-950/70 flex items-center justify-between gap-2 shadow-xs"
             >
               <div className="space-y-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-spruce-950 dark:text-white truncate">
-                    {agent.fullName}
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="size-5 rounded-full bg-spruce-200 dark:bg-spruce-700 text-spruce-800 dark:text-spruce-100 flex items-center justify-center text-[10px] font-bold shrink-0">
+                    {getUserInitial(agent)}
+                  </span>
+                  <span
+                    title={agent.fullName}
+                    className="text-xs font-bold text-spruce-950 dark:text-white truncate"
+                  >
+                    {formatShortStaffName(agent.fullName)}
                   </span>
                   <Badge
                     variant="secondary"
-                    className="text-[10px] py-0 px-1.5 bg-spruce-200 text-spruce-900 dark:bg-spruce-800 dark:text-spruce-200 border border-spruce-300 dark:border-spruce-700"
+                    className="text-[10px] py-0 px-1.5 bg-spruce-200 text-spruce-900 dark:bg-spruce-800 dark:text-spruce-200 border border-spruce-300 dark:border-spruce-700 shrink-0"
                   >
                     {formatEnumLabel(agent.role)}
                   </Badge>

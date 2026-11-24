@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Input } from '@ui/input';
+import { IconButton } from '@ui/icon-button';
 import { FilterSelect } from '@ui/filter-select';
 import { AuthUser, formatEnumLabel } from '@lib/helpers';
 import { Search, X } from 'lucide-react';
@@ -60,6 +61,7 @@ export function AdminTicketFilters({
 }: AdminTicketFiltersProps) {
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const debouncedSearch = useDebounce(localSearch, 300);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const lastCommittedSearchRef = useRef(searchQuery);
   const onSearchChangeRef = useRef(onSearchChange);
 
@@ -110,6 +112,7 @@ export function AdminTicketFilters({
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={assignmentFilter === tab.id}
                 onClick={() => {
                   onSelectAssignment(tab.id);
                   if (tab.id === 'MINE') onSelectAssignedScope?.('MINE');
@@ -122,15 +125,26 @@ export function AdminTicketFilters({
             ))}
 
           {onSelectSlaFilter && (
-            <button
-              type="button"
-              onClick={() =>
-                onSelectSlaFilter(slaFilter === 'AT_RISK' ? 'ALL' : 'AT_RISK')
-              }
-              className={`ts-filter-chip ${slaFilter === 'AT_RISK' ? 'active' : ''}`}
-            >
-              At risk / Breached SLA ({atRiskCount})
-            </button>
+            <>
+              <span
+                aria-hidden="true"
+                className="hidden sm:inline-block h-4 w-px bg-spruce-200 dark:bg-spruce-700/80 mx-1"
+              />
+              <button
+                type="button"
+                aria-pressed={slaFilter === 'AT_RISK'}
+                onClick={() =>
+                  onSelectSlaFilter(slaFilter === 'AT_RISK' ? 'ALL' : 'AT_RISK')
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-colors cursor-pointer ${
+                  slaFilter === 'AT_RISK'
+                    ? 'border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 font-semibold shadow-2xs'
+                    : 'border-dashed border-spruce-300 dark:border-spruce-700 bg-transparent text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100/70 dark:hover:bg-spruce-800/60 font-medium'
+                }`}
+              >
+                <span>At risk / Breached SLA ({atRiskCount})</span>
+              </button>
+            </>
           )}
         </div>
 
@@ -196,6 +210,7 @@ export function AdminTicketFilters({
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-spruce-400" />
           <Input
+            ref={searchInputRef}
             data-search-input="true"
             placeholder="Search tickets by #ID, title, description..."
             value={localSearch}
@@ -206,19 +221,20 @@ export function AdminTicketFilters({
                 commitSearchImmediately(localSearch);
               }
             }}
-            className="ts-input h-8 pl-8 pr-7 text-xs"
+            className="ts-input h-8 pl-8 pr-8 text-xs"
           />
           {localSearch && (
-            <button
-              type="button"
+            <IconButton
+              label="Clear search"
+              size="xs"
               onClick={() => {
                 commitSearchImmediately('');
+                searchInputRef.current?.focus();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 transition-colors"
-              title="Clear search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-spruce-500 hover:text-spruce-800 dark:hover:text-spruce-200"
             >
               <X className="size-3" />
-            </button>
+            </IconButton>
           )}
         </div>
       </div>

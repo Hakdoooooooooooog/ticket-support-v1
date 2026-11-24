@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui/button";
+import { IconButton } from "@ui/icon-button";
 import {
   Card,
   CardHeader,
@@ -28,6 +29,8 @@ import {
 } from "@lib/helpers";
 import { useAuthStore } from "@store/auth.store";
 import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
+import { useClientPlatform } from "@hooks/use-client-platform";
+import { formatShortcutCompact } from "@lib/platform";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { TEXT_LIMITS } from "@constants/limits.constants";
 import { SAMPLE_TICKET_SCENARIOS } from "@constants/sandbox.constants";
@@ -95,6 +98,8 @@ const PRIORITIES = [
 export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFormProps) {
   const { isSandboxEnabled } = useSandboxMode();
   const { uploadsEnabled } = useUploadsEnabled();
+  const { effectivePlatform } = useClientPlatform();
+  const pasteShortcutLabel = formatShortcutCompact(["Mod", "V"], effectivePlatform);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [encryptedAttachment, setEncryptedAttachment] =
     useState<EncryptedAttachmentPayload | null>(null);
@@ -450,13 +455,14 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
                   </span>
                   <p className="text-xs font-medium">{suggestedArticle.title}</p>
                 </div>
-                <button
-                  type="button"
+                <IconButton
+                  label="Dismiss suggestion"
+                  size="xs"
                   onClick={() => handleDismissSuggestion(suggestedArticle.id)}
-                  className="p-1 text-amber-600 hover:text-amber-900 dark:hover:text-amber-100"
+                  className="text-amber-700 hover:text-amber-950 dark:text-amber-300 dark:hover:text-amber-100"
                 >
                   <X className="size-3.5" />
-                </button>
+                </IconButton>
               </div>
 
               <div className="flex items-center gap-2">
@@ -574,8 +580,8 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
             What happened?
           </Label>
           {uploadsEnabled && (
-            <span className="text-[11px] text-spruce-400">
-              Paste a screenshot with Ctrl+V
+            <span suppressHydrationWarning className="text-[11px] text-spruce-400">
+              Paste a screenshot with {pasteShortcutLabel}
             </span>
           )}
         </div>
@@ -600,80 +606,78 @@ export function TicketForm({ creatorId, onSuccess, isDrawer = false }: TicketFor
       </div>
 
       {/* Drag & Drop Image Attachment Zone */}
-      <div className="space-y-1.5">
-        <Label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
-          Screenshot (optional)
-        </Label>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleImageChange}
-          className="hidden"
-          id="ticket-image-input"
-        />
+      {uploadsEnabled && (
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold text-spruce-800 dark:text-spruce-200">
+            Screenshot (optional)
+          </Label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageChange}
+            className="hidden"
+            id="ticket-image-input"
+          />
 
-        {!uploadsEnabled ? (
-          <div className="border border-dashed rounded-xl p-3 text-center border-spruce-200 dark:border-spruce-800 bg-spruce-50/40 dark:bg-spruce-950/30 text-xs text-spruce-500 dark:text-spruce-400">
-            {UPLOADS_DISABLED_MESSAGE}
-          </div>
-        ) : encryptedAttachment ? (
-          <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-spruce-50 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 text-xs">
-            <div className="flex items-center gap-2 truncate">
-              <Paperclip className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
-              <span className="font-medium truncate text-spruce-950 dark:text-spruce-100">
-                {encryptedAttachment.fileName}
-              </span>
-              <span className="text-spruce-500 text-[11px] shrink-0">
-                ({formatByteSize(encryptedAttachment.originalSize)})
-              </span>
+          {encryptedAttachment ? (
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-spruce-50 dark:bg-spruce-900 border border-spruce-200 dark:border-spruce-800 text-xs">
+              <div className="flex items-center gap-2 truncate">
+                <Paperclip className="size-4 text-spruce-600 dark:text-spruce-400 shrink-0" />
+                <span className="font-medium truncate text-spruce-950 dark:text-spruce-100">
+                  {encryptedAttachment.fileName}
+                </span>
+                <span className="text-spruce-500 text-[11px] shrink-0">
+                  ({formatByteSize(encryptedAttachment.originalSize)})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={clearAttachment}
+                className="text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400 font-medium"
+              >
+                Remove
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={clearAttachment}
-              className="text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400 font-medium"
+          ) : (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragOver(true);
+              }}
+              onDragLeave={() => setIsDragOver(false)}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`border border-dashed rounded-xl p-3.5 text-center cursor-pointer transition-colors ${
+                isDragOver
+                  ? "border-spruce-500 bg-spruce-100/60 dark:bg-spruce-800/60"
+                  : "border-spruce-200 dark:border-spruce-800 hover:border-spruce-400 dark:hover:border-spruce-700 bg-spruce-50/30 dark:bg-spruce-950/20"
+              }`}
             >
-              Remove
-            </button>
-          </div>
-        ) : (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragOver(true);
-            }}
-            onDragLeave={() => setIsDragOver(false)}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`border border-dashed rounded-xl p-3.5 text-center cursor-pointer transition-colors ${
-              isDragOver
-                ? "border-spruce-500 bg-spruce-100/60 dark:bg-spruce-800/60"
-                : "border-spruce-200 dark:border-spruce-800 hover:border-spruce-400 dark:hover:border-spruce-700 bg-spruce-50/30 dark:bg-spruce-950/20"
-            }`}
-          >
-            <div className="flex flex-col items-center gap-1 text-xs text-spruce-600 dark:text-spruce-400">
-              <UploadCloud className="size-5 text-spruce-500" />
-              <span className="hidden sm:inline">
-                Click to browse or drop screenshot here (or paste with Ctrl+V)
-              </span>
-              <span className="sm:hidden">
-                Tap to attach screenshot (or paste Ctrl+V)
-              </span>
+              <div className="flex flex-col items-center gap-1 text-xs text-spruce-600 dark:text-spruce-400">
+                <UploadCloud className="size-5 text-spruce-500" />
+                <span suppressHydrationWarning className="hidden sm:inline">
+                  Click to browse or drop screenshot here (or paste with {pasteShortcutLabel})
+                </span>
+                <span suppressHydrationWarning className="sm:hidden">
+                  Tap to attach screenshot (or paste {pasteShortcutLabel})
+                </span>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {isEncryptingImage && (
-          <p className="text-xs text-spruce-600 dark:text-spruce-300 animate-pulse">
-            Compressing and encrypting image...
-          </p>
-        )}
-        {attachmentError && (
-          <p className="text-xs text-rose-500 font-medium">
-            {attachmentError}
-          </p>
-        )}
-      </div>
+          {isEncryptingImage && (
+            <p className="text-xs text-spruce-600 dark:text-spruce-300 animate-pulse">
+              Compressing and encrypting image...
+            </p>
+          )}
+          {attachmentError && (
+            <p className="text-xs text-rose-500 font-medium">
+              {attachmentError}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Submit / Clear Footer */}
       <div className="pt-2 flex items-center justify-between gap-3 border-t border-spruce-200 dark:border-spruce-800">

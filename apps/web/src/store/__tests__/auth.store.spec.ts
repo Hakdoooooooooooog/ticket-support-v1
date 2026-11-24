@@ -97,4 +97,44 @@ describe('useAuthStore D-03 session-hint guard', () => {
     expect(second).toBeNull();
     expect(refreshMock).not.toHaveBeenCalled();
   });
+
+  it('never writes accessToken or PII to sessionStorage or localStorage on setSession', () => {
+    const sessionWritten: Record<string, string> = {};
+    const localWritten: Record<string, string> = {};
+    (globalThis as any).window.sessionStorage = {
+      getItem: (k: string) => sessionWritten[k] ?? null,
+      setItem: (k: string, v: string) => {
+        sessionWritten[k] = v;
+      },
+      removeItem: (k: string) => {
+        delete sessionWritten[k];
+      },
+    };
+    (globalThis as any).window.localStorage = {
+      getItem: (k: string) => localWritten[k] ?? null,
+      setItem: (k: string, v: string) => {
+        localWritten[k] = v;
+      },
+      removeItem: (k: string) => {
+        delete localWritten[k];
+      },
+    };
+
+    useAuthStore.getState().setSession({
+      accessToken: 'secret-jwt-token-should-not-persist',
+      user: {
+        id: 'u-99',
+        email: 'jane@ticketsupport.local',
+        fullName: 'Jane Doe',
+        role: 'CUSTOMER',
+      },
+    });
+
+    const serializedSession = JSON.stringify(sessionWritten);
+    const serializedLocal = JSON.stringify(localWritten);
+    expect(serializedSession).not.toContain('secret-jwt-token-should-not-persist');
+    expect(serializedSession).not.toContain('jane@ticketsupport.local');
+    expect(serializedSession).not.toContain('Jane Doe');
+    expect(serializedLocal).not.toContain('secret-jwt-token-should-not-persist');
+  });
 });

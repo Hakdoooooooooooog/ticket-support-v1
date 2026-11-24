@@ -1,10 +1,12 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 
 import { Card, CardContent } from "@ui/card";
 import { Input } from "@ui/input";
 import { Button } from "@ui/button";
+import { QueryState } from "@ui/query-state";
+import { HelpGuidesSkeleton } from "@components/portal/help-guides-skeleton";
 import {
   KnowledgeArticle,
   fetchKnowledgeBaseArticlesPaginated,
@@ -78,8 +80,9 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
 
   const {
     data: paginatedKb,
-    isLoading,
+    isPending,
     isFetching,
+    isError,
     refetch,
   } = useQuery({
     queryKey: [
@@ -101,7 +104,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
         },
         { signal },
       ),
-    placeholderData: (prev) => prev,
+    placeholderData: keepPreviousData,
     staleTime: 10 * 1000,
   });
 
@@ -283,17 +286,12 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
       {isDemoMode && (
         <div
           role="status"
-          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 flex items-start gap-3 text-amber-950 dark:text-amber-200"
+          className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-amber-950 dark:text-amber-200"
         >
-          <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-          <div className="space-y-0.5 text-xs">
-            <strong className="font-semibold text-amber-950 dark:text-amber-100">
-              Demo Showcase Knowledge Base
-            </strong>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300/90 leading-relaxed">
-              Author self-service deflection guides with live Markdown preview. Baseline troubleshooting articles are locked from deletion in Demo Mode.
-            </p>
-          </div>
+          <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="font-medium">
+            Baseline guides are read-only in demo mode.
+          </p>
         </div>
       )}
 
@@ -368,11 +366,12 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
                     : "bg-spruce-100 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300 hover:bg-spruce-200 dark:hover:bg-spruce-700"
                 }`}
               >
-                {st === "ALL" ? "All status" : formatEnumLabel(st)}
+                {st === "ALL" ? "All statuses" : formatEnumLabel(st)}
               </button>
             ))}
 
             <select
+              aria-label="Filter guides by department"
               value={departmentFilter}
               onChange={(e) => {
                 setDepartmentFilter(e.target.value);
@@ -380,9 +379,9 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
               }}
               className="px-2.5 py-1.5 rounded-lg text-xs border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800 text-spruce-800 dark:text-spruce-200"
             >
-              <option value="ALL">All scopes</option>
+              <option value="ALL">All departments</option>
               <option value="TECHNICAL_SUPPORT">Technical support</option>
-              <option value="GENERAL">General scope</option>
+              <option value="GENERAL">General</option>
             </select>
           </div>
 
@@ -422,25 +421,43 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
       />
 
       {/* Articles List Table / Card View */}
-      {isLoading ? (
-        <div className="p-8 text-center text-xs text-spruce-500">
-          Loading knowledge base articles...
-        </div>
-      ) : articles.length === 0 ? (
-        <Card className="p-8 text-center border-dashed border-2 border-spruce-200 dark:border-spruce-800">
-          <p className="text-sm font-semibold text-spruce-700 dark:text-spruce-300">
-            No articles match the selected filter.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={openCreateComposer}
-            className="mt-3 text-xs"
-          >
-            Create first guide
-          </Button>
-        </Card>
-      ) : (
+      <QueryState
+        isPending={isPending}
+        isFetching={isFetching}
+        isError={isError}
+        isEmpty={articles.length === 0}
+        skeleton={<HelpGuidesSkeleton />}
+        errorFallback={
+          <Card className="p-8 text-center border-rose-200 dark:border-rose-900">
+            <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+              Unable to load articles right now.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              className="mt-3 text-xs"
+            >
+              Retry
+            </Button>
+          </Card>
+        }
+        emptyFallback={
+          <Card className="p-8 text-center border-dashed border-2 border-spruce-200 dark:border-spruce-800">
+            <p className="text-sm font-semibold text-spruce-700 dark:text-spruce-300">
+              No articles match the selected filter.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={openCreateComposer}
+              className="mt-3 text-xs"
+            >
+              Create first guide
+            </Button>
+          </Card>
+        }
+      >
         <div className="space-y-4">
           <PaginationBar
             page={kbPage}
@@ -618,7 +635,7 @@ export function AdminKnowledgeBase({ user }: AdminKnowledgeBaseProps) {
           })}
           </div>
         </div>
-      )}
+      </QueryState>
     </div>
   );
 }

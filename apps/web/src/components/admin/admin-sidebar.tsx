@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { SlidersHorizontal, Command } from "lucide-react";
+import { SlidersHorizontal, Keyboard } from "lucide-react";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
 import { TimezoneBadge } from "@ui/timezone-badge";
+import { ShortcutKeys } from "@ui/shortcut-keys";
+import { DemoShowcaseDock } from "@components/demo/demo-showcase-dock";
 import { APP_VERSION } from "@lib/constants";
 import { AuthUser, getUserDisplayName, getUserInitial } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
+import { useShortcutsStore } from "@store/shortcuts.store";
+import {
+  resolveShortcutIsSequence,
+  resolveShortcutKeys,
+} from "@lib/shortcuts-registry";
 import { useConnectivityStore } from "@lib/http-transport";
 import {
   REALTIME_INDICATOR_DOT_CLASSES,
@@ -42,6 +49,9 @@ export function AdminSidebar({
   onOpenQuickActions,
 }: AdminSidebarProps) {
   const isOnline = useConnectivityStore((s) => s.isOnline);
+  const customBindings = useShortcutsStore((s) => s.customBindings);
+  const quickActionsKeys = resolveShortcutKeys("global-quick-actions", customBindings);
+  const quickActionsIsSeq = resolveShortcutIsSequence("global-quick-actions", customBindings);
   const realtimeTone = resolveRealtimeIndicator(isOnline, realtimeStatus);
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 z-20 select-none shadow-sm">
@@ -142,15 +152,6 @@ export function AdminSidebar({
           }`}
         >
           <span>Canned responses</span>
-          <span
-            className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-              activeSection === "CANNED_RESPONSES"
-                ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-            }`}
-          >
-            Templates
-          </span>
         </button>
 
         <button
@@ -163,15 +164,6 @@ export function AdminSidebar({
           }`}
         >
           <span>Knowledge base</span>
-          <span
-            className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-              activeSection === "KNOWLEDGE_BASE"
-                ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-            }`}
-          >
-            Articles
-          </span>
         </button>
 
         {user?.role === "ADMIN" && (
@@ -185,15 +177,6 @@ export function AdminSidebar({
             }`}
           >
             <span>Outage banners</span>
-            <span
-              className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-                activeSection === "INCIDENT_BANNERS"
-                  ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200"
-              }`}
-            >
-              Alerts
-            </span>
           </button>
         )}
 
@@ -207,17 +190,6 @@ export function AdminSidebar({
           }`}
         >
           <span>Reports &amp; CSAT</span>
-          {user?.role === "ADMIN" && (
-            <span
-              className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
-                activeSection === "REPORTS"
-                  ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-              }`}
-            >
-              Export
-            </span>
-          )}
         </button>
 
         {user?.role === "ADMIN" && (
@@ -231,15 +203,6 @@ export function AdminSidebar({
             }`}
           >
             <span>Team &amp; invites</span>
-            <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
-                activeSection === "TEAM_MANAGEMENT"
-                  ? "bg-emerald-500/20 text-emerald-700 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-emerald-500/20 text-emerald-600"
-              }`}
-            >
-              Admin
-            </span>
           </button>
         )}
 
@@ -254,15 +217,6 @@ export function AdminSidebar({
             }`}
           >
             <span>System &amp; audit logs</span>
-            <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
-                activeSection === "AUDIT_LOGS"
-                  ? "bg-emerald-500/20 text-emerald-700 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-              }`}
-            >
-              Logs
-            </span>
           </button>
         )}
 
@@ -277,15 +231,6 @@ export function AdminSidebar({
             }`}
           >
             <span>SLA &amp; calendars</span>
-            <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
-                activeSection === "SLA_POLICIES"
-                  ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-              }`}
-            >
-              SLA
-            </span>
           </button>
         )}
 
@@ -300,15 +245,6 @@ export function AdminSidebar({
             }`}
           >
             <span>System settings</span>
-            <span
-              className={`px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
-                activeSection === "SETTINGS"
-                  ? "bg-spruce-200/90 text-spruce-950 dark:bg-spruce-950/20 dark:text-spruce-950"
-                  : "bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300"
-              }`}
-            >
-              Config
-            </span>
           </button>
         )}
 
@@ -320,37 +256,33 @@ export function AdminSidebar({
               className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
             >
               <div className="flex items-center gap-2">
-                <Command className="size-3.5 text-spruce-500" />
+                <Keyboard className="size-3.5 text-spruce-500" aria-hidden="true" />
                 <span>Quick actions</span>
               </div>
-              <span className="font-mono text-[10px] px-1 py-0.2 rounded bg-spruce-200/70 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                ⌘K
-              </span>
+              <ShortcutKeys
+                keys={quickActionsKeys}
+                isSequence={quickActionsIsSeq}
+                compact
+              />
             </button>
           )}
 
           <Link
             href="/settings"
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
+            className="w-full flex items-center px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
           >
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="size-3.5 text-spruce-500" />
               <span>User settings</span>
             </div>
-            <span className="text-[10px] font-medium text-spruce-400">
-              /settings
-            </span>
           </Link>
 
           {user?.role === "ADMIN" && (
             <Link
               href="/portal"
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
+              className="w-full flex items-center px-3 py-2 rounded-lg text-xs font-semibold text-spruce-700 hover:text-spruce-950 hover:bg-spruce-100 dark:text-spruce-300 dark:hover:text-white dark:hover:bg-spruce-900 transition-colors"
             >
               <span>Customer portal</span>
-              <span className="text-[10px] font-medium text-spruce-400">
-                Portal &rarr;
-              </span>
             </Link>
           )}
         </div>
@@ -391,6 +323,8 @@ export function AdminSidebar({
             {APP_VERSION}
           </span>
         </div>
+
+        <DemoShowcaseDock variant="sidebar" />
 
         <Button
           type="button"

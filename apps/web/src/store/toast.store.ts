@@ -52,7 +52,7 @@ export const useToastStore = create<ToastStoreState>((set) => ({
     }
 
     const id = `toast_${now}_${Math.random().toString(36).substring(2, 7)}`;
-    const resolvedDuration = newToast.duration ?? 5000;
+    const resolvedDuration = newToast.duration ?? 3000;
     const toastItem: ToastItem = {
       ...newToast,
       id,

@@ -16,15 +16,22 @@ import { useMounted } from "@hooks/use-mounted";
 import { PortalQuickStats } from "@components/portal/portal-quick-stats";
 import { GlobalIncidentBanner } from "@components/incident-banner";
 import { ConnectivityBar } from "@components/navigation/connectivity-bar";
+import { HelpGuidesSkeleton } from "@components/portal/help-guides-skeleton";
 import { useWorkspaceSync } from "@hooks/use-workspace-sync";
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useShortcutsStore } from "@store/shortcuts.store";
+import {
+  bindingToKeyMatcher,
+  resolveShortcutIsSequence,
+  resolveShortcutKeys,
+} from "@lib/shortcuts-registry";
 
 const PortalKnowledgeBase = dynamic(
   () =>
     import("@components/portal/portal-knowledge-base").then(
       (m) => m.PortalKnowledgeBase,
     ),
-  { ssr: false },
+  { ssr: false, loading: () => <HelpGuidesSkeleton /> },
 );
 
 const QuickReportDrawer = dynamic(
@@ -78,6 +85,10 @@ export default function CustomerPortalPage() {
   const [selectedDrawerTicketId, setSelectedDrawerTicketId] = useState<
     string | null
   >(null);
+  const customBindings = useShortcutsStore((s) => s.customBindings);
+  const portalMyTicketsKeys = resolveShortcutKeys('portal-my-tickets', customBindings);
+  const portalKbKeys = resolveShortcutKeys('portal-knowledge-base', customBindings);
+  const portalReportKeys = resolveShortcutKeys('portal-report-ticket', customBindings);
 
   // Portal keyboard shortcuts for route /portal
   useKeyHoldRateLimit({
@@ -85,17 +96,26 @@ export default function CustomerPortalPage() {
     activeRoutes: ['/portal'],
     shortcuts: [
       {
-        key: '1',
+        ...bindingToKeyMatcher(
+          portalMyTicketsKeys,
+          resolveShortcutIsSequence('portal-my-tickets', customBindings),
+        ),
         repeatable: false,
         handler: () => setActiveTab('tickets'),
       },
       {
-        key: '2',
+        ...bindingToKeyMatcher(
+          portalKbKeys,
+          resolveShortcutIsSequence('portal-knowledge-base', customBindings),
+        ),
         repeatable: false,
         handler: () => setActiveTab('knowledge-base'),
       },
       {
-        key: 'c',
+        ...bindingToKeyMatcher(
+          portalReportKeys,
+          resolveShortcutIsSequence('portal-report-ticket', customBindings),
+        ),
         repeatable: false,
         handler: () => setIsReportDrawerOpen(true),
       },
@@ -163,11 +183,9 @@ export default function CustomerPortalPage() {
     );
   }
 
-  const activeTicketsCount = portalSummary
-    ? portalSummary.active
-    : tickets.filter(
-        (t) => t.status === "OPEN" || t.status === "IN_PROGRESS",
-      ).length;
+  const totalTicketsCount = portalSummary
+    ? portalSummary.total
+    : tickets.length;
 
   return (
     <div className="min-h-screen flex flex-col bg-spruce-50 dark:bg-spruce-950 text-spruce-950 dark:text-spruce-50">
@@ -183,43 +201,17 @@ export default function CustomerPortalPage() {
 
       <main className="flex-1 py-5 sm:py-8 pb-24 sm:pb-24 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
         <div className="max-w-7xl mx-auto space-y-5 sm:space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <div className="space-y-1">
-              <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-spruce-950 dark:text-white">
-                Customer support portal
-              </h1>
-              <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300">
-                Welcome back,{" "}
-                <span className="font-semibold" suppressHydrationWarning>
-                  {user?.fullName || "Customer"}
-                </span>
-                . Share what you need help with, follow live updates, or check our quick guides first.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveTab(
-                    activeTab === "tickets" ? "knowledge-base" : "tickets",
-                  )
-                }
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-spruce-800 hover:bg-spruce-900 text-white dark:bg-spruce-100 dark:text-spruce-950 dark:hover:bg-white shadow-xs transition-all cursor-pointer"
-              >
-                {activeTab === "tickets" ? (
-                  <>
-                    <span>Browse help guides</span>
-                    <ArrowRight className="size-3.5" />
-                  </>
-                ) : (
-                  <>
-                    <span>View my requests</span>
-                    <ArrowRight className="size-3.5" />
-                  </>
-                )}
-              </button>
-            </div>
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-spruce-950 dark:text-white">
+              Customer support portal
+            </h1>
+            <p className="text-xs sm:text-sm text-spruce-600 dark:text-spruce-300">
+              Welcome back,{" "}
+              <span className="font-semibold" suppressHydrationWarning>
+                {user?.fullName || "Customer"}
+              </span>
+              . Track your requests or search our help guides.
+            </p>
           </div>
 
           <ConnectivityBar
@@ -278,12 +270,12 @@ export default function CustomerPortalPage() {
                 }`}
               >
                 <span>My requests</span>
-                {activeTicketsCount > 0 && (
+                {totalTicketsCount > 0 && (
                   <span
                     suppressHydrationWarning
                     className="text-xs font-medium text-spruce-500 dark:text-spruce-400"
                   >
-                    ({activeTicketsCount})
+                    ({totalTicketsCount})
                   </span>
                 )}
                 {activeTab === "tickets" && (
@@ -305,7 +297,6 @@ export default function CustomerPortalPage() {
                 }`}
               >
                 <span>Help guides</span>
-                <span className="hidden xs:inline">&amp; FAQs</span>
                 {activeTab === "knowledge-base" && (
                   <motion.div
                     layoutId="portal-tab-indicator"

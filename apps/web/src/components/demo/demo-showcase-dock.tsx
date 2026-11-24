@@ -54,7 +54,13 @@ function getPageHints(pathname: string): readonly string[] {
   ];
 }
 
-export function DemoShowcaseDock() {
+export interface DemoShowcaseDockProps {
+  variant?: "sidebar" | "header";
+}
+
+export function DemoShowcaseDock({
+  variant = "sidebar",
+}: DemoShowcaseDockProps) {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -73,6 +79,8 @@ export function DemoShowcaseDock() {
     Set<SandboxChecklistItem["id"]>
   >(() => new Set());
   const simCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setHasMounted(true);
@@ -110,6 +118,28 @@ export function DemoShowcaseDock() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (dockRef.current && !dockRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     useAuthStore.getState().setSwitchingPersona(false);
@@ -194,26 +224,22 @@ export function DemoShowcaseDock() {
     }
   };
 
-  const isAdminRoute = pathname.startsWith("/admin");
-  const isDevMode = process.env.NODE_ENV === "development";
-  const dockPositionClass = isAdminRoute
-    ? "bottom-20 left-4 lg:bottom-5 lg:left-[17rem]"
-    : isDevMode
-      ? "bottom-4 left-16 sm:bottom-5 sm:left-16"
-      : "bottom-4 left-4 sm:bottom-5 sm:left-5";
+  const panelPositionClass =
+    variant === "sidebar"
+      ? "absolute bottom-full left-0 mb-2 w-[300px] max-w-[calc(100vw-2rem)] z-50"
+      : "absolute right-0 top-full mt-2 w-[300px] max-w-[calc(100vw-2rem)] z-50";
 
   return (
     <div
-      className={`fixed ${dockPositionClass} flex flex-col items-start gap-2 transition-opacity duration-150 ${
-        isOverlayOpen
-          ? "z-30 opacity-0 pointer-events-none"
-          : "z-40 opacity-100"
+      ref={dockRef}
+      className={`relative ${variant === "sidebar" ? "w-full" : "inline-flex items-center"} ${
+        isOverlayOpen ? "opacity-50 pointer-events-none" : "opacity-100"
       }`}
     >
       {isOpen && (
         <div
           data-testid="demo-showcase-panel"
-          className="w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl border border-spruce-200 dark:border-spruce-700 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl p-3.5 space-y-3 text-left"
+          className={`${panelPositionClass} rounded-2xl border border-spruce-200 dark:border-spruce-700 bg-white/95 dark:bg-spruce-900/95 backdrop-blur-md shadow-2xl p-3.5 space-y-3 text-left`}
         >
           {/* Compact Header */}
           <div className="flex items-start justify-between gap-2">
@@ -538,21 +564,37 @@ export function DemoShowcaseDock() {
         </div>
       )}
 
-      {/* Collapsed / Trigger Pill */}
+      {/* Docked Trigger Button */}
       <button
+        ref={triggerRef}
         type="button"
         data-testid="demo-showcase-toggle"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-amber-50/95 dark:bg-amber-950/90 text-amber-950 dark:text-amber-100 backdrop-blur-md shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all text-xs font-semibold cursor-pointer border border-amber-300 dark:border-amber-700 hover:border-amber-400 dark:hover:border-amber-500"
+        className={
+          variant === "sidebar"
+            ? "w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
+            : "h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold border border-amber-300/80 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/60 transition-colors cursor-pointer shrink-0"
+        }
       >
-        <span className="size-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
-        <span>
-          {displayFirstName ? `Demo Guide · ${displayFirstName}` : "Demo Guide"}
+        <span className="inline-flex items-center gap-2 min-w-0">
+          <span className="size-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            {variant === "sidebar" && displayFirstName
+              ? `Demo Guide · ${displayFirstName}`
+              : "Demo Guide"}
+          </span>
         </span>
         {isOpen ? (
-          <ChevronDown className="size-3.5 opacity-70" />
+          variant === "sidebar" ? (
+            <ChevronDown className="size-3.5 opacity-70 shrink-0" />
+          ) : (
+            <ChevronUp className="size-3.5 opacity-70 shrink-0" />
+          )
+        ) : variant === "sidebar" ? (
+          <ChevronUp className="size-3.5 opacity-70 shrink-0" />
         ) : (
-          <ChevronUp className="size-3.5 opacity-70" />
+          <ChevronDown className="size-3.5 opacity-70 shrink-0" />
         )}
       </button>
     </div>

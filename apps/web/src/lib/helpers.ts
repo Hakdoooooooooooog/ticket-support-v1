@@ -142,6 +142,17 @@ export function getUserDisplayName(user?: Partial<AuthUser> | null, fallback: st
       : fallback;
 }
 
+/**
+ * Strips parenthetical role titles (e.g. "Sam Chen (Senior Support Engineer)" -> "Sam Chen")
+ * for clean inline pills and workload rows while preserving full title in tooltips.
+ */
+export function formatShortStaffName(name?: string | null, fallback: string = 'Staff Member'): string {
+  const trimmed = name?.trim();
+  if (!trimmed) return fallback;
+  const idx = trimmed.indexOf(' (');
+  return idx > 0 ? trimmed.slice(0, idx).trim() : trimmed;
+}
+
 export const SESSION_HINT_COOKIE_NAME = 'ts_session';
 
 export function hasSessionHintCookie(): boolean {

@@ -80,7 +80,7 @@ async function bootstrap() {
       if (!origin || configuredCors.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error(`CORS blocked for origin: ${origin}`));
+        callback(null, false);
       }
     },
     credentials: true,

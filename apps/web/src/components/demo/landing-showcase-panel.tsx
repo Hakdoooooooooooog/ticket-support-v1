@@ -31,15 +31,11 @@ const PERSPECTIVE_CONTENT: Record<
   portal: [
     {
       icon: Sparkles,
-      text: "Instant knowledge base suggestions appear while describing an issue",
+      text: "Instant help guide suggestions appear while describing an issue",
     },
     {
       icon: MessageSquareHeart,
-      text: "Live status tracking, outage alerts & 1-click resolution ratings",
-    },
-    {
-      icon: ShieldCheck,
-      text: "Protected screenshot attachments (enabled in full deployments)",
+      text: "Live status updates, outage alerts, and 1-click satisfaction ratings",
     },
   ],
   operations: [
@@ -118,7 +114,7 @@ export function LandingShowcasePanel() {
                 <p className="text-sm font-bold text-spruce-950 dark:text-white">
                   {persona.name}
                 </p>
-                <p className="text-xs text-spruce-600 dark:text-spruce-400 line-clamp-1">
+                <p className="text-xs text-spruce-600 dark:text-spruce-400 leading-relaxed">
                   {persona.tagline}
                 </p>
               </div>

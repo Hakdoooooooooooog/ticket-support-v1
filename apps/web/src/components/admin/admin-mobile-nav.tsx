@@ -4,8 +4,10 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Badge } from "@ui/badge";
 import { Button } from "@ui/button";
+import { IconButton } from "@ui/icon-button";
 import { ThemeToggle } from "@components/theme-toggle";
 import { NotificationCenter } from "@components/notification-center";
+import { DemoShowcaseDock } from "@components/demo/demo-showcase-dock";
 import { AuthUser, getUserDisplayName, formatEnumLabel } from "@lib/helpers";
 import type { AdminSection } from "@store/admin.store";
 import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
@@ -42,14 +44,13 @@ export function AdminMobileNav({
     <>
       <div className="lg:hidden sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white/95 dark:bg-spruce-950/95 backdrop-blur-md px-3 sm:px-4 h-16 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={
-              isOpen ? "Close navigation menu" : "Open navigation menu"
-            }
+          <IconButton
+            variant="outline"
+            size="md"
+            label={isOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={isOpen}
             onClick={onToggleOpen}
-            className="p-2 rounded-lg text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900 border border-spruce-200 dark:border-spruce-800/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-spruce-400 transition-colors shrink-0"
+            className="border-spruce-200 dark:border-spruce-800/80"
           >
             {isOpen ? (
               <svg
@@ -80,7 +81,7 @@ export function AdminMobileNav({
                 />
               </svg>
             )}
-          </button>
+          </IconButton>
           <div className="w-7 h-7 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs shadow-sm shrink-0">
             TS
           </div>
@@ -136,11 +137,10 @@ export function AdminMobileNav({
                     TicketSupport
                   </span>
                 </div>
-                <button
-                  type="button"
+                <IconButton
                   onClick={onClose}
-                  aria-label="Close navigation menu"
-                  className="p-1 rounded-md text-spruce-400 hover:text-spruce-700 dark:hover:text-spruce-200 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
+                  label="Close navigation menu"
+                  size="sm"
                 >
                   <svg
                     className="w-5 h-5"
@@ -155,7 +155,7 @@ export function AdminMobileNav({
                       d="M6 18L18 6M6 6l12 12"
                     />
                   </svg>
-                </button>
+                </IconButton>
               </div>
 
               {user && (
@@ -220,9 +220,6 @@ export function AdminMobileNav({
                   }`}
                 >
                   <span>Canned responses</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                    Templates
-                  </span>
                 </button>
 
                 <button
@@ -238,9 +235,6 @@ export function AdminMobileNav({
                   }`}
                 >
                   <span>Knowledge base</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                    Articles
-                  </span>
                 </button>
 
                 <button
@@ -256,11 +250,6 @@ export function AdminMobileNav({
                   }`}
                 >
                   <span>Reports &amp; CSAT</span>
-                  {user?.role === "ADMIN" && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                      Export
-                    </span>
-                  )}
                 </button>
 
                 {user?.role === "ADMIN" && (
@@ -277,9 +266,6 @@ export function AdminMobileNav({
                     }`}
                   >
                     <span>Team &amp; invites</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-500">
-                      Admin
-                    </span>
                   </button>
                 )}
 
@@ -297,9 +283,6 @@ export function AdminMobileNav({
                     }`}
                   >
                     <span>Outage banners</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-500">
-                      Alerts
-                    </span>
                   </button>
                 )}
 
@@ -317,9 +300,6 @@ export function AdminMobileNav({
                     }`}
                   >
                     <span>System &amp; audit logs</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-500/20 text-purple-500">
-                      Logs
-                    </span>
                   </button>
                 )}
 
@@ -337,9 +317,6 @@ export function AdminMobileNav({
                     }`}
                   >
                     <span>SLA &amp; calendars</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                      SLA
-                    </span>
                   </button>
                 )}
 
@@ -357,9 +334,6 @@ export function AdminMobileNav({
                     }`}
                   >
                     <span>System settings</span>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-spruce-200/60 dark:bg-spruce-800 text-spruce-700 dark:text-spruce-300">
-                      Config
-                    </span>
                   </button>
                 )}
 
@@ -368,19 +342,17 @@ export function AdminMobileNav({
                     <Link
                       href="/portal"
                       onClick={onClose}
-                      className="w-full flex items-center justify-between p-2.5 rounded-md text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
+                      className="w-full flex items-center p-2.5 rounded-md text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:bg-spruce-100 dark:hover:bg-spruce-900"
                     >
                       <span>Customer portal</span>
-                      <span className="text-[10px] font-semibold text-spruce-400">
-                        Portal
-                      </span>
                     </Link>
                   </div>
                 )}
               </nav>
             </div>
 
-            <div className="p-4 border-t border-spruce-200 dark:border-spruce-800 shrink-0 bg-white dark:bg-spruce-950">
+            <div className="p-4 border-t border-spruce-200 dark:border-spruce-800 shrink-0 bg-white dark:bg-spruce-950 space-y-2">
+              <DemoShowcaseDock variant="sidebar" />
               <Button
                 type="button"
                 variant="outline"

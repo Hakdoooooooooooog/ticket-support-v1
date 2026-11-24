@@ -244,15 +244,11 @@ export function AdminReports() {
           <CardHeader className="pb-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-lg font-bold text-spruce-950 dark:text-white flex items-center gap-2">
-                  <span>Data export &amp; reporting studio</span>
-                  <Badge className="bg-spruce-100 text-spruce-800 dark:bg-spruce-800 dark:text-spruce-200 border border-spruce-300/80 dark:border-spruce-700 text-[10px] font-semibold">
-                    RFC 4180 CSV
-                  </Badge>
+                <CardTitle className="text-lg font-bold text-spruce-950 dark:text-white">
+                  CSV exports
                 </CardTitle>
                 <CardDescription className="text-spruce-600 dark:text-spruce-300 text-xs mt-1">
-                  Download raw audit logs, customer survey feedback, and
-                  operational KPI extracts.
+                  Download filtered ticket volumes and customer satisfaction feedback.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -293,7 +289,7 @@ export function AdminReports() {
               >
                 <option value="ALL">All departments</option>
                 <option value="TECHNICAL_SUPPORT">Tech support</option>
-                <option value="GENERAL">General scope</option>
+                <option value="GENERAL">General</option>
               </select>
               <select
                 value={statusFilter}
@@ -608,7 +604,7 @@ export function AdminReports() {
                       </div>
                       <div className="text-[11px] text-spruce-500">
                         {agent.department === "GENERAL"
-                          ? "General scope"
+                          ? "General"
                           : "Tech support"}{" "}
                         · {agent.email}
                       </div>

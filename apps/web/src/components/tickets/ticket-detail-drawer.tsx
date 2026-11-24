@@ -22,6 +22,7 @@ import {
 import { useTicketEmailLogs, useRetryTicketEmail } from "@lib/email-delivery-api";
 import { toast } from "@store/toast.store";
 import { Button } from "@ui/button";
+import { IconButton } from "@ui/icon-button";
 import { ExpandableText } from "@ui/expandable-text";
 import { Textarea } from "@ui/textarea";
 import { Input } from "@ui/input";
@@ -51,6 +52,7 @@ import { useUploadsEnabled } from "@hooks/use-uploads-enabled";
 import { UPLOADS_DISABLED_MESSAGE } from "@lib/constants";
 import { useShortcutsStore } from "@store/shortcuts.store";
 import { useBodyScrollLock } from "@hooks/use-body-scroll-lock";
+import { ShortcutKeys } from "@ui/shortcut-keys";
 
 export interface TicketDetailDrawerProps {
   ticket: Ticket | null;
@@ -132,6 +134,8 @@ export interface TicketDetailDrawerProps {
     file?: File | null,
   ) => Promise<void> | void;
   isSendingFollowUp?: boolean;
+  autoFocusReply?: boolean;
+  onConsumeAutoFocusReply?: () => void;
 }
 
 const PRIORITY_ORDER: Record<Ticket["priority"], number> = {
@@ -197,9 +201,22 @@ export function TicketDetailDrawer({
   isPostingStaffNote = false,
   onSendFollowUp,
   isSendingFollowUp = false,
+  autoFocusReply = false,
+  onConsumeAutoFocusReply,
 }: TicketDetailDrawerProps) {
   const { uploadsEnabled } = useUploadsEnabled();
   const replyInputRef = useRef<HTMLDivElement>(null);
+  const staffReplyTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!isOpen || !autoFocusReply) return;
+    const timer = setTimeout(() => {
+      staffReplyTextareaRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      staffReplyTextareaRef.current?.focus();
+      onConsumeAutoFocusReply?.();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [isOpen, autoFocusReply, onConsumeAutoFocusReply]);
 
   // Staff composer local state
   const [staffDraft, setStaffDraft] = useState("");
@@ -509,24 +526,24 @@ export function TicketDetailDrawer({
 
               {totalTickets && totalTickets > 1 && (
                 <div className="flex items-center gap-1 text-xs text-spruce-500 dark:text-spruce-400">
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Previous ticket (K or Up Arrow)"
+                    title="Previous ticket (K or ↑)"
+                    size="xs"
                     onClick={onPrevTicket}
                     disabled={!hasPrev}
-                    title="Previous ticket (K or ↑)"
-                    className="p-1 rounded hover:bg-spruce-100 dark:hover:bg-spruce-800 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
                   >
                     <ChevronUp className="size-4" />
-                  </button>
-                  <button
-                    type="button"
+                  </IconButton>
+                  <IconButton
+                    label="Next ticket (J or Down Arrow)"
+                    title="Next ticket (J or ↓)"
+                    size="xs"
                     onClick={onNextTicket}
                     disabled={!hasNext}
-                    title="Next ticket (J or ↓)"
-                    className="p-1 rounded hover:bg-spruce-100 dark:hover:bg-spruce-800 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
                   >
                     <ChevronDown className="size-4" />
-                  </button>
+                  </IconButton>
                   {typeof currentIndex === "number" && (
                     <span className="ml-1 text-[11px] font-medium">
                       {currentIndex + 1} of {totalTickets}
@@ -537,17 +554,20 @@ export function TicketDetailDrawer({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] text-spruce-500 dark:text-spruce-400 bg-spruce-100/80 dark:bg-spruce-800/70 px-2 py-0.5 rounded border border-spruce-200 dark:border-spruce-700/80 font-mono">
-                <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">J</kbd>/<kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">K</kbd> nav • <kbd className="px-1 py-0.2 rounded bg-white dark:bg-spruce-900 border border-spruce-300 dark:border-spruce-600">Esc</kbd> close
-              </span>
-              <button
-                type="button"
-                onClick={onClose}
+              {isAgentOrAdmin && (
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] text-spruce-500 dark:text-spruce-400 bg-spruce-100/80 dark:bg-spruce-800/70 px-2 py-0.5 rounded border border-spruce-200 dark:border-spruce-700/80 font-mono">
+                  <ShortcutKeys keys={["J", "K"]} kbdClassName="text-[10px] px-1 py-0 bg-white dark:bg-spruce-900" /> nav •{" "}
+                  <ShortcutKeys keys={["Esc"]} kbdClassName="text-[10px] px-1 py-0 bg-white dark:bg-spruce-900" /> close
+                </span>
+              )}
+              <IconButton
+                label="Close drawer"
                 title="Close drawer (Esc)"
-                className="p-1.5 rounded-lg text-spruce-500 hover:text-spruce-900 dark:text-spruce-400 dark:hover:text-spruce-100 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors"
+                size="sm"
+                onClick={onClose}
               >
                 <X className="size-5" />
-              </button>
+              </IconButton>
             </div>
           </div>
 
@@ -787,28 +807,24 @@ export function TicketDetailDrawer({
                         >
                           Confirm
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
+                        <IconButton
+                          label="Cancel delete"
+                          size="xs"
                           onClick={() => setIsConfirmingDelete(false)}
-                          className="h-7 text-xs px-1.5"
                         >
-                          ✕
-                        </Button>
+                          <X className="size-3.5" />
+                        </IconButton>
                       </div>
                     ) : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
+                      <IconButton
+                        label="Delete ticket"
+                        variant="danger"
+                        size="xs"
                         disabled={isDeleting}
                         onClick={() => setIsConfirmingDelete(true)}
-                        className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1"
-                        title="Delete ticket"
                       >
                         <Trash2 className="size-3.5" />
-                      </Button>
+                      </IconButton>
                     )
                   )}
                 </div>
@@ -1234,18 +1250,21 @@ export function TicketDetailDrawer({
                     </p>
                   </div>
                 </div>
-                {isCustomer && (
+                {isCustomer && !isAmending && (
                   <button
                     type="button"
                     onClick={() => {
-                      replyInputRef.current?.scrollIntoView({
-                        behavior: "smooth",
-                      });
-                      const textarea =
-                        replyInputRef.current?.querySelector("textarea");
-                      textarea?.focus();
+                      onOpenAmend?.(ticket, false);
+                      setTimeout(() => {
+                        replyInputRef.current?.scrollIntoView({
+                          behavior: "smooth",
+                        });
+                        const textarea =
+                          replyInputRef.current?.querySelector("textarea");
+                        textarea?.focus();
+                      }, 50);
                     }}
-                    className="px-2.5 py-1 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-md shrink-0 transition-colors"
+                    className="px-2.5 py-1 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-md shrink-0 transition-colors cursor-pointer"
                   >
                     Write reply
                   </button>
@@ -1596,14 +1615,18 @@ export function TicketDetailDrawer({
                 </h3>
                 {isCustomer && ticket.status !== "CLOSED" && !isAmending && onOpenAmend && (
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onOpenAmend(ticket, false)}
-                      className="text-xs text-spruce-700 dark:text-spruce-300 hover:underline font-semibold"
-                    >
-                      Add follow-up reply
-                    </button>
-                    <span className="text-spruce-300 dark:text-spruce-700">·</span>
+                    {ticket.status !== "NEEDS_INFO" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onOpenAmend(ticket, false)}
+                          className="text-xs text-spruce-700 dark:text-spruce-300 hover:underline font-semibold"
+                        >
+                          Add follow-up reply
+                        </button>
+                        <span className="text-spruce-300 dark:text-spruce-700">·</span>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => onOpenAmend(ticket, true)}
@@ -1744,6 +1767,7 @@ export function TicketDetailDrawer({
                 {/* Standard staff reply form */}
                 <form onSubmit={handleSendStaffReply} className="space-y-2.5">
                   <Textarea
+                    ref={staffReplyTextareaRef}
                     placeholder={
                       isInternalNote
                         ? "Write a private note for support staff only..."
@@ -1774,7 +1798,7 @@ export function TicketDetailDrawer({
                     </label>
 
                     <div className="flex items-center gap-2">
-                      {uploadsEnabled ? (
+                      {uploadsEnabled && (
                         <label className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-spruce-600 dark:text-spruce-400 hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors">
                           <Paperclip className="size-3.5" />
                           <span className="text-[11px]">
@@ -1789,14 +1813,6 @@ export function TicketDetailDrawer({
                             className="hidden"
                           />
                         </label>
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] text-spruce-400 dark:text-spruce-500"
-                          title={UPLOADS_DISABLED_MESSAGE}
-                        >
-                          <Paperclip className="size-3.5 opacity-60" />
-                          {UPLOADS_DISABLED_MESSAGE}
-                        </span>
                       )}
                       {staffFile && (
                         <button

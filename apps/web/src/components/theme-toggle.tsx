@@ -1,7 +1,8 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useId } from "react";
+import { IconButton } from "@ui/icon-button";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -19,6 +20,8 @@ export function ThemeToggle({
   const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
 
   // Sync state with DOM and media query
   const applyTheme = useCallback((targetMode: ThemeMode) => {
@@ -77,7 +80,7 @@ export function ThemeToggle({
     }
   }, [applyTheme]);
 
-  // Click outside to close dropdown
+  // Click outside or Escape to close dropdown
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (
@@ -87,10 +90,21 @@ export function ThemeToggle({
         setIsOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
-      return () =>
+      document.addEventListener("keydown", handleKeyDown);
+      return () => {
         document.removeEventListener("mousedown", handleClickOutside);
+        document.removeEventListener("keydown", handleKeyDown);
+      };
     }
   }, [isOpen]);
 
@@ -122,14 +136,14 @@ export function ThemeToggle({
 
   return (
     <div ref={containerRef} className="relative inline-block text-left">
-      <button
-        type="button"
+      <IconButton
+        ref={triggerRef}
+        label={tooltipLabel}
         onClick={() => setIsOpen((prev) => !prev)}
-        aria-label={tooltipLabel}
-        title={tooltipLabel}
         aria-expanded={isOpen}
-        aria-haspopup="true"
-        className={`p-2 rounded-lg text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-spruce-400 ${className}`}
+        aria-controls={menuId}
+        aria-haspopup="menu"
+        className={className}
       >
         {mode === "system" ? (
           // Monitor/Laptop icon for system preference
@@ -184,12 +198,13 @@ export function ThemeToggle({
             <path d="m19.07 4.93-1.41 1.41" />
           </svg>
         )}
-      </button>
+      </IconButton>
 
       {/* Dropdown Menu */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            id={menuId}
             key="theme-toggle-dropdown"
             role="menu"
             aria-orientation="vertical"

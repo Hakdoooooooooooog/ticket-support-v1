@@ -16,7 +16,8 @@ import {
   formatEnumLabel,
 } from "@lib/helpers";
 import { Button } from "@ui/button";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { IconButton } from "@ui/icon-button";
+import { useState, useRef, useEffect, useMemo, useId } from "react";
 import { useAuthStore } from "@store/auth.store";
 import {
   Bell,
@@ -39,6 +40,8 @@ export function NotificationCenter({
 }: NotificationCenterProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverId = useId();
   const queryClient = useQueryClient();
   const { user, accessToken, isSessionVerified } = useAuthStore();
 
@@ -92,11 +95,21 @@ export function NotificationCenter({
         setIsOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen]);
 
@@ -138,12 +151,14 @@ export function NotificationCenter({
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
-      <button
-        type="button"
-        aria-label="View notifications"
+      <IconButton
+        ref={triggerRef}
+        label="View notifications"
         aria-expanded={isOpen}
+        aria-controls={popoverId}
+        aria-haspopup="dialog"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="relative p-2 rounded-lg text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white hover:bg-spruce-100 dark:hover:bg-spruce-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-spruce-400"
+        className="relative"
       >
         <Bell className="size-4.5" />
 
@@ -152,11 +167,14 @@ export function NotificationCenter({
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
-      </button>
+      </IconButton>
 
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            id={popoverId}
+            role="dialog"
+            aria-label="Notifications"
             key="notification-dropdown"
             initial={{ opacity: 0, scale: 0.95, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}

@@ -6,22 +6,8 @@ import { LazyMotion, domAnimation } from "framer-motion";
 import { useEffect, type ReactNode } from "react";
 import { getQueryClient } from "@lib/query-client";
 import { useConnectivityStore } from "@lib/http-transport";
-import { useSandboxMode } from "@lib/demo-showcase";
 import { BackToTopCta } from "@/components/ui/back-to-top-cta";
 import { Toaster } from "@/components/ui/toaster";
-
-const DemoShowcaseDock = dynamic(
-  () =>
-    import("@components/demo/demo-showcase-dock").then(
-      (mod) => mod.DemoShowcaseDock,
-    ),
-  { ssr: false },
-);
-
-function SandboxDockGate() {
-  const { isSandboxEnabled } = useSandboxMode();
-  return isSandboxEnabled ? <DemoShowcaseDock /> : null;
-}
 
 const ReactQueryDevtools =
   process.env.NODE_ENV === "development"
@@ -56,7 +42,6 @@ export function Providers({ children }: { children: ReactNode }) {
       <LazyMotion features={domAnimation}>
         {children}
         <BackToTopCta />
-        <SandboxDockGate />
         <Toaster />
       </LazyMotion>
       <ReactQueryDevtools initialIsOpen={false} />

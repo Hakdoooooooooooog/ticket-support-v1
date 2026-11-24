@@ -581,10 +581,7 @@ export function AdminOperationalSettings() {
   return (
     <div className="space-y-6 w-full pb-12 relative">
       {/* Live Save Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-spruce-600 dark:text-spruce-400">
-          Configure workload thresholds, bot protection, outbound email delivery, templates, and notifications.
-        </p>
+      <div className="flex items-center justify-end">
 
         {/* Live Save Status Badge */}
         <div className="flex items-center gap-2.5 shrink-0">
@@ -783,10 +780,10 @@ export function AdminOperationalSettings() {
                   )}
                 </div>
                 <p className="text-[11px] text-spruce-500 dark:text-spruce-400 mt-1">
-                  Upper bound for concurrent active tickets (&apos;OPEN&apos;,
-                  &apos;IN_PROGRESS&apos;, &apos;NEEDS_INFO&apos;)
-                  assigned to a single support engineer. Once reached, excess
-                  tickets fall back to the unassigned triage queue.
+                  Upper bound for concurrent active tickets (Open, In progress,
+                  or Waiting on customer) assigned to a single support engineer.
+                  Once reached, excess tickets fall back to the unassigned triage
+                  queue.
                 </p>
               </div>
 

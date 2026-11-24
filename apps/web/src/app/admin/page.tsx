@@ -15,6 +15,7 @@ import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@ui/card";
 import { Button } from "@ui/button";
+import { IconButton } from "@ui/icon-button";
 import { ContextualLoader } from "@ui/contextual-loader";
 import { ThemeToggle } from "@components/theme-toggle";
 import { NotificationCenter } from "@components/notification-center";
@@ -149,6 +150,12 @@ const QuickActionsModal = dynamic(
   { ssr: false },
 );
 import { useKeyHoldRateLimit } from "@hooks/use-key-hold-rate-limit";
+import { useShortcutsStore } from "@store/shortcuts.store";
+import {
+  bindingToKeyMatcher,
+  resolveShortcutIsSequence,
+  resolveShortcutKeys,
+} from "@lib/shortcuts-registry";
 import { useEmailDeliveryLogs, useRetryAllFailedEmails } from "@lib/email-delivery-api";
 import { Mail, RefreshCw, Loader2, AlertCircle } from "lucide-react";
 
@@ -274,6 +281,8 @@ function AdminDashboardContent() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isQuickActionsOpen, setIsQuickActionsOpen] = useState(false);
   const [systemLogsTab, setSystemLogsTab] = useState<"audit" | "email" | "system">("audit");
+  const [focusedTicketIndex, setFocusedTicketIndex] = useState<number>(-1);
+  const [autoFocusDrawerReply, setAutoFocusDrawerReply] = useState(false);
 
   const isAdmin = user?.role === "ADMIN";
   const { data: emailLogsData } = useEmailDeliveryLogs(undefined, {
@@ -318,28 +327,36 @@ function AdminDashboardContent() {
     }
   };
 
-  // Keyboard navigation & section shortcuts for /admin
-  useKeyHoldRateLimit({
-    enabled: true,
-    activeRoutes: ['/admin'],
-    shortcuts: [
+  const customBindings = useShortcutsStore((s) => s.customBindings);
+  const ticketNavThrottleMs = useShortcutsStore((s) => s.ticketNavThrottleMs);
+
+  const adminShortcuts = useMemo(
+    () => [
       {
-        key: 'k',
-        modifiers: { ctrlOrMeta: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("global-quick-actions", customBindings),
+          resolveShortcutIsSequence("global-quick-actions", customBindings),
+        ),
         repeatable: false,
         handler: () => setIsQuickActionsOpen((prev) => !prev),
       },
       {
-        sequence: ['g', 's'],
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("global-settings", customBindings),
+          resolveShortcutIsSequence("global-settings", customBindings),
+        ),
         repeatable: false,
-        handler: () => router.push('/settings'),
+        handler: () => router.push("/settings"),
       },
       {
-        key: '/',
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("global-focus-search", customBindings),
+          resolveShortcutIsSequence("global-focus-search", customBindings),
+        ),
         repeatable: false,
-        handler: (e) => {
+        handler: (e: KeyboardEvent) => {
           const inputs = Array.from(
-            document.querySelectorAll<HTMLInputElement>('[data-search-input="true"]')
+            document.querySelectorAll<HTMLInputElement>('[data-search-input="true"]'),
           );
           const target = inputs.find((el) => el.offsetParent !== null) || inputs[0];
           if (target) {
@@ -350,82 +367,112 @@ function AdminDashboardContent() {
         },
       },
       {
-        key: '1',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-view-dashboard", customBindings),
+          resolveShortcutIsSequence("agent-view-dashboard", customBindings),
+        ),
         repeatable: false,
-        handler: () => setActiveSection('DASHBOARD'),
+        handler: () => setActiveSection("DASHBOARD"),
       },
       {
-        key: '2',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-view-all-tickets", customBindings),
+          resolveShortcutIsSequence("agent-view-all-tickets", customBindings),
+        ),
         repeatable: false,
-        handler: () => setActiveSection('ALL_TICKETS'),
+        handler: () => setActiveSection("ALL_TICKETS"),
       },
       {
-        key: '3',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-view-assigned", customBindings),
+          resolveShortcutIsSequence("agent-view-assigned", customBindings),
+        ),
         repeatable: false,
         handler: () => {
-          setAssignmentFilter('MINE');
-          setAssignedScope('MINE');
-          setActiveSection('ALL_TICKETS');
+          setAssignmentFilter("MINE");
+          setAssignedScope("MINE");
+          setActiveSection("ALL_TICKETS");
         },
       },
       {
-        key: '4',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-view-canned", customBindings),
+          resolveShortcutIsSequence("agent-view-canned", customBindings),
+        ),
         repeatable: false,
-        handler: () => setActiveSection('CANNED_RESPONSES'),
+        handler: () => setActiveSection("CANNED_RESPONSES"),
       },
       {
-        key: '5',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-view-kb", customBindings),
+          resolveShortcutIsSequence("agent-view-kb", customBindings),
+        ),
         repeatable: false,
-        handler: () => setActiveSection('KNOWLEDGE_BASE'),
+        handler: () => setActiveSection("KNOWLEDGE_BASE"),
       },
       {
-        key: '6',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-view-reports", customBindings),
+          resolveShortcutIsSequence("agent-view-reports", customBindings),
+        ),
         repeatable: false,
-        handler: () => setActiveSection('REPORTS'),
+        handler: () => setActiveSection("REPORTS"),
       },
       // Admin-only governance sections
       {
-        key: '7',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("admin-outage-banners", customBindings),
+          resolveShortcutIsSequence("admin-outage-banners", customBindings),
+        ),
         repeatable: false,
-        enabled: () => user?.role === 'ADMIN',
-        handler: () => setActiveSection('INCIDENT_BANNERS'),
+        enabled: () => user?.role === "ADMIN",
+        handler: () => setActiveSection("INCIDENT_BANNERS"),
       },
       {
-        key: '8',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("admin-team-management", customBindings),
+          resolveShortcutIsSequence("admin-team-management", customBindings),
+        ),
         repeatable: false,
-        enabled: () => user?.role === 'ADMIN',
-        handler: () => setActiveSection('TEAM_MANAGEMENT'),
+        enabled: () => user?.role === "ADMIN",
+        handler: () => setActiveSection("TEAM_MANAGEMENT"),
       },
       {
-        key: '9',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("admin-audit-logs", customBindings),
+          resolveShortcutIsSequence("admin-audit-logs", customBindings),
+        ),
         repeatable: false,
-        enabled: () => user?.role === 'ADMIN',
-        handler: () => setActiveSection('AUDIT_LOGS'),
+        enabled: () => user?.role === "ADMIN",
+        handler: () => setActiveSection("AUDIT_LOGS"),
       },
       {
-        key: '0',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("admin-sla-policies", customBindings),
+          resolveShortcutIsSequence("admin-sla-policies", customBindings),
+        ),
         repeatable: false,
-        enabled: () => user?.role === 'ADMIN',
-        handler: () => setActiveSection('SLA_POLICIES'),
+        enabled: () => user?.role === "ADMIN",
+        handler: () => setActiveSection("SLA_POLICIES"),
       },
       {
-        key: 's',
-        modifiers: { alt: true },
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("admin-system-settings", customBindings),
+          resolveShortcutIsSequence("admin-system-settings", customBindings),
+        ),
         repeatable: false,
-        enabled: () => user?.role === 'ADMIN',
-        handler: () => setActiveSection('SETTINGS'),
+        enabled: () => user?.role === "ADMIN",
+        handler: () => setActiveSection("SETTINGS"),
       },
     ],
+    [customBindings, router, setActiveSection, user?.role],
+  );
+
+  // Keyboard navigation & section shortcuts for /admin
+  useKeyHoldRateLimit({
+    enabled: true,
+    activeRoutes: ["/admin"],
+    shortcuts: adminShortcuts,
   });
   const [teamManagementSubtab, setTeamManagementSubtab] = useState<
     "MEMBERS" | "INVITE" | "PROVISION"
@@ -1263,6 +1310,157 @@ function AdminDashboardContent() {
     ? paginatedAllTickets.isLoading
     : showInitialSkeleton;
 
+  // Reset keyboard focus index when queue filters/page change
+  useEffect(() => {
+    setFocusedTicketIndex(-1);
+  }, [
+    activeSection,
+    queuePage,
+    statusFilter,
+    priorityFilter,
+    departmentFilter,
+    assignmentFilter,
+    slaFilter,
+    searchQuery,
+  ]);
+
+  // Admin Tickets queue keyboard triage: J/K move focus, Enter opens, C claims, R replies
+  const queueTriageShortcuts = useMemo(
+    () => [
+      {
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-triage-next", customBindings),
+          resolveShortcutIsSequence("agent-triage-next", customBindings),
+        ),
+        repeatable: true,
+        throttleMs: ticketNavThrottleMs,
+        handler: (e: KeyboardEvent) => {
+          e.preventDefault();
+          setFocusedTicketIndex((prev) => {
+            const next =
+              prev < 0 ? 0 : Math.min(prev + 1, visibleQueueTickets.length - 1);
+            const ticket = visibleQueueTickets[next];
+            if (ticket) {
+              document
+                .getElementById(`ticket-${ticket.id}`)
+                ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }
+            return next;
+          });
+        },
+      },
+      {
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-triage-prev", customBindings),
+          resolveShortcutIsSequence("agent-triage-prev", customBindings),
+        ),
+        repeatable: true,
+        throttleMs: ticketNavThrottleMs,
+        handler: (e: KeyboardEvent) => {
+          e.preventDefault();
+          setFocusedTicketIndex((prev) => {
+            const next = prev <= 0 ? 0 : prev - 1;
+            const ticket = visibleQueueTickets[next];
+            if (ticket) {
+              document
+                .getElementById(`ticket-${ticket.id}`)
+                ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }
+            return next;
+          });
+        },
+      },
+      {
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-triage-open", customBindings),
+          resolveShortcutIsSequence("agent-triage-open", customBindings),
+        ),
+        repeatable: false,
+        enabled: () => focusedTicketIndex >= 0,
+        handler: (e: KeyboardEvent) => {
+          const activeTicket = visibleQueueTickets[focusedTicketIndex];
+          if (!activeTicket) return;
+          e.preventDefault();
+          markTicketViewed(activeTicket.id);
+          setSelectedDrawerTicketId(activeTicket.id);
+          highlightTicket(activeTicket.id);
+          void ensureTicketAttachmentsLoaded(activeTicket);
+        },
+      },
+      {
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-triage-claim", customBindings),
+          resolveShortcutIsSequence("agent-triage-claim", customBindings),
+        ),
+        repeatable: false,
+        enabled: () => focusedTicketIndex >= 0,
+        handler: (e: KeyboardEvent) => {
+          const activeTicket = visibleQueueTickets[focusedTicketIndex];
+          if (!activeTicket) return;
+          e.preventDefault();
+          const existingAssignee = resolveTicketAssigneeId(activeTicket);
+          if (existingAssignee) {
+            toast.info("This ticket is already assigned.");
+            return;
+          }
+          if (user?.id) {
+            updateTicketMutation.mutate({
+              id: activeTicket.id,
+              payload: {
+                assigneeId: user.id,
+                status:
+                  activeTicket.status === "OPEN"
+                    ? "IN_PROGRESS"
+                    : activeTicket.status,
+              },
+            });
+            toast.success(`Claimed ticket ${formatShortTicketId(activeTicket.id)}.`);
+          }
+        },
+      },
+      {
+        ...bindingToKeyMatcher(
+          resolveShortcutKeys("agent-triage-reply", customBindings),
+          resolveShortcutIsSequence("agent-triage-reply", customBindings),
+        ),
+        repeatable: false,
+        enabled: () => focusedTicketIndex >= 0,
+        handler: (e: KeyboardEvent) => {
+          const activeTicket = visibleQueueTickets[focusedTicketIndex];
+          if (!activeTicket) return;
+          e.preventDefault();
+          markTicketViewed(activeTicket.id);
+          setSelectedDrawerTicketId(activeTicket.id);
+          highlightTicket(activeTicket.id);
+          void ensureTicketAttachmentsLoaded(activeTicket);
+          setAutoFocusDrawerReply(true);
+        },
+      },
+    ],
+    [
+      customBindings,
+      ticketNavThrottleMs,
+      visibleQueueTickets,
+      focusedTicketIndex,
+      user?.id,
+      markTicketViewed,
+      highlightTicket,
+      ensureTicketAttachmentsLoaded,
+      updateTicketMutation,
+    ],
+  );
+
+  useKeyHoldRateLimit({
+    enabled:
+      activeSection === "ALL_TICKETS" &&
+      !activeDrawerTicket &&
+      !isQuickActionsOpen &&
+      !isMobileMenuOpen &&
+      visibleQueueTickets.length > 0,
+    activeRoutes: ["/admin"],
+    shortcuts: queueTriageShortcuts,
+  });
+
   const isQueueFetching = isServerPaginatedView
     ? paginatedAllTickets.isFetching
     : isFetching;
@@ -1354,12 +1552,13 @@ function AdminDashboardContent() {
         />
 
         <div className="space-y-2.5">
-          {visibleQueueTickets.map((ticket) => (
+          {visibleQueueTickets.map((ticket, index) => (
             <TicketCard
               key={ticket.id}
               ticket={ticket}
               isExpanded={false}
               isViewed={Boolean(viewedTicketIds[ticket.id])}
+              isKeyboardFocused={focusedTicketIndex === index}
               isHighlighted={
                 highlightedTicketId === ticket.id ||
                 selectedDrawerTicketId === ticket.id
@@ -1521,7 +1720,7 @@ function AdminDashboardContent() {
                 {activeSection === "TEAM_MANAGEMENT" &&
                   "IT Support Team & Staff Invitations"}
                 {activeSection === "REPORTS" &&
-                  "Reports & CSAT Analytics Studio"}
+                  "Reports & CSAT"}
                 {activeSection === "KNOWLEDGE_BASE" &&
                   "Knowledge Base & Troubleshooting Guides"}
                 {activeSection === "INCIDENT_BANNERS" &&
@@ -1543,7 +1742,7 @@ function AdminDashboardContent() {
                 {activeSection === "TEAM_MANAGEMENT" &&
                   "Invite-only access: invite support engineers, generate secure claim links, and manage staff accounts."}
                 {activeSection === "REPORTS" &&
-                  "Executive service desk metrics, technical support vs general department volumes, customer satisfaction (CSAT), and RFC 4180 CSV exports."}
+                  "SLA adherence, department volume, customer satisfaction, and CSV exports."}
                 {activeSection === "KNOWLEDGE_BASE" &&
                   "Author, preview in Markdown, publish self-service deflection guides, and monitor helpful ratings across departments."}
                 {activeSection === "INCIDENT_BANNERS" &&
@@ -1553,7 +1752,7 @@ function AdminDashboardContent() {
                 {activeSection === "SLA_POLICIES" &&
                   "Configure first-response and resolution SLA targets, business hours, and operational escalation rules."}
                 {activeSection === "SETTINGS" &&
-                  "Manage platform operational toggles, outbound SMTP delivery, and service integrations."}
+                  "Configure ticket limits, outbound email delivery, and service integrations."}
               </p>
             </div>
 
@@ -1597,20 +1796,18 @@ function AdminDashboardContent() {
                 <ThemeToggle />
                 <NotificationCenter onSelectTicket={handleSelectTicket} />
               </div>
-              <Button
-                type="button"
+              <IconButton
                 variant="outline"
                 size="sm"
                 data-testid="admin-sync-btn"
                 onClick={() => void handleManualSync()}
                 disabled={isFetching || isManualSyncing}
+                label="Sync workspace"
                 title={
                   isFetching || isManualSyncing
                     ? "Syncing workspace..."
                     : "Sync workspace"
                 }
-                aria-label="Sync workspace"
-                className="h-8 w-8 p-0 shrink-0 text-spruce-700 dark:text-spruce-300"
               >
                 <svg
                   className={`w-4 h-4 transition-transform ${
@@ -1629,7 +1826,7 @@ function AdminDashboardContent() {
                     d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                   />
                 </svg>
-              </Button>
+              </IconButton>
             </div>
           </div>
 
@@ -1940,7 +2137,10 @@ function AdminDashboardContent() {
         onClose={() => {
           setSelectedDrawerTicketId(null);
           highlightTicket("");
+          setAutoFocusDrawerReply(false);
         }}
+        autoFocusReply={autoFocusDrawerReply}
+        onConsumeAutoFocusReply={() => setAutoFocusDrawerReply(false)}
         onPrevTicket={handlePrevDrawerTicket}
         onNextTicket={handleNextDrawerTicket}
         hasPrev={currentDrawerIndex > 0}

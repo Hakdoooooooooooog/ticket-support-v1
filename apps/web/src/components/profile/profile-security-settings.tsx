@@ -375,16 +375,11 @@ export function ProfileSecuritySettings({ user }: ProfileSecuritySettingsProps) 
       {/* ================================================================= */}
       {isDemo && (
         <Card className="border-amber-300 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30">
-          <CardContent className="p-4 sm:p-5 flex items-start gap-3.5">
-            <ShieldAlert className="size-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-            <div className="space-y-1">
-              <h3 className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
-                Demo Account Credentials Protected
-              </h3>
-              <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
-                This account is designated as an evaluation demo account (<span className="font-mono">{user?.email}</span>). Credential modifications, including updating your registered email address and changing passwords, are locked to keep the shared playground accessible.
-              </p>
-            </div>
+          <CardContent className="p-4 flex items-center gap-3">
+            <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="text-xs text-amber-900 dark:text-amber-200">
+              Email, password, and account deletion changes are locked in demo mode.
+            </p>
           </CardContent>
         </Card>
       )}
