@@ -1,4 +1,4 @@
-import './instrument.js';
+import { createApiSentryOptions } from './instrument.js';
 import * as Sentry from '@sentry/nestjs';
 import { loadEnvCascade, resolveCorsOrigins, validateBackendEnv } from './common/utils/env.util.js';
 
@@ -124,6 +124,9 @@ async function bootstrap() {
   await app.listen(port);
   // Outbound email pipeline & IoAdapter initialized
   console.log(`Backend API is running on: http://localhost:${port}`);
+  console.log(
+    `Sentry observability: ${createApiSentryOptions().enabled ? 'enabled' : 'disabled'}`,
+  );
   if (process.env.NODE_ENV !== 'production') {
     console.log(`Swagger OpenAPI documentation: http://localhost:${port}/api/docs`);
     console.log(`OpenAPI JSON spec: http://localhost:${port}/api-json`);
