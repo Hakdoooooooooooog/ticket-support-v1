@@ -417,7 +417,7 @@ jobs:
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT_API }}
         with:
           environment: production
-          version: ${{ needs.gate-and-prepare.outputs.sha }}
+          release: ${{ needs.gate-and-prepare.outputs.sha }}
           set_commits: auto
 
       - name: Publish Frontend Sentry Release (ticketsupport-web)
@@ -429,7 +429,7 @@ jobs:
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT_WEB }}
         with:
           environment: production
-          version: ${{ needs.gate-and-prepare.outputs.sha }}
+          release: ${{ needs.gate-and-prepare.outputs.sha }}
           set_commits: auto
 
   cd-summary:

@@ -13,7 +13,7 @@ describe('CI/CD Gating & Sentry Release Invariants', () => {
     const renderYaml = readRepoFile('render.yaml');
     expect(renderYaml).toContain('branch: main');
     expect(renderYaml).toContain('autoDeployTrigger: off');
-    expect(renderYaml).toContain('key: SENTRY_API_DSN');
+    expect(renderYaml).toMatch(/- key: SENTRY_API_DSN\r?\n\s+sync: false/);
     expect(renderYaml).toContain('key: SENTRY_API_ENVIRONMENT');
     expect(renderYaml).toContain('key: SENTRY_API_TRACES_SAMPLE_RATE');
     expect(renderYaml).not.toContain('key: NEXT_PUBLIC_SENTRY_DSN');
@@ -46,6 +46,8 @@ describe('CI/CD Gating & Sentry Release Invariants', () => {
     expect(cdYml).toContain('cancel-in-progress: false');
     expect(cdYml.match(/environment: production/g)?.length).toBeGreaterThanOrEqual(5);
     expect(cdYml).toContain('getsentry/action-release@v3');
+    expect(cdYml.match(/release: \$\{\{ needs\.gate-and-prepare\.outputs\.sha \}\}/g)?.length).toBe(2);
+    expect(cdYml).not.toContain('version: ${{ needs.gate-and-prepare.outputs.sha }}');
     expect(cdYml).toContain('SENTRY_PROJECT_API');
     expect(cdYml).toContain('SENTRY_PROJECT_WEB');
   });

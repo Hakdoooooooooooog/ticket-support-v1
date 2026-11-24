@@ -80,7 +80,7 @@ services:
         value: ""
       # Optional Sentry observability (isolated backend project)
       - key: SENTRY_API_DSN
-        value: ""
+        sync: false
       - key: SENTRY_API_ENVIRONMENT
         value: production
       - key: SENTRY_API_TRACES_SAMPLE_RATE
