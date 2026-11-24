@@ -7,7 +7,12 @@ import { MailQueueService } from './mail-queue.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { getSystemActorEmail } from '../common/utils/actor.util.js';
-import { createThrottledErrorNotifier, formatNetworkError } from '../common/utils/error.util.js';
+import {
+  createThrottledErrorNotifier,
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+} from '../common/utils/error.util.js';
 import { MAIL_QUEUE_CONFIG, QUEUE_NAMES } from '../constants/queues.constants.js';
 
 @Processor(QUEUE_NAMES.EMAIL_DELIVERY, {
@@ -35,9 +40,17 @@ export class MailQueueProcessor extends WorkerHost {
 
   @OnWorkerEvent('error')
   onWorkerError(err: Error) {
+    if (isTransientConnectionError(err)) {
+      reportDependencyOutage(
+        'redis',
+        this.logger,
+        'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+      );
+      return;
+    }
     this.logWorkerErrorThrottled(
       'mail-worker-error',
-      `Email queue worker connection error (${formatNetworkError(err)}); waiting for broker recovery.`,
+      `Email queue worker error: ${formatNetworkError(err)}`,
     );
   }
 

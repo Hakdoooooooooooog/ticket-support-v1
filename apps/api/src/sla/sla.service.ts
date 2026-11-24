@@ -28,7 +28,12 @@ import {
 } from './dto/sla.dto.js';
 import { Department, TicketPriority, TicketStatus } from '@prisma/client';
 import { StartupTaskRegistry } from '../common/services/startup-task-registry.service.js';
-import { formatNetworkError } from '../common/utils/error.util.js';
+import {
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+  reportDependencyRecovery,
+} from '../common/utils/error.util.js';
 import {
   DEFAULT_BUSINESS_CALENDAR,
   DEFAULT_SLA_POLICIES,
@@ -462,6 +467,12 @@ export class SlaService implements OnModuleInit {
         take: SLA_SWEEP_BATCH_SIZE,
       });
 
+      reportDependencyRecovery(
+        'database',
+        this.logger,
+        'Database reachable; SLA background sweep resumed.',
+      );
+
       if (activeTickets.length === 0) return;
 
       const now = new Date();
@@ -621,7 +632,15 @@ export class SlaService implements OnModuleInit {
         }
       }
     } catch (err) {
-      this.logger.error(`Error during SLA sweep: ${formatNetworkError(err)}`);
+      if (isTransientConnectionError(err)) {
+        reportDependencyOutage(
+          'database',
+          this.logger,
+          'Database unreachable; background SLA sweep paused until recovery.',
+        );
+      } else {
+        this.logger.error(`Error during SLA sweep: ${formatNetworkError(err)}`);
+      }
     } finally {
       this.isSweeping = false;
     }

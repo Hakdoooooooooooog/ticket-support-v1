@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import {
   formatNetworkError,
   isTransientConnectionError,
+  reportDependencyOutage,
+  reportDependencyRecovery,
+  resetDependencyOutageState,
 } from '../../../src/common/utils/error.util.js';
 import { StartupTaskRegistry } from '../../../src/common/services/startup-task-registry.service.js';
 import { MailService } from '../../../src/mail/mail.service.js';
@@ -15,6 +18,7 @@ describe('Startup Resilience & Virtual Sandbox Isolation', () => {
   let originalFetch: typeof global.fetch;
 
   beforeEach(() => {
+    resetDependencyOutageState();
     originalDemoMode = process.env.DEMO_MODE;
     originalFetch = global.fetch;
   });
@@ -147,5 +151,71 @@ describe('Startup Resilience & Virtual Sandbox Isolation', () => {
 
     await expect(adapter.close(mockServer)).resolves.toBeUndefined();
     expect(mockSubClient.disconnect).toHaveBeenCalledWith(false);
+  });
+
+  it('strips multiline Prisma code frames and local file paths in formatNetworkError', () => {
+    const prismaFrame = new Error(
+      [
+        'Invalid `this.prisma.auditSettings.upsert()` invocation in',
+        'C:\\repo\\apps\\api\\src\\audit\\audit.service.ts:100:37',
+        '',
+        '   98 private async ensureSettingsRow(): Promise<void> {',
+        '  → 100   await this.prisma.auditSettings.upsert();',
+        'Can\'t reach database server at `localhost:5432`',
+      ].join('\n'),
+    );
+    const formatted = formatNetworkError(prismaFrame);
+    expect(formatted).not.toContain('\n');
+    expect(formatted).not.toContain('audit.service.ts');
+    expect(formatted).toContain("Can't reach database server");
+    expect(isTransientConnectionError(prismaFrame)).toBe(true);
+  });
+
+  it('halts StartupTaskRegistry pass on first transient DB outage, deduplicates logs, and recovers once DB returns', async () => {
+    const registry = new StartupTaskRegistry();
+    const warnSpy = vi.spyOn((registry as any).logger, 'warn').mockImplementation(() => {});
+    const logSpy = vi.spyOn((registry as any).logger, 'log').mockImplementation(() => {});
+    const firstTask = vi.fn().mockRejectedValue(
+      new Error('Invalid `this.prisma.auditSettings.upsert()` invocation\nCan\'t reach database server'),
+    );
+    const secondTask = vi.fn().mockResolvedValue(undefined);
+
+    registry.register('first-task', firstTask);
+    registry.register('second-task', secondTask);
+
+    expect(await registry.runPendingTasks()).toBe(false);
+    expect(firstTask).toHaveBeenCalledTimes(1);
+    // Must break out of the pass immediately instead of flooding remaining queries
+    expect(secondTask).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+
+    // Subsequent failing pass while still down does not spam duplicate warnings
+    expect(await registry.runPendingTasks()).toBe(false);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+
+    // Database recovers -> both tasks complete and recovery is logged once
+    firstTask.mockResolvedValueOnce(undefined);
+    expect(await registry.runPendingTasks()).toBe(true);
+    expect(secondTask).toHaveBeenCalledTimes(1);
+    expect(logSpy).toHaveBeenCalledTimes(1);
+
+    registry.onModuleDestroy();
+  });
+
+  it('deduplicates process-wide dependency outage warnings and re-arms after recovery', () => {
+    const warnA = vi.fn();
+    const warnB = vi.fn();
+    const logA = vi.fn();
+
+    expect(reportDependencyOutage('redis', { warn: warnA }, 'Redis down')).toBe(true);
+    expect(reportDependencyOutage('redis', { warn: warnB }, 'Redis down again')).toBe(false);
+    expect(warnA).toHaveBeenCalledTimes(1);
+    expect(warnB).not.toHaveBeenCalled();
+
+    expect(reportDependencyRecovery('redis', { log: logA }, 'Redis restored')).toBe(true);
+    expect(logA).toHaveBeenCalledTimes(1);
+
+    expect(reportDependencyOutage('redis', { warn: warnB }, 'Redis down once more')).toBe(true);
+    expect(warnB).toHaveBeenCalledTimes(1);
   });
 });

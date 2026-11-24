@@ -1,7 +1,13 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
-import { createThrottledErrorNotifier, formatNetworkError } from '../utils/error.util.js';
+import {
+  createThrottledErrorNotifier,
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+  reportDependencyRecovery,
+} from '../utils/error.util.js';
 
 const CACHE_PING_TIMEOUT_MS = 1_500;
 
@@ -28,6 +34,7 @@ export class RedisCacheService implements OnModuleDestroy {
         });
         this.redis.on('ready', () => {
           this.isReady = true;
+          reportDependencyRecovery('redis', this.logger, 'Redis connection restored.');
         });
         this.redis.on('close', () => {
           this.isReady = false;
@@ -37,9 +44,17 @@ export class RedisCacheService implements OnModuleDestroy {
         });
         this.redis.on('error', (err) => {
           this.isReady = false;
+          if (isTransientConnectionError(err)) {
+            reportDependencyOutage(
+              'redis',
+              this.logger,
+              'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+            );
+            return;
+          }
           this.logThrottled(
             'cache-redis',
-            `Redis cache unavailable (${formatNetworkError(err)}); serving fail-open.`,
+            `Redis cache error (${formatNetworkError(err)}); serving fail-open.`,
           );
         });
         this.redis.connect().catch(() => {

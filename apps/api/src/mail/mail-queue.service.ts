@@ -11,7 +11,12 @@ import {
 } from './templates/email-template.types.js';
 import { EnterpriseEmailBuilder } from './templates/enterprise-email-builder.js';
 import { getSystemActorEmail } from '../common/utils/actor.util.js';
-import { createThrottledErrorNotifier, formatNetworkError } from '../common/utils/error.util.js';
+import {
+  createThrottledErrorNotifier,
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+} from '../common/utils/error.util.js';
 import {
   DEBOUNCED_TICKET_TEMPLATES,
   MAIL_QUEUE_CONFIG,
@@ -57,9 +62,17 @@ export class MailQueueService implements OnModuleInit {
   onModuleInit(): void {
     if (this.emailQueue && typeof this.emailQueue.on === 'function') {
       this.emailQueue.on('error', (err) => {
+        if (isTransientConnectionError(err)) {
+          reportDependencyOutage(
+            'redis',
+            this.logger,
+            'Redis unavailable; background queues, cache, and rate-limiter are running in fallback mode until recovery.',
+          );
+          return;
+        }
         this.logQueueErrorThrottled(
           'email-queue-error',
-          `Email delivery queue unavailable (${formatNetworkError(err)}); direct fallback active.`,
+          `Email delivery queue error (${formatNetworkError(err)}); direct fallback active.`,
         );
       });
     }

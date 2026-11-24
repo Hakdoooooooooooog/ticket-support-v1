@@ -3,7 +3,11 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 import { DATABASE_POOL_DEFAULTS } from '../constants/system.constants.js';
-import { formatNetworkError, isTransientConnectionError } from '../common/utils/error.util.js';
+import {
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+} from '../common/utils/error.util.js';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -59,10 +63,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     try {
       await this.$connect();
     } catch (err) {
-      const reason = formatNetworkError(err);
       if (isTransientConnectionError(err)) {
-        this.logger.warn(
-          `PostgreSQL unavailable during startup (${reason}); queries will retry when the database is reachable.`,
+        reportDependencyOutage(
+          'database',
+          this.logger,
+          'Database unreachable during startup; queries and background tasks will retry automatically once connected.',
         );
         return;
       }

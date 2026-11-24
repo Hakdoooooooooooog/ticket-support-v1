@@ -18,7 +18,12 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { resolveCorsOrigins } from '../common/utils/env.util.js';
-import { formatNetworkError } from '../common/utils/error.util.js';
+import {
+  formatNetworkError,
+  isTransientConnectionError,
+  reportDependencyOutage,
+  reportDependencyRecovery,
+} from '../common/utils/error.util.js';
 import { STORAGE_DEFAULTS } from '../constants/system.constants.js';
 
 @Injectable()
@@ -149,13 +154,22 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
       await this.ensureBucket();
       await this.configureCors();
       this.isConfigured = true;
+      reportDependencyRecovery('storage', this.logger, 'Object storage connection restored.');
       this.logger.log(
         `S3 Storage configured successfully: bucket="${this.bucketName}" region="${region}" endpoint="${endpoint}"`,
       );
     } catch (err) {
-      this.logger.warn(
-        `S3 storage unavailable during initialization (${formatNetworkError(err)}). Will retry on demand.`,
-      );
+      if (isTransientConnectionError(err)) {
+        reportDependencyOutage(
+          'storage',
+          this.logger,
+          'Object storage unavailable during initialization; will retry on demand.',
+        );
+      } else {
+        this.logger.warn(
+          `S3 storage initialization error (${formatNetworkError(err)}); will retry on demand.`,
+        );
+      }
       candidateClient.destroy();
       this.s3Client = null;
       this.isConfigured = false;
