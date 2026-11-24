@@ -527,7 +527,7 @@ export function QuickActionsModal({
             </div>
 
             {/* Footer Bar */}
-            <div className="px-4 py-2 border-t border-spruce-200 dark:border-spruce-800 bg-spruce-50/60 dark:bg-spruce-950/60 flex items-center justify-between text-[11px] text-spruce-500">
+            <div className="px-4 py-2 border-t border-spruce-200 dark:border-spruce-800 bg-spruce-50/60 dark:bg-spruce-950/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-spruce-500">
               <span className="flex items-center gap-1.5">
                 <ShortcutKeys
                   keys={quickActionsKeys}

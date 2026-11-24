@@ -337,7 +337,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-spruce-200 dark:border-spruce-800">
+          <div className="flex items-center gap-2 border-b border-spruce-200 dark:border-spruce-800 overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveTab('shortcuts')}
@@ -431,7 +431,7 @@ export default function SettingsPage() {
                   <div
                     role="group"
                     aria-label="Modifier key display layout"
-                    className="inline-flex items-center p-0.5 rounded-lg bg-spruce-100 dark:bg-spruce-800 border border-spruce-200 dark:border-spruce-700 self-start sm:self-auto"
+                    className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto items-center p-0.5 rounded-lg bg-spruce-100 dark:bg-spruce-800 border border-spruce-200 dark:border-spruce-700"
                   >
                     {(
                       [
@@ -445,7 +445,7 @@ export default function SettingsPage() {
                         type="button"
                         aria-pressed={platformOverride === opt.id}
                         onClick={() => setPlatformOverride(opt.id)}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] font-semibold text-center transition-colors cursor-pointer ${
                           platformOverride === opt.id
                             ? 'bg-white dark:bg-spruce-950 text-spruce-950 dark:text-white shadow-2xs'
                             : 'text-spruce-600 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white'

@@ -170,25 +170,30 @@ export function AppHeader({
         : 'Customer';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 px-3 sm:px-6 lg:px-8 h-16 flex items-center relative">
-      <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-3 sm:gap-4 min-w-0">
+    <header className="sticky top-0 z-30 border-b border-spruce-200 dark:border-spruce-800 bg-white dark:bg-spruce-950 px-3 sm:px-6 lg:px-8 h-16 flex items-center">
+      <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-2 sm:gap-4 min-w-0">
         {/* Left Side: Brand Logo, Context Badge & Realtime Status */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           {backLink && (
             <Link
               href={backLink.href}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-spruce-700 dark:text-spruce-300 hover:text-spruce-950 dark:hover:text-white transition-colors py-1.5 px-2 rounded-lg border border-spruce-300 dark:border-spruce-700 bg-white dark:bg-spruce-800/80 hover:bg-spruce-100 dark:hover:bg-spruce-700 shadow-2xs shrink-0"
             >
               <span aria-hidden="true">&larr;</span>
-              <span className="hidden xs:inline">{backLink.label}</span>
+              <span className="hidden sm:inline">{backLink.label}</span>
             </Link>
           )}
 
-          <Link href="/" className="flex items-center gap-2 shrink-0 group">
+          <Link href="/" className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink group">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-spruce-800 text-spruce-300 dark:bg-spruce-300 dark:text-spruce-950 font-black flex items-center justify-center text-xs sm:text-sm shadow-2xs group-hover:scale-105 transition-transform shrink-0">
               TS
             </div>
-            <span className="font-extrabold text-base sm:text-lg tracking-tight text-spruce-900 dark:text-white">
+            <span
+              className={cn(
+                'font-extrabold text-sm sm:text-lg tracking-tight text-spruce-900 dark:text-white truncate',
+                backLink && 'hidden sm:inline',
+              )}
+            >
               TicketSupport
             </span>
           </Link>
@@ -383,18 +388,19 @@ export function AppHeader({
         </div>
 
         {/* Right Side: Mobile Controls */}
-        <div className="flex md:hidden items-center gap-1.5 shrink-0">
+        <div className="flex md:hidden items-center gap-1 sm:gap-1.5 shrink-0">
           {onOpenReportTicket && (
             <Button
               type="button"
               size="sm"
               onClick={onOpenReportTicket}
-              className="ts-btn-primary h-8 px-2.5 text-xs gap-1 shadow-2xs"
+              className="ts-btn-primary h-8 px-2 sm:px-2.5 text-xs gap-1 shadow-2xs"
               title="New ticket"
               aria-label="New ticket"
             >
               <PlusCircle className="size-3.5 shrink-0" />
-              <span>New ticket</span>
+              <span className="hidden sm:inline">New ticket</span>
+              <span className="sm:hidden">New</span>
             </Button>
           )}
 

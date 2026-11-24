@@ -128,35 +128,35 @@ export function LandingShowcasePanel() {
         <div
           role="tablist"
           aria-label="Showcase perspective"
-          className="inline-flex gap-1 p-0.5 rounded-lg bg-spruce-100/90 dark:bg-spruce-950/90 border border-spruce-200/70 dark:border-spruce-800"
+          className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto gap-1 p-0.5 rounded-lg bg-spruce-100/90 dark:bg-spruce-950/90 border border-spruce-200/70 dark:border-spruce-800"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "portal"}
             onClick={() => setActiveTab("portal")}
-            className={`inline-flex items-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-1 px-2 sm:px-2.5 rounded-md text-xs font-semibold text-center leading-tight transition-all cursor-pointer ${
               activeTab === "portal"
                 ? "bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs"
                 : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200"
             }`}
           >
-            <UserCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-            Customer Self-Service
+            <UserCheck className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Customer Self-Service</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "operations"}
             onClick={() => setActiveTab("operations")}
-            className={`inline-flex items-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 sm:py-1 px-2 sm:px-2.5 rounded-md text-xs font-semibold text-center leading-tight transition-all cursor-pointer ${
               activeTab === "operations"
                 ? "bg-white dark:bg-spruce-800 text-spruce-950 dark:text-white shadow-xs"
                 : "text-spruce-600 dark:text-spruce-400 hover:text-spruce-900 dark:hover:text-spruce-200"
             }`}
           >
-            <Code2 className="size-3.5 text-sky-600 dark:text-sky-400" />
-            Service Desk &amp; Operations
+            <Code2 className="size-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+            <span>Service Desk &amp; Operations</span>
           </button>
         </div>
 
