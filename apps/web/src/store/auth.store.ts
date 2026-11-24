@@ -1,5 +1,6 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import {
@@ -40,6 +41,16 @@ export interface AuthState {
 let inFlightVerification: Promise<AuthUser | null> | null = null;
 let inFlightLogout: Promise<void> | null = null;
 
+function syncSentryAuthContext(user: AuthUser | null): void {
+  if (user) {
+    Sentry.setUser({ id: user.id });
+    Sentry.setTag('user.role', user.role);
+  } else {
+    Sentry.setUser(null);
+    Sentry.setTag('user.role', undefined);
+  }
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -67,6 +78,7 @@ export const useAuthStore = create<AuthState>()(
         }
 
         setClientSessionHint();
+        syncSentryAuthContext(sanitizedUser);
         set({
           user: sanitizedUser,
           accessToken: session.accessToken,
@@ -81,6 +93,7 @@ export const useAuthStore = create<AuthState>()(
       clearSession: async () => {
         inFlightVerification = null;
         clearClientSessionHint();
+        syncSentryAuthContext(null);
         set({
           user: null,
           accessToken: null,
@@ -157,6 +170,7 @@ export const useAuthStore = create<AuthState>()(
               }
               if (verifiedUser) {
                 const sanitized = sanitizeAuthUser(verifiedUser)!;
+                syncSentryAuthContext(sanitized);
                 set({
                   user: sanitized,
                   accessToken: token,
@@ -175,6 +189,7 @@ export const useAuthStore = create<AuthState>()(
             // 2. Skip /auth/refresh on anonymous cold loads when neither session hint cookie nor cached user exists
             if (!hasSessionHintCookie() && !get().user) {
               clearStoredSession();
+              syncSentryAuthContext(null);
               set({
                 user: null,
                 accessToken: null,
@@ -193,6 +208,7 @@ export const useAuthStore = create<AuthState>()(
             if (refreshed) {
               setClientSessionHint();
               const sanitized = sanitizeAuthUser(refreshed.user)!;
+              syncSentryAuthContext(sanitized);
               set({
                 user: sanitized,
                 accessToken: refreshed.accessToken,
@@ -206,6 +222,7 @@ export const useAuthStore = create<AuthState>()(
             // 4. Unauthenticated or session completely expired (401/403)
             clearClientSessionHint();
             clearStoredSession();
+            syncSentryAuthContext(null);
             set({
               user: null,
               accessToken: null,

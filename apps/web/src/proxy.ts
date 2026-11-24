@@ -64,6 +64,7 @@ export function proxy(request: NextRequest) {
   const s3Endpoint = process.env.S3_ENDPOINT?.trim();
   const cdnUrl = process.env.NEXT_PUBLIC_CDN_URL?.trim();
   const wsUrl = process.env.NEXT_PUBLIC_WS_URL?.trim();
+  const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
 
   const connectSources = new Set<string>([
     "'self'",
@@ -99,6 +100,13 @@ export function proxy(request: NextRequest) {
         connectSources.add(parsed.origin.replace(/^http/, 'ws'));
       } catch {}
     }
+  }
+
+  if (sentryDsn) {
+    try {
+      const parsedSentry = new URL(sentryDsn);
+      connectSources.add(parsedSentry.origin);
+    } catch {}
   }
 
   const imgSources = new Set<string>([
@@ -173,12 +181,12 @@ export const config = {
   matcher: [
     /*
      * Match all request paths except:
-     * 1. /api routes
+     * 1. /api and /monitoring routes (API & Sentry tunnel)
      * 2. /_next/static (static build artifacts)
      * 3. /_next/image (image optimization cache)
      * 4. /_vercel (Vercel Web Analytics & Speed Insights endpoints)
      * 5. Static public & metadata assets (favicon, icon, manifest, robots, sitemap, social thumbnails)
      */
-    '/((?!api|_next/static|_next/image|_vercel|favicon\\.ico|icon\\.svg|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|og-thumbnail\\.png|og-thumbnail\\.jpg|og-light\\.jpg|og-dark\\.jpg).*)',
+    '/((?!api|monitoring|_next/static|_next/image|_vercel|favicon\\.ico|icon\\.svg|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|og-thumbnail\\.png|og-thumbnail\\.jpg|og-light\\.jpg|og-dark\\.jpg).*)',
   ],
 };
