@@ -139,6 +139,7 @@ jobs:
     needs: gate-and-prepare
     if: needs.gate-and-prepare.outputs.should_deploy_render == 'true'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Trigger Render Deploy Hook
         shell: bash
@@ -177,6 +178,7 @@ jobs:
     needs: gate-and-prepare
     if: needs.gate-and-prepare.outputs.should_deploy_vercel == 'true'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Trigger Vercel Deploy Hook
         shell: bash
@@ -215,6 +217,7 @@ jobs:
     needs: gate-and-prepare
     if: needs.gate-and-prepare.outputs.should_deploy_netlify == 'true'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Trigger Netlify Deploy Hook
         shell: bash
@@ -327,6 +330,7 @@ jobs:
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Poll Backend Readiness & Frontend Health Endpoints
         shell: bash
@@ -378,6 +382,7 @@ jobs:
       needs.gate-and-prepare.result == 'success' &&
       (needs.verify-deployment-health.result == 'success' || needs.verify-deployment-health.result == 'skipped')
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Check Sentry Release Configuration
         id: check

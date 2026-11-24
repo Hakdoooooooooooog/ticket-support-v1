@@ -285,14 +285,19 @@ Production deployments on `main` are **strictly gated on CI success**—pushing 
 Complete these steps once in your provider dashboards and GitHub repository settings:
 
 1. **GitHub Branch Protection (`main`)**: Require status check **`CI Pipeline Status Gate`** before merging PRs.
-2. **Render (`ticketsupport-api`)**: Confirm **Auto-Deploy** is **Off** and copy the Deploy Hook URL.
-3. **Vercel (`apps/web`)**: Confirm **System Environment Variables** are exposed and copy the `main` Deploy Hook URL (`git.deploymentEnabled.main: false` in `apps/web/vercel.json` handles the Git block automatically).
-4. **GitHub Actions Secrets** (**Settings > Secrets and variables > Actions > Secrets**):
+2. **GitHub `production` Environment (**Settings > Environments > New environment**)**:
+   - Name it **`production`** (matches `environment: production` on the deploy, health-check, and Sentry release jobs in `.github/workflows/cd.yml`).
+   - Restrict deployment branches and tags to **`main`** and **`v*.*.*`** (plus optional **Required reviewers** for manual promotion gates).
+   - Store the CD secrets/variables below inside the **`production`** environment (or at the Repository level, which `production` inherits automatically).
+   - *Note on Render-created environments*: Render's GitHub integration automatically creates `main - ticketsupport-api` and `main - ticketsupport-db` as deployment status markers. Do **not** store CD secrets inside them; you can safely delete `main - ticketsupport-db` (`main - ticketsupport-api` is recreated by Render whenever it posts a deployment status).
+3. **Render (`ticketsupport-api`)**: Confirm **Auto-Deploy** is **Off** and copy the Deploy Hook URL.
+4. **Vercel (`apps/web`)**: Confirm **System Environment Variables** are exposed and copy the `main` Deploy Hook URL (`git.deploymentEnabled.main: false` in `apps/web/vercel.json` handles the Git block automatically).
+5. **GitHub Actions Secrets** (**`production` environment** or **Repository Secrets**):
    - `RENDER_DEPLOY_HOOK_URL`: Render backend deploy hook URL
    - `VERCEL_DEPLOY_HOOK_URL`: Vercel production deploy hook URL
    - `SENTRY_AUTH_TOKEN`: *(Optional)* Sentry Auth Token (`project:releases`, `org:read`) for CI release tracking & source maps
    - `NETLIFY_DEPLOY_HOOK_URL`: *(Optional)* Legacy paused Netlify build hook
-5. **GitHub Actions Variables** (**Settings > Secrets and variables > Actions > Variables**):
+6. **GitHub Actions Variables** (**`production` environment** or **Repository Variables**):
    - `API_HEALTH_URL`: `https://<your-render-service>.onrender.com/health/ready`
    - `WEB_HEALTH_URL`: `https://<your-project>.vercel.app/api/health`
    - `SENTRY_ORG`: *(Optional)* Your Sentry organization slug

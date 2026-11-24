@@ -44,6 +44,7 @@ describe('CI/CD Gating & Sentry Release Invariants', () => {
     expect(cdYml).toContain('CI Pipeline Status Gate');
     expect(cdYml).toContain('group: cd-production');
     expect(cdYml).toContain('cancel-in-progress: false');
+    expect(cdYml.match(/environment: production/g)?.length).toBeGreaterThanOrEqual(5);
     expect(cdYml).toContain('getsentry/action-release@v3');
     expect(cdYml).toContain('SENTRY_PROJECT_API');
     expect(cdYml).toContain('SENTRY_PROJECT_WEB');
