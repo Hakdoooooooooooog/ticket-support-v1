@@ -20,7 +20,40 @@ if (!connectionString) {
   throw new Error('DATABASE_URL environment variable is required and not configured');
 }
 
-const pool = new pg.Pool({ connectionString });
+function normalizePgConnectionString(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return rawUrl;
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  const isSupabaseHost =
+    hostname.endsWith('.supabase.co') || hostname.endsWith('.supabase.com');
+  const sslMode = parsed.searchParams.get('sslmode')?.toLowerCase();
+  if (
+    parsed.searchParams.has('ssl') ||
+    parsed.searchParams.has('sslrootcert') ||
+    sslMode === 'disable' ||
+    sslMode === 'verify-full' ||
+    sslMode === 'verify-ca' ||
+    sslMode === 'no-verify'
+  ) {
+    return rawUrl;
+  }
+  if ((sslMode === 'require' || sslMode === 'prefer') && !parsed.searchParams.has('uselibpqcompat')) {
+    parsed.searchParams.set('uselibpqcompat', 'true');
+    return parsed.toString();
+  }
+  if (!sslMode && isSupabaseHost) {
+    parsed.searchParams.set('sslmode', 'require');
+    parsed.searchParams.set('uselibpqcompat', 'true');
+    return parsed.toString();
+  }
+  return rawUrl;
+}
+
+const pool = new pg.Pool({ connectionString: normalizePgConnectionString(connectionString) });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 

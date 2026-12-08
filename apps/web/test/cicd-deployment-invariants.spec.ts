@@ -13,6 +13,8 @@ describe('CI/CD Gating & Sentry Release Invariants', () => {
     const renderYaml = readRepoFile('render.yaml');
     expect(renderYaml).toContain('branch: main');
     expect(renderYaml).toContain('autoDeployTrigger: off');
+    expect(renderYaml).not.toContain('ticketsupport-db');
+    expect(renderYaml).toMatch(/- key: DATABASE_URL\r?\n\s+sync: false/);
     expect(renderYaml).toMatch(/- key: SENTRY_API_DSN\r?\n\s+sync: false/);
     expect(renderYaml).toContain('key: SENTRY_API_ENVIRONMENT');
     expect(renderYaml).toContain('key: SENTRY_API_TRACES_SAMPLE_RATE');

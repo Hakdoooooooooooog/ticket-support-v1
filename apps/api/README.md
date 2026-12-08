@@ -31,7 +31,7 @@ The backend API service for TicketSupport, built with NestJS 12 and Prisma ORM 7
 | Layer | Tools |
 |:---|:---|
 | **Framework** | NestJS 12 (Node.js ESM) |
-| **Database & ORM** | PostgreSQL 16, Prisma 7 |
+| **Database & ORM** | Supabase PostgreSQL, Prisma 7 |
 | **Queues & Cache** | BullMQ 5, Redis 7, ioredis |
 | **Real-Time** | Socket.IO (`@nestjs/websockets`, `@socket.io/redis-adapter`) |
 | **Auth & Security** | Passport JWT, Cloudflare Turnstile, Helmet, `http-status-codes` |
@@ -45,7 +45,7 @@ The backend API service for TicketSupport, built with NestJS 12 and Prisma ORM 7
 ## Local Setup
 
 ### 1. Start Services
-From the repository root, start PostgreSQL, Redis, and MinIO:
+From the repository root, start Redis and MinIO (PostgreSQL is hosted on Supabase; add `--profile local-db` for an offline local PostgreSQL container):
 ```bash
 docker compose up -d
 ```

@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 import { DATABASE_POOL_DEFAULTS } from '../constants/system.constants.js';
+import { buildPgPoolConfig } from './pg-pool.util.js';
 import {
   formatNetworkError,
   isTransientConnectionError,
@@ -22,12 +23,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       );
     }
 
-    const pool = new pg.Pool({
-      connectionString,
-      max: DATABASE_POOL_DEFAULTS.MAX_CONNECTIONS,
-      connectionTimeoutMillis: DATABASE_POOL_DEFAULTS.CONNECTION_TIMEOUT_MS,
-      idleTimeoutMillis: DATABASE_POOL_DEFAULTS.IDLE_TIMEOUT_MS,
-    });
+    const pool = new pg.Pool(buildPgPoolConfig(connectionString));
 
     // Serialize concurrent queries on checked-out transaction clients for pg@9.0 compatibility
     const origConnect = pool.connect.bind(pool);

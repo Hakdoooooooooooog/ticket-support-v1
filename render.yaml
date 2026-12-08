@@ -1,17 +1,10 @@
 # ==============================================================================
 # TicketSupport Backend Blueprint for Render.com
 # Deploys:
-#   1. ticketsupport-db  (Managed PostgreSQL)
-#   2. ticketsupport-redis (Managed Redis / Valkey for BullMQ & Throttler)
-#   3. ticketsupport-api (NestJS API + Socket.IO Gateway)
+#   1. ticketsupport-redis (Managed Redis / Valkey for BullMQ & Throttler)
+#   2. ticketsupport-api   (NestJS API + Socket.IO Gateway)
+# Database: External managed PostgreSQL on Supabase (configured via DATABASE_URL)
 # ==============================================================================
-
-databases:
-  - name: ticketsupport-db
-    databaseName: ticketsupport
-    user: ticketsupport
-    plan: free
-    ipAllowList: []
 
 services:
   - type: keyvalue
@@ -33,10 +26,9 @@ services:
         value: production
       - key: PORT
         value: "10000"
+      # Supabase PostgreSQL Session Pooler URI (:5432, ?sslmode=require)
       - key: DATABASE_URL
-        fromDatabase:
-          name: ticketsupport-db
-          property: connectionString
+        sync: false
       - key: REDIS_URL
         fromService:
           type: keyvalue

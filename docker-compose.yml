@@ -1,5 +1,8 @@
 services:
+  # Optional local PostgreSQL fallback (primary database runs on Supabase).
+  # Start only when needed offline via: docker compose --profile local-db up -d
   postgres:
+    profiles: ["local-db"]
     image: postgres:16-alpine
     container_name: ticketsupport-postgres
     restart: unless-stopped

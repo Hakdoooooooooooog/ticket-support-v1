@@ -17,6 +17,7 @@
     "typecheck": "turbo typecheck --color",
     "test": "turbo test --color",
     "db:up": "docker compose up -d",
+    "db:up:local": "docker compose --profile local-db up -d",
     "db:down": "docker compose down",
     "db:studio": "npm run db:studio --workspace=api",
     "db:migrate": "npm run db:migrate --workspace=api",

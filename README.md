@@ -91,7 +91,7 @@ Resolution confirmed & CSAT rated
 This project is a monorepo managed with **Turborepo**:
 
 - **Frontend (`apps/web`)**: Next.js 16 (React 19), Tailwind CSS v4, Framer Motion 12, TanStack Query v5, Zustand 5, Socket.IO Client, Orval, `http-status-codes`.
-- **Backend (`apps/api`)**: NestJS 12 (Node ESM), Prisma ORM 7, PostgreSQL 16, BullMQ 5, Redis 7, Socket.IO (`@socket.io/redis-adapter`), Nodemailer, Cloudflare Turnstile, Zod, `http-status-codes`.
+- **Backend (`apps/api`)**: NestJS 12 (Node ESM), Prisma ORM 7, Supabase PostgreSQL, BullMQ 5, Redis 7, Socket.IO (`@socket.io/redis-adapter`), Nodemailer, Cloudflare Turnstile, Zod, `http-status-codes`.
 - **Storage**: MinIO / S3-compatible storage for encrypted attachments.
 - **Testing**: Vitest 4, Supertest, Playwright MCP end-to-end stress testing.
 
@@ -103,7 +103,8 @@ This project is a monorepo managed with **Turborepo**:
 
 - **Node.js**: v20 or higher
 - **npm**: v10 or higher
-- **Docker Desktop**: for PostgreSQL, Redis, and MinIO
+- **Docker Desktop**: for Redis and MinIO (plus optional local PostgreSQL fallback via `--profile local-db`)
+- **Supabase Project**: managed PostgreSQL database (`DATABASE_URL` in root `.env`)
 
 ### 2. Setup Environment
 
@@ -111,11 +112,15 @@ This project is a monorepo managed with **Turborepo**:
 cp .env.example .env
 ```
 
-### 3. Start Database, Redis & Storage
+Set `DATABASE_URL` in `.env` to your Supabase PostgreSQL Session Pooler URI (with `?sslmode=require`).
+
+### 3. Start Redis & Storage
 
 ```bash
 docker compose up -d
 ```
+
+*(Pass `--profile local-db` if you ever want to spin up the local PostgreSQL container instead of Supabase.)*
 
 ### 4. Install Dependencies & Seed
 
