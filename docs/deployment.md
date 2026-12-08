@@ -9,7 +9,7 @@ This guide covers continuous integration, CI-gated continuous delivery, Sentry o
 - **Frontend (`apps/web`)**: Next.js 16 web application hosted on **Vercel** (`apps/web/vercel.json`), using a same-origin `/api-proxy/:path*` rewrite in `apps/web/next.config.ts` for REST requests, a same-origin `/monitoring` Sentry envelope tunnel (`apps/web/src/app/monitoring/route.ts`), and strict HTTP security headers (`Strict-Transport-Security`, `X-Frame-Options`, `Content-Security-Policy`, `Permissions-Policy`, `Referrer-Policy`). *(Legacy **Netlify** configuration in `netlify.toml` is preserved for fallback with dashboard builds currently **Stopped**.)*
 - **Backend API (`apps/api`)**: NestJS 12 ESM REST API and Socket.IO WebSocket server (`/realtime`) deployed on **Render** (`render.yaml`, Node.js runtime, preloading `./dist/instrument.js` via `--import`).
 - **Observability (Sentry)**: Two strictly isolated Sentry projects — **`ticketsupport-api`** (`SENTRY_API_*`) and **`ticketsupport-web`** (`NEXT_PUBLIC_SENTRY_*` / `SENTRY_WEB_DSN`) — capturing errors, traces, source maps, and CI-linked releases with PII scrubbing and health-check span filtering.
-- **Private Data Tier**: Managed PostgreSQL 16 (`ticketsupport-db`) and Valkey/Redis (`ticketsupport-redis`) inside Render's internal private network (`ipAllowList: []` blocks all public internet connections).
+- **Data Tier**: Managed PostgreSQL on **Supabase** (configured via `DATABASE_URL`) and Valkey/Redis (`ticketsupport-redis`) inside Render's internal private network (`ipAllowList: []` blocks all public internet connections).
 - **Object Storage**: S3-compatible bucket (Cloudflare R2, AWS S3, Backblaze B2, or MinIO) for AES-256-GCM encrypted attachments, with bucket CORS restricted to allowed frontend origins (`CORS_ORIGIN` / `FRONTEND_URL`).
 - **Container Registry**: **GitHub Container Registry (GHCR)** at `ghcr.io/<owner>/ticketsupport-api` and `ghcr.io/<owner>/ticketsupport-web`.
 - **CI-Gated Delivery**: Direct `main` pushes never bypass CI—`render.yaml` sets `autoDeployTrigger: off` and `apps/web/vercel.json` sets `git.deploymentEnabled.main: false`. Production deploys fire exclusively from `.github/workflows/cd.yml` after `CI Pipeline Status Gate` passes.
@@ -33,7 +33,7 @@ flowchart TD
     Browser -- "Sentry Envelopes (/monitoring)" --> Vercel
     Vercel -- "HTTPS Rewrite" --> RenderAPI["Render NestJS 12 API"]
     Browser -- "Direct WSS (/realtime)" --> RenderAPI
-    RenderAPI --> DB[("PostgreSQL (Private VPC)")]
+    RenderAPI --> DB[("Supabase PostgreSQL")]
     RenderAPI --> Redis[("Valkey / Redis (Private VPC)")]
     RenderAPI -. "Errors & Traces (SENTRY_API_DSN)" .-> SentryAPI["Sentry: ticketsupport-api"]
     Vercel -. "Errors & Traces (NEXT_PUBLIC_SENTRY_DSN)" .-> SentryWeb["Sentry: ticketsupport-web"]
@@ -143,7 +143,7 @@ Never place `JWT_SECRET`, `DATABASE_URL`, `REDIS_URL`, `SETTINGS_ENCRYPTION_KEY`
 
 ---
 
-## 5. Step-by-Step Deployment: Render (Backend + Private Data Tier)
+## 5. Step-by-Step Deployment: Render (Backend + Redis)
 
 ### Step 1: Provision External S3 Object Storage (Optional)
 Render does not persist local disk across deploys. If you want encrypted file/screenshot uploads enabled, create a bucket on **Cloudflare R2**, **AWS S3**, or **Backblaze B2** and collect:
@@ -158,14 +158,14 @@ If you leave all five `S3_*` variables unset, the API and UI start normally with
 ### Step 2: Apply the Render Blueprint
 1. Go to [dashboard.render.com](https://dashboard.render.com) and click **New +** > **Blueprint**.
 2. Connect your GitHub repository.
-3. Render detects `render.yaml` and creates 3 resources in the same private network:
-   - `ticketsupport-db` (PostgreSQL, `ipAllowList: []` — internal VPC access only)
+3. Render detects `render.yaml` and creates 2 resources in the same private network:
    - `ticketsupport-redis` (Key-Value/Redis, `ipAllowList: []` — internal VPC access only)
    - `ticketsupport-api` (Node.js Web Service with `branch: main`, `autoDeployTrigger: off`, running migrations, seeding, and `node --import ./dist/instrument.js dist/main.js`)
 4. Click **Apply**.
 
 ### Step 3: Review Blueprint Prompt & Optional Environment Overrides in `ticketsupport-api`
-When applying the Blueprint, Render prompts for **`FRONTEND_URL`** (`sync: false`) and auto-generates `JWT_SECRET`, `SETTINGS_ENCRYPTION_KEY`, and `ATTACHMENT_MASTER_KEY`:
+When applying the Blueprint, Render prompts for **`DATABASE_URL`** and **`FRONTEND_URL`** (`sync: false`) and auto-generates `JWT_SECRET`, `SETTINGS_ENCRYPTION_KEY`, and `ATTACHMENT_MASTER_KEY`:
+- `DATABASE_URL`: Your **Supabase** PostgreSQL Session Pooler URI (`postgresql://postgres.<project-ref>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=require`)
 - `FRONTEND_URL`: `https://<your-project>.vercel.app` (no trailing slash)
 - `CORS_ORIGIN`: Optional comma-separated list when supporting multiple frontend origins simultaneously (for example `https://<your-project>.vercel.app,https://<your-site>.netlify.app`). Note that `AuthController.validateCsrfOrigin()` checks exact origins forwarded through `/api-proxy`, so include any active Vercel production or preview origin that calls `/auth/refresh` or `/auth/logout`.
 - Optional `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`: Default to `""` (uploads disabled); fill all five in `ticketsupport-api` > **Environment** whenever connecting Cloudflare R2 or S3 (Step 1).

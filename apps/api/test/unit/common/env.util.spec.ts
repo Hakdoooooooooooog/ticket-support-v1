@@ -208,5 +208,29 @@ describe('env.util', () => {
         errorSpy.mockRestore();
       }
     });
+
+    it('accepts empty or valid DIRECT_URL and rejects non-postgres URIs', () => {
+      expect(() =>
+        validateBackendEnv({ ...validEnv, DIRECT_URL: '' }),
+      ).not.toThrow();
+
+      expect(() =>
+        validateBackendEnv({
+          ...validEnv,
+          DIRECT_URL: 'postgresql://postgres:pass@db.example.supabase.co:5432/postgres?sslmode=require',
+        }),
+      ).not.toThrow();
+
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(() =>
+          validateBackendEnv({ ...validEnv, DIRECT_URL: 'https://not-postgres.example.com' }),
+        ).toThrow(/Backend environment validation failed/);
+        const loggedText = errorSpy.mock.calls[0][0] as string;
+        expect(loggedText).toContain('DIRECT_URL');
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
   });
 });

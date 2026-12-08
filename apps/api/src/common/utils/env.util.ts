@@ -13,6 +13,17 @@ export const backendEnvSchema = z.object({
       (v) => v.startsWith('postgres://') || v.startsWith('postgresql://'),
       { message: 'DATABASE_URL must be a postgres URI' },
     ),
+  DIRECT_URL: z
+    .string()
+    .optional()
+    .refine(
+      (v) => {
+        const trimmed = v?.trim();
+        if (!trimmed) return true;
+        return trimmed.startsWith('postgres://') || trimmed.startsWith('postgresql://');
+      },
+      { message: 'DIRECT_URL must be a postgres URI when set' },
+    ),
   REDIS_URL: z
     .string()
     .min(1)
